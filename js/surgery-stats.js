@@ -1805,7 +1805,7 @@ const SurgeryStatsPage = {
                                     <tr onclick="SurgeryPage.viewDetail(${s.id})" class="sstats-detail-tr-clickable" title="Xem chi tiết ca mổ">
                                         <td class="sstats-td-stt">${idx + 1}</td>
                                         <td>${dateStr}</td>
-                                        <td><strong>${s.patientName || (s.id ? 'BN #' + s.id : '—')}</strong></td>
+                                        <td><strong>${s.patientName ? Utils.escapeHtml(Utils.normalizePatientName(s.patientName)) : (s.id ? 'BN #' + s.id : '—')}</strong></td>
                                         <td>${s.birthYear || '—'}</td>
                                         <td class="sstats-td-text">${s.diagnosis || '—'}</td>
                                         <td class="sstats-td-text">${s.method || '—'}</td>
@@ -2221,7 +2221,7 @@ const SurgeryStatsPage = {
                             return `
                         <tr onclick="SurgeryPage.viewDetail(${s.id})" class="sstats-detail-tr-clickable" title="Xem chi tiết">
                             <td class="sstats-detail-td-stt">${idx + 1}</td>
-                            <td><strong>${s.patientName || (s.id ? 'BN #' + s.id : '—')}</strong></td>
+                            <td><strong>${s.patientName ? Utils.escapeHtml(Utils.normalizePatientName(s.patientName)) : (s.id ? 'BN #' + s.id : '—')}</strong></td>
                             <td>${s.birthYear || '—'}</td>
                             <td class="sstats-detail-td-text">${s.diagnosis || '—'}</td>
                             <td class="sstats-detail-td-text">${s.method || '—'}</td>
@@ -2272,7 +2272,7 @@ const SurgeryStatsPage = {
                         return `
                     <tr onclick="SurgeryPage.viewDetail(${s.id})" class="sstats-detail-tr-clickable" title="Xem chi tiết">
                         <td class="sstats-detail-td-stt">${idx + 1}</td>
-                        <td><strong>${s.patientName || (s.id ? 'BN #' + s.id : '—')}</strong></td>
+                        <td><strong>${s.patientName ? Utils.escapeHtml(Utils.normalizePatientName(s.patientName)) : (s.id ? 'BN #' + s.id : '—')}</strong></td>
                         <td>${s.birthYear || '—'}</td>
                         <td class="sstats-detail-td-text">${s.diagnosis || '—'}</td>
                         <td class="sstats-detail-td-text">${s.method || '—'}</td>
@@ -2310,7 +2310,7 @@ const SurgeryStatsPage = {
                             return `
                         <tr onclick="SurgeryPage.viewDetail(${s.id})" class="sstats-detail-tr-clickable" title="Xem chi tiết">
                             <td class="sstats-detail-td-stt">${aIdx + 1}</td>
-                            <td><strong>${s.patientName || (s.id ? 'BN #' + s.id : '—')}</strong></td>
+                            <td><strong>${s.patientName ? Utils.escapeHtml(Utils.normalizePatientName(s.patientName)) : (s.id ? 'BN #' + s.id : '—')}</strong></td>
                             <td>${s.birthYear || '—'}</td>
                             <td class="sstats-detail-td-text">${s.diagnosis || '—'}</td>
                             <td class="sstats-detail-td-text">${s.method || '—'}</td>
@@ -2420,10 +2420,10 @@ const SurgeryStatsPage = {
                 const typeInfo = SURGERY_TYPES[resolvedType] || (resolvedType === 'robot' ? { label: 'Robot' } : { label: resolvedType });
                 const resolvedApproach = SurgeryMetrics.resolveApproach(s);
                 const dateStr = Utils.formatDate(s.date);
-                detailData.push([i+1, dateStr, s.patientName, s.birthYear||'', s.diagnosis||'', s.method||'', axisInfo.label, subAxisName, typeInfo.label, approachMap[resolvedApproach]||resolvedApproach, doc ? doc.name : (s.mainSurgeon ? `BS #${s.mainSurgeon}` : ''), s.duration || '']);
+                detailData.push([i+1, dateStr, Utils.normalizePatientName(s.patientName || ''), s.birthYear||'', s.diagnosis||'', s.method||'', axisInfo.label, subAxisName, typeInfo.label, approachMap[resolvedApproach]||resolvedApproach, doc ? doc.name : (s.mainSurgeon ? `BS #${s.mainSurgeon}` : ''), s.duration || '']);
             });
             const ws2 = XLSX.utils.aoa_to_sheet(detailData);
-            ws2['!cols'] = [{wch:5},{wch:12},{wch:22},{wch:10},{wch:30},{wch:35},{wch:24},{wch:26},{wch:14},{wch:14},{wch:22},{wch:16}];
+            ws2['!cols'] = [{wch:5},{wch:12},{wch:30},{wch:10},{wch:30},{wch:35},{wch:24},{wch:26},{wch:14},{wch:14},{wch:22},{wch:16}];
             XLSX.utils.book_append_sheet(wb, ws2, 'Chi tiet');
 
             // Sheet 3: Cơ cấu 6 trục lâm sàng
@@ -3325,7 +3325,7 @@ const SurgeryStatsPage = {
                         <span class="sstats-cc-idx">#${idx + 1} · ${dateStr}</span>
                         <span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor || '#fff'}">${typeInfo.label}</span>
                     </div>
-                    <div class="sstats-cc-patient">${s.patientName || (s.id ? 'BN #' + s.id : '—')} <span class="sstats-cc-byear">${s.birthYear ? `(${s.birthYear})` : ''}</span></div>
+                    <div class="sstats-cc-patient">${s.patientName ? Utils.escapeHtml(Utils.normalizePatientName(s.patientName)) : (s.id ? 'BN #' + s.id : '—')} <span class="sstats-cc-byear">${s.birthYear ? `(${s.birthYear})` : ''}</span></div>
                     <div class="sstats-cc-diag">${s.diagnosis || '—'}</div>
                     <div class="sstats-cc-method">${s.method || '—'}</div>
                     <div class="sstats-cc-chips">

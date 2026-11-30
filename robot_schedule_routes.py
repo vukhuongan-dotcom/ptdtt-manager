@@ -48,6 +48,7 @@ from surgery_approval_engine import (
     is_valid_iso_date,
     load_procedure_catalog,
     mask_phone_vn,
+    normalize_patient_name_upper,
     normalize_phone_vn,
     now_vn,
     now_vn_iso,
@@ -1663,7 +1664,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Ban Chủ nhiệm hoặc Điều phối viên Robot mới được tạo trực tiếp ca lịch mổ Robot.")
                 _validate_allowed_fields(body, common_fields | sched_fields)
 
-            patient_name = str(body.get("patientName") or "").strip()
+            patient_name = normalize_patient_name_upper(str(body.get("patientName") or ""))
             if not patient_name:
                 raise ApprovalEngineError(422, "PATIENT_NAME_REQUIRED", "Vui lòng nhập họ tên bệnh nhân.")
             if is_sbx and "[test]" not in patient_name.lower():
@@ -1906,7 +1907,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "soNV": code,
                 "status": "da_mo" if is_hist else "da_xep_robot",
                 "completionSource": "linked_historical" if is_hist else None,
-                "patientName": str(surg.get("patientName") or "").strip(),
+                "patientName": normalize_patient_name_upper(str(surg.get("patientName") or "")),
                 "birthYear": surg.get("birthYear") if is_pos_int(surg.get("birthYear")) else "",
                 "gender": str(surg.get("gender") or ""),
                 "phone": phone,
@@ -2267,7 +2268,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     raise ApprovalEngineError(403, "ROBOT_SCHEDULE_COORDINATOR_REQUIRED", "Chỉ Điều phối viên hoặc Ban Chủ nhiệm mới được đổi PTV chính sau khi đã xếp lịch mổ.")
 
                 if "patientName" in body:
-                    pname = str(body.get("patientName") or "").strip()
+                    pname = normalize_patient_name_upper(str(body.get("patientName") or ""))
                     if not pname:
                         raise ApprovalEngineError(422, "PATIENT_NAME_REQUIRED", "Họ tên bệnh nhân không được để trống.")
                     if rcase.get("isTestSandboxCase") is True and "[test]" not in pname.lower():

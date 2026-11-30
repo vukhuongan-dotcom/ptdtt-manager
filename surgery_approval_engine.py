@@ -799,7 +799,7 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
         else "robot"
     )
     slot = str(rcase.get("caseSlot") or "") if sched_approach == "robot" else ""
-    base["patientName"] = str(rcase.get("patientName") or "").strip()
+    base["patientName"] = normalize_patient_name_upper(str(rcase.get("patientName") or ""))
     if is_pos_int(rcase.get("birthYear")):
         base["birthYear"] = int(rcase["birthYear"])
     elif rcase.get("birthYear") in ("", None):
@@ -3779,6 +3779,16 @@ def initialize_new_surgery_record(rec: dict, catalog: dict, db: dict) -> dict:
 
 # ───────────────────────── Alias Normalization & Write-Path Guard ─────────────────────────
 
+def normalize_patient_name_upper(value):
+    """Normalize patient name to Unicode NFC Vietnamese UPPERCASE with collapsed spaces (idempotent)."""
+    if value is None or not isinstance(value, str):
+        return value
+    collapsed = " ".join(value.strip().split())
+    if not collapsed:
+        return ""
+    return unicodedata.normalize("NFC", collapsed.upper())
+
+
 def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
     """
     Bidirectional alias normalization BEFORE Tier A comparison (CORE-TC-06b):
@@ -3790,6 +3800,8 @@ def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
     If a client sends a modified legacy alias while canonical field was untouched, the modified alias wins!
     """
     r = copy.deepcopy(new_rec)
+    if "patientName" in r and isinstance(r.get("patientName"), str):
+        r["patientName"] = normalize_patient_name_upper(r.get("patientName"))
     pairs = [
         ("mainSurgeon", "surgeon", True),
         ("method", "procedure", False),
@@ -4230,9 +4242,11 @@ def protect_and_reconcile_surgeries_put(
             wants_sandbox = raw_clean.get("isTestSandboxCase") is True
             if wants_sandbox and allow_sbx:
                 raw_clean["isTestSandboxCase"] = True
-                pname = str(raw_clean.get("patientName") or "").strip()
+                pname = normalize_patient_name_upper(str(raw_clean.get("patientName") or ""))
                 if pname and "[test]" not in pname.lower():
                     raw_clean["patientName"] = f"[TEST] {pname}"
+                elif pname:
+                    raw_clean["patientName"] = pname
             else:
                 raw_clean.pop("isTestSandboxCase", None)
             fresh = initialize_new_surgery_record(raw_clean, catalog, db)

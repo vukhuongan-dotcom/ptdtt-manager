@@ -138,7 +138,7 @@ const GlobalSearch = {
                 const dateStr = `${String(dateObj.getDate()).padStart(2,'0')}/${String(dateObj.getMonth()+1).padStart(2,'0')}/${dateObj.getFullYear()}`;
                 results.push({
                     type: 'surgery', icon: '🔬', iconBg: '#3b82f620',
-                    name: s.patientName,
+                    name: Utils.normalizePatientName(s.patientName || ''),
                     detail: `${dateStr} — ${s.diagnosis || s.method || ''}`,
                     badge: typeInfo.label, badgeBg: typeInfo.color + '20', badgeColor: typeInfo.color,
                     action: () => { SurgeryPage.viewDetail(s.id); this.close(); return; }

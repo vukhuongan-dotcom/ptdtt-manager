@@ -381,7 +381,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
         rbt_notifs = [n for n in (db.get("notifications") or []) if n.get("sourceType") == "robot_coordination"]
         self.assertGreaterEqual(len(rbt_notifs), 3)
         for n in rbt_notifs:
-            self.assertNotIn("BN Năm Bước", n.get("message", ""))
+            self.assertNotIn("BN NĂM BƯỚC", n.get("message", "").upper())
             self.assertNotIn(CANARY_PHONE, n.get("message", ""))
 
         # Weekly edit syncs back to Robot and locks approachType='robot'
@@ -619,7 +619,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
         rem1 = [n for n in db1.get("notifications", []) if n.get("type") == "robot_readmit_reminder"]
         self.assertGreaterEqual(len(rem1), 1)
         for n in rem1:
-            self.assertNotIn("BN Xuất Viện Chờ", n["message"])
+            self.assertNotIn("BN XUẤT VIỆN CHỜ", n["message"].upper())
 
         client.get("/api/robot/bootstrap", headers=self._headers("vcnguyen"))
         db2 = json.loads(data_file.read_text(encoding="utf-8"))
@@ -890,7 +890,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
                 page.click('[data-rbt-action="submit_create"]')
                 page.wait_for_timeout(500)
                 page_txt = page.inner_text("#robot-schedule-page")
-                self.assertIn("BN UI Năm Bước", page_txt)
+                self.assertIn("BN UI NĂM BƯỚC", page_txt.upper())
                 self.assertIn("BS. Ngoài Danh Sách", page_txt)
 
                 # Soft-delete the earlier XSS waiting consult directly via 🗑️ Xóa button + confirm modal + quick chip

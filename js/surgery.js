@@ -552,7 +552,7 @@ const SurgeryPage = {
                                     ${showCaseApproval ? `<div class="surg-mc-top-right">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-mid">
-                                    <div class="surg-mc-patient">${Utils.toProperCase(s.patientName)} <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span></div>
+                                    <div class="surg-mc-patient">${Utils.normalizePatientName(s.patientName)} <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span></div>
                                     ${clinicalText ? `<div class="surg-mc-clinical">${Utils.escapeHtml(clinicalText)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-bottom">
@@ -592,7 +592,7 @@ const SurgeryPage = {
                                 <div class="surgery-card-compact-row">
                                     <span class="surgery-card-order">${idx + 1}</span>
                                     <span class="surgery-type-dot" style="background:${typeInfo.color}" title="${typeInfo.label}"></span>
-                                    <span class="surgery-card-compact-name">${Utils.toProperCase(s.patientName)}</span>
+                                    <span class="surgery-card-compact-name">${Utils.normalizePatientName(s.patientName)}</span>
                                     <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>
                                     ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                 </div>
@@ -615,11 +615,11 @@ const SurgeryPage = {
                                         <span class="surgery-card-surgeons">🔪 ${Utils.getStaffName(s.mainSurgeon)}${s.assistSurgeon1 ? ' / ' + Utils.getStaffName(s.assistSurgeon1) : ''}</span>
                                     </div>
                                     ${canEdit ? `<div class="surg-card-actions">
-                                        <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Sửa ca mổ của bệnh nhân ${Utils.toProperCase(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.openForm(${s.id})">✏ Sửa</button>
-                                        <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Xem chi tiết ca mổ của bệnh nhân ${Utils.toProperCase(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.viewDetail(${s.id})">🔍 Chi tiết</button>
-                                        <button class="btn btn-secondary btn-sm btn-card-action-danger" aria-label="Xoá ca mổ của bệnh nhân ${Utils.toProperCase(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.deleteSurgery(${s.id})">🗑 Xoá</button>
+                                        <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Sửa ca mổ của bệnh nhân ${Utils.normalizePatientName(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.openForm(${s.id})">✏ Sửa</button>
+                                        <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Xem chi tiết ca mổ của bệnh nhân ${Utils.normalizePatientName(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.viewDetail(${s.id})">🔍 Chi tiết</button>
+                                        <button class="btn btn-secondary btn-sm btn-card-action-danger" aria-label="Xoá ca mổ của bệnh nhân ${Utils.normalizePatientName(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.deleteSurgery(${s.id})">🗑 Xoá</button>
                                     </div>` : `<div class="surg-card-actions-single">
-                                        <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Xem chi tiết ca mổ của bệnh nhân ${Utils.toProperCase(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.viewDetail(${s.id})">🔍 Chi tiết</button>
+                                        <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Xem chi tiết ca mổ của bệnh nhân ${Utils.normalizePatientName(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.viewDetail(${s.id})">🔍 Chi tiết</button>
                                     </div>`}
                                 </div>
                             </div>`;
@@ -749,7 +749,7 @@ const SurgeryPage = {
             <div class="surgery-detail">
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Bệnh nhân</div>
-                    <div class="surgery-detail-value"><strong>${Utils.toProperCase(s.patientName)}</strong> — NS: ${s.birthYear || '—'}</div>
+                    <div class="surgery-detail-value"><strong>${Utils.normalizePatientName(s.patientName)}</strong> — NS: ${s.birthYear || '—'}</div>
                 </div>
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Số nhập viện</div>
@@ -2173,7 +2173,8 @@ const SurgeryPage = {
                     <div class="form-row surg-row-patient-3col">
                         <div class="form-group">
                             <label class="form-label">Họ tên bệnh nhân <span class="form-required">*</span></label>
-                            <input class="form-input" name="patientName" value="${Utils.escapeHtml(s?.patientName || '')}" required autocomplete="off" placeholder="${isSandboxDefault ? '[TEST] Nguyễn Văn Minh' : 'Nguyễn Văn A'}">
+                            <input class="form-input input-patient-name-upper" name="patientName" value="${Utils.escapeHtml(Utils.normalizePatientName(s?.patientName || ''))}" required autocomplete="off" autocapitalize="characters" placeholder="${isSandboxDefault ? '[TEST] NGUYỄN VĂN MINH' : 'VD: NGUYỄN VĂN A'}">
+                            <div class="form-help-upper">Tự động viết IN HOA có dấu tiếng Việt · VD: NGUYỄN VĂN A</div>
                         </div>
                         <div class="form-group surg-patient-pair">
                             <div class="surg-subgrid-2">
@@ -2437,7 +2438,7 @@ const SurgeryPage = {
             }
         }
         const nameInput = document.querySelector('#modal input[name="patientName"]');
-        if (nameInput) nameInput.placeholder = checked ? '[TEST] Nguyễn Văn Minh' : 'Nguyễn Văn A';
+        if (nameInput) nameInput.placeholder = checked ? '[TEST] NGUYỄN VĂN MINH' : 'VD: NGUYỄN VĂN A';
         const dateInput = document.querySelector('#modal input[name="date"]');
         this._initFirstCaseCheckbox(null, dateInput ? dateInput.value : new Date().toISOString().split('T')[0]);
         this._checkAndShowInlineBanner(0);
@@ -2737,6 +2738,7 @@ const SurgeryPage = {
 
         const inputs = form.querySelectorAll('input[name="patientName"], input[name="birthYear"], input[name="admissionId"]');
         inputs.forEach(input => input.addEventListener('input', checkFn));
+        Utils.bindPatientNameUppercaseInput(form.querySelector('input[name="patientName"]'));
 
         const dateInput = form.querySelector('input[name="date"]');
         if (dateInput) dateInput.addEventListener('change', checkFn);
@@ -2965,7 +2967,7 @@ const SurgeryPage = {
         if (form) {
             const f = new FormData(form);
             formObj = {
-                patientName: f.get('patientName') ? Utils.toProperCase(f.get('patientName')) : null,
+                patientName: f.get('patientName') ? Utils.normalizePatientName(f.get('patientName')) : null,
                 birthYear: f.get('birthYear') ? parseInt(f.get('birthYear'), 10) : null,
                 admissionId: f.get('admissionId') ? f.get('admissionId').trim() : null,
                 duration: f.get('duration') ? parseInt(f.get('duration'), 10) : null,
@@ -3168,7 +3170,7 @@ const SurgeryPage = {
                 ? Boolean(existingRec.isTestSandboxCase)
                 : Boolean(f.get('isTestSandboxCase') && this.canUseSandboxSchedule());
 
-            const rawProperName = Utils.toProperCase(f.get('patientName'));
+            const rawProperName = Utils.normalizePatientName(f.get('patientName'));
             const normalizedPatientName = isSandboxCase
                 ? (/\[test\]/i.test(rawProperName) ? rawProperName : `[TEST] ${rawProperName}`)
                 : rawProperName.replace(/^\[test\]\s*/i, '');
@@ -3396,7 +3398,7 @@ const SurgeryPage = {
 
         const confirmed = await Confirm.show({
             title: 'Hủy / Xóa ca mổ',
-            message: `Bạn có chắc chắn muốn hủy ca mổ của BN <strong>${Utils.toProperCase(s.patientName)}</strong>?<br>Ca mổ sẽ được chuyển vào <strong>Thùng rác</strong> và tự động xóa vĩnh viễn sau 7 ngày (có thể hoàn tác khôi phục).`,
+            message: `Bạn có chắc chắn muốn hủy ca mổ của BN <strong>${Utils.normalizePatientName(s.patientName)}</strong>?<br>Ca mổ sẽ được chuyển vào <strong>Thùng rác</strong> và tự động xóa vĩnh viễn sau 7 ngày (có thể hoàn tác khôi phục).`,
             icon: '🗑️',
             type: 'danger',
             confirmText: 'Chuyển vào thùng rác',
@@ -3419,7 +3421,7 @@ const SurgeryPage = {
 
             if (typeof Modal !== 'undefined' && document.querySelector('.modal-overlay')) Modal.close();
             App.renderCurrentPage();
-            Toast.success(`Đã chuyển ca mổ của BN <strong>${Utils.toProperCase(s.patientName)}</strong> vào Thùng rác <button class="btn btn-sm btn-secondary" style="margin-left:8px;padding:2px 8px;font-size:0.75rem;" onclick="SurgeryPage.restoreSurgery('${s.id}')">↺ Hoàn tác ngay</button>`);
+            Toast.success(`Đã chuyển ca mổ của BN <strong>${Utils.normalizePatientName(s.patientName)}</strong> vào Thùng rác <button class="btn btn-sm btn-secondary" style="margin-left:8px;padding:2px 8px;font-size:0.75rem;" onclick="SurgeryPage.restoreSurgery('${s.id}')">↺ Hoàn tác ngay</button>`);
         } catch (err) {
             Toast.error('Không thể chuyển vào thùng rác: ' + err.message);
         }
@@ -3453,7 +3455,7 @@ const SurgeryPage = {
                 <tr>
                     <td><strong>${dateFmt}</strong></td>
                     <td>
-                        <div style="font-weight:600;">${Utils.toProperCase(s.patientName || 'Chưa tên')}</div>
+                        <div style="font-weight:600;">${Utils.normalizePatientName(s.patientName || 'Chưa tên')}</div>
                         <div class="text-secondary" style="font-size:0.75rem;">${s.birthYear || ''} ${s.admissionId ? `• ${s.admissionId}` : ''}</div>
                     </td>
                     <td>
@@ -3530,7 +3532,7 @@ const SurgeryPage = {
             }
             Store._saveLocal();
 
-            Toast.success(`Đã hoàn tác khôi phục ca mổ của BN <strong>${Utils.toProperCase(item.patientName)}</strong>`);
+            Toast.success(`Đã hoàn tác khôi phục ca mổ của BN <strong>${Utils.normalizePatientName(item.patientName)}</strong>`);
             Modal.close();
             App.renderCurrentPage();
         } catch (err) {
@@ -3553,7 +3555,7 @@ const SurgeryPage = {
 
         const confirmed = await Confirm.show({
             title: 'Xóa vĩnh viễn ca mổ',
-            message: `Bạn có chắc chắn muốn XÓA VĨNH VIỄN ca mổ của BN <strong>${Utils.toProperCase(item.patientName)}</strong>?<br>Hành động này <strong>không thể hoàn tác</strong>.`,
+            message: `Bạn có chắc chắn muốn XÓA VĨNH VIỄN ca mổ của BN <strong>${Utils.normalizePatientName(item.patientName)}</strong>?<br>Hành động này <strong>không thể hoàn tác</strong>.`,
             icon: '🗑️',
             type: 'danger',
             confirmText: 'Xóa vĩnh viễn',
@@ -3661,7 +3663,7 @@ const SurgeryPage = {
                     : '';
                 rows += `<tr style="background:${bgColor};border-bottom:1px solid #cbd5e1">
                     <td style="padding:12px 10px;text-align:center;font-weight:700;color:#000;font-size:14px">${i + 1}</td>
-                    <td style="padding:12px 10px;font-size:14px"><strong style="color:#000">${Utils.toProperCase(s.patientName)}</strong></td>
+                    <td style="padding:12px 10px;width:235px;min-width:225px;font-size:13.5px;line-height:1.32;letter-spacing:-0.01em;word-break:normal;overflow-wrap:break-word;hyphens:none"><strong style="color:#000">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</strong></td>
                     <td style="padding:12px 10px;text-align:center;font-size:13px;color:#111">${s.birthYear || '—'}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#111">${s.admissionId || '—'}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#0a1628;font-weight:600">${s.diagnosis || '—'}</td>
@@ -3692,7 +3694,7 @@ const SurgeryPage = {
             }
         });
 
-        const exportWidthPx = showApproval ? 1220 : 1100;
+        const exportWidthPx = showApproval ? 1320 : 1200;
         const scopeLegendText = showApproval ? 'Chú giải (Duyệt nội bộ Khoa = Bước 01–04 toàn viện, độc lập HIS): ✅ Đã duyệt · ⏳ Chờ duyệt · 📝 Chưa trình · ↩️ Trả về · ⏸️ Tạm hoãn · ⚡ Ngoại lệ' : '';
         const container = document.createElement('div');
         container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
@@ -3725,7 +3727,7 @@ const SurgeryPage = {
                     <thead>
                         <tr style="background:#0f172a">
                             <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:36px">STT</th>
-                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;min-width:110px">BỆNH NHÂN</th>
+                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;width:235px;min-width:225px">BỆNH NHÂN</th>
                             <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:46px">NS</th>
                             <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;width:82px">SỐ NV</th>
                             <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700">CHẨN ĐOÁN</th>
@@ -3837,7 +3839,7 @@ const SurgeryPage = {
             && SurgeryApprovalPage.isFeatureVisibleForCurrentUser()
             && SurgeryApprovalPage.isCaseApprovalEnabled(s)
             && s.approachType !== 'nsth';
-        Modal.open(`${Utils.toProperCase(s.patientName || 'Ca phẫu thuật')}`, `
+        Modal.open(`${Utils.normalizePatientName(s.patientName || 'Ca phẫu thuật')}`, `
             <div class="surg-sheet-actions">
                 <button type="button" class="surg-sheet-btn" onclick="Modal.close();SurgeryPage.viewDetail(${s.id})">
                     <span>🔍 Xem chi tiết ca mổ</span><span>Chi tiết</span>

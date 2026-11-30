@@ -102,7 +102,7 @@ const PatientsPage = {
                     <tr>
                         <th style="width:50px">STT</th>
                         <th>Mã NV</th>
-                        <th>Họ tên</th>
+                        <th class="patients-th-name">Họ tên</th>
                         <th>Phòng</th>
                         <th>Ngày vào</th>
                     </tr>
@@ -112,7 +112,7 @@ const PatientsPage = {
                     <tr>
                         <td style="color:var(--text-muted);text-align:center">${idx + 1}</td>
                         <td><code style="font-size:0.8rem;color:var(--primary)">${p.maNhapVien}</code></td>
-                        <td><strong>${p.hoTen}</strong></td>
+                        <td class="patients-td-name"><strong>${Utils.escapeHtml(Utils.normalizePatientName(p.hoTen || ''))}</strong></td>
                         <td><span class="badge badge-info">${p.phong}</span></td>
                         <td style="color:var(--text-muted)">${p.ngayVao}</td>
                     </tr>

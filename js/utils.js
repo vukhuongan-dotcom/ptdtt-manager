@@ -246,6 +246,62 @@ const Utils = {
         return out;
     },
 
+    /**
+     * Normalize a patient's full name to Vietnamese UPPERCASE (Unicode NFC).
+     * Collapses repeated whitespace and preserves Vietnamese diacritics and [TEST] prefixes.
+     * Idempotent: normalizePatientName(normalizePatientName(x)) === normalizePatientName(x).
+     */
+    normalizePatientName(str) {
+        if (str === null || str === undefined) return str;
+        if (typeof str !== 'string') str = String(str);
+        const collapsed = str.trim().replace(/\s+/g, ' ');
+        if (!collapsed) return '';
+        const nfc = typeof collapsed.normalize === 'function' ? collapsed.normalize('NFC') : collapsed;
+        return nfc.toUpperCase();
+    },
+
+    /**
+     * Bind IME-safe auto-uppercase handler to a patient name text input (SurgiLog pattern).
+     * Avoids mutating `.value` during active Vietnamese Telex/VNI composition; finalizes NFC + trim on blur/change.
+     */
+    bindPatientNameUppercaseInput(el) {
+        if (!el || el.dataset.upperBound === '1') return;
+        el.dataset.upperBound = '1';
+
+        const enforceUpper = (target) => {
+            const raw = target.value;
+            if (!raw) return;
+            const nfc = typeof raw.normalize === 'function' ? raw.normalize('NFC') : raw;
+            const upper = nfc.toUpperCase();
+            if (raw !== upper) {
+                const start = target.selectionStart;
+                const end = target.selectionEnd;
+                target.value = upper;
+                if (start !== null && end !== null) {
+                    try { target.setSelectionRange(start, end); } catch (_) {}
+                }
+            }
+        };
+
+        let isComposing = false;
+        el.addEventListener('compositionstart', () => { isComposing = true; });
+        el.addEventListener('compositionend', function () {
+            isComposing = false;
+            enforceUpper(this);
+        });
+        el.addEventListener('input', function (e) {
+            if (!isComposing && (!e || !e.isComposing)) {
+                enforceUpper(this);
+            }
+        });
+        const finalize = function () {
+            const norm = Utils.normalizePatientName(this.value);
+            if (this.value !== norm) this.value = norm;
+        };
+        el.addEventListener('blur', finalize);
+        el.addEventListener('change', finalize);
+    },
+
     getStaffName(id) {
         const s = Store.getById('staff', id);
         if (s) return s.name;

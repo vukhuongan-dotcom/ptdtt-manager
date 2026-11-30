@@ -2232,7 +2232,7 @@ const SurgeryApprovalPage = {
         }
 
         const clickAttrs = !isNsth
-            ? `role="button" tabindex="0" onclick="SurgeryApprovalPage.openCaseModal(${s.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SurgeryApprovalPage.openCaseModal(${s.id});}" aria-label="Mở hồ sơ duyệt mổ bệnh nhân ${Utils.escapeHtml(Utils.toProperCase(s.patientName || ''))}"`
+            ? `role="button" tabindex="0" onclick="SurgeryApprovalPage.openCaseModal(${s.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SurgeryApprovalPage.openCaseModal(${s.id});}" aria-label="Mở hồ sơ duyệt mổ bệnh nhân ${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}"`
             : '';
 
         return `
@@ -2241,7 +2241,7 @@ const SurgeryApprovalPage = {
             <div class="sap-card-line1">
                 <div class="sap-card-patient">
                     ${s.isTestSandboxCase ? `<span class="sap-tag sap-tag--sandbox">TEST</span>` : ''}
-                    <span>${Utils.escapeHtml(Utils.toProperCase(s.patientName || ''))}</span>
+                    <span>${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</span>
                     ${s.birthYear ? `<span class="sap-card-yob">(${Utils.escapeHtml(String(s.birthYear))})</span>` : ''}
                     ${wasEditedAfterApprove ? `<span class="sap-tag sap-tag--modified">${this._ico('🔄')} <span>Đã sửa sau khi duyệt</span></span>` : ''}
                 </div>
@@ -2655,7 +2655,7 @@ const SurgeryApprovalPage = {
             this._currentFocusStep = 3;
         }
 
-        const titleText = `Hồ sơ duyệt mổ — ${Utils.toProperCase(s.patientName || '')}${s.birthYear ? ` (${s.birthYear})` : ''}`;
+        const titleText = `Hồ sơ duyệt mổ — ${Utils.normalizePatientName(s.patientName || '')}${s.birthYear ? ` (${s.birthYear})` : ''}`;
         Modal.open(titleText, this._buildCaseModalHtml(s));
         const overlay = document.getElementById('modal-overlay');
         const modal = document.getElementById('modal');
@@ -3429,7 +3429,7 @@ const SurgeryApprovalPage = {
                             ${s.isTestSandboxCase ? `<span class="sap-tag sap-tag--sandbox">TEST</span>` : ''}
                         </div>
                         ${wasEditedAfterApprove ? `<span class="sap-tag sap-tag--modified">${this._ico('🔄')} <span>Đã sửa sau khi duyệt</span></span>` : ''}
-                        <div class="sap-rail-patient">${Utils.escapeHtml(Utils.toProperCase(s.patientName || ''))}${s.birthYear ? ` (${s.birthYear})` : ''}</div>
+                        <div class="sap-rail-patient">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}${s.birthYear ? ` (${s.birthYear})` : ''}</div>
                         <div class="sap-rail-meta">
                             <div>Ngày mổ: <strong>${Utils.escapeHtml(Utils.formatDate ? Utils.formatDate(s.date) : (s.date || '—'))}</strong> · <strong>${Utils.escapeHtml(approachLabel)}</strong></div>
                             <div>Buồng: <strong>${Utils.escapeHtml(roomStr + podStr)}</strong></div>

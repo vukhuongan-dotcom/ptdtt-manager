@@ -415,7 +415,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('#modal input[name="patientName"]').value = 'Bệnh Nhân Vượt Cột Mềm';
                     document.querySelector('#modal input[name="birthYear"]').value = '1970';
                     document.getElementById('surg-submit-primary-btn').click();
-                    const savedAfterWarn = Store.getAll('surgeries').some(x => (x.patientName || '').includes('Vượt Cột Mềm'));
+                    const savedAfterWarn = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('VƯỢT CỘT MỀM'));
 
                     // Also test Robot certified badge with id=1 (TS. Hữu)
                     SurgeryPage.openForm(null, targetDate);
@@ -487,7 +487,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.getElementById('surg-submit-add-next-btn').click();
 
                     const allSurgeries = Store.getAll('surgeries');
-                    const savedCase = allSurgeries.find(x => (x.patientName || '').includes('Batch Một'));
+                    const savedCase = allSurgeries.find(x => (x.patientName || '').toUpperCase().includes('BATCH MỘT'));
                     return {
                         saved: Boolean(savedCase),
                         modalStillOpen: document.getElementById('modal-overlay').classList.contains('active'),
@@ -599,7 +599,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
 
             saved = page.evaluate(
                 """() => {
-                    const rec = Store.getAll('surgeries').find(x => (x.patientName || '').includes('Dvkt Chọn') || (x.patientName || '').includes('DVKT Chọn'));
+                    const rec = Store.getAll('surgeries').find(x => (x.patientName || '').toUpperCase().includes('DVKT CHỌN'));
                     return {
                         modalClosed: !document.getElementById('modal-overlay').classList.contains('active'),
                         savedMethod: rec ? rec.method : null,
@@ -632,7 +632,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
 
             saved = page.evaluate(
                 """() => {
-                    const rec = Store.getAll('surgeries').find(x => (x.patientName || '').includes('Tự Nhập'));
+                    const rec = Store.getAll('surgeries').find(x => (x.patientName || '').toUpperCase().includes('TỰ NHẬP'));
                     return {
                         modalClosed: !document.getElementById('modal-overlay').classList.contains('active'),
                         savedMethod: rec ? rec.method : null,
@@ -658,7 +658,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('#modal input[name="method"]').value = 'Cắt polyp đại tràng qua nội soi tiêu hoá';
                     document.getElementById('surg-submit-primary-btn').click();
                     const nsthOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
-                    const nsthSaved = Store.getAll('surgeries').some(x => (x.patientName || '').includes('Nsth Direct') || (x.patientName || '').includes('NSTH Direct'));
+                    const nsthSaved = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('NSTH DIRECT'));
 
                     // Case B: Empty method
                     SurgeryPage.openForm(null, d);
@@ -667,7 +667,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('#modal input[name="method"]').value = '';
                     document.getElementById('surg-submit-primary-btn').click();
                     const emptyOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
-                    const emptySaved = Store.getAll('surgeries').some(x => (x.patientName || '').includes('Empty Direct'));
+                    const emptySaved = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('EMPTY DIRECT'));
 
                     // Case C: Exact DVKT
                     SurgeryPage.openForm(null, d);
@@ -676,7 +676,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('#modal input[name="method"]').value = 'Cắt thực quản nội soi ngực và bụng';
                     document.getElementById('surg-submit-primary-btn').click();
                     const exactOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
-                    const exactSaved = Store.getAll('surgeries').some(x => (x.patientName || '').includes('Exact Direct'));
+                    const exactSaved = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('EXACT DIRECT'));
 
                     return { nsthOpenedDlg, nsthSaved, emptyOpenedDlg, emptySaved, exactOpenedDlg, exactSaved };
                 }"""

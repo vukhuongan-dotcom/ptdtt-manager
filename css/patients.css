@@ -44,3 +44,10 @@
 }
 
 @media (max-width: 1024px) { .patient-stats { grid-template-columns: repeat(2, 1fr); } }
+.patients-th-name { min-width: 205px; }
+.patients-td-name {
+    letter-spacing: -0.01em;
+    word-break: normal;
+    overflow-wrap: break-word;
+    hyphens: none;
+}

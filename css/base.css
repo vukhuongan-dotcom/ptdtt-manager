@@ -226,6 +226,13 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 }
 .form-select { cursor: pointer; }
 .form-textarea { resize: vertical; min-height: 80px; }
+.input-patient-name-upper { text-transform: uppercase; }
+.form-help-upper {
+    font-size: 0.74rem;
+    line-height: 1.35;
+    margin-top: 4px;
+    color: var(--text-muted);
+}
 .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 
 /* FormController (P1) — validation & loading states */

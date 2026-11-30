@@ -74,7 +74,7 @@
     };
 
     const VALID_SLOTS = ['Ca 1', 'Ca 2', 'Ca 3'];
-    const CLIENT_BUILD = '2611301025';
+    const CLIENT_BUILD = '2611301105';
     const ADMISSION_SOURCE_LABELS = {
         cap_cuu: 'Cấp cứu',
         phong_kham: 'Phòng khám'
@@ -97,7 +97,7 @@
     ];
     const SANDBOX_PROFILES = [
         {
-            patientName: '[TEST] Nguyễn Văn Minh',
+            patientName: '[TEST] NGUYỄN VĂN MINH',
             birthYear: '1964',
             gender: 'Nam',
             phone: '0901234561',
@@ -111,7 +111,7 @@
             note: 'Hồ sơ giả lập vận hành thử — đủ XN tiền phẫu, ổn định huyết động.'
         },
         {
-            patientName: '[TEST] Trần Thị Hoa',
+            patientName: '[TEST] TRẦN THỊ HOA',
             birthYear: '1968',
             gender: 'Nữ',
             phone: '0901234562',
@@ -125,7 +125,7 @@
             note: 'Hồ sơ giả lập — đã hội chẩn gây mê hồi sức đạt.'
         },
         {
-            patientName: '[TEST] Lê Hoàng Nam',
+            patientName: '[TEST] LÊ HOÀNG NAM',
             birthYear: '1959',
             gender: 'Nam',
             phone: '0901234563',
@@ -139,7 +139,7 @@
             note: 'Hồ sơ giả lập — ngưng kháng đông đủ 5 ngày.'
         },
         {
-            patientName: '[TEST] Phạm Minh Tuấn',
+            patientName: '[TEST] PHẠM MINH TUẤN',
             birthYear: '1971',
             gender: 'Nam',
             phone: '0901234564',
@@ -171,6 +171,14 @@
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
             .replace(/'/g, '&#39;');
+
+    const escUpper = (v) => {
+        const s = v == null ? '' : String(v);
+        const norm = (typeof Utils !== 'undefined' && typeof Utils.normalizePatientName === 'function')
+            ? Utils.normalizePatientName(s)
+            : s.trim().replace(/\s+/g, ' ').toUpperCase();
+        return esc(norm);
+    };
 
     function parseIsoDate(isoStr) {
         if (!isoStr || typeof isoStr !== 'string') return null;
@@ -1509,7 +1517,7 @@
                         </div>
                         <span class="rbt-badge rbt-badge--navy">🏥 ${esc(roomLabel(c.wardRoom))}</span>
                     </div>
-                    <div class="rbt-case-name">${esc(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''} ${c.gender ? `· ${esc(c.gender)}` : ''}</div>
+                    <div class="rbt-case-name">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''} ${c.gender ? `· ${esc(c.gender)}` : ''}</div>
                     <div class="rbt-case-meta">
                         <div><strong>CĐ:</strong> ${esc(c.diagnosis || '—')}</div>
                         ${c.robotProcedure ? `<div><strong>Dự kiến PP:</strong> ${esc(c.robotProcedure)}</div>` : ''}
@@ -1618,7 +1626,7 @@
                         ${approachBadge}
                         ${waitBadge}
                     </div>
-                    <div class="rbt-case-name">${esc(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
+                    <div class="rbt-case-name">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
                     <div class="rbt-case-meta">
                         <div><strong>PTV:</strong> ${esc(this._surgeonDisplay(c))}</div>
                         <div><strong>PP:</strong> ${esc(c.robotProcedure || c.diagnosis || '—')}</div>
@@ -1707,7 +1715,7 @@
                     <strong>🔗 Có ${unlinked.length} ca Robot trên Lịch mổ tuần chưa liên kết hồ sơ Điều phối Robot:</strong>
                     <div class="rbt-unlinked-list">
                         ${unlinked.map(s => `<div class="rbt-unlinked-item">
-                            <span>${fmtViDate(s.date)} · <strong>${esc(s.patientName)}</strong> (${esc(s.mainSurgeonName)})</span>
+                            <span>${fmtViDate(s.date)} · <strong>${escUpper(s.patientName)}</strong> (${esc(s.mainSurgeonName)})</span>
                             <button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_link_surgery" data-rbt-extra="${s.id}">Liên kết ngay</button>
                         </div>`).join('')}
                     </div>
@@ -1791,7 +1799,7 @@
                             ${dueTag}
                         </div>
                     </div>
-                    <div class="rbt-case-name">${esc(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
+                    <div class="rbt-case-name">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
                     <div class="rbt-case-meta">
                         <div><strong>Kết quả tư vấn TS. Hữu:</strong> ${esc(outcomeSummary)}</div>
                         <div><strong>CĐ / PP:</strong> ${esc(c.diagnosis || '—')} ${c.robotProcedure ? `· ${esc(c.robotProcedure)}` : ''}</div>
@@ -1869,7 +1877,7 @@
                             <span class="rbt-badge rbt-badge--navy">🏥 ${esc(roomLabel(c.wardRoom))}</span>
                         </div>
                     </div>
-                    <div class="rbt-case-name">${esc(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
+                    <div class="rbt-case-name">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
                     <div class="rbt-case-meta">
                         <div><strong>CĐ:</strong> ${esc(c.diagnosis || '—')}</div>
                         <div>${esc(detailLine)}</div>
@@ -1990,7 +1998,7 @@
                                 return `<tr>
                                     <td class="rbt-col-code">${esc(code)}</td>
                                     <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br><small>${esc(c.caseSlot || '—')}</small></td>
-                                    <td class="rbt-col-patient">${esc(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</td>
+                                    <td class="rbt-col-patient">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</td>
                                     <td>${esc(roomLabel(c.wardRoom))}</td>
                                     <td>${esc(c.robotProcedure || c.diagnosis || '—')}</td>
                                     <td class="rbt-col-surgeon">${esc(this._surgeonDisplay(c))}</td>
@@ -2015,7 +2023,7 @@
                                     <span class="rbt-case-code">${esc(code)}</span>
                                     <span class="rbt-badge rbt-badge--navy">${fmtViDate(c.surgeryDate)} · ${esc(c.caseSlot || '')}</span>
                                 </div>
-                                <div class="rbt-case-name">${esc(c.patientName)}</div>
+                                <div class="rbt-case-name">${escUpper(c.patientName)}</div>
                                 <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}</div>
                                 <div class="rbt-card-actions">
                                     <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
@@ -2089,7 +2097,7 @@
                 if (c.status !== 'da_xep_robot') return;
                 if (c.surgeryDate !== dIso) return;
                 const sl = VALID_SLOTS.includes(c.caseSlot) ? c.caseSlot : 'Ca 1';
-                occ[sl].push(c.patientName || c.robotCaseCode);
+                occ[sl].push((typeof Utils !== 'undefined' && Utils.normalizePatientName && c.patientName) ? Utils.normalizePatientName(c.patientName) : (c.patientName || c.robotCaseCode));
                 totalDay += 1;
             });
             const sel = VALID_SLOTS.includes(selectedSlot) ? selectedSlot : 'Ca 1';
@@ -2404,7 +2412,8 @@
                 <div class="rbt-row-patient-3col">
                     <div class="rbt-col-name">
                         <label class="form-label" for="rbt-inp-name">Họ và tên bệnh nhân *</label>
-                        <input id="rbt-inp-name" type="text" class="form-input" placeholder="VD: Nguyễn Văn A" autocomplete="off" enterkeyhint="next">
+                        <input id="rbt-inp-name" type="text" class="form-input input-patient-name-upper" placeholder="VD: NGUYỄN VĂN A" autocomplete="off" autocapitalize="characters" enterkeyhint="next">
+                        <div class="form-help-upper">Tự động viết IN HOA có dấu tiếng Việt · VD: NGUYỄN VĂN A</div>
                     </div>
                     <div>
                         <label class="form-label" for="rbt-inp-birth">Năm sinh *</label>
@@ -2496,6 +2505,9 @@
 
             this._markModalOpen(modalMode, null);
             openRobotModal(title, html, footer, { size: 'wide', mode: modalMode });
+            if (typeof Utils !== 'undefined' && typeof Utils.bindPatientNameUppercaseInput === 'function') {
+                Utils.bindPatientNameUppercaseInput(document.getElementById('rbt-inp-name'));
+            }
             if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.bindClinicalAutocompletePair === 'function') {
                 SurgeryPage.bindClinicalAutocompletePair({
                     diagInputId: 'rbt-inp-diag',
@@ -2539,9 +2551,10 @@
                 return;
             }
 
+            const rawCreateName = document.getElementById('rbt-inp-name')?.value || '';
             const payload = {
                 action: mode,
-                patientName: document.getElementById('rbt-inp-name')?.value?.trim() || '',
+                patientName: (typeof Utils !== 'undefined' && Utils.normalizePatientName) ? Utils.normalizePatientName(rawCreateName) : rawCreateName.trim().toUpperCase(),
                 birthYear: document.getElementById('rbt-inp-birth')?.value?.trim() || '',
                 gender: document.getElementById('rbt-inp-gender')?.value || '',
                 phone: document.getElementById('rbt-inp-phone')?.value?.trim() || '',
@@ -2607,7 +2620,7 @@
 
             const html = `${this._dirtyBannerHtml()}
             <div class="rbt-sheet-summary">
-                <strong>${esc(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)}<br>
+                <strong>${escUpper(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)}<br>
                 <span>CĐ: ${esc(rc.diagnosis || '—')} · BS gửi: ${esc(rc.createdByName || rc.createdByUsername || '—')}</span>
             </div>
             <div class="rbt-form-grid">
@@ -2681,7 +2694,7 @@
 
             const html = `${this._dirtyBannerHtml()}
             <div class="rbt-sheet-summary">
-                <strong>${esc(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)} · Mã ${esc(code)}<br>
+                <strong>${escUpper(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)} · Mã ${esc(code)}<br>
                 <span>CĐ: ${esc(rc.diagnosis || '—')} · BS TV: <strong>${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}</strong></span>
             </div>
 
@@ -2904,7 +2917,8 @@
                 <div class="rbt-row-patient-3col">
                     <div class="rbt-col-name">
                         <label class="form-label" for="rbt-ei-name">Họ tên bệnh nhân *</label>
-                        <input id="rbt-ei-name" type="text" class="form-input" value="${esc(rc.patientName || '')}">
+                        <input id="rbt-ei-name" type="text" class="form-input input-patient-name-upper" value="${escUpper(rc.patientName || '')}" autocomplete="off" autocapitalize="characters">
+                        <div class="form-help-upper">Tự động viết IN HOA có dấu tiếng Việt · VD: NGUYỄN VĂN A</div>
                     </div>
                     <div>
                         <label class="form-label" for="rbt-ei-birth">Năm sinh</label>
@@ -2958,6 +2972,9 @@
 
             this._markModalOpen('edit_info', code);
             openRobotModal(`✏️ Sửa thông tin hồ sơ (${code})`, html, footer, { size: 'wide', mode: 'edit_info' });
+            if (typeof Utils !== 'undefined' && typeof Utils.bindPatientNameUppercaseInput === 'function') {
+                Utils.bindPatientNameUppercaseInput(document.getElementById('rbt-ei-name'));
+            }
             if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.bindClinicalAutocompletePair === 'function') {
                 SurgeryPage.bindClinicalAutocompletePair({
                     diagInputId: 'rbt-ei-diag',
@@ -2988,10 +3005,11 @@
                 return;
             }
 
+            const rawEditName = document.getElementById('rbt-ei-name')?.value || '';
             const body = {
                 action: 'edit_info',
                 expectedRevision: Number(rc.caseRevision || 1),
-                patientName: document.getElementById('rbt-ei-name')?.value?.trim() || '',
+                patientName: (typeof Utils !== 'undefined' && Utils.normalizePatientName) ? Utils.normalizePatientName(rawEditName) : rawEditName.trim().toUpperCase(),
                 birthYear: document.getElementById('rbt-ei-birth')?.value?.trim() || '',
                 gender: document.getElementById('rbt-ei-gender')?.value || '',
                 wardRoom: document.getElementById('rbt-ei-ward')?.value || '',
@@ -3023,7 +3041,7 @@
             ], rc.scheduledSurgeryType || 'chuongtrinh', 'rbt-seg-group--3') : '';
 
             const html = `${this._dirtyBannerHtml()}
-            <div class="rbt-sheet-summary"><strong>${esc(rc.patientName)}</strong> · ${isNs ? '🔬 Chuyển mổ Nội soi' : '🤖 Mổ Robot'}</div>
+            <div class="rbt-sheet-summary"><strong>${escUpper(rc.patientName)}</strong> · ${isNs ? '🔬 Chuyển mổ Nội soi' : '🤖 Mổ Robot'}</div>
             <div class="rbt-form-grid">
                 <div class="rbt-form-grid--full">
                     <label class="form-label" for="rbt-inp-date">Ngày mổ *</label>
@@ -3090,7 +3108,7 @@
                 'rbt-seg-group--stack'
             );
             const html = `${this._dirtyBannerHtml()}
-            <div class="rbt-sheet-summary"><strong>${esc(rc.patientName)}</strong> · Lịch: ${fmtViDate(rc.surgeryDate)} ${esc(rc.caseSlot || '')}</div>
+            <div class="rbt-sheet-summary"><strong>${escUpper(rc.patientName)}</strong> · Lịch: ${fmtViDate(rc.surgeryDate)} ${esc(rc.caseSlot || '')}</div>
             <div class="rbt-form-grid">
                 <div class="rbt-form-grid--full">
                     <label class="form-label" for="rbt-pp-reason">Lý do hoãn mổ chuẩn (7 lý do) *</label>
@@ -3133,7 +3151,7 @@
                 'rbt-seg-group--3'
             );
             const html = `${this._dirtyBannerHtml()}
-            <div class="rbt-sheet-summary"><strong>${esc(s.patientName)}</strong> · Ngày ${fmtViDate(s.date)} · ${esc(s.mainSurgeonName)}</div>
+            <div class="rbt-sheet-summary"><strong>${escUpper(s.patientName)}</strong> · Ngày ${fmtViDate(s.date)} · ${esc(s.mainSurgeonName)}</div>
             <div class="rbt-form-grid">
                 <div class="rbt-form-grid--full">
                     <label class="form-label" for="rbt-lk-slot">Ca mổ Robot *</label>
@@ -3195,7 +3213,7 @@
             if (!rc) return;
             const html = `${this._dirtyBannerHtml()}
             <div class="rbt-sheet-summary">
-                <strong>${esc(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)} · Mã <strong>${esc(code)}</strong>
+                <strong>${escUpper(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)} · Mã <strong>${esc(code)}</strong>
             </div>
             <p style="margin:10px 0 8px;font-size:0.9rem;">Ca sẽ được chuyển vào <strong>Thùng rác</strong> (vẫn khôi phục được trong vòng 14 ngày theo quy tắc Zero-RM).</p>
             <div>
@@ -3233,7 +3251,7 @@
                         ${rc.inpatientState === 'xuat_vien_cho' ? `<span class="rbt-badge rbt-badge--amber">🏠 XV chờ · Nhập lại ${fmtViDate(rc.plannedReadmitDate)}</span>` : ''}
                     </div>
                 </div>
-                <div style="font-size:1.05rem;font-weight:700;">${esc(rc.patientName)} ${rc.birthYear ? `(${esc(rc.birthYear)})` : ''} ${rc.gender ? `· ${esc(rc.gender)}` : ''}</div>
+                <div style="font-size:1.05rem;font-weight:700;">${escUpper(rc.patientName)} ${rc.birthYear ? `(${esc(rc.birthYear)})` : ''} ${rc.gender ? `· ${esc(rc.gender)}` : ''}</div>
             </div>
             <div class="rbt-detail-list">
                 <div><strong>Nguồn tiếp nhận:</strong> ${rc.admissionSource ? (rc.admissionSource === 'cap_cuu' ? '🚨 Cấp cứu' : `🏥 Phòng khám${rc.admittingDoctorName ? ` — BS cho nhập: ${esc(rc.admittingDoctorName)}` : ''}`) : 'Chưa ghi nhận'}</div>
@@ -3349,7 +3367,8 @@
                 const yr = c.birthYear ? ` (${c.birthYear})` : '';
                 const proc = c.robotProcedure ? ` · PP: ${c.robotProcedure}` : '';
                 const note = c.consultScheduleNote ? ` · Ghi chú: ${c.consultScheduleNote}` : '';
-                lines.push(`${idx}. ${c.patientName}${yr} · ${roomLabel(c.wardRoom)} · CĐ: ${c.diagnosis || '—'}${proc}${note} [${c.robotCaseCode}]`);
+                const copyName = (typeof Utils !== 'undefined' && Utils.normalizePatientName) ? Utils.normalizePatientName(c.patientName || '') : String(c.patientName || '').trim().toUpperCase();
+                lines.push(`${idx}. ${copyName}${yr} · ${roomLabel(c.wardRoom)} · CĐ: ${c.diagnosis || '—'}${proc}${note} [${c.robotCaseCode}]`);
             });
             const text = lines.join('\n');
 
@@ -3411,7 +3430,7 @@
                     <label class="form-label" for="rbt-inp-print-case">Ca Robot (nếu in 1 ca)</label>
                     <select id="rbt-inp-print-case" class="form-input">
                         ${robotCases.length
-                            ? robotCases.map(c => `<option value="${esc(c.robotCaseCode)}" ${c.robotCaseCode === targetCode ? 'selected' : ''}>${esc(c.robotCaseCode)} · ${esc(c.patientName)} (${fmtViShortDate(c.surgeryDate)})</option>`).join('')
+                            ? robotCases.map(c => `<option value="${esc(c.robotCaseCode)}" ${c.robotCaseCode === targetCode ? 'selected' : ''}>${esc(c.robotCaseCode)} · ${escUpper(c.patientName)} (${fmtViShortDate(c.surgeryDate)})</option>`).join('')
                             : `<option value="">(Chưa có ca Robot đang xếp lịch)</option>`}
                     </select>
                 </div>
@@ -3470,7 +3489,7 @@
             const bodyBlock = singleRc
                 ? `<div class="rbt-a5-referral-card">
                     <div><strong>Mã hồ sơ:</strong> ${esc(singleRc.robotCaseCode)}</div>
-                    <div><strong>Họ và tên bệnh nhân:</strong> ${esc(singleRc.patientName)} &nbsp;·&nbsp; <strong>Năm sinh:</strong> ${esc(singleRc.birthYear || '—')} &nbsp;·&nbsp; <strong>Giới:</strong> ${esc(singleRc.gender || '—')}</div>
+                    <div class="rbt-a5-ref-patient-row"><span><strong>Họ và tên bệnh nhân:</strong> <strong>${escUpper(singleRc.patientName)}</strong></span><span><strong>Năm sinh:</strong> ${esc(singleRc.birthYear || '—')} &nbsp;·&nbsp; <strong>Giới:</strong> ${esc(singleRc.gender || '—')}</span></div>
                     <div><strong>Phòng bệnh:</strong> ${esc(roomLabel(singleRc.wardRoom))} &nbsp;·&nbsp; <strong>Số nhập viện:</strong> ${esc(singleRc.admissionId || '—')}</div>
                     <div><strong>Chẩn đoán:</strong> ${esc(singleRc.diagnosis || '—')}</div>
                     <div><strong>Phương pháp PT Robot:</strong> ${esc(singleRc.robotProcedure || '—')}</div>
@@ -3479,6 +3498,13 @@
                     <div><strong>Tình trạng lưu trú:</strong> ${singleRc.inpatientState === 'xuat_vien_cho' ? `Xuất viện chờ (Hẹn nhập lại ${fmtViDate(singleRc.plannedReadmitDate)})` : 'Đang nằm viện'}</div>
                 </div>`
                 : `<table class="rbt-a5-table">
+                    <colgroup>
+                        <col style="width:13%">
+                        <col style="width:32%">
+                        <col style="width:12%">
+                        <col style="width:25%">
+                        <col style="width:18%">
+                    </colgroup>
                     <thead>
                         <tr>
                             <th>Ngày / Ca</th>
@@ -3491,7 +3517,7 @@
                     <tbody>
                         ${rows.length ? rows.map(c => `<tr>
                             <td class="rbt-col-nowrap">${fmtViShortDate(c.surgeryDate)}<br>${esc(c.caseSlot || '')}</td>
-                            <td>${esc(c.patientName)} (${esc(c.birthYear || '—')})</td>
+                            <td class="rbt-a5-col-patient"><strong>${escUpper(c.patientName)}</strong> <span class="rbt-a5-yob">(${esc(c.birthYear || '—')})</span></td>
                             <td class="rbt-col-nowrap">${esc(roomLabel(c.wardRoom))}</td>
                             <td>${esc(c.diagnosis || '')} — ${esc(c.robotProcedure || '')}</td>
                             <td class="rbt-col-surgeon">${esc(this._surgeonDisplay(c))}</td>
@@ -3544,7 +3570,7 @@
                 };
                 const host = document.getElementById('rbt-modal-conflict-host');
                 if (host) {
-                    const items = (data.conflicts || []).map(c => `<li>${esc(c.patientName || c.robotCaseCode)} (${fmtViDate(c.surgeryDate)} · ${esc(c.caseSlot || '')})</li>`).join('');
+                    const items = (data.conflicts || []).map(c => `<li>${escUpper(c.patientName || c.robotCaseCode)} (${fmtViDate(c.surgeryDate)} · ${esc(c.caseSlot || '')})</li>`).join('');
                     host.innerHTML = `<div class="rbt-conflict-box" style="margin-top:12px;">
                         <strong>⚠️ Phát hiện trùng lịch hoặc vượt 3 ca Robot/ngày:</strong>
                         <ul class="rbt-conflict-list">${items}</ul>

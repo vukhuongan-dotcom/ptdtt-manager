@@ -864,7 +864,7 @@ class SurgeryApprovalV5PreopHistoryTests(unittest.TestCase):
 
             # Sandbox case gets [TEST] prefix + full approval draft initialization + exact Catalog 309 Sigma->Chậu hông suggestion + WAL hash chain
             self.assertTrue(sbx_after.get("isTestSandboxCase"))
-            self.assertEqual(sbx_after["patientName"], "[TEST] Nguyễn Văn Minh")
+            self.assertEqual(sbx_after["patientName"], "[TEST] NGUYỄN VĂN MINH")
             self.assertEqual(sbx_after["approval"]["status"], "draft_unsubmitted")
             self.assertEqual(sbx_after["caseRevision"], 1)
             self.assertEqual(
