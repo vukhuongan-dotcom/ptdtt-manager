@@ -22,6 +22,7 @@ from surgery_approval_engine import (
     CHIEF_STAFF_ID,
     CK_CODES,
     DEFAULT_SURGERY_APPROVAL_CONFIG,
+    DEFAULT_SURGICAL_COLUMN_SCHEDULE_2026,
     DEPUTY_STAFF_ID,
     GENESIS_HASH,
     PROTECTED_APPROVAL_COLLECTIONS,
@@ -29,6 +30,7 @@ from surgery_approval_engine import (
     SCHEMA_VERSION,
     TRAINEE_STAFF_IDS,
     TNM_RULESET_REGISTRY,
+    VALID_SURGICAL_COLUMN_VALUES,
     VALID_VERIFIED_BASIS_CODES,
     ApprovalEngineError,
     append_dual_wal_transaction,
@@ -72,7 +74,9 @@ from surgery_approval_engine import (
     reconcile_dual_journals_and_db,
     reconcile_journal_and_db,
     record_contributor_on_surgery,
+    ensure_surgical_column_schedules_dict,
     resolve_case_actor_role,
+    resolve_surgical_columns_for_year,
     resolve_effective_actor,
     resolve_live_user_fail_closed,
     resolve_submit_authorization,
@@ -115,6 +119,7 @@ def ensure_approval_bootstrapped(sf_mod) -> dict:
             db = json.load(rf)
 
         had_cfg = isinstance(db.get("surgeryApprovalConfig"), dict)
+        _, sched_boot_changed = ensure_surgical_column_schedules_dict(db)
         journal_rep = reconcile_dual_journals_and_db(db, sf_mod.DATA_DIR)
         mig_rep = run_surgery_approval_migration(db, sf_mod.DATA_DIR, sf_mod.BASE_DIR)
 
@@ -123,6 +128,7 @@ def ensure_approval_bootstrapped(sf_mod) -> dict:
             journal_rep.get("replayedEvents", 0) > 0
             or journal_rep.get("replayedAttributionEvents", 0) > 0
             or migrated_any
+            or sched_boot_changed
             or not had_cfg
         ):
             db["_lastModified"] = datetime.now().isoformat()
@@ -495,7 +501,7 @@ def register_surgery_approval_routes(app, sf_mod):
 
     @app.route("/api/surgery/procedure-catalog", methods=["GET"])
     def get_surgery_procedure_catalog_public_auth():
-        """Read-only BVBD 309-procedure catalog & attending column map for all authenticated users (Zero-PHI)."""
+        """Read-only BVBD 309-procedure catalog & dynamic annual attending column schedules for authenticated users (Zero-PHI)."""
         try:
             db = sf_mod.load_data()
             resolve_live_user_fail_closed(
@@ -507,12 +513,148 @@ def register_surgery_approval_routes(app, sf_mod):
             )
             catalog = load_procedure_catalog(sf_mod.DATA_DIR, sf_mod.BASE_DIR)
             pm = catalog.get("privilegeMatrix") or {}
+            db_copy_scheds = copy.deepcopy(db.get("surgicalColumnSchedules") or {})
+            if not isinstance(db_copy_scheds, dict) or "2026" not in db_copy_scheds:
+                db_copy_scheds, _ = ensure_surgical_column_schedules_dict({"surgicalColumnSchedules": db_copy_scheds if isinstance(db_copy_scheds, dict) else {}})
+            resolved_latest = resolve_surgical_columns_for_year({"surgicalColumnSchedules": db_copy_scheds}, catalog, None)
+            base_attending = copy.deepcopy(pm.get("attendingColumns") or {})
+            for sid, centry in (resolved_latest.get("columns") or {}).items():
+                cur = base_attending.get(sid) if isinstance(base_attending.get(sid), dict) else {}
+                cur["open"] = centry.get("open", cur.get("open", ""))
+                cur["lap"] = centry.get("lap", cur.get("lap", ""))
+                cur["robot"] = bool(centry.get("robot", cur.get("robot", False)))
+                if centry.get("positionNote"):
+                    cur["position"] = centry["positionNote"]
+                    cur["positionNote"] = centry["positionNote"]
+                base_attending[sid] = cur
+            years = sorted([int(y) for y in db_copy_scheds.keys() if str(y).isdigit()], reverse=True)
             return jsonify({
                 "catalogVersion": catalog.get("catalogVersion", ""),
                 "procedures": catalog.get("procedures") or [],
-                "attendingColumns": pm.get("attendingColumns") or {},
-                "robotCertifiedStaffIds": pm.get("robotCertifiedStaffIds") or [1],
+                "attendingColumns": base_attending,
+                "robotCertifiedStaffIds": resolved_latest.get("robotCertifiedStaffIds") or pm.get("robotCertifiedStaffIds") or [1],
                 "overColumnPolicy": pm.get("overColumnPolicy") or {},
+                "surgicalColumnSchedules": db_copy_scheds,
+                "latestColumnYear": years[0] if years else 2026,
+            })
+        except ApprovalEngineError as e:
+            return jsonify(e.to_dict()), e.status_code
+
+    @app.route("/api/staff/surgical-columns", methods=["GET"])
+    def get_staff_surgical_columns_route():
+        """Returns annual surgical privilege column schedules (SSoT for Staff, Weekly Schedule, and Approval)."""
+        try:
+            db = sf_mod.load_data()
+            resolve_live_user_fail_closed(
+                request.headers.get("Authorization", ""),
+                sf_mod._verify_jwt,
+                sf_mod.AUTH_FILE,
+                db,
+                sf_mod._save_auth,
+            )
+            scheds = copy.deepcopy(db.get("surgicalColumnSchedules") or {})
+            if not isinstance(scheds, dict) or "2026" not in scheds:
+                scheds, _ = ensure_surgical_column_schedules_dict({"surgicalColumnSchedules": scheds if isinstance(scheds, dict) else {}})
+            years = sorted([int(y) for y in scheds.keys() if str(y).isdigit()], reverse=True)
+            return jsonify({
+                "schedules": scheds,
+                "years": years,
+                "latestYear": years[0] if years else 2026,
+            })
+        except ApprovalEngineError as e:
+            return jsonify(e.to_dict()), e.status_code
+
+    @app.route("/api/staff/surgical-columns/<int:year>", methods=["PUT"])
+    def put_staff_surgical_columns_year_route(year: int):
+        """Updates or creates annual surgical column schedule for `year` (BCN / Admin only)."""
+        try:
+            if year < 2020 or year > 2100:
+                raise ApprovalEngineError(422, "INVALID_YEAR", "Năm xếp cột phải nằm trong khoảng 2020–2100.")
+            db_read = sf_mod.load_data()
+            real_user = resolve_live_user_fail_closed(
+                request.headers.get("Authorization", ""),
+                sf_mod._verify_jwt,
+                sf_mod.AUTH_FILE,
+                db_read,
+                sf_mod._save_auth,
+            )
+            is_allowed = bool(
+                real_user.get("isAdmin")
+                or real_user.get("isSuperAdmin")
+                or int(real_user.get("staffId") or 0) in (1, 2)
+            )
+            if not is_allowed:
+                raise ApprovalEngineError(403, "ADMIN_OR_BCN_REQUIRED", "Chỉ Ban Chủ nhiệm hoặc Quản trị viên mới có quyền cập nhật Xếp cột phẫu thuật.")
+
+            body = request.get_json(silent=True) or {}
+            if not isinstance(body, dict):
+                raise ApprovalEngineError(400, "INVALID_JSON", "Payload không hợp lệ.")
+            raw_cols = body.get("columns")
+            if not isinstance(raw_cols, dict) or not raw_cols:
+                raise ApprovalEngineError(422, "COLUMNS_REQUIRED", "Vui lòng cung cấp danh sách cột bác sĩ.")
+
+            norm_cols = {}
+            for raw_sid, raw_entry in raw_cols.items():
+                sid = str(raw_sid or "").strip()
+                if not sid.isdigit():
+                    raise ApprovalEngineError(422, "INVALID_STAFF_ID", f"Mã nhân sự không hợp lệ: {sid}")
+                if not isinstance(raw_entry, dict):
+                    raise ApprovalEngineError(422, "INVALID_COLUMN_ENTRY", f"Dữ liệu cột không hợp lệ cho BS #{sid}")
+                open_c = str(raw_entry.get("open") or "").strip().upper()
+                lap_c = str(raw_entry.get("lap") or "").strip().upper()
+                if open_c == "ĐB":
+                    open_c = "DB"
+                if lap_c == "ĐB":
+                    lap_c = "DB"
+                if open_c not in VALID_SURGICAL_COLUMN_VALUES or lap_c not in VALID_SURGICAL_COLUMN_VALUES:
+                    raise ApprovalEngineError(422, "INVALID_COLUMN_RANK", f"Giá trị cột không hợp lệ cho BS #{sid} (chỉ nhận DB, I, II, III hoặc rỗng).")
+                pos_note = str(raw_entry.get("positionNote") or "").strip()[:120]
+                if open_c or lap_c or raw_entry.get("robot") or pos_note:
+                    norm_cols[sid] = {
+                        "open": open_c,
+                        "lap": lap_c,
+                        "robot": bool(raw_entry.get("robot")),
+                        "positionNote": pos_note,
+                    }
+
+            notice_ref = str(body.get("noticeRef") or "").strip()[:80]
+            notice_date = str(body.get("noticeDate") or "").strip()[:20]
+            regulation_ref = str(body.get("regulationRef") or "").strip()[:240]
+            actor_name = str(real_user.get("name") or real_user.get("username") or "BCN").strip()
+            now_iso = now_vn_iso()
+
+            with sf_mod.atomic_update() as db_mut:
+                scheds, _ = ensure_surgical_column_schedules_dict(db_mut)
+                year_str = str(year)
+                prev_entry = scheds.get(year_str) if isinstance(scheds.get(year_str), dict) else {}
+                new_entry = {
+                    "year": year,
+                    "noticeRef": notice_ref or prev_entry.get("noticeRef") or (f"TB-KHTH {year}" if year != 2026 else "116/TB-KHTH"),
+                    "noticeDate": notice_date or prev_entry.get("noticeDate") or (f"{year}-01-01" if year != 2026 else "2026-10-19"),
+                    "regulationRef": regulation_ref or prev_entry.get("regulationRef") or "",
+                    "effectiveFrom": f"{year}-01-01",
+                    "effectiveTo": f"{year}-12-31",
+                    "updatedAt": now_iso,
+                    "updatedBy": actor_name,
+                    "columns": norm_cols,
+                }
+                scheds[year_str] = new_entry
+                revs = db_mut.setdefault("_revisions", {})
+                revs["surgicalColumnSchedules"] = int(revs.get("surgicalColumnSchedules", 1) or 1) + 1
+                result_scheds = copy.deepcopy(scheds)
+
+            sf_mod.app.logger.info(
+                "FEAT-255 updated surgicalColumnSchedules[%s] (%d doctors) by %s",
+                year, len(norm_cols), real_user.get("username"),
+            )
+            years = sorted([int(y) for y in result_scheds.keys() if str(y).isdigit()], reverse=True)
+            return jsonify({
+                "ok": True,
+                "year": year,
+                "schedule": result_scheds[str(year)],
+                "schedules": result_scheds,
+                "years": years,
+                "latestYear": years[0] if years else year,
             })
         except ApprovalEngineError as e:
             return jsonify(e.to_dict()), e.status_code

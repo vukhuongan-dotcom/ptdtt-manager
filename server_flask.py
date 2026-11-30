@@ -1292,7 +1292,7 @@ def put_data():
     with atomic_update() as current_db:
         revs = current_db.get('_revisions', {})
         for k, v in data.items():
-            if k not in _STRIP_DB_FIELDS:
+            if k not in _STRIP_DB_FIELDS and k != 'surgicalColumnSchedules':
                 current_db[k] = v
         new_revs = current_db.setdefault('_revisions', {})
         for col in WRITE_COLLECTIONS:

@@ -171,15 +171,15 @@ const SURGERY_APPROACH_META = {
 const SURGERY_FALLBACK_ATTENDING_COLUMNS = {
     1:  { name: 'TS. BSCKII. Nguyễn Phú Hữu', open: 'DB',  lap: 'DB',  robot: true },
     2:  { name: 'BSCKII. Vũ Khương An',       open: 'DB',  lap: 'DB',  robot: false },
-    4:  { name: 'BSCKI. Nguyễn Vũ Tuấn',      open: 'DB',  lap: 'I',   robot: false },
-    5:  { name: 'ThS. BS. Phan Văn Sử',       open: 'I',   lap: 'I',   robot: false },
-    6:  { name: 'ThS. BS. Lê Chí Nguyện',     open: 'I',   lap: 'I',   robot: false },
-    7:  { name: 'ThS. BS. Võ Nguyên Trung',   open: 'I',   lap: 'II',  robot: false },
-    8:  { name: 'ThS. BS. Nguyễn Thanh Quy',  open: 'I',   lap: 'II',  robot: false },
-    9:  { name: 'ThS. BS. Nguyễn Ngọc Phú',   open: 'II',  lap: 'II',  robot: false },
-    10: { name: 'BS. Trần Minh Đức',          open: 'III', lap: 'III', robot: false },
-    11: { name: 'BS. Nguyễn Quốc Hoan',       open: 'III', lap: 'III', robot: false },
-    12: { name: 'ThS. BS. Nguyễn Minh Đức',   open: 'III', lap: 'III', robot: false }
+    4:  { name: 'BSCKII. Vũ Ngọc Anh Tuấn',   open: 'DB',  lap: 'DB',  robot: false },
+    5:  { name: 'BSCKII. Bùi Hồng Minh Hậu',  open: 'DB',  lap: 'DB',  robot: false, positionNote: 'Phó Trưởng phòng Điều hành (P.KHTH)' },
+    6:  { name: 'BSCKII. Võ Chí Nguyện',      open: 'I',   lap: 'I',   robot: false },
+    7:  { name: 'ThS. BSCKI. Phạm Vĩnh Phú',  open: 'II',  lap: 'II',  robot: false },
+    8:  { name: 'ThS. BSCKI. Giao Hữu Trường Quy', open: 'II', lap: 'II', robot: false },
+    9:  { name: 'ThS. BSCKI. Trịnh Hoàng Minh Đức', open: 'II', lap: 'II', robot: false },
+    10: { name: 'BSCKI. Lê Văn Hoan',         open: 'III', lap: 'III', robot: false },
+    11: { name: 'BSCKI. Trần Như Đức',        open: 'III', lap: 'III', robot: false },
+    12: { name: 'BSCKI. Phạm Thị Tuyết Minh', open: 'III', lap: 'III', robot: false }
 };
 
 const SurgeryPage = {
@@ -201,6 +201,7 @@ const SurgeryPage = {
     _expandedCardIds: new Set(),
     _procedureCatalogCache: null,
     _procedureCatalogPromise: null,
+    _catalogHydratedRenderDone: false,
     _acState: { diagnosis: { items: [], activeIdx: -1 }, method: { items: [], activeIdx: -1 } },
     _docPickerTabs: { mainSurgeon: 'khoa', assistSurgeon1: 'khoa' },
     _docPickerQueries: { mainSurgeon: '', assistSurgeon1: '' },
@@ -502,6 +503,10 @@ const SurgeryPage = {
                     <span class="surgery-summary-count"><strong>${totalCases}</strong>${(this._filterDoctor !== 'all' || this._filterType !== 'all') ? `<span style="font-size:0.7rem;font-weight:400;opacity:0.75;margin-left:3px;">/${totalUnfiltered}</span>` : ''}</span>
                 </div>
             </div>
+            <div class="surgery-overcol-legend" role="note" aria-label="Chú giải cảnh báo vượt cột">
+                <span class="surg-overcol-badge is-legend" aria-hidden="true">!</span>
+                <span><strong>Cảnh báo vượt cột:</strong> Ca mổ có xếp loại vượt cột BS mổ chính hoặc mổ Robot chưa đủ chứng chỉ (theo xếp cột năm hiện hành — ẩn khi xuất ảnh).</span>
+            </div>
         </div>
         </div><!-- end .surgery-sticky-header -->
 
@@ -552,7 +557,7 @@ const SurgeryPage = {
                                     ${showCaseApproval ? `<div class="surg-mc-top-right">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-mid">
-                                    <div class="surg-mc-patient">${Utils.normalizePatientName(s.patientName)} <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span></div>
+                                    <div class="surg-mc-patient">${Utils.normalizePatientName(s.patientName)} <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>${SurgeryPage._renderOverColumnWarningBadge(s)}</div>
                                     ${clinicalText ? `<div class="surg-mc-clinical">${Utils.escapeHtml(clinicalText)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-bottom">
@@ -594,6 +599,7 @@ const SurgeryPage = {
                                     <span class="surgery-type-dot" style="background:${typeInfo.color}" title="${typeInfo.label}"></span>
                                     <span class="surgery-card-compact-name">${Utils.normalizePatientName(s.patientName)}</span>
                                     <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>
+                                    ${SurgeryPage._renderOverColumnWarningBadge(s)}
                                     ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                 </div>
                                 ${s.robotCaseId ? (() => {
@@ -744,6 +750,7 @@ const SurgeryPage = {
         if (!s) return;
         const canEdit = canEditSurgery(s.date ? s.date.substring(0,10) : this.getWeekKey());
         const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
+        const colEval = this.evaluateCaseColumnStatus(s);
 
         Modal.open('Chi tiết ca mổ', `
             <div class="surgery-detail">
@@ -772,9 +779,17 @@ const SurgeryPage = {
                     <div class="surgery-detail-value">${s.method || '—'}</div>
                 </div>
                 <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">BS mổ chính</div>
-                    <div class="surgery-detail-value">${Utils.getStaffName(s.mainSurgeon) || '—'}</div>
+                    <div class="surgery-detail-label">Xếp loại phẫu thuật</div>
+                    <div class="surgery-detail-value">${colEval.procClassHtml}</div>
                 </div>
+                <div class="surgery-detail-row">
+                    <div class="surgery-detail-label">BS mổ chính</div>
+                    <div class="surgery-detail-value"><span class="surgery-detail-doc-line">${Utils.getStaffName(s.mainSurgeon) || '—'}${colEval.surgeonColBadgeHtml}</span></div>
+                </div>
+                ${colEval.isOverColumn ? `<div class="surgery-detail-row surgery-detail-row--alert">
+                    <div class="surgery-detail-label">Cảnh báo vượt cột</div>
+                    <div class="surgery-detail-value"><div class="surgery-detail-overcol-alert"><span class="surg-overcol-badge" aria-hidden="true">!</span> <span>${Utils.escapeHtml(colEval.reason)}</span></div></div>
+                </div>` : ''}
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">BS phụ 1</div>
                     <div class="surgery-detail-value">${s.assistSurgeon1 ? Utils.getStaffName(s.assistSurgeon1) : '—'}</div>
@@ -863,8 +878,13 @@ const SurgeryPage = {
                         procedures: data.procedures,
                         attendingColumns: data.attendingColumns || {},
                         robotCertifiedStaffIds: Array.isArray(data.robotCertifiedStaffIds) ? data.robotCertifiedStaffIds : [1],
-                        overColumnPolicy: data.overColumnPolicy || {}
+                        overColumnPolicy: data.overColumnPolicy || {},
+                        surgicalColumnSchedules: data.surgicalColumnSchedules || null,
+                        latestColumnYear: data.latestColumnYear || null
                     };
+                    if (typeof StaffPage !== 'undefined' && data.surgicalColumnSchedules && !StaffPage._columnSchedules) {
+                        StaffPage._columnSchedules = data.surgicalColumnSchedules;
+                    }
                     if (document.querySelector('#modal form[data-autosave-key^="surgery-"]')) {
                         this._updateColumnHint();
                         const activeEl = document.activeElement;
@@ -873,6 +893,9 @@ const SurgeryPage = {
                         }
                     } else if (document.activeElement && typeof document.activeElement._surgAcRefresh === 'function') {
                         document.activeElement._surgAcRefresh();
+                    } else if (!this._catalogHydratedRenderDone && document.querySelector('.surgery-week-grid') && !document.getElementById('surgery-tutorial-overlay') && !(typeof SurgeryTutorial !== 'undefined' && SurgeryTutorial._isOpen)) {
+                        this._catalogHydratedRenderDone = true;
+                        App.renderCurrentPage();
                     }
                 }
                 this._procedureCatalogPromise = null;
@@ -885,7 +908,81 @@ const SurgeryPage = {
         return this._procedureCatalogPromise;
     },
 
-    _getAttendingColumnsMap() {
+    _getSurgicalColumnSchedules() {
+        const schedules = {
+            '2026': {
+                year: 2026,
+                noticeRef: '116/TB-KHTH',
+                noticeDate: '2026-10-19',
+                regulationRef: 'QĐ 1073/QĐ-BVBD (09/06/2025) & 116/TB-KHTH (19/10/2026)',
+                columns: { ...SURGERY_FALLBACK_ATTENDING_COLUMNS }
+            }
+        };
+        const staffRemote = typeof StaffPage !== 'undefined' ? StaffPage._columnSchedules : null;
+        const catalogRemote = this._procedureCatalogCache?.surgicalColumnSchedules;
+        const remote = staffRemote || catalogRemote;
+        if (remote && typeof remote === 'object') {
+            Object.entries(remote).forEach(([yr, entry]) => {
+                if (entry && typeof entry === 'object' && /^\d{4}$/.test(String(yr))) {
+                    schedules[String(yr)] = entry;
+                }
+            });
+        }
+        return schedules;
+    },
+
+    resolveAttendingColumnForDate(staffId, dateStr) {
+        const schedules = this._getSurgicalColumnSchedules();
+        const years = Object.keys(schedules)
+            .filter(y => /^\d{4}$/.test(y))
+            .map(Number)
+            .sort((a, b) => a - b);
+        const minYear = years[0] || 2026;
+        const latestYear = years[years.length - 1] || 2026;
+        const parsedYear = parseInt(String(dateStr || '').slice(0, 4), 10);
+
+        if (parsedYear && parsedYear < minYear) {
+            return {
+                exemptPreBaseline: true,
+                caseYear: parsedYear,
+                effectiveYear: null,
+                minYear,
+                col: null,
+                fallbackNotice: ''
+            };
+        }
+
+        let effectiveYear = latestYear;
+        let fallbackNotice = '';
+        if (parsedYear && schedules[String(parsedYear)]) {
+            effectiveYear = parsedYear;
+        } else if (parsedYear && parsedYear > latestYear) {
+            fallbackNotice = `Năm ${parsedYear} chưa cấu hình xếp cột — áp dụng tạm bảng năm ${latestYear}`;
+        }
+
+        const chosen = schedules[String(effectiveYear)] || schedules[String(latestYear)] || {};
+        const colsMap = chosen.columns || SURGERY_FALLBACK_ATTENDING_COLUMNS;
+        const sidKey = String(staffId || '').trim();
+        const col = sidKey ? (colsMap[sidKey] || colsMap[Number(sidKey)] || null) : null;
+        return {
+            exemptPreBaseline: false,
+            caseYear: parsedYear || effectiveYear,
+            effectiveYear,
+            minYear,
+            noticeRef: chosen.noticeRef || '116/TB-KHTH',
+            col,
+            fallbackNotice
+        };
+    },
+
+    _getAttendingColumnsMap(isoDateStr) {
+        if (isoDateStr) {
+            const res = this.resolveAttendingColumnForDate(null, isoDateStr);
+            if (res.exemptPreBaseline) return {};
+            const schedules = this._getSurgicalColumnSchedules();
+            const sched = schedules[String(res.effectiveYear)];
+            if (sched && sched.columns) return { ...sched.columns };
+        }
         const merged = { ...SURGERY_FALLBACK_ATTENDING_COLUMNS };
         const remote = this._procedureCatalogCache?.attendingColumns;
         if (remote && typeof remote === 'object') {
@@ -898,7 +995,165 @@ const SurgeryPage = {
 
     _getRobotCertifiedSet() {
         const ids = this._procedureCatalogCache?.robotCertifiedStaffIds;
-        return new Set(Array.isArray(ids) && ids.length ? ids.map(Number) : [1]);
+        if (Array.isArray(ids) && ids.length) return new Set(ids.map(Number));
+        const schedules = this._getSurgicalColumnSchedules();
+        const latestYr = String(Object.keys(schedules).sort((a, b) => Number(b) - Number(a))[0] || '2026');
+        const cols = schedules[latestYr]?.columns || SURGERY_FALLBACK_ATTENDING_COLUMNS;
+        const derived = Object.entries(cols)
+            .filter(([, c]) => Boolean(c && c.robot))
+            .map(([sid]) => Number(sid));
+        return new Set(derived.length ? derived : [1]);
+    },
+
+    _formatProcClassDisplay(rawClass) {
+        const c = String(rawClass || '').trim();
+        if (!c || c === 'unclassified') return '';
+        const up = c.toUpperCase();
+        if (up === 'PT-ĐB' || up === 'PT-DB' || up === 'DB' || up === 'ĐB') return 'Đặc biệt (PT-ĐB)';
+        if (up === 'PT-I' || up === 'I') return 'Loại I (PT-I)';
+        if (up === 'PT-II' || up === 'II') return 'Loại II (PT-II)';
+        if (up === 'PT-III' || up === 'III') return 'Loại III (PT-III)';
+        return c;
+    },
+
+    _formatColumnShortDisplay(code) {
+        const up = String(code || '').trim().toUpperCase();
+        if (!up) return '';
+        if (up === 'DB' || up === 'ĐB') return 'ĐB';
+        return up;
+    },
+
+    resolveProcedureClassForCase(s) {
+        if (!s) return '';
+        if (s.approachType === 'nsth') return '';
+        const explicit = String(s.procedureClass || s.dvktClass || s.matchedClass || '').trim();
+        if (explicit && explicit !== 'unclassified') return explicit;
+        const normMethod = this._normSearch(s.method || '');
+        const procs = this._procedureCatalogCache?.procedures;
+        if (!normMethod || !Array.isArray(procs) || !procs.length) return '';
+
+        const targetGroup = this._mapApproachToCatalogGroup(s.approachType);
+        const exactSameApp = targetGroup
+            ? procs.find(p => p.approachGroup === targetGroup && this._normSearch(p.officialName) === normMethod)
+            : null;
+        if (exactSameApp) {
+            return (exactSameApp.procedureClass && exactSameApp.procedureClass !== 'unclassified') ? exactSameApp.procedureClass : '';
+        }
+        const exactAny = procs.find(p => this._normSearch(p.officialName) === normMethod);
+        if (exactAny) {
+            return (exactAny.procedureClass && exactAny.procedureClass !== 'unclassified') ? exactAny.procedureClass : '';
+        }
+        if (normMethod.length >= 8) {
+            const fuzzy = procs.find(p => {
+                const pn = this._normSearch(p.officialName);
+                const appOk = !targetGroup || p.approachGroup === targetGroup;
+                return appOk && pn.length >= 8 && (pn.includes(normMethod) || normMethod.includes(pn));
+            });
+            if (fuzzy) {
+                return (fuzzy.procedureClass && fuzzy.procedureClass !== 'unclassified') ? fuzzy.procedureClass : '';
+            }
+        }
+        return '';
+    },
+
+    evaluateCaseColumnStatus(s) {
+        const res = {
+            procClass: '',
+            procClassHtml: '<span class="surg-proc-class-muted">Chưa xếp loại (tự do / ngoài danh mục)</span>',
+            surgeonColBadgeHtml: '',
+            isOverColumn: false,
+            reason: '',
+            exempt: false
+        };
+        if (!s) return res;
+
+        const dateRes = this.resolveAttendingColumnForDate(s.mainSurgeon, s.date);
+        const col = dateRes.col;
+        const yearSuffix = dateRes.effectiveYear ? ` (${dateRes.effectiveYear})` : '';
+
+        if (col && (col.open || col.lap)) {
+            const openLbl = this._formatColumnShortDisplay(col.open);
+            const lapLbl = this._formatColumnShortDisplay(col.lap);
+            const robotBadge = col.robot ? ' · 🤖 Robot' : '';
+            let colText = '';
+            let badgeGrade = '';
+            if (s.approachType === 'mo' && openLbl) {
+                colText = `Cột ${openLbl} (Mổ mở)${robotBadge}`;
+                badgeGrade = openLbl;
+            } else if (s.approachType === 'noisoi' && lapLbl) {
+                colText = `Cột ${lapLbl} (Nội soi)${robotBadge}`;
+                badgeGrade = lapLbl;
+            } else if (openLbl && lapLbl && openLbl === lapLbl) {
+                colText = `Cột ${openLbl}${robotBadge}`;
+                badgeGrade = openLbl;
+            } else {
+                colText = `Mở: ${openLbl || '—'} · NS: ${lapLbl || '—'}${robotBadge}`;
+                badgeGrade = 'split';
+            }
+            const colBadgeSuffix = badgeGrade === 'ĐB' ? 'db' : (badgeGrade || 'i').toLowerCase();
+            res.surgeonColBadgeHtml = ` <span class="staff-col-badge staff-col-badge--${colBadgeSuffix}" title="Bảng xếp cột ${dateRes.effectiveYear || ''}${dateRes.fallbackNotice ? ' · ' + dateRes.fallbackNotice : ''}">${Utils.escapeHtml(colText)}${Utils.escapeHtml(yearSuffix)}</span>`;
+        } else if (s.mainSurgeon && !dateRes.exemptPreBaseline) {
+            res.surgeonColBadgeHtml = ' <span class="surg-col-external-tag">Ngoài khoa / Chưa xếp cột</span>';
+        }
+
+        if (s.approachType === 'nsth') {
+            res.exempt = true;
+            res.procClassHtml = '<span class="surg-proc-class-muted">Miễn áp dụng phân cột (NSTH)</span>';
+            return res;
+        }
+
+        const procClass = this.resolveProcedureClassForCase(s);
+        res.procClass = procClass;
+        if (procClass) {
+            const procDisplay = this._formatProcClassDisplay(procClass);
+            const score = this._colRankScore(procClass);
+            const clsTag = score === 4 ? 'db' : score === 3 ? 'i' : score === 2 ? 'ii' : 'iii';
+            res.procClassHtml = `<span class="surg-proc-class-badge surg-proc-class-badge--${clsTag}">${Utils.escapeHtml(procDisplay)}</span>`;
+        }
+
+        if (dateRes.exemptPreBaseline || !col) {
+            if (dateRes.exemptPreBaseline) res.exempt = true;
+            return res;
+        }
+
+        const robotSet = this._getRobotCertifiedSet();
+        if (s.approachType === 'robot') {
+            const hasRobotCert = Boolean(col.robot) || robotSet.has(Number(s.mainSurgeon));
+            if (!hasRobotCert) {
+                res.isOverColumn = true;
+                const baseLbl = this._formatColumnShortDisplay(col.lap || col.open);
+                res.reason = `Ca mổ Robot nhưng BS mổ chính (${baseLbl ? 'Cột ' + baseLbl : 'chưa có chứng chỉ'}) chưa có chứng chỉ Robot${yearSuffix}`;
+                return res;
+            }
+        }
+
+        if (procClass) {
+            const procScore = this._colRankScore(procClass);
+            const openScore = this._colRankScore(col.open);
+            const lapScore = this._colRankScore(col.lap);
+            let surgeonScore = Math.max(openScore, lapScore);
+            let colCode = col.open || col.lap || '';
+            if (s.approachType === 'mo') {
+                surgeonScore = openScore;
+                colCode = col.open || '';
+            } else if (s.approachType === 'noisoi' || s.approachType === 'robot') {
+                surgeonScore = lapScore;
+                colCode = col.lap || '';
+            }
+            if (procScore > 0 && surgeonScore > 0 && procScore > surgeonScore) {
+                res.isOverColumn = true;
+                const procDisplay = this._formatProcClassDisplay(procClass);
+                const colDisplay = this._formatColumnShortDisplay(colCode);
+                res.reason = `Xếp loại ${procDisplay} vượt Cột ${colDisplay} của BS mổ chính${yearSuffix}`;
+            }
+        }
+        return res;
+    },
+
+    _renderOverColumnWarningBadge(s) {
+        const st = this.evaluateCaseColumnStatus(s);
+        if (!st.isOverColumn) return '';
+        return `<span class="surg-overcol-badge" title="${Utils.escapeHtml(st.reason)}" aria-label="${Utils.escapeHtml(st.reason)}">!</span>`;
     },
 
     _getSurgeryWeekDays(baseDateStr) {
@@ -1989,8 +2244,16 @@ const SurgeryPage = {
             return;
         }
 
-        const colsMap = this._getAttendingColumnsMap();
-        const col = colsMap[String(mainIdRaw)] || colsMap[Number(mainIdRaw)];
+        const dateVal = form.querySelector('input[name="date"]')?.value || '';
+        const dateRes = this.resolveAttendingColumnForDate(mainIdRaw, dateVal);
+        if (dateRes.exemptPreBaseline) {
+            box.style.display = '';
+            box.className = 'surg-col-hint is-info';
+            box.innerHTML = `ℹ️ <span>Ca mổ trước năm ${dateRes.minYear} — miễn áp dụng xếp cột BVBD.</span>`;
+            return;
+        }
+        const colsMap = this._getAttendingColumnsMap(dateVal);
+        const col = dateRes.col || colsMap[String(mainIdRaw)] || colsMap[Number(mainIdRaw)];
         if (!col) {
             box.style.display = '';
             box.className = 'surg-col-hint is-info';
@@ -3596,6 +3859,7 @@ const SurgeryPage = {
     },
 
     afterRender() {
+        this._ensureProcedureCatalog();
         if (typeof SurgeryTutorial !== 'undefined' && typeof SurgeryTutorial.maybeAutoStart === 'function') {
             SurgeryTutorial.maybeAutoStart();
         }

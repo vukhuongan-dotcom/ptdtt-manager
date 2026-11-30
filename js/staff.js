@@ -12,6 +12,370 @@ const StaffPage = {
     searchQuery: '',
     activeTab: 'internal', // 'internal' | 'external' | 'departed' | 'teams'
     _mobileSearchOpen: false,
+    _selectedColumnYear: null,
+    _columnSchedules: null,
+    _columnSchedulesLoaded: false,
+    _columnSchedulesPromise: null,
+    _columnModalYear: null,
+
+    _getDefault2026ColumnSchedule() {
+        return {
+            '2026': {
+                year: 2026,
+                noticeRef: '116/TB-KHTH',
+                noticeDate: '2026-10-19',
+                regulationRef: 'QĐ 1073/QĐ-BVBD (09/06/2025) & 116/TB-KHTH (19/10/2026)',
+                columns: {
+                    '1':  { open: 'DB',  lap: 'DB',  robot: true },
+                    '2':  { open: 'DB',  lap: 'DB',  robot: false },
+                    '4':  { open: 'DB',  lap: 'DB',  robot: false },
+                    '5':  { open: 'DB',  lap: 'DB',  robot: false, positionNote: 'Phó Trưởng phòng Điều hành (P.KHTH)' },
+                    '6':  { open: 'I',   lap: 'I',   robot: false },
+                    '7':  { open: 'II',  lap: 'II',  robot: false },
+                    '8':  { open: 'II',  lap: 'II',  robot: false },
+                    '9':  { open: 'II',  lap: 'II',  robot: false },
+                    '10': { open: 'III', lap: 'III', robot: false },
+                    '11': { open: 'III', lap: 'III', robot: false },
+                    '12': { open: 'III', lap: 'III', robot: false }
+                }
+            }
+        };
+    },
+
+    _getColumnSchedules() {
+        const base = this._getDefault2026ColumnSchedule();
+        const catalogRemote = (typeof SurgeryPage !== 'undefined' && SurgeryPage._procedureCatalogCache?.surgicalColumnSchedules)
+            ? SurgeryPage._procedureCatalogCache.surgicalColumnSchedules
+            : null;
+        const remote = this._columnSchedules || catalogRemote;
+        if (remote && typeof remote === 'object') {
+            Object.entries(remote).forEach(([yr, entry]) => {
+                if (entry && typeof entry === 'object') {
+                    base[String(yr)] = entry;
+                }
+            });
+        }
+        return base;
+    },
+
+    _getAvailableColumnYears() {
+        const schedules = this._getColumnSchedules();
+        return Object.keys(schedules)
+            .filter(y => /^\d{4}$/.test(y))
+            .sort((a, b) => Number(b) - Number(a));
+    },
+
+    _getActiveColumnYear() {
+        const years = this._getAvailableColumnYears();
+        if (this._selectedColumnYear && years.includes(String(this._selectedColumnYear))) {
+            return String(this._selectedColumnYear);
+        }
+        return years[0] || '2026';
+    },
+
+    _canEditSurgicalColumns(session) {
+        if (!session) return false;
+        if (session.isAdmin) return true;
+        return /(trưởng\s*khoa|phó\s*trưởng\s*khoa|bcn|ban\s*chủ\s*nhiệm)/i.test(String(session.role || ''));
+    },
+
+    _formatColumnCode(code) {
+        const raw = String(code || '').trim().toUpperCase();
+        if (!raw) return '';
+        if (raw === 'DB' || raw === 'ĐB' || raw === 'DACBIET' || raw === 'ĐẶC BIỆT') return 'ĐB';
+        return raw;
+    },
+
+    _getStaffColumnEntry(staffId, year) {
+        const schedules = this._getColumnSchedules();
+        const activeYear = String(year || this._getActiveColumnYear());
+        const sched = schedules[activeYear];
+        if (!sched || !sched.columns) return null;
+        return sched.columns[String(staffId)] || null;
+    },
+
+    _renderSurgicalColumnBadge(staffId, year, compact = false) {
+        const entry = this._getStaffColumnEntry(staffId, year);
+        if (!entry || (!entry.open && !entry.lap)) {
+            return compact ? '' : '<span class="staff-col-empty" title="Không tham gia xếp cột phẫu thuật chính">—</span>';
+        }
+        const openLbl = this._formatColumnCode(entry.open);
+        const lapLbl = this._formatColumnCode(entry.lap);
+        const robotIcon = entry.robot ? '<span class="staff-col-robot" title="Chứng chỉ mổ chính Robot">🤖</span>' : '';
+        if (openLbl && lapLbl && openLbl === lapLbl) {
+            const clsSuffix = openLbl === 'ĐB' ? 'db' : openLbl.toLowerCase();
+            return `<span class="staff-col-badge staff-col-badge--${clsSuffix}${compact ? ' is-compact' : ''}" title="Mổ mở: ${openLbl} · Nội soi: ${lapLbl}${entry.robot ? ' · Chứng chỉ Robot' : ''}">Cột ${Utils.escapeHtml(openLbl)}${robotIcon}</span>`;
+        }
+        const text = `Mở: ${openLbl || '—'} · NS: ${lapLbl || '—'}`;
+        return `<span class="staff-col-badge staff-col-badge--split${compact ? ' is-compact' : ''}" title="${Utils.escapeHtml(text)}${entry.robot ? ' · Chứng chỉ Robot' : ''}">${Utils.escapeHtml(text)}${robotIcon}</span>`;
+    },
+
+    _formatSurgicalColumnExcel(staffId, year) {
+        const entry = this._getStaffColumnEntry(staffId, year);
+        if (!entry || (!entry.open && !entry.lap)) return '—';
+        const openLbl = this._formatColumnCode(entry.open);
+        const lapLbl = this._formatColumnCode(entry.lap);
+        const robotSuffix = entry.robot ? ' (Robot)' : '';
+        if (openLbl && lapLbl && openLbl === lapLbl) {
+            return `Cột ${openLbl}${robotSuffix}`;
+        }
+        return `Mở: ${openLbl || '—'} · NS: ${lapLbl || '—'}${robotSuffix}`;
+    },
+
+    _ensureColumnSchedulesLoaded() {
+        if (this._columnSchedulesLoaded || this._columnSchedulesPromise) {
+            return this._columnSchedulesPromise || Promise.resolve(this._getColumnSchedules());
+        }
+        const token = typeof Auth !== 'undefined' && typeof Auth.getToken === 'function' ? Auth.getToken() : '';
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
+        this._columnSchedulesPromise = fetch('/api/staff/surgical-columns', { headers })
+            .then(r => (r.ok ? r.json() : null))
+            .then(data => {
+                this._columnSchedulesLoaded = true;
+                this._columnSchedulesPromise = null;
+                if (data && data.schedules && typeof data.schedules === 'object') {
+                    const prevJson = JSON.stringify(this._columnSchedules || {});
+                    this._columnSchedules = data.schedules;
+                    if (!this._selectedColumnYear && data.latestYear) {
+                        this._selectedColumnYear = String(data.latestYear);
+                    }
+                    if (typeof SurgeryPage !== 'undefined' && SurgeryPage._procedureCatalogCache) {
+                        SurgeryPage._procedureCatalogCache.surgicalColumnSchedules = data.schedules;
+                        SurgeryPage._procedureCatalogCache.latestColumnYear = data.latestYear;
+                    }
+                    if (document.getElementById('staff-page') && JSON.stringify(data.schedules) !== prevJson) {
+                        App.renderCurrentPage();
+                    }
+                }
+                return this._getColumnSchedules();
+            })
+            .catch(() => {
+                this._columnSchedulesLoaded = true;
+                this._columnSchedulesPromise = null;
+                return this._getColumnSchedules();
+            });
+        return this._columnSchedulesPromise;
+    },
+
+    setColumnYear(yearStr) {
+        this._selectedColumnYear = String(yearStr || '2026');
+        App.renderCurrentPage();
+    },
+
+    _syncColumnCacheFromResponse(data) {
+        if (!data || !data.schedules) return;
+        this._columnSchedules = data.schedules;
+        this._columnSchedulesLoaded = true;
+        if (data.year) this._selectedColumnYear = String(data.year);
+        if (typeof SurgeryPage !== 'undefined') {
+            if (SurgeryPage._procedureCatalogCache) {
+                SurgeryPage._procedureCatalogCache.surgicalColumnSchedules = data.schedules;
+                SurgeryPage._procedureCatalogCache.latestColumnYear = data.latestYear || Number(data.year || 2026);
+                if (data.year && Number(data.year) === Number(data.latestYear || data.year)) {
+                    const cols = data.schedule?.columns || {};
+                    const nextAttending = {};
+                    const nextRobot = [];
+                    Object.entries(cols).forEach(([sid, c]) => {
+                        nextAttending[sid] = { open: c.open, lap: c.lap, robot: Boolean(c.robot), ...(c.positionNote ? { positionNote: c.positionNote } : {}) };
+                        if (c.robot) nextRobot.push(Number(sid));
+                    });
+                    SurgeryPage._procedureCatalogCache.attendingColumns = nextAttending;
+                    SurgeryPage._procedureCatalogCache.robotCertifiedStaffIds = nextRobot;
+                }
+            }
+        }
+    },
+
+    openSurgicalColumnsModal(yearOverride) {
+        const session = Auth.getSession();
+        if (!this._canEditSurgicalColumns(session)) {
+            Toast.error('Chỉ Ban Chủ nhiệm khoa / Admin mới được cấu hình xếp cột phẫu thuật');
+            return;
+        }
+        const schedules = this._getColumnSchedules();
+        const years = this._getAvailableColumnYears();
+        const targetYear = String(yearOverride || this._columnModalYear || this._getActiveColumnYear() || years[0] || '2026');
+        this._columnModalYear = targetYear;
+        const sched = schedules[targetYear] || {
+            year: Number(targetYear),
+            noticeRef: '',
+            noticeDate: `${targetYear}-01-01`,
+            regulationRef: 'QĐ 1073/QĐ-BVBD (09/06/2025)',
+            columns: {}
+        };
+        const staffList = (Store.getAll('staff') || []).filter(s => s && s.status !== 'departed' && s.status !== 'retired');
+        const doctorCandidates = staffList.filter(s => {
+            const roleStr = String(s.role || '');
+            const hasCol = Boolean(sched.columns && sched.columns[String(s.id)]);
+            return hasCol || /bác sĩ|trưởng khoa|phó trưởng khoa/i.test(roleStr);
+        });
+        const colOptions = [
+            { v: '', l: '—' },
+            { v: 'DB', l: 'Đặc biệt (ĐB)' },
+            { v: 'I', l: 'Cột I' },
+            { v: 'II', l: 'Cột II' },
+            { v: 'III', l: 'Cột III' }
+        ];
+
+        Modal.open(`Cấu hình Xếp cột Phẫu thuật Năm ${Utils.escapeHtml(targetYear)}`, `
+            <form id="staff-col-modal-form" onsubmit="StaffPage.saveSurgicalColumnsModal(event)" class="staff-col-modal-form">
+                <div class="staff-col-modal-top">
+                    <div class="staff-col-modal-year-group">
+                        <label for="staff-modal-col-year">Năm hiệu lực:</label>
+                        <select id="staff-modal-col-year" class="form-select staff-col-modal-select" onchange="StaffPage.openSurgicalColumnsModal(this.value)">
+                            ${years.concat(years.includes(targetYear) ? [] : [targetYear]).sort((a, b) => Number(b) - Number(a)).map(y =>
+                                `<option value="${y}" ${String(y) === targetYear ? 'selected' : ''}>Năm ${y}</option>`
+                            ).join('')}
+                        </select>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="StaffPage.createNewColumnYear()">+ Tạo năm mới</button>
+                    </div>
+                    <div class="staff-col-modal-meta-grid">
+                        <div class="form-group">
+                            <label class="form-label">Số Thông báo</label>
+                            <input type="text" class="form-input" name="noticeRef" value="${Utils.escapeHtml(sched.noticeRef || '')}" placeholder="VD: 116/TB-KHTH">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Ngày ban hành</label>
+                            <input type="date" class="form-input" name="noticeDate" value="${Utils.escapeHtml(sched.noticeDate || '')}">
+                        </div>
+                        <div class="form-group staff-col-meta-wide">
+                            <label class="form-label">Căn cứ quy chế</label>
+                            <input type="text" class="form-input" name="regulationRef" value="${Utils.escapeHtml(sched.regulationRef || '')}" placeholder="QĐ 1073/QĐ-BVBD (09/06/2025)">
+                        </div>
+                    </div>
+                </div>
+                <div class="staff-col-matrix-wrap">
+                    <table class="staff-col-matrix-table">
+                        <thead>
+                            <tr>
+                                <th>Bác sĩ &amp; Chức danh</th>
+                                <th>Chức vụ kiêm nhiệm (nếu có)</th>
+                                <th>Mổ mở</th>
+                                <th>Mổ nội soi</th>
+                                <th class="text-center">🤖 Robot</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${doctorCandidates.map(doc => {
+                                const c = (sched.columns && sched.columns[String(doc.id)]) || {};
+                                const posVal = c.positionNote !== undefined ? c.positionNote : (doc.positionNote || '');
+                                return `
+                                <tr data-col-staff-id="${doc.id}">
+                                    <td>
+                                        <div class="staff-col-doc-name">${Utils.escapeHtml(doc.name || '')}</div>
+                                        <div class="staff-col-doc-sub">${Utils.escapeHtml(doc.title || '')}${doc.role ? ` · ${Utils.escapeHtml(doc.role)}` : ''}</div>
+                                    </td>
+                                    <td>
+                                        <input type="text" class="form-input staff-col-pos-input" name="pos_${doc.id}" value="${Utils.escapeHtml(posVal || '')}" placeholder="VD: Phó TP.KHTH">
+                                    </td>
+                                    <td>
+                                        <select class="form-select staff-col-grade-select" name="open_${doc.id}" aria-label="Cột mổ mở ${Utils.escapeHtml(doc.name || '')}">
+                                            ${colOptions.map(o => `<option value="${o.v}" ${(c.open || '') === o.v ? 'selected' : ''}>${o.l}</option>`).join('')}
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <select class="form-select staff-col-grade-select" name="lap_${doc.id}" aria-label="Cột mổ nội soi ${Utils.escapeHtml(doc.name || '')}">
+                                            ${colOptions.map(o => `<option value="${o.v}" ${(c.lap || '') === o.v ? 'selected' : ''}>${o.l}</option>`).join('')}
+                                        </select>
+                                    </td>
+                                    <td class="text-center">
+                                        <input type="checkbox" class="staff-col-robot-chk" name="robot_${doc.id}" ${c.robot ? 'checked' : ''} aria-label="Chứng chỉ Robot ${Utils.escapeHtml(doc.name || '')}">
+                                    </td>
+                                </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>
+                    <button type="submit" class="btn btn-primary" id="btn-save-surgical-cols">Lưu xếp cột ${Utils.escapeHtml(targetYear)}</button>
+                </div>
+            </form>
+        `);
+    },
+
+    createNewColumnYear() {
+        const years = this._getAvailableColumnYears().map(Number);
+        const suggested = String((years[0] || new Date().getFullYear()) + 1);
+        const input = window.prompt('Nhập năm muốn tạo bảng xếp cột mới (4 chữ số):', suggested);
+        if (!input) return;
+        const yr = input.trim();
+        if (!/^\d{4}$/.test(yr) || Number(yr) < 2020 || Number(yr) > 2100) {
+            Toast.error('Năm không hợp lệ (2020–2100)');
+            return;
+        }
+        const schedules = this._getColumnSchedules();
+        if (!schedules[yr]) {
+            const sourceYear = this._columnModalYear || this._getActiveColumnYear() || String(years[0] || '2026');
+            const sourceCols = schedules[sourceYear]?.columns || {};
+            const clonedCols = {};
+            Object.entries(sourceCols).forEach(([k, v]) => {
+                clonedCols[k] = { ...v };
+            });
+            const nextSchedules = {
+                ...schedules,
+                [yr]: {
+                    year: Number(yr),
+                    noticeRef: '',
+                    noticeDate: `${yr}-01-01`,
+                    regulationRef: schedules[sourceYear]?.regulationRef || 'QĐ 1073/QĐ-BVBD (09/06/2025)',
+                    columns: clonedCols
+                }
+            };
+            this._columnSchedules = nextSchedules;
+        }
+        this._columnModalYear = yr;
+        this.openSurgicalColumnsModal(yr);
+    },
+
+    async saveSurgicalColumnsModal(e) {
+        e.preventDefault();
+        const form = e.target;
+        const year = String(form.querySelector('#staff-modal-col-year')?.value || this._columnModalYear || this._getActiveColumnYear());
+        const noticeRef = String(form.querySelector('input[name="noticeRef"]')?.value || '').trim();
+        const noticeDate = String(form.querySelector('input[name="noticeDate"]')?.value || '').trim();
+        const regulationRef = String(form.querySelector('input[name="regulationRef"]')?.value || '').trim();
+        const columns = {};
+        form.querySelectorAll('tr[data-col-staff-id]').forEach(tr => {
+            const sid = String(tr.getAttribute('data-col-staff-id') || '');
+            if (!sid) return;
+            const openVal = String(tr.querySelector(`select[name="open_${sid}"]`)?.value || '').trim();
+            const lapVal = String(tr.querySelector(`select[name="lap_${sid}"]`)?.value || '').trim();
+            const robotVal = Boolean(tr.querySelector(`input[name="robot_${sid}"]`)?.checked);
+            const posVal = String(tr.querySelector(`input[name="pos_${sid}"]`)?.value || '').trim();
+            if (openVal || lapVal || robotVal || posVal) {
+                const entry = { open: openVal, lap: lapVal, robot: robotVal };
+                if (posVal) entry.positionNote = posVal;
+                columns[sid] = entry;
+            }
+        });
+
+        const btn = form.querySelector('#btn-save-surgical-cols');
+        if (btn) btn.disabled = true;
+        try {
+            const token = typeof Auth !== 'undefined' && typeof Auth.getToken === 'function' ? Auth.getToken() : '';
+            const headers = { 'Content-Type': 'application/json' };
+            if (token) headers.Authorization = `Bearer ${token}`;
+            const resp = await fetch(`/api/staff/surgical-columns/${encodeURIComponent(year)}`, {
+                method: 'PUT',
+                headers,
+                body: JSON.stringify({ noticeRef, noticeDate, regulationRef, columns })
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+                throw new Error(data.error || `HTTP ${resp.status}`);
+            }
+            this._syncColumnCacheFromResponse(data);
+            this._columnModalYear = year;
+            Modal.close();
+            App.renderCurrentPage();
+            Toast.success(`Đã lưu bảng xếp cột phẫu thuật năm ${year}`);
+        } catch (err) {
+            Toast.error(`Không thể lưu xếp cột: ${err.message || err}`);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
 
     _cleanDialPhone(raw) {
         const clean = String(raw || '').replace(/[^\d+]/g, '');
@@ -139,8 +503,14 @@ const StaffPage = {
         const staff = this.getFiltered();
         const session = Auth.getSession();
         const isAdmin = session?.isAdmin;
+        const canEditCols = this._canEditSurgicalColumns(session);
         const myStaffId = session?.staffId;
         const today = this._dateStr(new Date());
+        const schedules = this._getColumnSchedules();
+        const availableYears = this._getAvailableColumnYears();
+        const activeYear = this._getActiveColumnYear();
+        const activeSched = schedules[activeYear] || {};
+        const noticeBadgeText = activeSched.noticeRef ? `${activeSched.noticeRef}` : `Năm ${activeYear}`;
 
         const roleDefs = [
             { key: 'all', label: 'Tất cả' },
@@ -169,6 +539,14 @@ const StaffPage = {
                 </div>
             </div>
             <div class="staff-toolbar-mid">
+                <div class="staff-col-year-bar">
+                    <label for="staff-col-year-select" class="staff-col-year-lbl">Xếp cột:</label>
+                    <select id="staff-col-year-select" class="staff-col-year-select" aria-label="Chọn năm xếp cột phẫu thuật" onchange="StaffPage.setColumnYear(this.value)">
+                        ${availableYears.map(y => `<option value="${y}" ${y === activeYear ? 'selected' : ''}>${y}</option>`).join('')}
+                    </select>
+                    <span class="staff-col-notice-pill" title="${Utils.escapeHtml(activeSched.regulationRef || 'Bảng xếp cột phẫu thuật')}">${Utils.escapeHtml(noticeBadgeText)}</span>
+                    ${canEditCols ? `<button type="button" class="btn btn-secondary btn-sm staff-col-config-btn" onclick="StaffPage.openSurgicalColumnsModal('${Utils.escapeHtml(activeYear)}')" title="Cấu hình &amp; tạo năm xếp cột phẫu thuật">📋 Xếp cột</button>` : ''}
+                </div>
                 <div class="search-box">
                     ${Utils.searchIcon()}
                     <input type="text" aria-label="Tìm kiếm nhân sự" placeholder="Tìm nhân sự, SĐT, vai trò..." value="${this.searchQuery}" oninput="StaffPage.search(this.value)" id="staff-search">
@@ -189,6 +567,7 @@ const StaffPage = {
                         <th class="th-dob">Ngày sinh</th>
                         <th class="th-title">Chức danh</th>
                         <th class="th-role">Vai trò</th>
+                        <th class="th-surgical-col">Xếp cột PT (${Utils.escapeHtml(activeYear)})</th>
                         <th class="th-phone">Điện thoại</th>
                         <th class="th-email">Email</th>
                         <th class="th-action">Thao tác</th>
@@ -197,6 +576,8 @@ const StaffPage = {
                 <tbody>
                     ${staff.length ? staff.map(s => {
                         const eff = this.getEffectiveStatus(s, today);
+                        const colEntry = this._getStaffColumnEntry(s.id, activeYear);
+                        const posNote = String(s.positionNote || colEntry?.positionNote || '').trim();
                         return `
                         <tr>
                             <td>
@@ -204,6 +585,7 @@ const StaffPage = {
                                     ${Utils.renderAvatar(s, 'sm')}
                                     <div class="staff-name-col">
                                         <span class="staff-fullname">${s.name}</span>
+                                        ${posNote ? `<span class="staff-position-sub">${Utils.escapeHtml(posNote)}</span>` : ''}
                                         ${eff.status !== 'active' ? `<span class="staff-status-inline-tag ${eff.status}">${STAFF_STATUSES[eff.status]?.abbr || ''}</span>` : ''}
                                     </div>
                                 </div>
@@ -211,6 +593,7 @@ const StaffPage = {
                             <td class="td-muted-sm">${s.dob ? Utils.formatDate(s.dob) : '—'}</td>
                             <td class="td-title-cell">${s.title || '—'}</td>
                             <td>${this._renderRoleBadge(s.role)}</td>
+                            <td class="td-surgical-col">${this._renderSurgicalColumnBadge(s.id, activeYear, false)}</td>
                             <td>
                                 ${s.phone ? `<a href="tel:${s.phone}" class="staff-contact-link phone" title="Gọi ${s.phone}">
                                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -234,7 +617,7 @@ const StaffPage = {
                                 </div>
                             </td>
                         </tr>`;
-                    }).join('') : `<tr><td colspan="7"><div class="empty-state"><p>Không tìm thấy nhân sự</p></div></td></tr>`}
+                    }).join('') : `<tr><td colspan="8"><div class="empty-state"><p>Không tìm thấy nhân sự</p></div></td></tr>`}
                 </tbody>
             </table>
         </div>
@@ -244,6 +627,8 @@ const StaffPage = {
             ${staff.length ? staff.map(s => {
                 const eff = this.getEffectiveStatus(s, today);
                 const dial = this._cleanDialPhone(s.phone);
+                const colEntry = this._getStaffColumnEntry(s.id, activeYear);
+                const posNote = String(s.positionNote || colEntry?.positionNote || '').trim();
                 return `
                 <div class="staff-card-item stf-dir-card" data-stf-card="${s.id}" onclick="StaffPage.openMobileStaffSheet(${s.id}, 'internal')">
                     <div class="stf-dir-avatar">${Utils.renderAvatar(s, 'md')}</div>
@@ -255,7 +640,9 @@ const StaffPage = {
                         <div class="stf-dir-line2">
                             ${s.title ? `<span class="stf-dir-title">${Utils.escapeHtml(s.title)}</span>` : ''}
                             ${this._renderRoleBadge(s.role)}
+                            ${this._renderSurgicalColumnBadge(s.id, activeYear, true)}
                         </div>
+                        ${posNote ? `<div class="stf-dir-subtxt">${Utils.escapeHtml(posNote)}</div>` : ''}
                     </div>
                     <div class="stf-dir-actions">
                         ${dial ? `<a href="tel:${dial}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi ${Utils.escapeHtml(s.name)}" title="Gọi ${Utils.escapeHtml(s.phone)}">📞</a>` : ''}
@@ -661,9 +1048,15 @@ const StaffPage = {
                         <input class="form-input" name="phone" value="${s?.phone || ''}" placeholder="0901234567">
                     </div>
                 </div>
-                <div class="form-group">
-                    <label class="form-label">Email</label>
-                    <input class="form-input" type="email" name="email" value="${s?.email || ''}" placeholder="nguyenvana@binhdan.vn">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <input class="form-input" type="email" name="email" value="${s?.email || ''}" placeholder="nguyenvana@binhdan.vn">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Chức vụ kiêm nhiệm (nếu có)</label>
+                        <input class="form-input" name="positionNote" value="${Utils.escapeHtml(s?.positionNote || '')}" placeholder="VD: Phó Trưởng phòng Điều hành (P.KHTH)">
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
@@ -684,7 +1077,8 @@ const StaffPage = {
             title: form.get('title'),
             role: form.get('role'),
             phone: form.get('phone'),
-            email: form.get('email')
+            email: form.get('email'),
+            positionNote: String(form.get('positionNote') || '').trim()
         };
 
         if (id) {
@@ -987,6 +1381,7 @@ const StaffPage = {
 
     afterRender() {
         this._composing = false; // Reset in case compositionend never fired
+        this._ensureColumnSchedulesLoaded();
 
         const isMobileViewport = typeof window !== 'undefined' && window.innerWidth <= 768;
         const bindSearch = (el, shouldFocus) => {
@@ -1018,13 +1413,14 @@ const StaffPage = {
             const external = Store.getAll('externalDoctors') || [];
 
             // Sheet 1: Internal staff
-            const headers1 = ['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Chức danh', 'Vai trò', 'Cơ hữu', 'SĐT', 'Email', 'Ghi chú'];
+            const activeYear = this._getActiveColumnYear();
+            const headers1 = ['STT', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Chức danh', 'Vai trò', `Xếp cột PT (${activeYear})`, 'Cơ hữu', 'SĐT', 'Email', 'Ghi chú'];
             const data1 = [headers1];
             staff.forEach((s, i) => {
-                data1.push([i + 1, s.name, s.dob ? Utils.formatDate(s.dob) : '', s.gender || '', s.title, s.role, s.cơHữu ? 'Có' : 'Không', s.phone || '', s.email || '', s.note || '']);
+                data1.push([i + 1, s.name, s.dob ? Utils.formatDate(s.dob) : '', s.gender || '', s.title, s.role, this._formatSurgicalColumnExcel(s.id, activeYear), s.cơHữu ? 'Có' : 'Không', s.phone || '', s.email || '', s.note || '']);
             });
             const ws1 = XLSX.utils.aoa_to_sheet(data1);
-            ws1['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 22 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 20 }];
+            ws1['!cols'] = [{ wch: 5 }, { wch: 28 }, { wch: 14 }, { wch: 10 }, { wch: 12 }, { wch: 22 }, { wch: 18 }, { wch: 8 }, { wch: 14 }, { wch: 28 }, { wch: 20 }];
             XLSX.utils.book_append_sheet(wb, ws1, 'Nhan vien khoa');
 
             // Sheet 2: External doctors

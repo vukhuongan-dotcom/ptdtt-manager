@@ -2344,6 +2344,149 @@
     color: #CBD5E1;
 }
 
+/* ===== FEAT-255: Over-column Warning Badge (!), Legend & Detail Modal Classification ===== */
+.surg-overcol-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
+    border-radius: 999px;
+    background: #DC2626;
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-left: 4px;
+    vertical-align: middle;
+    box-shadow: 0 1px 3px rgba(220, 38, 38, 0.35);
+    flex-shrink: 0;
+    cursor: help;
+}
+
+.surg-overcol-badge.is-legend {
+    margin-left: 0;
+    cursor: default;
+}
+
+.surgery-overcol-legend {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 6px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    background: rgba(220, 38, 38, 0.07);
+    border: 1px solid rgba(220, 38, 38, 0.22);
+    color: #991B1B;
+    font-size: 0.75rem;
+    line-height: 1.35;
+}
+
+.surg-proc-class-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    border: 1px solid transparent;
+}
+
+.surg-proc-class-badge--db {
+    background: rgba(124, 58, 237, 0.12);
+    color: #5B21B6;
+    border-color: rgba(124, 58, 237, 0.28);
+}
+
+.surg-proc-class-badge--i {
+    background: rgba(29, 78, 216, 0.12);
+    color: #1E40AF;
+    border-color: rgba(29, 78, 216, 0.28);
+}
+
+.surg-proc-class-badge--ii {
+    background: rgba(13, 148, 136, 0.12);
+    color: #0F766E;
+    border-color: rgba(13, 148, 136, 0.28);
+}
+
+.surg-proc-class-badge--iii {
+    background: rgba(100, 116, 139, 0.14);
+    color: #334155;
+    border-color: rgba(100, 116, 139, 0.28);
+}
+
+.surg-proc-class-muted,
+.surg-col-external-tag {
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    font-style: italic;
+}
+
+.surgery-detail-doc-line {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.surgery-detail-overcol-alert {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 11px;
+    border-radius: 8px;
+    background: rgba(220, 38, 38, 0.08);
+    border: 1px solid rgba(220, 38, 38, 0.28);
+    color: #991B1B;
+    font-size: 0.84rem;
+    font-weight: 600;
+    line-height: 1.35;
+}
+
+[data-theme="dark"] .surgery-overcol-legend {
+    background: rgba(239, 68, 68, 0.14);
+    border-color: rgba(248, 113, 113, 0.32);
+    color: #FECACA;
+}
+
+[data-theme="dark"] .surg-overcol-badge {
+    background: #EF4444;
+    color: #FFFFFF;
+}
+
+[data-theme="dark"] .surg-proc-class-badge--db {
+    background: rgba(167, 139, 250, 0.20);
+    color: #DDD6FE;
+    border-color: rgba(167, 139, 250, 0.36);
+}
+
+[data-theme="dark"] .surg-proc-class-badge--i {
+    background: rgba(96, 165, 250, 0.20);
+    color: #BFDBFE;
+    border-color: rgba(96, 165, 250, 0.36);
+}
+
+[data-theme="dark"] .surg-proc-class-badge--ii {
+    background: rgba(45, 212, 191, 0.18);
+    color: #99F6E4;
+    border-color: rgba(45, 212, 191, 0.36);
+}
+
+[data-theme="dark"] .surg-proc-class-badge--iii {
+    background: rgba(148, 163, 184, 0.20);
+    color: #E2E8F0;
+    border-color: rgba(148, 163, 184, 0.34);
+}
+
+[data-theme="dark"] .surgery-detail-overcol-alert {
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.38);
+    color: #FECACA;
+}
+
 
 
 

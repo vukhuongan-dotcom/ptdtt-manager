@@ -6,8 +6,10 @@
   "privilegeMatrix": {
     "privilegeMatrixVersion": "BVBD-PTDTT-2026.v2",
     "privilegeMatrix2026Status": "confirmed_active_2026",
-    "sourceDocStatus": "confirmed_official_2026_excel_and_qd1073",
-    "regulationRef": "QĐ 1073/QĐ-BVBD (12/06/2024 — đã xác nhận hiệu lực, chưa có thay thế) & KẾT QUẢ XẾP CỘT BÁC SĨ KHOA PT-ĐTT 2026.xlsx",
+    "sourceDocStatus": "confirmed_official_2026_tb116_khth_and_qd1073",
+    "noticeRef": "116/TB-KHTH",
+    "noticeDate": "2026-10-19",
+    "regulationRef": "Thông báo 116/TB-KHTH (19/10/2026), QĐ 1073/QĐ-BVBD (09/06/2025), QĐ 1975/QĐ-BVBD (15/10/2026)",
     "validityPeriodYears": 1,
     "renewalCycle": "annual_hospital_review",
     "renewalPolicy": "Thời hạn 01 năm (01/01/2026 – 31/12/2026). Mỗi năm Bệnh viện Bình Dân xếp cột bác sĩ lại.",
@@ -76,7 +78,7 @@
       },
       "4": {
         "name": "BSCKII. Vũ Ngọc Anh Tuấn",
-        "position": "Bác sĩ điều trị",
+        "position": "Bác sĩ điều trị – Giảng viên",
         "academicDegree": "BS.CKII",
         "graduationYear": 2008,
         "contractYear": 2009,
@@ -87,7 +89,7 @@
       },
       "5": {
         "name": "BSCKII. Bùi Hồng Minh Hậu",
-        "position": "Bác sĩ điều trị",
+        "position": "Phó Trưởng phòng Điều hành (P.KHTH)",
         "academicDegree": "BS.CKII",
         "graduationYear": 2013,
         "contractYear": 2014,
@@ -98,7 +100,7 @@
       },
       "6": {
         "name": "BSCKII. Võ Chí Nguyện",
-        "position": "Bác sĩ điều trị",
+        "position": "Bác sĩ điều trị – Giảng viên",
         "academicDegree": "BS.CKII",
         "graduationYear": 2014,
         "contractYear": 2020,

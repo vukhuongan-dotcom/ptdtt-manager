@@ -876,6 +876,127 @@ def strip_approval_metadata_from_real_surgeries(db: dict) -> int:
     return stripped_records
 
 
+VALID_SURGICAL_COLUMN_VALUES = {"DB", "I", "II", "III", ""}
+
+DEFAULT_SURGICAL_COLUMN_SCHEDULE_2026 = {
+    "year": 2026,
+    "noticeRef": "116/TB-KHTH",
+    "noticeDate": "2026-10-19",
+    "regulationRef": "Thông báo 116/TB-KHTH (19/10/2026), QĐ 1073/QĐ-BVBD (09/06/2025), QĐ 1975/QĐ-BVBD (15/10/2026)",
+    "effectiveFrom": "2026-01-01",
+    "effectiveTo": "2026-12-31",
+    "columns": {
+        "1": {"open": "DB", "lap": "DB", "robot": True, "positionNote": ""},
+        "2": {"open": "DB", "lap": "DB", "robot": False, "positionNote": ""},
+        "4": {"open": "DB", "lap": "DB", "robot": False, "positionNote": ""},
+        "5": {"open": "DB", "lap": "DB", "robot": False, "positionNote": "Phó Trưởng phòng Điều hành (P.KHTH)"},
+        "6": {"open": "I", "lap": "I", "robot": False, "positionNote": ""},
+        "7": {"open": "II", "lap": "II", "robot": False, "positionNote": ""},
+        "8": {"open": "II", "lap": "II", "robot": False, "positionNote": ""},
+        "9": {"open": "II", "lap": "II", "robot": False, "positionNote": ""},
+        "10": {"open": "III", "lap": "III", "robot": False, "positionNote": ""},
+        "11": {"open": "III", "lap": "III", "robot": False, "positionNote": ""},
+        "12": {"open": "III", "lap": "III", "robot": False, "positionNote": ""},
+    },
+}
+
+
+def _clean_col_code(val) -> str:
+    s = str(val or "").strip().upper()
+    if s in ("ĐB", "DB", "ĐẶC BIỆT", "DAC BIET"):
+        return "DB"
+    if s in ("I", "II", "III"):
+        return s
+    return ""
+
+
+def ensure_surgical_column_schedules_dict(db: dict) -> tuple[dict, bool]:
+    """Ensures db['surgicalColumnSchedules'] exists with at least the 2026 116/TB-KHTH baseline."""
+    changed = False
+    scheds = db.get("surgicalColumnSchedules")
+    if not isinstance(scheds, dict):
+        scheds = {}
+        db["surgicalColumnSchedules"] = scheds
+        changed = True
+    if "2026" not in scheds or not isinstance(scheds.get("2026"), dict) or not isinstance((scheds.get("2026") or {}).get("columns"), dict):
+        scheds["2026"] = copy.deepcopy(DEFAULT_SURGICAL_COLUMN_SCHEDULE_2026)
+        changed = True
+    return scheds, changed
+
+
+def resolve_surgical_columns_for_year(db: dict | None, catalog: dict | None = None, target_year: int | None = None) -> dict:
+    """
+    Resolves annual surgical columns:
+    - Exact year if present in db['surgicalColumnSchedules'].
+    - If target_year < min configured year (before 2026): applicable=False (no historical false alerts).
+    - If target_year > max configured year: fallback to latest configured year with isFallbackYear=True.
+    """
+    raw_scheds = (db or {}).get("surgicalColumnSchedules") if isinstance(db, dict) else None
+    scheds = {}
+    if isinstance(raw_scheds, dict):
+        for k, v in raw_scheds.items():
+            if str(k).isdigit() and isinstance(v, dict) and isinstance(v.get("columns"), dict):
+                scheds[str(k)] = v
+    if not scheds:
+        pm_cols = ((catalog or {}).get("privilegeMatrix") or {}).get("attendingColumns")
+        base_2026 = copy.deepcopy(DEFAULT_SURGICAL_COLUMN_SCHEDULE_2026)
+        if isinstance(pm_cols, dict) and pm_cols:
+            merged_cols = {}
+            for sid, cinfo in pm_cols.items():
+                if isinstance(cinfo, dict):
+                    merged_cols[str(sid)] = {
+                        "open": _clean_col_code(cinfo.get("open")),
+                        "lap": _clean_col_code(cinfo.get("lap")),
+                        "robot": bool(cinfo.get("robot")),
+                        "positionNote": str(cinfo.get("position") or cinfo.get("positionNote") or "") if str(sid) == "5" else str(cinfo.get("positionNote") or ""),
+                    }
+            if merged_cols:
+                base_2026["columns"] = merged_cols
+        scheds = {"2026": base_2026}
+
+    years = sorted(int(y) for y in scheds.keys())
+    min_y, max_y = years[0], years[-1]
+    eff_y = target_year if isinstance(target_year, int) else max_y
+
+    if eff_y < min_y:
+        return {
+            "year": eff_y,
+            "effectiveYear": None,
+            "isFallbackYear": False,
+            "applicable": False,
+            "noticeRef": "",
+            "noticeDate": "",
+            "regulationRef": "",
+            "effectiveFrom": "",
+            "effectiveTo": "",
+            "columns": {},
+            "robotCertifiedStaffIds": [],
+        }
+
+    is_fallback = False
+    chosen_y = eff_y
+    if str(eff_y) not in scheds:
+        chosen_y = max_y
+        is_fallback = True
+
+    entry = scheds[str(chosen_y)]
+    cols = entry.get("columns") or {}
+    robot_ids = sorted(int(k) for k, v in cols.items() if str(k).isdigit() and isinstance(v, dict) and v.get("robot"))
+    return {
+        "year": eff_y,
+        "effectiveYear": chosen_y,
+        "isFallbackYear": is_fallback,
+        "applicable": True,
+        "noticeRef": str(entry.get("noticeRef") or ("116/TB-KHTH" if chosen_y == 2026 else "")),
+        "noticeDate": str(entry.get("noticeDate") or ("2026-10-19" if chosen_y == 2026 else "")),
+        "regulationRef": str(entry.get("regulationRef") or ""),
+        "effectiveFrom": str(entry.get("effectiveFrom") or f"{chosen_y}-01-01"),
+        "effectiveTo": str(entry.get("effectiveTo") or f"{chosen_y}-12-31"),
+        "columns": cols,
+        "robotCertifiedStaffIds": robot_ids or [1],
+    }
+
+
 def load_procedure_catalog(data_dir: str, base_dir: str) -> dict:
     cand1 = os.path.join(data_dir, "procedure_catalog_2026_v1.json")
     cand2 = os.path.join(base_dir, "data", "procedure_catalog_2026_v1.json")
@@ -2638,6 +2759,19 @@ def evaluate_column_compliance(
     eff_to = matrix.get("effectiveTo", "2026-12-31")
     attending_cols = matrix.get("attendingColumns") or {}
     robot_ids = set(matrix.get("robotCertifiedStaffIds") or ROBOT_CERTIFIED_STAFF_IDS)
+    if is_valid_iso_date(surgery_date):
+        try:
+            s_year = int(surgery_date[:4])
+            dyn_scheds = (db or {}).get("surgicalColumnSchedules") or {}
+            if isinstance(dyn_scheds, dict) and str(s_year) in dyn_scheds:
+                resolved = resolve_surgical_columns_for_year(db, catalog, s_year)
+                if resolved.get("applicable") and resolved.get("columns"):
+                    attending_cols = resolved["columns"]
+                    robot_ids = set(resolved.get("robotCertifiedStaffIds") or ROBOT_CERTIFIED_STAFF_IDS)
+                    eff_from = resolved.get("effectiveFrom") or f"{s_year}-01-01"
+                    eff_to = resolved.get("effectiveTo") or f"{s_year}-12-31"
+        except Exception:
+            pass
     ext_ids = {d.get("id") for d in (db.get("externalDoctors") or []) if isinstance(d, dict) and is_pos_int(d.get("id"))}
 
     res = {
