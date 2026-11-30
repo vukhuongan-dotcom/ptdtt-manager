@@ -2,33 +2,121 @@
 <html lang="vi">
 
 <head>
-    <!-- One-time cache migration — runs BEFORE any other script -->
+    <!-- Smart SW Bootstrap & Legacy Transition (FEAT-253 · 0-reload on fresh devices) -->
     <script>
         (function () {
             var SCHEMA_MIGRATION_VER = '2609281105';
-            var SW_BUILD_VER = '2611282010';
+            var SW_BUILD_VER = '2611301025';
+            var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
+            var ATTEMPT_KEY = 'ptdtt_sw_transition_attempt';
             window.SW_BUILD_VER = SW_BUILD_VER;
-            var needMigration = localStorage.getItem('ptdtt_cache_ver') !== SCHEMA_MIGRATION_VER;
-            var needSwUpdate = navigator.onLine !== false && localStorage.getItem('ptdtt_sw_build') !== SW_BUILD_VER;
-            if (!needMigration && !needSwUpdate) return;
-            localStorage.setItem('ptdtt_cache_ver', SCHEMA_MIGRATION_VER);
-            localStorage.setItem('ptdtt_sw_build', SW_BUILD_VER);
-            var hadController = Boolean(navigator.serviceWorker && navigator.serviceWorker.controller);
-            // Nuke all service workers and caches
-            if ('serviceWorker' in navigator) {
-                navigator.serviceWorker.getRegistrations().then(function (regs) {
-                    regs.forEach(function (r) { r.unregister(); });
+
+            window.__ptdttPingSw = function (ctrl, timeoutMs) {
+                return new Promise(function (resolve) {
+                    if (!ctrl || typeof MessageChannel === 'undefined') {
+                        resolve(null);
+                        return;
+                    }
+                    var settled = false;
+                    var timer = setTimeout(function () {
+                        if (!settled) { settled = true; resolve(null); }
+                    }, timeoutMs || 300);
+                    try {
+                        var mc = new MessageChannel();
+                        mc.port1.onmessage = function (ev) {
+                            if (!settled) {
+                                settled = true;
+                                clearTimeout(timer);
+                                resolve(ev && ev.data ? ev.data : null);
+                            }
+                        };
+                        ctrl.postMessage({ type: 'PING_SW_META' }, [mc.port2]);
+                    } catch (_) {
+                        if (!settled) { settled = true; clearTimeout(timer); resolve(null); }
+                    }
                 });
+            };
+
+            function cleanAppSwAndCaches() {
+                var prefix = location.origin + '/';
+                var pSw = ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations)
+                    ? navigator.serviceWorker.getRegistrations().then(function (regs) {
+                        return Promise.all(
+                            regs.filter(function (r) { return r && r.scope && r.scope.indexOf(prefix) === 0; })
+                                .map(function (r) { return r.unregister(); })
+                        );
+                    }).catch(function () { return []; })
+                    : Promise.resolve([]);
+                var pCache = ('caches' in window && caches.keys)
+                    ? caches.keys().then(function (names) {
+                        return Promise.all(
+                            names.filter(function (n) { return n.indexOf('ptdtt-') === 0; })
+                                .map(function (n) { return caches.delete(n); })
+                        );
+                    }).catch(function () { return []; })
+                    : Promise.resolve([]);
+                return Promise.all([pSw, pCache]);
             }
-            if ('caches' in window) {
-                caches.keys().then(function (names) {
-                    names.forEach(function (n) { caches.delete(n); });
+
+            var prevCacheVer = localStorage.getItem('ptdtt_cache_ver');
+            var needSchemaMigration = Boolean(prevCacheVer && prevCacheVer !== SCHEMA_MIGRATION_VER);
+            var controller = ('serviceWorker' in navigator) ? navigator.serviceWorker.controller : null;
+
+            // Fresh device with no controller and no old schema: zero reload!
+            if (!controller && !needSchemaMigration) {
+                localStorage.setItem('ptdtt_cache_ver', SCHEMA_MIGRATION_VER);
+                sessionStorage.removeItem(ATTEMPT_KEY);
+                return;
+            }
+
+            // Schema migration without controller: await cleanup then reload once
+            if (!controller && needSchemaMigration) {
+                if (sessionStorage.getItem(ATTEMPT_KEY) === '1') {
+                    localStorage.setItem('ptdtt_cache_ver', SCHEMA_MIGRATION_VER);
+                    return;
+                }
+                sessionStorage.setItem(ATTEMPT_KEY, '1');
+                localStorage.removeItem('ptdtt_sw_smart_v1');
+                cleanAppSwAndCaches().then(function () {
+                    localStorage.setItem('ptdtt_cache_ver', SCHEMA_MIGRATION_VER);
+                    localStorage.removeItem('ptdtt_lastActivity');
+                    location.reload();
                 });
+                return;
             }
-            if (needMigration || hadController) {
-                localStorage.removeItem('ptdtt_lastActivity');
-                setTimeout(function () { location.reload(); }, 150);
-            }
+
+            // Active controller present (even if localStorage markers are missing): inspect via PING_SW_META
+            window.__ptdttPingSw(controller, 300).then(function (meta) {
+                var isSmart = Boolean(meta && meta.protocol === SW_PROTOCOL && meta.supportsQueryStrict === true);
+                if (!needSchemaMigration && isSmart) {
+                    localStorage.setItem('ptdtt_cache_ver', SCHEMA_MIGRATION_VER);
+                    if (meta.build === SW_BUILD_VER) {
+                        localStorage.setItem('ptdtt_sw_build', SW_BUILD_VER);
+                        localStorage.setItem('ptdtt_sw_smart_v1', '1');
+                        sessionStorage.removeItem(ATTEMPT_KEY);
+                    }
+                    // If meta.build !== SW_BUILD_VER (A->B deploy or rollback), keep tab coherent without forced reload
+                    return;
+                }
+
+                // Legacy controller or schema change: await scoped unregister + cache cleanup before 1 controlled reload
+                localStorage.removeItem('ptdtt_sw_smart_v1');
+                if (sessionStorage.getItem(ATTEMPT_KEY) === '1') {
+                    window.__ptdttSwTransitionStalled = true;
+                    if (typeof window.__ptdttShowReloadBanner === 'function') {
+                        window.__ptdttShowReloadBanner('Vui lòng đóng các tab khác hoặc bấm Tải lại để hoàn tất cập nhật ứng dụng.');
+                    }
+                    return;
+                }
+                sessionStorage.setItem(ATTEMPT_KEY, '1');
+                return cleanAppSwAndCaches().then(function () {
+                    localStorage.setItem('ptdtt_cache_ver', SCHEMA_MIGRATION_VER);
+                    if (needSchemaMigration) {
+                        localStorage.removeItem('ptdtt_lastActivity');
+                    }
+                    location.reload();
+                });
+            });
         })();
     </script>
 
@@ -45,7 +133,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
     <!-- P2.1: CSS bundle (26 files → 1 request). Build: bash build-css.sh -->
-    <link rel="stylesheet" href="css/app.bundle.css?v=2611282010">
+    <link rel="stylesheet" href="css/app.bundle.css?v=2611301025">
     <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
     <!-- U0 Dark mode: set theme trước CSS bundle để tránh flash. Tôn trọng OS preference nếu chưa có saved theme -->
     <script>
@@ -292,41 +380,41 @@
     <div id="robot-pctxh-print-root" aria-hidden="true"></div>
 
     <!-- Core: defer — execute in order after DOM parsed -->
-    <script defer src="js/data.js?v=2611282010"></script>
-    <script defer src="js/store.js?v=2611282010"></script>
-    <script defer src="js/auth.js?v=2611282010"></script>
-    <script defer src="js/staff-photos.js?v=2611282010"></script>
-    <script defer src="js/utils.js?v=2611282010"></script>
+    <script defer src="js/data.js?v=2611301025"></script>
+    <script defer src="js/store.js?v=2611301025"></script>
+    <script defer src="js/auth.js?v=2611301025"></script>
+    <script defer src="js/staff-photos.js?v=2611301025"></script>
+    <script defer src="js/utils.js?v=2611301025"></script>
 
     <!-- Page modules: defer — loaded after DOM ready, in document order -->
     <script>
-        var REQUIRED_VER = '2611282010';
+        var REQUIRED_VER = '2611301025';
         if (typeof window !== 'undefined') window.REQUIRED_VER = REQUIRED_VER;
     </script>
-    <script defer src="js/surgery-metrics.js?v=2611282010"></script>
-    <script defer src="js/dashboard.js?v=2611282010"></script>
-    <script defer src="js/staff.js?v=2611282010"></script>
-    <script defer src="js/staff-tracking.js?v=2611282010"></script>
-    <script defer src="js/tasks.js?v=2611282010"></script>
-    <script defer src="js/plans.js?v=2611282010"></script>
-    <script defer src="js/patients.js?v=2611282010"></script>
-    <script defer src="js/schedule.js?v=2611282010"></script>
-    <script defer src="js/surgery.js?v=2611282010"></script>
-    <script defer src="js/robot-schedule.js?v=2611282010"></script>
-    <script defer src="js/surgery-approval.js?v=2611282010"></script>
-    <script defer src="js/emr.js?v=2611282010"></script>
-    <script defer src="js/surgery-stats.js?v=2611282010"></script>
-    <script defer src="js/research.js?v=2611282010"></script>
-    <script defer src="js/conferences.js?v=2611282010"></script>
-    <script defer src="js/nckh.js?v=2611282010"></script>
-    <script defer src="js/reports.js?v=2611282010"></script>
-    <script defer src="js/rooms.js?v=2611282010"></script>
-    <script defer src="js/notifications.js?v=2611282010"></script>
-    <script defer src="js/search.js?v=2611282010"></script>
-    <script defer src="js/onboarding.js?v=2611282010"></script>
-    <script defer src="js/audit-log.js?v=2611282010"></script>
+    <script defer src="js/surgery-metrics.js?v=2611301025"></script>
+    <script defer src="js/dashboard.js?v=2611301025"></script>
+    <script defer src="js/staff.js?v=2611301025"></script>
+    <script defer src="js/staff-tracking.js?v=2611301025"></script>
+    <script defer src="js/tasks.js?v=2611301025"></script>
+    <script defer src="js/plans.js?v=2611301025"></script>
+    <script defer src="js/patients.js?v=2611301025"></script>
+    <script defer src="js/schedule.js?v=2611301025"></script>
+    <script defer src="js/surgery.js?v=2611301025"></script>
+    <script defer src="js/robot-schedule.js?v=2611301025"></script>
+    <script defer src="js/surgery-approval.js?v=2611301025"></script>
+    <script defer src="js/emr.js?v=2611301025"></script>
+    <script defer src="js/surgery-stats.js?v=2611301025"></script>
+    <script defer src="js/research.js?v=2611301025"></script>
+    <script defer src="js/conferences.js?v=2611301025"></script>
+    <script defer src="js/nckh.js?v=2611301025"></script>
+    <script defer src="js/reports.js?v=2611301025"></script>
+    <script defer src="js/rooms.js?v=2611301025"></script>
+    <script defer src="js/notifications.js?v=2611301025"></script>
+    <script defer src="js/search.js?v=2611301025"></script>
+    <script defer src="js/onboarding.js?v=2611301025"></script>
+    <script defer src="js/audit-log.js?v=2611301025"></script>
     <!-- app.js must be last — initializes after all page modules -->
-    <script defer src="js/app.js?v=2611282010"></script>
+    <script defer src="js/app.js?v=2611301025"></script>
 
     <!-- Offline Banner -->
     <div id="offline-banner"
@@ -334,24 +422,91 @@
         ⚠️ Đang offline — Dữ liệu có thể chưa cập nhật. Kiểm tra kết nối mạng.
     </div>
 
-    <!-- PWA Service Worker Registration -->
+    <!-- PWA Service Worker Registration (deferred to idle; controller-verified marker) -->
     <script>
-        if ('serviceWorker' in navigator) {
-            let swControllerRefreshing = false;
+        (function () {
+            function showReloadBanner(text) {
+                var existing = document.getElementById('sw-reload-banner');
+                if (existing) return;
+                var b = document.createElement('div');
+                b.id = 'sw-reload-banner';
+                b.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10050;background:#1D2357;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;font-size:0.85rem;font-family:\'Noto Sans\',system-ui,sans-serif;max-width:calc(100vw - 24px);';
+                var span = document.createElement('span');
+                span.textContent = text || 'Đã có phiên bản mới. Vui lòng tải lại trang.';
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.textContent = 'Tải lại';
+                btn.style.cssText = 'background:#54A83C;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;white-space:nowrap;';
+                btn.onclick = function () {
+                    try { sessionStorage.removeItem('ptdtt_sw_transition_attempt'); } catch (_) {}
+                    location.reload();
+                };
+                b.appendChild(span);
+                b.appendChild(btn);
+                document.body.appendChild(b);
+            }
 
-            navigator.serviceWorker.addEventListener('controllerchange', () => {
-                if (swControllerRefreshing) return;
-                swControllerRefreshing = true;
-            });
+            window.__ptdttShowReloadBanner = showReloadBanner;
+            if (window.__ptdttSwTransitionStalled) {
+                if (document.readyState === 'loading') {
+                    window.addEventListener('DOMContentLoaded', function () {
+                        showReloadBanner('Vui lòng đóng các tab khác hoặc bấm Tải lại để hoàn tất cập nhật ứng dụng.');
+                    });
+                } else {
+                    showReloadBanner('Vui lòng đóng các tab khác hoặc bấm Tải lại để hoàn tất cập nhật ứng dụng.');
+                }
+            }
 
-            window.addEventListener('load', async () => {
-                try {
-                    const reg = await navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
-                    if (reg.waiting) { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); }
-                    reg.update();
-                } catch (e) { console.log('SW registration failed:', e); }
-            });
-        }
+            if ('serviceWorker' in navigator) {
+                var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
+                var expectedBuild = window.SW_BUILD_VER || '';
+
+                function confirmSmartController(ctrl) {
+                    if (!ctrl || typeof window.__ptdttPingSw !== 'function') return Promise.resolve(false);
+                    return window.__ptdttPingSw(ctrl, 400).then(function (meta) {
+                        if (meta && meta.protocol === SW_PROTOCOL && meta.supportsQueryStrict === true && meta.build === expectedBuild) {
+                            localStorage.setItem('ptdtt_sw_build', expectedBuild);
+                            localStorage.setItem('ptdtt_sw_smart_v1', '1');
+                            sessionStorage.removeItem('ptdtt_sw_transition_attempt');
+                            return true;
+                        }
+                        return false;
+                    });
+                }
+
+                navigator.serviceWorker.addEventListener('controllerchange', function () {
+                    confirmSmartController(navigator.serviceWorker.controller);
+                });
+
+                navigator.serviceWorker.addEventListener('message', function (ev) {
+                    if (ev && ev.data && ev.data.type === 'RELOAD_REQUIRED') {
+                        showReloadBanner('Phiên bản trên máy chủ đã cập nhật. Bấm Tải lại để đồng bộ.');
+                    }
+                });
+
+                function registerSw() {
+                    navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (reg) {
+                        if (reg && typeof reg.update === 'function') {
+                            reg.update().catch(function () {});
+                        }
+                        if (navigator.serviceWorker.ready) {
+                            navigator.serviceWorker.ready.then(function (readyReg) {
+                                var ctrl = navigator.serviceWorker.controller || (readyReg && readyReg.active);
+                                confirmSmartController(ctrl);
+                            }).catch(function () {});
+                        }
+                    }).catch(function (e) { console.log('SW registration failed:', e); });
+                }
+
+                window.addEventListener('load', function () {
+                    if (typeof requestIdleCallback === 'function') {
+                        requestIdleCallback(registerSw, { timeout: 2500 });
+                    } else {
+                        setTimeout(registerSw, 800);
+                    }
+                });
+            }
+        })();
         // Offline/Online banner
         function updateOnlineStatus() {
             const banner = document.getElementById('offline-banner');

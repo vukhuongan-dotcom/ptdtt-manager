@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
-- FEAT-252 (v2611282010): Bổ sung SurgeryTutorial 6 bước hướng dẫn nhập Lịch mổ tuần tự động mở trong 1 tuần (28/11-05/12/2026) cho nhóm có quyền nhập lịch, kèm nút mở lại Desktop/Mobile (`[FEAT-252]`, build `v2611282010`).
+- FEAT-252 (v2611282010): Bổ sung SurgeryTutorial 6 bước hướng dẫn nhập Lịch mổ tuần tự động mở trong 1 tuần (28/11-05/12/2026) cho nhóm có quyền nhập lịch, kèm nút mở lại Desktop/Mobile (`[FEAT-252]`, commit `509b3e3`, build `v2611282010`).
 - FEAT-251 (v2611280756): Nhân rộng autocomplete Chẩn đoán (0 số ca) & gợi ý 5 DVKT BVBD theo Chẩn đoán cho 3 modal Tab Điều phối Lịch mổ Robot (`[FEAT-251]`, commit `787dd82`, build `v2611280756`).
 - Khi người dùng nhập Chẩn đoán và click vào ô Phương pháp phẫu thuật, tự động gợi ý 5 DVKT BVBD phù hợp nhất kèm xếp loại PT (có phân biệt dấu trĩ/trị và đóng HMNT) (`[FEAT-250]`, commit `b246cd8`, build `v2611280742`).
 - Bỏ hiển thị số ca ở gợi ý Chẩn đoán và Phương pháp PT, giữ nguyên xếp loại PT của DVKT BVBD và bổ sung hộp thoại đối chiếu chọn DVKT tương đương khi lưu phương án tự nhập (`[FEAT-249]`, commit `7afb1fa`, build `v2611280650`).
