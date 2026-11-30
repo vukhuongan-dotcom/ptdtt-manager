@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2611301145';
+const CACHE_VERSION = '2611301620';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 

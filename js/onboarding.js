@@ -867,9 +867,9 @@ const RobotTutorial = {
     getSteps(perms) {
         const p = perms || (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.permissions) || {};
         const roleSummary = p.isBcn
-            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối, lưu trữ ẩn & in A5)'
-            : (p.isChiefConsultDecider
-                ? 'TS. BSCKII. Nguyễn Phú Hữu (Chốt KQ tư vấn: Mổ Robot / Chuyển Nội soi / Cân nhắc / Không mổ)'
+            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, lưu trữ ẩn & in A5)'
+            : (p.isConsultant
+                ? 'Bác sĩ tư vấn Robot (TS. Hữu / BS. An / BS. Hậu — Xếp lịch & chốt KQ: Mổ Robot / Chuyển Nội soi / Cân nhắc / Không mổ)'
                 : (p.isCoordinator
                     ? 'Điều phối viên Robot (BS Nguyện / BS Hoan: Xếp lịch TV, theo dõi lịch tuần, điều phối Robot/Nội soi & in A5)'
                     : (p.canCreateConsult
@@ -907,8 +907,8 @@ const RobotTutorial = {
             },
             {
                 icon: '🩺',
-                title: 'Bước 2–3 · Xếp Lịch TV & TS. Hữu Chốt Kết Quả',
-                desc: 'Bước 2: BS Nguyện / BS Hoan xem số ca đã xếp theo từng buổi Sáng/Chiều, chọn chip địa điểm nhanh & bấm "Copy lịch TV Zalo". Bước 3: Chốt 1 chạm Mổ Robot (Ca 1–3) | Chuyển Nội soi (Loại PT & PTV chính) | Cân nhắc | Không đồng ý mổ (chip lý do).',
+                title: 'Bước 2–3 · Xếp Lịch TV & BS Tư Vấn Chốt Kết Quả',
+                desc: 'Bước 2: Chọn BS tư vấn (TS. Hữu / BS. An / BS. Hậu), xem số ca đã xếp theo buổi Sáng/Chiều & bấm "Copy lịch TV Zalo". Bước 3: BS tư vấn chốt 1 chạm Mổ Robot (Ca 1–3) | Chuyển Nội soi (Loại PT & PTV chính) | Cân nhắc | Không đồng ý mổ.',
                 targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="consult"]', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-panel']
             },
             {

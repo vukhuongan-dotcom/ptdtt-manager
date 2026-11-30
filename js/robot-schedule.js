@@ -2,8 +2,8 @@
 // ROBOTIC SURGERY COORDINATION MODULE v2 (FEAT-243)
 // 5-Step Clinical Workflow:
 //   Step 1: BS khu vực gửi ca tư vấn (đủ XN tiền phẫu + Phòng bệnh)
-//   Step 2: Điều phối viên (vcnguyen, lvhoan) xếp lịch TV cho TS. Nguyễn Phú Hữu
-//   Step 3: TS. Hữu chốt KQ: Mổ Robot | Chuyển Nội soi | Cân nhắc | Không đồng ý mổ
+//   Step 2: Điều phối viên (vcnguyen, lvhoan) hoặc BS tư vấn xếp lịch TV (TS. Hữu / BS. An / BS. Hậu)
+//   Step 3: BS tư vấn Robot chốt KQ: Mổ Robot | Chuyển Nội soi | Cân nhắc | Không đồng ý mổ
 //   Step 4: BS phòng theo dõi KQ, cho Xuất viện chờ (giữ slot) & Xác nhận nhập lại
 //   Step 5: My-Work chips, Copy lịch TV Zalo (Zero-PHI), In P.CTXH A5, Thùng rác Zero-RM
 // STRICT ZERO-LOCAL-PHI POLICY: NO client storage persistence of PHI.
@@ -74,7 +74,12 @@
     };
 
     const VALID_SLOTS = ['Ca 1', 'Ca 2', 'Ca 3'];
-    const CLIENT_BUILD = '2611301145';
+    const DEFAULT_CONSULTANTS = [
+        { id: 1, name: 'Nguyễn Phú Hữu', title: 'TS. BSCKII', fullName: 'TS. BSCKII. Nguyễn Phú Hữu', shortName: 'TS. Hữu', role: 'BS Trưởng khoa' },
+        { id: 2, name: 'Vũ Khương An', title: 'BSCKII', fullName: 'BSCKII. Vũ Khương An', shortName: 'BS. An', role: 'BS Phó trưởng khoa' },
+        { id: 5, name: 'Bùi Hồng Minh Hậu', title: 'BSCKII', fullName: 'BSCKII. Bùi Hồng Minh Hậu', shortName: 'BS. Hậu', role: 'Bác sĩ chính' }
+    ];
+    const CLIENT_BUILD = '2611301620';
     const ADMISSION_SOURCE_LABELS = {
         cap_cuu: 'Cấp cứu',
         phong_kham: 'Phòng khám'
@@ -328,6 +333,7 @@
         _wardRoomFilter: 'all',
         _wardQuickFilter: 'all',
         _consultFilterMode: 'all',
+        _consultDoctorFilter: 'all',
         _declinedGroupFilter: 'all',
         _completedVisibleLimit: 20,
         _searchQuery: '',
@@ -366,6 +372,7 @@
             this._wardRoomFilter = 'all';
             this._wardQuickFilter = 'all';
             this._consultFilterMode = 'all';
+            this._consultDoctorFilter = 'all';
             this._declinedGroupFilter = 'all';
             this._completedVisibleLimit = 20;
             this._searchQuery = '';
@@ -501,6 +508,44 @@
 
         _surgeons() {
             return (this._bootstrap && Array.isArray(this._bootstrap.surgeons)) ? this._bootstrap.surgeons : [];
+        },
+
+        _consultants() {
+            const list = (this._bootstrap && Array.isArray(this._bootstrap.consultants) && this._bootstrap.consultants.length)
+                ? this._bootstrap.consultants
+                : DEFAULT_CONSULTANTS;
+            return list;
+        },
+
+        _consultantShortName(rcOrId, fallbackName = '') {
+            const sid = (rcOrId && typeof rcOrId === 'object') ? rcOrId.consultedByStaffId : rcOrId;
+            const rawName = (rcOrId && typeof rcOrId === 'object') ? (rcOrId.consultedByName || fallbackName) : fallbackName;
+            const found = this._consultants().find(c => Number(c.id) === Number(sid));
+            if (found && found.shortName) return found.shortName;
+            const txt = String(rawName || '').trim();
+            if (!txt) return 'TS. Hữu';
+            const parts = txt.split(/\s+/).filter(Boolean);
+            const last = parts[parts.length - 1] || '';
+            if (Number(sid) === 1 || /hữu/i.test(last)) return `TS. ${last || 'Hữu'}`;
+            return `BS. ${last || txt}`;
+        },
+
+        _renderConsultantPickerHtml(selectId, selectedId = 1) {
+            const list = this._consultants();
+            const selStr = String(selectedId || (list[0] && list[0].id) || 1);
+            const hasSel = list.some(c => String(c.id) === selStr);
+            const activeVal = hasSel ? selStr : String((list[0] && list[0].id) || 1);
+            const cls = list.length === 2 ? 'rbt-seg-group--2' : (list.length >= 3 ? 'rbt-seg-group--3' : '');
+            return this._renderSegmentedSelectHtml(
+                selectId,
+                list.map(c => ({
+                    value: String(c.id),
+                    label: c.shortName || c.name,
+                    fullLabel: c.fullName || c.name
+                })),
+                activeVal,
+                cls
+            );
         },
 
         _admittingDoctors() {
@@ -989,6 +1034,9 @@
                 } else if (t.id === 'rbt-consult-filter-mode') {
                     this._consultFilterMode = t.value || 'all';
                     this._rerenderPage();
+                } else if (t.id === 'rbt-consult-doctor-filter') {
+                    this._consultDoctorFilter = t.value || 'all';
+                    this._rerenderPage();
                 } else if (t.id === 'rbt-declined-group-filter') {
                     this._declinedGroupFilter = t.value || 'all';
                     this._rerenderPage();
@@ -1322,8 +1370,8 @@
 
             let roleLabel = 'Chỉ xem & In P.CTXH';
             if (p.isBcn) roleLabel = 'BCN · Toàn quyền';
-            else if (p.isChiefConsultDecider) roleLabel = 'TS. Hữu · Chốt KQ Tư vấn';
             else if (p.isCoordinator) roleLabel = 'Điều phối viên Robot';
+            else if (p.isConsultant) roleLabel = 'BS Tư vấn Robot';
             else if (p.canCreateConsult) roleLabel = 'BS Khu vực';
 
             const subtabs = [
@@ -1364,7 +1412,7 @@
                             <span class="rbt-header__title-text">🤖&nbsp;Điều phối Lịch mổ Robot</span>
                             <span class="rbt-role-pill">${esc(roleLabel)}</span>
                         </h2>
-                        <p class="rbt-header__sub">Quy trình 5 bước: BS Khu vực gửi TV → ĐP xếp lịch TS. Hữu → Chốt Robot / Nội soi / Không mổ → BS phòng theo dõi &amp; XV chờ giữ slot.</p>
+                        <p class="rbt-header__sub">Quy trình 5 bước: BS Khu vực gửi TV → ĐP xếp lịch TV → BS Tư vấn (TS. Hữu / BS. An / BS. Hậu) chốt Robot / Nội soi / Không mổ → BS phòng theo dõi &amp; XV chờ giữ slot.</p>
                     </div>
                     <div class="rbt-header__actions rbt-desktop-only-flex">
                         <button type="button" id="rbt-tutorial-btn" class="btn rbt-btn-outline-light" data-rbt-action="open_tutorial" title="Xem hướng dẫn 7 bước">❓ Hướng dẫn</button>
@@ -1396,7 +1444,7 @@
                     </button>
                     <button type="button" class="rbt-work-chip rbt-work-chip--ocean" data-rbt-action="jump_my_work" data-rbt-extra="consult_scheduled">
                         <span class="rbt-work-chip__dot"></span>
-                        <span>Chờ TS. Hữu KQ: <strong>${Number(myCounts.needDecideConsult || 0)}</strong></span>
+                        <span>Chờ BS tư vấn KQ: <strong>${Number(myCounts.needDecideConsult || 0)}</strong></span>
                     </button>
                     <button type="button" class="rbt-work-chip rbt-work-chip--green" data-rbt-action="jump_my_work" data-rbt-extra="ward_mine">
                         <span class="rbt-work-chip__dot"></span>
@@ -1478,10 +1526,18 @@
 
         _renderConsultSubtab(cases, todayIso) {
             const p = this._perms();
-            const needList = cases
+            const consultants = this._consultants();
+            const docFilter = String(this._consultDoctorFilter || 'all');
+            const matchesDoc = (c) => {
+                if (docFilter === 'all') return true;
+                const cid = Number(c.consultedByStaffId || 1);
+                return String(cid) === docFilter;
+            };
+            const filteredByDoc = cases.filter(matchesDoc);
+            const needList = filteredByDoc
                 .filter(c => c.status === 'cho_xep_tu_van' || c.status === 'can_nhac')
                 .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
-            const schedList = cases
+            const schedList = filteredByDoc
                 .filter(c => c.status === 'da_xep_tu_van')
                 .sort((a, b) => {
                     const da = String(a.consultDate || '9999-99-99');
@@ -1522,7 +1578,7 @@
                         <div><strong>CĐ:</strong> ${esc(c.diagnosis || '—')}</div>
                         ${c.robotProcedure ? `<div><strong>Dự kiến PP:</strong> ${esc(c.robotProcedure)}</div>` : ''}
                         <div><strong>Người gửi:</strong> ${esc(c.createdByName || c.createdByUsername || '—')} · ${c.labsReadyConfirmed ? '✅ Đủ XN tiền phẫu' : '⚠️ Chưa tick XN'}</div>
-                        <div><strong>Lịch TV TS. Hữu:</strong> ${esc(sessTxt)}${c.consultScheduleNote ? ` · <em>${esc(c.consultScheduleNote)}</em>` : ''}</div>
+                        <div><strong>BS tư vấn:</strong> <span class="rbt-consult-doc-badge">${esc(this._consultantShortName(c))}</span> · <strong>Lịch TV:</strong> ${esc(sessTxt)}${c.consultScheduleNote ? ` · <em>${esc(c.consultScheduleNote)}</em>` : ''}</div>
                         ${c.consultNote ? `<div><strong>Ghi chú TV:</strong> ${esc(c.consultNote)}</div>` : ''}
                     </div>
                     <div class="rbt-card-actions">
@@ -1550,7 +1606,11 @@
                         <select id="rbt-consult-filter-mode" class="form-input">
                             <option value="all" ${this._consultFilterMode === 'all' ? 'selected' : ''}>Tất cả ca tư vấn (${needList.length + schedList.length})</option>
                             <option value="need" ${this._consultFilterMode === 'need' ? 'selected' : ''}>Chờ ĐP xếp lịch TV (${needList.length})</option>
-                            <option value="scheduled" ${this._consultFilterMode === 'scheduled' ? 'selected' : ''}>Đã xếp lịch TV TS. Hữu (${schedList.length})</option>
+                            <option value="scheduled" ${this._consultFilterMode === 'scheduled' ? 'selected' : ''}>Đã xếp lịch TV (${schedList.length})</option>
+                        </select>
+                        <select id="rbt-consult-doctor-filter" class="form-input" aria-label="Lọc theo Bác sĩ tư vấn Robot">
+                            <option value="all" ${docFilter === 'all' ? 'selected' : ''}>Tất cả BS tư vấn</option>
+                            ${consultants.map(cn => `<option value="${cn.id}" ${docFilter === String(cn.id) ? 'selected' : ''}>${esc(cn.shortName || cn.name)}</option>`).join('')}
                         </select>
                         <button type="button" class="btn btn-secondary" data-rbt-action="copy_zalo_consult">📋 Copy lịch TV Zalo</button>
                         ${p.canCreateConsult ? `<button type="button" class="btn btn-primary" data-rbt-action="open_create_consult">➕ Gửi ca tư vấn</button>` : ''}
@@ -1563,7 +1623,7 @@
                 <div class="rbt-consult-split">
                     ${showSched ? `<section class="rbt-consult-col">
                         <div class="rbt-section-hdr">
-                            <h3>📅 Đã xếp lịch Tư vấn — TS. BSCKII. Nguyễn Phú Hữu</h3>
+                            <h3>📅 Đã xếp lịch Tư vấn Robot</h3>
                             <span class="rbt-badge rbt-badge--ocean">${schedList.length} ca</span>
                         </div>
                         ${schedList.length
@@ -1801,7 +1861,7 @@
                     </div>
                     <div class="rbt-case-name">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
                     <div class="rbt-case-meta">
-                        <div><strong>Kết quả tư vấn TS. Hữu:</strong> ${esc(outcomeSummary)}</div>
+                        <div><strong>Kết quả tư vấn (${esc(this._consultantShortName(c))}):</strong> ${esc(outcomeSummary)}</div>
                         <div><strong>CĐ / PP:</strong> ${esc(c.diagnosis || '—')} ${c.robotProcedure ? `· ${esc(c.robotProcedure)}` : ''}</div>
                         <div><strong>BS gửi:</strong> ${esc(c.createdByName || c.createdByUsername || '—')}</div>
                         ${c.inpatientState === 'xuat_vien_cho' && c.dischargeReason ? `<div><strong>Lý do XV chờ:</strong> ${esc(c.dischargeReason)}</div>` : ''}
@@ -1828,7 +1888,7 @@
                         </select>
                         <select id="rbt-ward-quick-filter" class="form-input">
                             <option value="all" ${this._wardQuickFilter === 'all' ? 'selected' : ''}>Tất cả trạng thái</option>
-                            <option value="decided" ${this._wardQuickFilter === 'decided' ? 'selected' : ''}>Đã có KQ tư vấn TS. Hữu</option>
+                            <option value="decided" ${this._wardQuickFilter === 'decided' ? 'selected' : ''}>Đã có KQ tư vấn</option>
                             <option value="xuat_vien_cho" ${this._wardQuickFilter === 'xuat_vien_cho' ? 'selected' : ''}>Đang XV chờ &amp; giữ slot</option>
                             <option value="mine" ${this._wardQuickFilter === 'mine' ? 'selected' : ''}>Ca tôi gửi / phụ trách</option>
                         </select>
@@ -2046,12 +2106,26 @@
             }
             const cfg = this._cfg();
             const coords = new Set((cfg.coordinators || []).map(x => String(x).toLowerCase()));
+            const consultantIds = new Set((Array.isArray(cfg.consultantStaffIds) && cfg.consultantStaffIds.length ? cfg.consultantStaffIds : [1, 2, 5]).map(Number));
             const accounts = (this._bootstrap && Array.isArray(this._bootstrap.staffAccounts)) ? this._bootstrap.staffAccounts : [];
+            const surgeonCandidates = this._surgeons();
 
             return `<div class="rbt-panel">
-                <h3>⚙️ Cấu hình Điều phối viên &amp; In P.CTXH</h3>
-                <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:14px;">Chọn các tài khoản được phân quyền xếp lịch tư vấn (Bước 2) &amp; điều phối lịch mổ Robot (mặc định: BS Võ Chí Nguyện, BS Lê Văn Hoan).</p>
+                <h3>⚙️ Cấu hình Điều phối viên &amp; Bác sĩ Tư vấn Robot</h3>
+                <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:14px;">Chọn các tài khoản Điều phối viên xếp lịch (Bước 2) và danh sách Bác sĩ tư vấn phẫu thuật Robot (Bước 3, mặc định: TS. Hữu, BS. An, BS. Hậu).</p>
                 <div class="rbt-form-grid">
+                    <div class="rbt-form-grid--full">
+                        <label class="form-label">Danh sách Bác sĩ tư vấn phẫu thuật Robot</label>
+                        <div class="rbt-coord-list">
+                            ${surgeonCandidates.map(doc => {
+                                const sid = Number(doc.id);
+                                return `<label class="rbt-coord-check">
+                                    <input type="checkbox" class="rbt-cfg-consultant" value="${sid}" ${consultantIds.has(sid) ? 'checked' : ''}>
+                                    <span><strong>${esc([doc.title, doc.name].filter(Boolean).join(' '))}</strong> <small>(${esc(doc.role || 'Bác sĩ chính')})</small></span>
+                                </label>`;
+                            }).join('')}
+                        </div>
+                    </div>
                     <div class="rbt-form-grid--full">
                         <label class="form-label">Danh sách Điều phối viên Robot</label>
                         <div class="rbt-coord-list">
@@ -2482,17 +2556,21 @@
                             <input id="rbt-inp-proc" type="text" class="form-input" placeholder="VD: Cắt trước thấp" enterkeyhint="next">
                         </div>
                         <div>
-                            <label class="form-label" for="rbt-inp-surgeon">PTV dự kiến / Tư vấn</label>
+                            <label class="form-label">PTV dự kiến</label>
                             <select id="rbt-inp-surgeon" class="form-input">
                                 ${surgeons.map(s => `<option value="${s.id}" ${Number(s.id) === 1 ? 'selected' : ''}>${esc([s.title, s.name].filter(Boolean).join(' '))}</option>`).join('')}
                             </select>
+                        </div>
+                        <div class="rbt-form-grid--full">
+                            <label class="form-label">Bác sĩ tư vấn Robot (chạm nhanh)</label>
+                            ${this._renderConsultantPickerHtml('rbt-inp-consultant', 1)}
                         </div>
                         <div>
                             <label class="form-label">Bác sĩ gửi hồ sơ</label>
                             <input type="text" class="form-input" value="${esc(this._currentUserDisplay())}" readonly>
                         </div>
                         <div class="rbt-form-grid--full">
-                            <label class="form-label" for="rbt-inp-note">Ghi chú gửi Điều phối &amp; TS. Hữu</label>
+                            <label class="form-label" for="rbt-inp-note">Ghi chú gửi Điều phối &amp; BS tư vấn</label>
                             <textarea id="rbt-inp-note" class="form-input" rows="2" placeholder="Tình trạng bệnh nền, kháng đông, thời gian dự kiến..."></textarea>
                         </div>
                     </div>
@@ -2568,6 +2646,7 @@
                 diagnosis: document.getElementById('rbt-inp-diag')?.value?.trim() || '',
                 robotProcedure: document.getElementById('rbt-inp-proc')?.value?.trim() || '',
                 mainSurgeonId: Number(document.getElementById('rbt-inp-surgeon')?.value || 1),
+                consultedByStaffId: Number(document.getElementById('rbt-inp-consultant')?.value || 1),
                 labsReadyConfirmed: Boolean(document.getElementById('rbt-inp-labs-ready')?.checked),
                 consultNote: document.getElementById('rbt-inp-note')?.value?.trim() || ''
             };
@@ -2625,7 +2704,11 @@
             </div>
             <div class="rbt-form-grid">
                 <div class="rbt-form-grid--full">
-                    <label class="form-label" for="rbt-inp-consult-date">Ngày tư vấn TS. BSCKII. Nguyễn Phú Hữu *</label>
+                    <label class="form-label">Bác sĩ tư vấn phẫu thuật Robot *</label>
+                    ${this._renderConsultantPickerHtml('rbt-inp-consult-doc', rc.consultedByStaffId || 1)}
+                </div>
+                <div class="rbt-form-grid--full">
+                    <label class="form-label" for="rbt-inp-consult-date">Ngày tư vấn *</label>
                     ${datePresetsHtml('rbt-inp-consult-date', todayIso, schedPresets)}
                     <div class="rbt-date-wrap"><input id="rbt-inp-consult-date" type="date" class="form-input" value="${esc(defaultDate)}"></div>
                 </div>
@@ -2662,20 +2745,25 @@
         async _submitScheduleConsult(code, btnEl) {
             const rc = this._findCase(code);
             if (!rc) return;
+            const consSid = Number(document.getElementById('rbt-inp-consult-doc')?.value || rc.consultedByStaffId || 1);
+            const consShort = this._consultantShortName(consSid);
             const body = {
                 action: 'schedule_consult',
                 expectedRevision: Number(rc.caseRevision || 1),
+                consultedByStaffId: consSid,
                 consultDate: document.getElementById('rbt-inp-consult-date')?.value || '',
                 consultSession: document.getElementById('rbt-inp-consult-session')?.value || 'sang',
                 consultScheduleNote: document.getElementById('rbt-inp-consult-sched-note')?.value?.trim() || ''
             };
-            await this._sendPatch(code, body, 'Đã xếp lịch tư vấn TS. Nguyễn Phú Hữu!', btnEl);
+            await this._sendPatch(code, body, `Đã xếp lịch tư vấn ${consShort}!`, btnEl);
         },
 
         openDecideConsultModal(code, defaultDecision = '') {
             const rc = this._findCase(code);
             if (!rc) return;
+            const p = this._perms();
             const todayIso = this._todayIso();
+            const defaultConsId = (p.isConsultant && p.staffId) ? Number(p.staffId) : Number(rc.consultedByStaffId || 1);
             const defDec = defaultDecision || (rc.indicationType === 'uu_tien_noisoi' ? 'noisoi' : 'robot');
             const defSurgDate = rc.surgeryDate || addDaysIso(todayIso, 2);
             const surgeons = this._surgeons();
@@ -2695,7 +2783,12 @@
             const html = `${this._dirtyBannerHtml()}
             <div class="rbt-sheet-summary">
                 <strong>${escUpper(rc.patientName)}</strong> (${esc(rc.birthYear || '—')}) · ${esc(roomLabel(rc.wardRoom))} ${this._admissionSourceBadgeHtml(rc)} · Mã ${esc(code)}<br>
-                <span>CĐ: ${esc(rc.diagnosis || '—')} · BS TV: <strong>${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}</strong></span>
+                <span>CĐ: ${esc(rc.diagnosis || '—')} · BS TV dự kiến: <strong>${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}</strong></span>
+            </div>
+
+            <div style="margin-bottom:10px;">
+                <label class="form-label">Bác sĩ tư vấn chốt kết quả *</label>
+                ${this._renderConsultantPickerHtml('rbt-inp-dec-consultant', defaultConsId)}
             </div>
 
             <input type="hidden" id="rbt-inp-decision" value="${esc(defDec)}">
@@ -2799,7 +2892,7 @@
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_decide_consult" data-rbt-code="${esc(code)}">Chốt kết quả tư vấn <kbd class="rbt-kbd-hint">⌘/Ctrl+↵</kbd></button>`;
 
             this._markModalOpen('decide_consult', code);
-            openRobotModal(`🩺 Bước 3 · Kết quả tư vấn TS. Hữu (${code})`, html, footer, { size: 'wide', mode: 'decide_consult' });
+            openRobotModal(`🩺 Bước 3 · Kết quả tư vấn (${code})`, html, footer, { size: 'wide', mode: 'decide_consult' });
             if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.bindClinicalAutocompletePair === 'function') {
                 SurgeryPage.bindClinicalAutocompletePair({
                     diagStaticText: rc.diagnosis || '',
@@ -2817,6 +2910,7 @@
                 action: 'decide_consult',
                 expectedRevision: Number(rc.caseRevision || 1),
                 decision,
+                consultedByStaffId: Number(document.getElementById('rbt-inp-dec-consultant')?.value || rc.consultedByStaffId || 1),
                 robotProcedure: document.getElementById('rbt-inp-dec-proc')?.value?.trim() || '',
                 consultNote: document.getElementById('rbt-inp-dec-note')?.value?.trim() || ''
             };
@@ -2953,6 +3047,10 @@
                         ${indPicker}
                     </div>
                     <div class="rbt-form-grid--full">
+                        <label class="form-label">Bác sĩ tư vấn Robot</label>
+                        ${this._renderConsultantPickerHtml('rbt-ei-consultant', rc.consultedByStaffId || 1)}
+                    </div>
+                    <div class="rbt-form-grid--full">
                         <label class="form-label" for="rbt-ei-diag">Chẩn đoán</label>
                         <input id="rbt-ei-diag" type="text" class="form-input" value="${esc(rc.diagnosis || '')}">
                     </div>
@@ -3015,6 +3113,7 @@
                 wardRoom: document.getElementById('rbt-ei-ward')?.value || '',
                 admissionId: document.getElementById('rbt-ei-adm')?.value?.trim() || '',
                 indicationType: document.getElementById('rbt-ei-indication')?.value || 'robot_hoac_noisoi',
+                consultedByStaffId: Number(document.getElementById('rbt-ei-consultant')?.value || rc.consultedByStaffId || 1),
                 diagnosis: document.getElementById('rbt-ei-diag')?.value?.trim() || '',
                 robotProcedure: document.getElementById('rbt-ei-proc')?.value?.trim() || '',
                 note: document.getElementById('rbt-ei-note')?.value?.trim() || '',
@@ -3260,7 +3359,7 @@
                 <div><strong>Chẩn đoán:</strong> ${esc(rc.diagnosis || '—')}</div>
                 <div><strong>Phương pháp phẫu thuật:</strong> ${esc(rc.robotProcedure || '—')}</div>
                 <div><strong>BS khu vực gửi:</strong> ${esc(rc.createdByName || rc.createdByUsername || '—')} · ${rc.labsReadyConfirmed ? '✅ Đủ XN tiền phẫu' : 'Chưa xác nhận XN'}</div>
-                <div><strong>Lịch tư vấn TS. Hữu:</strong> ${rc.consultDate ? `${rc.consultSession === 'sang' ? 'Sáng' : 'Chiều'} ${fmtViDate(rc.consultDate)}` : 'Chưa xếp'}</div>
+                <div><strong>Lịch tư vấn:</strong> ${rc.consultDate ? `${rc.consultSession === 'sang' ? 'Sáng' : 'Chiều'} ${fmtViDate(rc.consultDate)}` : 'Chưa xếp'}</div>
                 <div><strong>Bác sĩ tư vấn / Người nhập KQ:</strong> ${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}${rc.consultDecidedByName ? ` (Nhập KQ: ${esc(rc.consultDecidedByName)})` : ''}</div>
                 ${rc.consultNote ? `<div><strong>Ghi chú tư vấn:</strong> ${esc(rc.consultNote)}</div>` : ''}
                 ${rc.refusalReason ? `<div><strong>Lý do không mổ:</strong> ${esc(this._refusalReasons()[rc.refusalReason] || rc.refusalReason)}</div>` : ''}
@@ -3352,7 +3451,7 @@
                 return;
             }
 
-            const lines = ['📋 LỊCH TƯ VẤN PHẪU THUẬT ROBOT (TS. BSCKII. NGUYỄN PHÚ HỮU)', ''];
+            const lines = ['📋 LỊCH TƯ VẤN PHẪU THUẬT ROBOT — KHOA PT ĐẠI TRỰC TRÀNG', ''];
             let curGroup = '';
             let idx = 0;
             list.forEach(c => {
@@ -3366,9 +3465,10 @@
                 idx += 1;
                 const yr = c.birthYear ? ` (${c.birthYear})` : '';
                 const proc = c.robotProcedure ? ` · PP: ${c.robotProcedure}` : '';
+                const consTxt = ` · BS TV: ${this._consultantShortName(c)}`;
                 const note = c.consultScheduleNote ? ` · Ghi chú: ${c.consultScheduleNote}` : '';
                 const copyName = (typeof Utils !== 'undefined' && Utils.normalizePatientName) ? Utils.normalizePatientName(c.patientName || '') : String(c.patientName || '').trim().toUpperCase();
-                lines.push(`${idx}. ${copyName}${yr} · ${roomLabel(c.wardRoom)} · CĐ: ${c.diagnosis || '—'}${proc}${note} [${c.robotCaseCode}]`);
+                lines.push(`${idx}. ${copyName}${yr} · ${roomLabel(c.wardRoom)} · CĐ: ${c.diagnosis || '—'}${proc}${consTxt}${note} [${c.robotCaseCode}]`);
             });
             const text = lines.join('\n');
 
@@ -3638,8 +3738,16 @@
             if (btnEl) btnEl.disabled = true;
             try {
                 const coords = Array.from(document.querySelectorAll('.rbt-cfg-coord:checked')).map(el => el.value);
+                const consultantIds = Array.from(document.querySelectorAll('.rbt-cfg-consultant:checked'))
+                    .map(el => Number(el.value))
+                    .filter(n => Number.isInteger(n) && n > 0);
+                if (!consultantIds.length) {
+                    notifyToast('Vui lòng chọn ít nhất 1 Bác sĩ tư vấn phẫu thuật Robot.', 'error');
+                    return;
+                }
                 const body = {
                     coordinators: coords,
+                    consultantStaffIds: consultantIds,
                     defaultSchedulerName: document.getElementById('rbt-cfg-scheduler')?.value?.trim() || 'BSCKII. Võ Chí Nguyện',
                     postponeLookbackDays: Number(document.getElementById('rbt-cfg-lookback')?.value || 7),
                     trashAutoArchiveDays: Number(document.getElementById('rbt-cfg-archive')?.value || 14),

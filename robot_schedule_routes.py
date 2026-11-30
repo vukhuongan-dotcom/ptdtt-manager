@@ -26,6 +26,7 @@ from surgery_approval_engine import (
     APPROVAL_METADATA_FIELDS_TO_STRIP,
     CHIEF_STAFF_ID,
     DEFAULT_ROBOT_CONFIG,
+    DEFAULT_ROBOT_CONSULTANT_STAFF_IDS,
     ROBOT_POSTPONE_REASONS,
     ROBOT_REFUSAL_REASONS,
     ROBOT_SLOT_HOLDING_STATUSES,
@@ -132,6 +133,79 @@ def _staff_display_name(db: dict, staff_id, fallback: str = "") -> str:
             if isinstance(st, dict) and st.get("id") == sid:
                 return format_doctor_full_name(st) or str(st.get("name") or "")
     return str(fallback or "").strip()
+
+
+def _consultant_short_name(db: dict, staff_id, fallback: str = "BS Tư vấn") -> str:
+    if is_pos_int(staff_id):
+        sid = int(staff_id)
+        for st in (db.get("staff") or []) + (db.get("departedStaff") or []):
+            if isinstance(st, dict) and st.get("id") == sid:
+                parts = [p for p in str(st.get("name") or "").strip().split() if p]
+                if parts:
+                    prefix = "TS." if sid == CHIEF_STAFF_ID else "BS."
+                    return f"{prefix} {parts[-1]}"
+    return str(fallback or "BS Tư vấn").strip()
+
+
+def _build_robot_consultants_catalog(db: dict) -> list:
+    cfg = get_robot_config(db)
+    cons_ids = cfg.get("consultantStaffIds") or list(DEFAULT_ROBOT_CONSULTANT_STAFF_IDS)
+    staff_by_id = {
+        int(st["id"]): st
+        for st in (db.get("staff") or [])
+        if isinstance(st, dict) and is_pos_int(st.get("id"))
+    }
+    fallback_names = {
+        1: ("Nguyễn Phú Hữu", "TS. BSCKII", "BS Trưởng khoa", "TS. Hữu"),
+        2: ("Vũ Khương An", "BSCKII", "BS Phó trưởng khoa", "BS. An"),
+        5: ("Bùi Hồng Minh Hậu", "BSCKII", "Bác sĩ chính", "BS. Hậu"),
+    }
+    out = []
+    seen = set()
+    for raw_id in cons_ids:
+        if not is_pos_int(raw_id):
+            continue
+        sid = int(raw_id)
+        if sid in seen:
+            continue
+        seen.add(sid)
+        st = staff_by_id.get(sid)
+        if st:
+            name = str(st.get("name") or "").strip()
+            title = str(st.get("title") or "").strip()
+            role = str(st.get("role") or "").strip()
+            full_name = format_doctor_full_name(st) or name
+            short_name = _consultant_short_name(db, sid, full_name)
+        elif sid in fallback_names:
+            name, title, role, short_name = fallback_names[sid]
+            full_name = f"{title}. {name}".replace("..", ".")
+        else:
+            continue
+        out.append({
+            "id": sid,
+            "name": name,
+            "title": title,
+            "fullName": full_name,
+            "shortName": short_name,
+            "role": role,
+        })
+    return out
+
+
+def _resolve_consultant_staff(db: dict, raw_id, *, default_staff_id: int = CHIEF_STAFF_ID) -> tuple:
+    cfg = get_robot_config(db)
+    allowed_ids = [int(x) for x in (cfg.get("consultantStaffIds") or DEFAULT_ROBOT_CONSULTANT_STAFF_IDS) if is_pos_int(x)]
+    if raw_id in ("", None):
+        sid = int(default_staff_id) if int(default_staff_id) in allowed_ids else (allowed_ids[0] if allowed_ids else CHIEF_STAFF_ID)
+    else:
+        if not is_pos_int(raw_id):
+            raise ApprovalEngineError(422, "INVALID_ROBOT_CONSULTANT", "Bác sĩ tư vấn Robot được chọn không hợp lệ.")
+        sid = int(raw_id)
+        if sid not in allowed_ids:
+            raise ApprovalEngineError(422, "INVALID_ROBOT_CONSULTANT", "Bác sĩ được chọn không nằm trong danh sách Bác sĩ tư vấn Robot của khoa.")
+    full_name = _staff_display_name(db, sid, "TS. BSCKII. Nguyễn Phú Hữu" if sid == CHIEF_STAFF_ID else f"BS #{sid}")
+    short_name = _consultant_short_name(db, sid, full_name)
+    return sid, full_name, short_name
 
 
 def _room_label(ward_room: str) -> str:
@@ -1591,6 +1665,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "historicalRobotSurgeries": historical_robot,
                 "unlinkedFutureRobotSurgeries": unlinked_future_robot,
                 "surgeons": surgeons,
+                "consultants": _build_robot_consultants_catalog(db),
                 "admittingDoctors": _build_admitting_doctors_catalog(db, today_str),
                 "staffAccounts": staff_accounts,
                 "wardRooms": list(ROBOT_WARD_ROOMS),
@@ -1638,6 +1713,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "indicationType",
                 "expectedTimeframe",
                 "consultNote",
+                "consultedByStaffId",
                 "note",
                 "isTestSandboxCase",
                 "admissionSource",
@@ -1699,7 +1775,7 @@ def register_robot_schedule_routes(app, sf_mod):
             now_iso = now_vn_iso()
             uname = perms["username"]
             creator_display = format_doctor_full_name(actor) or _staff_display_name(db, perms["staffId"], uname)
-            chief_display = _staff_display_name(db, CHIEF_STAFF_ID, "TS. BSCKII. Nguyễn Phú Hữu")
+            cons_sid, cons_full, _ = _resolve_consultant_staff(db, body.get("consultedByStaffId"), default_staff_id=CHIEF_STAFF_ID)
 
             rcase = {
                 "schemaVersion": 2,
@@ -1732,8 +1808,8 @@ def register_robot_schedule_routes(app, sf_mod):
                 "consultScheduleNote": "",
                 "consultRound": 1,
                 "consultOutcome": "pending",
-                "consultedByStaffId": CHIEF_STAFF_ID,
-                "consultedByName": chief_display,
+                "consultedByStaffId": cons_sid,
+                "consultedByName": cons_full,
                 "consultDecidedAt": None,
                 "consultDecidedByUsername": None,
                 "consultDecidedByName": "",
@@ -2029,9 +2105,9 @@ def register_robot_schedule_routes(app, sf_mod):
             committed_notifs = []
 
             if action == "schedule_consult":
-                _validate_allowed_fields(body, {"action", "expectedRevision", "consultDate", "consultSession", "consultScheduleNote"})
+                _validate_allowed_fields(body, {"action", "expectedRevision", "consultDate", "consultSession", "consultScheduleNote", "consultedByStaffId"})
                 if not perms["canScheduleConsult"]:
-                    raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ BS Nguyện, BS Hoan hoặc Ban Chủ nhiệm mới được xếp lịch tư vấn phẫu thuật.")
+                    raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Bác sĩ tư vấn Robot, Điều phối viên hoặc Ban Chủ nhiệm mới được xếp lịch tư vấn phẫu thuật.")
                 if cur_status not in ("cho_xep_tu_van", "da_xep_tu_van", "can_nhac"):
                     raise ApprovalEngineError(409, "INVALID_STATE_TRANSITION", f"Không thể xếp lịch tư vấn từ trạng thái {cur_status}.")
                 c_date = str(body.get("consultDate") or "").strip()
@@ -2043,8 +2119,13 @@ def register_robot_schedule_routes(app, sf_mod):
                 if c_sess not in ROBOT_VALID_CONSULT_SESSIONS:
                     raise ApprovalEngineError(422, "INVALID_CONSULT_SESSION", "Vui lòng chọn Buổi tư vấn: Sáng hoặc Chiều.")
 
+                raw_cons_id = body.get("consultedByStaffId") if body.get("consultedByStaffId") not in ("", None) else (rcase.get("consultedByStaffId") or CHIEF_STAFF_ID)
+                cons_sid, cons_full, cons_short = _resolve_consultant_staff(db, raw_cons_id, default_staff_id=CHIEF_STAFF_ID)
+
                 if cur_status == "can_nhac":
                     rcase["consultRound"] = int(rcase.get("consultRound") or 1) + 1
+                rcase["consultedByStaffId"] = cons_sid
+                rcase["consultedByName"] = cons_full
                 rcase["consultDate"] = c_date
                 rcase["consultSession"] = c_sess
                 rcase["consultScheduledAt"] = now_iso
@@ -2056,10 +2137,10 @@ def register_robot_schedule_routes(app, sf_mod):
                 rcase["consultOutcome"] = "pending"
 
                 sess_lbl = "Sáng" if c_sess == "sang" else "Chiều"
-                targets = [CHIEF_STAFF_ID]
+                targets = [cons_sid]
                 if is_pos_int(rcase.get("createdByStaffId")):
                     targets.append(int(rcase["createdByStaffId"]))
-                msg = f"Lịch tư vấn {sess_lbl} {_fmt_vi_date(c_date)} với TS. Hữu · {_room_label(rcase.get('wardRoom'))} ({code})."
+                msg = f"Lịch tư vấn {sess_lbl} {_fmt_vi_date(c_date)} với {cons_short} · {_room_label(rcase.get('wardRoom'))} ({code})."
                 committed_notifs = build_robot_handoff_notifications(
                     db,
                     rcase,
@@ -2078,6 +2159,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         "action",
                         "expectedRevision",
                         "decision",
+                        "consultedByStaffId",
                         "surgeryDate",
                         "caseSlot",
                         "operatingRoom",
@@ -2095,7 +2177,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     },
                 )
                 if not perms["canDecideConsult"]:
-                    raise ApprovalEngineError(403, "ROBOT_DECIDE_FORBIDDEN", "Chỉ TS. BSCKII. Nguyễn Phú Hữu hoặc Điều phối viên / BCN mới được chốt kết quả tư vấn.")
+                    raise ApprovalEngineError(403, "ROBOT_DECIDE_FORBIDDEN", "Chỉ Bác sĩ tư vấn Robot (TS. Hữu, BS. An, BS. Hậu) hoặc Điều phối viên / BCN mới được chốt kết quả tư vấn.")
                 if cur_status not in ("cho_xep_tu_van", "da_xep_tu_van", "can_nhac", "khong_dong_y_mo", "hoan_mo"):
                     raise ApprovalEngineError(409, "INVALID_STATE_TRANSITION", f"Không thể chốt kết quả tư vấn khi ca đang ở trạng thái {cur_status}.")
 
@@ -2108,8 +2190,17 @@ def register_robot_schedule_routes(app, sf_mod):
                 if "robotProcedure" in body and str(body.get("robotProcedure") or "").strip():
                     rcase["robotProcedure"] = str(body.get("robotProcedure") or "").strip()
 
-                rcase["consultedByStaffId"] = CHIEF_STAFF_ID
-                rcase["consultedByName"] = _staff_display_name(db, CHIEF_STAFF_ID, "TS. BSCKII. Nguyễn Phú Hữu")
+                raw_cons_id = body.get("consultedByStaffId")
+                if raw_cons_id in ("", None):
+                    if is_pos_int(rcase.get("consultedByStaffId")):
+                        raw_cons_id = int(rcase["consultedByStaffId"])
+                    elif perms.get("isConsultant") and is_pos_int(perms.get("staffId")):
+                        raw_cons_id = int(perms["staffId"])
+                    else:
+                        raw_cons_id = CHIEF_STAFF_ID
+                cons_sid, cons_full, cons_short = _resolve_consultant_staff(db, raw_cons_id, default_staff_id=CHIEF_STAFF_ID)
+                rcase["consultedByStaffId"] = cons_sid
+                rcase["consultedByName"] = cons_full
                 rcase["consultDecidedAt"] = now_iso
                 rcase["consultDecidedByUsername"] = uname
                 rcase["consultDecidedByName"] = actor_name
@@ -2159,7 +2250,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         event_label="robot_decided_robot",
                     )
                     linked_ops.append(s_op)
-                    msg = f"TS. Hữu chốt Mổ Robot {_fmt_vi_date(rcase['surgeryDate'])} ({rcase['caseSlot']}) · {room_lbl} ({code})."
+                    msg = f"{cons_short} chốt Mổ Robot {_fmt_vi_date(rcase['surgeryDate'])} ({rcase['caseSlot']}) · {room_lbl} ({code})."
 
                 elif decision == "noisoi":
                     raw_sid = body.get("mainSurgeonId")
@@ -2192,7 +2283,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     linked_ops.append(s_op)
                     if sid not in targets:
                         targets.append(sid)
-                    msg = f"TS. Hữu chốt Chuyển mổ Nội soi {_fmt_vi_date(rcase['surgeryDate'])} (PTV: {sname}) · {room_lbl} ({code})."
+                    msg = f"{cons_short} chốt Chuyển mổ Nội soi {_fmt_vi_date(rcase['surgeryDate'])} (PTV: {sname}) · {room_lbl} ({code})."
 
                 elif decision == "khong_mo":
                     r_code = str(body.get("refusalReason") or "").strip()
@@ -2248,7 +2339,7 @@ def register_robot_schedule_routes(app, sf_mod):
             elif action == "edit_info":
                 _validate_allowed_fields(
                     body,
-                    {"action", "expectedRevision", "patientName", "birthYear", "gender", "phone", "admissionId", "wardRoom", "admissionSource", "admittingDoctorType", "admittingDoctorId", "admittingDoctorName", "indicationType", "labsReadyConfirmed", "diagnosis", "robotProcedure", "mainSurgeonId", "assistSurgeon1", "note", "expectedTimeframe", "consultNote"},
+                    {"action", "expectedRevision", "patientName", "birthYear", "gender", "phone", "admissionId", "wardRoom", "admissionSource", "admittingDoctorType", "admittingDoctorId", "admittingDoctorName", "indicationType", "labsReadyConfirmed", "diagnosis", "robotProcedure", "mainSurgeonId", "assistSurgeon1", "consultedByStaffId", "note", "expectedTimeframe", "consultNote"},
                 )
                 is_owner = (
                     (rcase.get("createdByUsername") == uname and uname)
@@ -2300,6 +2391,10 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["mainSurgeonName"] = sname
                 if "assistSurgeon1" in body:
                     rcase["assistSurgeon1"] = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
+                if "consultedByStaffId" in body and body.get("consultedByStaffId") not in ("", None):
+                    cons_sid, cons_full, _ = _resolve_consultant_staff(db, body.get("consultedByStaffId"), default_staff_id=CHIEF_STAFF_ID)
+                    rcase["consultedByStaffId"] = cons_sid
+                    rcase["consultedByName"] = cons_full
                 if "note" in body:
                     rcase["note"] = str(body.get("note") or "").strip()
                 if "expectedTimeframe" in body:
@@ -2720,7 +2815,7 @@ def register_robot_schedule_routes(app, sf_mod):
 
             _validate_allowed_fields(
                 body,
-                {"action", "coordinators", "defaultSchedulerName", "postponeLookbackDays", "trashAutoArchiveDays", "expectedConfigRevision"},
+                {"action", "coordinators", "consultantStaffIds", "defaultSchedulerName", "postponeLookbackDays", "trashAutoArchiveDays", "expectedConfigRevision"},
             )
             revs = db.setdefault("_revisions", {})
             cur_cfg_rev = int(revs.get("robotConfig", 1) or 1)
@@ -2743,6 +2838,33 @@ def register_robot_schedule_routes(app, sf_mod):
                         {"invalidAccounts": invalid},
                     )
                 rcfg["coordinators"] = cleaned
+
+            if "consultantStaffIds" in body:
+                raw_cids = body.get("consultantStaffIds")
+                if not isinstance(raw_cids, list) or not raw_cids:
+                    raise ApprovalEngineError(422, "INVALID_ROBOT_CONSULTANTS", "Phải chọn ít nhất 1 Bác sĩ tư vấn Robot hợp lệ.")
+                today_str = _today_vn_iso()
+                staff_by_id = {
+                    int(st["id"]): st
+                    for st in (db.get("staff") or [])
+                    if isinstance(st, dict) and is_pos_int(st.get("id"))
+                }
+                cleaned_cids = []
+                seen_cids = set()
+                for raw_cid in raw_cids:
+                    if not is_pos_int(raw_cid):
+                        raise ApprovalEngineError(422, "INVALID_ROBOT_CONSULTANTS", "Mã Bác sĩ tư vấn Robot không hợp lệ.")
+                    cid = int(raw_cid)
+                    if cid in seen_cids:
+                        continue
+                    st = staff_by_id.get(cid)
+                    if not st or not _is_eligible_internal_admitting_doctor(st, today_str):
+                        raise ApprovalEngineError(422, "INVALID_ROBOT_CONSULTANTS", f"Nhân sự #{cid} không thuộc Bác sĩ chính đang công tác để làm BS tư vấn Robot.")
+                    seen_cids.add(cid)
+                    cleaned_cids.append(cid)
+                if not cleaned_cids:
+                    raise ApprovalEngineError(422, "INVALID_ROBOT_CONSULTANTS", "Phải chọn ít nhất 1 Bác sĩ tư vấn Robot hợp lệ.")
+                rcfg["consultantStaffIds"] = cleaned_cids
 
             if "defaultSchedulerName" in body:
                 sname = str(body.get("defaultSchedulerName") or "").strip()
@@ -2785,7 +2907,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     rev_before=cur_cfg_rev,
                     rev_after=revs["robotConfig"],
                     config_rec=rcfg,
-                    summary_extra={"coordinators": rcfg["coordinators"], "defaultSchedulerName": rcfg["defaultSchedulerName"]},
+                    summary_extra={"coordinators": rcfg["coordinators"], "consultantStaffIds": rcfg["consultantStaffIds"], "defaultSchedulerName": rcfg["defaultSchedulerName"]},
                 ),
             }
 

@@ -412,9 +412,12 @@ def can_user_access_sandbox(user: dict, db: dict) -> bool:
 
 # ───────────────────────── Robot Surgery Coordination Helpers (FEAT-231) ─────────────────────────
 
+DEFAULT_ROBOT_CONSULTANT_STAFF_IDS = [1, 2, 5]
+
 DEFAULT_ROBOT_CONFIG = {
     "goLiveDate": "2026-11-21",
     "coordinators": ["vcnguyen", "lvhoan"],
+    "consultantStaffIds": [1, 2, 5],
     "robotConfigSchemaVersion": 2,
     "defaultSchedulerName": "Quang",
     "robotRooms": ["PM Robot"],
@@ -485,6 +488,18 @@ def get_robot_config(db: dict) -> dict:
             seen.add(cu)
             norm_coords.append(cu)
     cfg["coordinators"] = norm_coords
+    raw_cons = cfg.get("consultantStaffIds")
+    if not isinstance(raw_cons, list):
+        raw_cons = list(DEFAULT_ROBOT_CONSULTANT_STAFF_IDS)
+    norm_cons = []
+    seen_cons = set()
+    for cid in raw_cons:
+        if is_pos_int(cid):
+            cint = int(cid)
+            if cint not in seen_cons:
+                seen_cons.add(cint)
+                norm_cons.append(cint)
+    cfg["consultantStaffIds"] = norm_cons or list(DEFAULT_ROBOT_CONSULTANT_STAFF_IDS)
     cfg["robotConfigSchemaVersion"] = int(cfg.get("robotConfigSchemaVersion") or 1)
     rooms = cfg.get("robotRooms")
     if not isinstance(rooms, list) or not rooms:
@@ -542,6 +557,9 @@ def resolve_robot_permissions(real_user: dict, db: dict) -> dict:
     role_str = str((real_user or {}).get("role") or "")
     role_lc = role_str.lower()
     staff_id = (real_user or {}).get("staffId")
+    consultant_ids = {int(x) for x in (cfg.get("consultantStaffIds") or DEFAULT_ROBOT_CONSULTANT_STAFF_IDS) if is_pos_int(x)}
+    is_consultant = bool(username) and is_pos_int(staff_id) and int(staff_id) in consultant_ids
+    can_consult_manage = bool(can_manage or is_consultant)
     is_head_nurse = bool((real_user or {}).get("isAdmin")) and not is_bcn
     is_trainee = (
         ("học viên" in role_lc)
@@ -556,24 +574,25 @@ def resolve_robot_permissions(real_user: dict, db: dict) -> dict:
             or ("phó trưởng khoa" in role_lc)
         )
     )
-    can_create = bool(username) and (can_manage or is_attending or is_trainee)
-    can_postpone = bool(username) and (can_manage or is_attending)
+    can_create = bool(username) and (can_consult_manage or is_attending or is_trainee)
+    can_postpone = bool(username) and (can_consult_manage or is_attending)
     return {
         "username": username,
         "staffId": int(staff_id) if is_pos_int(staff_id) else 0,
         "isSuperAdmin": is_sa,
         "isBcn": is_bcn,
         "isCoordinator": is_coord,
+        "isConsultant": is_consultant,
         "canView": True,
-        "canViewFullPhone": bool(can_create or is_head_nurse),
+        "canViewFullPhone": bool(can_create or is_head_nurse or is_consultant),
         "canCreate": can_create,
         "canEditInfo": can_create,
-        "canScheduleConsult": can_manage,
-        "canDecideConsult": can_manage,
-        "canEditSchedule": can_manage,
+        "canScheduleConsult": can_consult_manage,
+        "canDecideConsult": can_consult_manage,
+        "canEditSchedule": can_consult_manage,
         "canApproveSteps": can_manage,
         "canInlineNote": can_manage,
-        "canOverrideConflict": can_manage,
+        "canOverrideConflict": can_consult_manage,
         "canManageInpatientWait": can_create,
         "canPostponeOrDischarge": can_postpone,
         "canManageRobot": can_manage,
