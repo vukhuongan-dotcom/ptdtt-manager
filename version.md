@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2611301105`
+> 📌 **Current Build Stamp:** `2611301145`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
+- Quản lý Xếp cột phẫu thuật theo năm (116/TB-KHTH 19/10/2026 & QĐ 1073/QĐ-BVBD), badge cảnh báo ! đỏ + chú thích Lịch mổ tuần & Xếp loại PT trong Chi tiết ca mổ (v2611301145) (`[FEAT-255]`, commit `3b8e650`, build `v2611301145`).
 - FEAT-254: Chuẩn hóa tên bệnh nhân IN HOA có dấu tiếng Việt (NFC), auto-uppercase kiểu SurgiLog, migration DB & chống rớt chữ Web/JPEG/A5/Excel (v2611301105) (`[FEAT-254]`, commit `e047445`, build `v2611301105`).
 - FEAT-253: Tối ưu tải lần đầu Nhóm 1 (Smart SW 0-reload, CSS minify gzip 73KB, Nginx root + Cache-Control tách $arg_v) (v2611301025) (`[FEAT-253]`, commit `0a744f2`, build `v2611301025`).
 - FEAT-252 (v2611282010): Bổ sung SurgeryTutorial 6 bước hướng dẫn nhập Lịch mổ tuần tự động mở trong 1 tuần (28/11-05/12/2026) cho nhóm có quyền nhập lịch, kèm nút mở lại Desktop/Mobile (`[FEAT-252]`, commit `509b3e3`, build `v2611282010`).
