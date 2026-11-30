@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2611282010`
+> 📌 **Current Build Stamp:** `2611301025`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
+- FEAT-253: Tối ưu tải lần đầu Nhóm 1 (Smart SW 0-reload, CSS minify gzip 73KB, Nginx root + Cache-Control tách $arg_v) (v2611301025) (`[FEAT-253]`, commit `0a744f2`, build `v2611301025`).
 - FEAT-252 (v2611282010): Bổ sung SurgeryTutorial 6 bước hướng dẫn nhập Lịch mổ tuần tự động mở trong 1 tuần (28/11-05/12/2026) cho nhóm có quyền nhập lịch, kèm nút mở lại Desktop/Mobile (`[FEAT-252]`, commit `509b3e3`, build `v2611282010`).
 - FEAT-251 (v2611280756): Nhân rộng autocomplete Chẩn đoán (0 số ca) & gợi ý 5 DVKT BVBD theo Chẩn đoán cho 3 modal Tab Điều phối Lịch mổ Robot (`[FEAT-251]`, commit `787dd82`, build `v2611280756`).
 - Khi người dùng nhập Chẩn đoán và click vào ô Phương pháp phẫu thuật, tự động gợi ý 5 DVKT BVBD phù hợp nhất kèm xếp loại PT (có phân biệt dấu trĩ/trị và đóng HMNT) (`[FEAT-250]`, commit `b246cd8`, build `v2611280742`).
