@@ -1264,14 +1264,20 @@ const SurgeryPage = {
 
         // Render selected indicator pill
         const selBox = document.getElementById(`surg-doc-selected-${fieldName}`);
-        if (selBox) {
-            const matchedDoc = allDocs.find(d => String(d.id) === selectedVal);
-            if (matchedDoc) {
+        const assistHeaderPill = fieldName === 'assistSurgeon1' ? document.getElementById('surg-assist-header-pill') : null;
+        const matchedDoc = allDocs.find(d => String(d.id) === selectedVal);
+        const pillHtml = matchedDoc
+            ? (() => {
                 const fullName = Utils.escapeHtml(`${matchedDoc.title ? matchedDoc.title + ' ' : ''}${matchedDoc.name || ''}`.trim());
-                selBox.innerHTML = `<span class="surg-doc-picked-pill" title="${fullName}"><span>✓ ${fullName}</span><button type="button" class="surg-doc-clear-btn" onclick="SurgeryPage._clearDocChip('${fieldName}')" aria-label="Bỏ chọn bác sĩ">×</button></span>`;
-            } else {
-                selBox.innerHTML = `<span class="surg-doc-picked-empty">Chưa chọn — chạm chip bên dưới</span>`;
-            }
+                return `<span class="surg-doc-picked-pill" title="${fullName}"><span>✓ ${fullName}</span><button type="button" class="surg-doc-clear-btn" onclick="SurgeryPage._clearDocChip('${fieldName}')" aria-label="Bỏ chọn bác sĩ">×</button></span>`;
+            })()
+            : '';
+        if (selBox) {
+            selBox.innerHTML = pillHtml || `<span class="surg-doc-picked-empty">Chưa chọn — chạm chip bên dưới</span>`;
+        }
+        if (assistHeaderPill) {
+            assistHeaderPill.innerHTML = pillHtml;
+            this._syncAssistToggleLabel();
         }
 
         // Sync tab pill states
@@ -1324,6 +1330,9 @@ const SurgeryPage = {
         selectEl.dispatchEvent(new Event('change', { bubbles: true }));
         this._renderDocPickerChips(fieldName);
         if (fieldName === 'mainSurgeon') this._updateColumnHint();
+        if (fieldName === 'assistSurgeon1' && selectEl.value) {
+            this._toggleAssistPicker(false);
+        }
     },
 
     _clearDocChip(fieldName) {
@@ -1337,6 +1346,19 @@ const SurgeryPage = {
         if (fieldName === 'mainSurgeon') this._updateColumnHint();
     },
 
+    _syncAssistToggleLabel(isExpanded) {
+        const body = document.getElementById('surg-assist-picker-body');
+        const toggleBtn = document.getElementById('surg-assist-toggle-btn');
+        if (!body || !toggleBtn) return;
+        const expanded = (typeof isExpanded === 'boolean') ? isExpanded : !body.classList.contains('is-collapsed-mobile');
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const hasVal = Boolean(form?.querySelector('select[name="assistSurgeon1"]')?.value);
+        toggleBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        toggleBtn.textContent = expanded
+            ? '▾ Thu gọn BS phụ 1'
+            : (hasVal ? '✎ Đổi BS phụ 1' : '＋ Chọn BS phụ 1 (tùy chọn)');
+    },
+
     _toggleAssistPicker(forceOpen) {
         const body = document.getElementById('surg-assist-picker-body');
         const toggleBtn = document.getElementById('surg-assist-toggle-btn');
@@ -1344,8 +1366,7 @@ const SurgeryPage = {
         const nextOpen = (typeof forceOpen === 'boolean') ? forceOpen : body.classList.contains('is-collapsed-mobile');
         this._formAssistExpanded = nextOpen;
         body.classList.toggle('is-collapsed-mobile', !nextOpen);
-        toggleBtn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
-        toggleBtn.textContent = nextOpen ? '▾ Thu gọn BS phụ 1' : '＋ Chọn BS phụ 1 (tùy chọn)';
+        this._syncAssistToggleLabel(nextOpen);
     },
 
     _normalizeRobotSystemCode(val) {
@@ -2654,11 +2675,7 @@ const SurgeryPage = {
         this._syncDurationChips();
         this._renderDocPickerChips('mainSurgeon');
         this._renderDocPickerChips('assistSurgeon1');
-
-        const assistVal = form.querySelector('select[name="assistSurgeon1"]')?.value || '';
-        if (assistVal) {
-            this._toggleAssistPicker(true);
-        }
+        this._syncAssistToggleLabel();
 
         const notesVal = form.querySelector('textarea[name="notes"]')?.value || '';
         const sbxChecked = Boolean(document.getElementById('surg-is-sandbox-case')?.checked);
@@ -2699,7 +2716,7 @@ const SurgeryPage = {
             assistSurgeon1: (defaultAssistSurgeonId && extDocs.some(d => String(d.id) === String(defaultAssistSurgeonId))) ? 'ext' : 'khoa'
         };
         this._docPickerQueries = { mainSurgeon: '', assistSurgeon1: '' };
-        this._formAssistExpanded = Boolean(defaultAssistSurgeonId);
+        this._formAssistExpanded = false;
 
         const formKey = `surgery-${id || (isSandboxDefault ? 'new-sandbox' : 'new')}`;
         const modalTitle = s
@@ -2909,11 +2926,14 @@ const SurgeryPage = {
                             </div>
                         </div>
 
-                        <div class="form-group surg-sr-anchor">
+                        <div class="form-group surg-sr-anchor surg-assist-group">
                             <div class="surg-assist-header">
-                                <label class="form-label" style="margin:0;">BS phụ 1</label>
+                                <div class="surg-assist-header-left">
+                                    <label class="form-label" style="margin:0;">BS phụ 1</label>
+                                    <div id="surg-assist-header-pill" class="surg-assist-header-pill"></div>
+                                </div>
                                 <button type="button" id="surg-assist-toggle-btn" class="surg-assist-toggle-btn" aria-expanded="${this._formAssistExpanded ? 'true' : 'false'}" onclick="SurgeryPage._toggleAssistPicker()">
-                                    ${this._formAssistExpanded ? '▾ Thu gọn BS phụ 1' : '＋ Chọn BS phụ 1 (tùy chọn)'}
+                                    ${this._formAssistExpanded ? '▾ Thu gọn BS phụ 1' : (defaultAssistSurgeonId ? '✎ Đổi BS phụ 1' : '＋ Chọn BS phụ 1 (tùy chọn)')}
                                 </button>
                             </div>
                             <select class="surg-sr-select" name="assistSurgeon1" aria-hidden="true" tabindex="-1" onchange="SurgeryPage._renderDocPickerChips('assistSurgeon1');">

@@ -473,7 +473,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         """TC-248-07: Lưu & thêm ca tiếp saves case 1, keeps modal open on same date, clears patient/clinical/surgeon fields."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
         try:
-            res = page.evaluate(
+            target_date = page.evaluate(
                 """() => {
                     const targetDate = SurgeryPage.dateStr(SurgeryPage.getWeekDates()[4]); // T6
                     SurgeryPage.openForm(null, targetDate);
@@ -485,7 +485,15 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('#modal input[name="method"]').value = 'Phẫu thuật cắt 1 búi trĩ';
 
                     document.getElementById('surg-submit-add-next-btn').click();
-
+                    return targetDate;
+                }"""
+            )
+            page.wait_for_function(
+                "() => document.querySelector('#modal input[name=\"patientName\"]')?.value === ''",
+                timeout=5000,
+            )
+            res = page.evaluate(
+                """(targetDate) => {
                     const allSurgeries = Store.getAll('surgeries');
                     const savedCase = allSurgeries.find(x => (x.patientName || '').toUpperCase().includes('BATCH MỘT'));
                     return {
@@ -498,7 +506,8 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                         nextDiagnosis: document.querySelector('#modal input[name="diagnosis"]').value,
                         nextMethod: document.querySelector('#modal input[name="method"]').value,
                     };
-                }"""
+                }""",
+                target_date,
             )
             self.assertTrue(res["saved"])
             self.assertTrue(res["modalStillOpen"])
@@ -596,6 +605,10 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
 
             page.locator("#surg-dvkt-list .surg-dvkt-item").first.click()
             page.wait_for_selector("#surgery-dvkt-dialog", state="detached")
+            page.wait_for_function(
+                "() => !document.getElementById('modal-overlay')?.classList.contains('active')",
+                timeout=5000,
+            )
 
             saved = page.evaluate(
                 """() => {
@@ -629,6 +642,10 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             page.wait_for_selector("#surgery-dvkt-dialog", state="visible")
             page.locator("#surg-dvkt-keep-custom-btn").click()
             page.wait_for_selector("#surgery-dvkt-dialog", state="detached")
+            page.wait_for_function(
+                "() => !document.getElementById('modal-overlay')?.classList.contains('active')",
+                timeout=5000,
+            )
 
             saved = page.evaluate(
                 """() => {

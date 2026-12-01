@@ -1845,11 +1845,41 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 6px;
+    flex-wrap: wrap;
+}
+
+.surg-assist-header-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.surg-assist-header-pill {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+}
+
+.surg-assist-group {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--border-default, rgba(15, 23, 42, 0.12));
+}
+
+#surg-assist-picker-body {
+    margin-top: 8px;
+}
+
+.surg-doc-picker.is-collapsed-mobile {
+    display: none;
 }
 
 .surg-assist-toggle-btn {
-    display: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     min-height: 36px;
     padding: 5px 10px;
     border-radius: 8px;
@@ -1965,15 +1995,10 @@
     }
 
     .surg-row-classify-2col,
-    .surg-row-clinical-2col,
-    .surg-row-team-2col {
+    .surg-row-clinical-2col {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 14px;
-    }
-
-    .surg-doc-picker.is-collapsed-mobile {
-        display: flex;
     }
 }
 
@@ -2038,6 +2063,10 @@
 [data-theme="dark"] .surg-optional-details {
     background: #131A35;
     border-color: rgba(178, 193, 253, 0.16);
+}
+
+[data-theme="dark"] .surg-assist-group {
+    border-top-color: rgba(178, 193, 253, 0.16);
 }
 
 [data-theme="dark"] .surg-card-title,
