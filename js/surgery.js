@@ -3677,7 +3677,7 @@ const SurgeryPage = {
         return '';
     },
 
-    save(e, id) {
+    async save(e, id) {
         e.preventDefault();
         const openApprovalAfter = Boolean(this._openApprovalAfterSave);
         const addNextAfter = Boolean(this._addNextAfterSave && !id);
@@ -3854,60 +3854,61 @@ const SurgeryPage = {
                 data.createdBy = actorMeta;    // audit trail: who created
                 all.push(data);
             }
-            const syncPromise = this.saveSurgeries(all);
-            Promise.resolve(syncPromise).then(syncRes => {
-                if (typeof RobotSchedulePage !== 'undefined' && isLinkedRobot) {
-                    RobotSchedulePage._bootstrap = null;
-                }
-                if (approachType === 'robot' && robotSystemVal === 'D') {
-                    this._procedureCatalogCache = null;
-                }
-                const robotErr = syncRes?.errors?.find(x =>
-                    ['ROBOT_APPROACH_LOCKED', 'ROBOT_SCHEDULE_COORDINATOR_REQUIRED', 'CASE_REVISION_MISMATCH', 'SCHEDULE_SLOT_CONFLICT', 'ROBOT_DAILY_CAPACITY_EXCEEDED', 'DAVINCI_RETIRED_OR_EXHAUSTED', 'INVALID_ROBOT_SYSTEM'].includes(x?.error?.errorCode || x?.error?.code)
-                );
-                if (robotErr) {
-                    Toast.error(robotErr.error?.message || robotErr.message || 'Lỗi đồng bộ Điều phối Robot.');
-                }
-                const dupErrEntry = syncRes?.errors?.find(x =>
-                    x?.error?.status === 409 && [
-                        'POTENTIAL_DUPLICATE_CONFIRM_REQUIRED',
-                        'DUPLICATE_ACTIVE_ADMISSION_CASE',
-                        'ADMISSION_ID_PATIENT_MISMATCH'
-                    ].includes(x?.error?.errorCode || x?.error?.code)
-                );
-                if (!dupErrEntry) return;
+            const syncRes = await this.saveSurgeries(all);
+            if (typeof RobotSchedulePage !== 'undefined' && isLinkedRobot) {
+                RobotSchedulePage._bootstrap = null;
+            }
+            if (approachType === 'robot' && robotSystemVal === 'D') {
+                this._procedureCatalogCache = null;
+            }
+
+            const syncErrors = Array.isArray(syncRes?.errors) ? syncRes.errors : [];
+            const dupErrEntry = syncErrors.find(x =>
+                x?.error?.status === 409 && [
+                    'POTENTIAL_DUPLICATE_CONFIRM_REQUIRED',
+                    'DUPLICATE_ACTIVE_ADMISSION_CASE',
+                    'ADMISSION_ID_PATIENT_MISMATCH'
+                ].includes(x?.error?.errorCode || x?.error?.code)
+            );
+            if (dupErrEntry) {
+                if (openApprovalAfter) this._openApprovalAfterSave = true;
+                if (addNextAfter) this._addNextAfterSave = true;
+                restoreBtn();
                 const srvErr = dupErrEntry.error;
                 const errCode = srvErr.errorCode || srvErr.code;
                 const matchedCase = srvErr.detail?.details?.matchedCase;
-                this.openForm(id || null, surgeryDate);
-                setTimeout(() => {
-                    const reopenedForm = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
-                    if (reopenedForm) {
-                        Object.entries(candidateData).forEach(([k, v]) => {
-                            const inp = reopenedForm.querySelector(`[name="${k}"]`);
-                            if (!inp) return;
-                            if (inp.type === 'checkbox') inp.checked = Boolean(v);
-                            else if (v != null) inp.value = String(v);
-                        });
-                        this._syncAllFormWidgetsFromInputs();
-                    }
-                    if (matchedCase) {
-                        this._showDuplicateConfirmDialog([{
-                            level: errCode === 'ADMISSION_ID_PATIENT_MISMATCH' ? 0 : 1,
-                            tier: errCode === 'POTENTIAL_DUPLICATE_CONFIRM_REQUIRED' ? 2 : 1,
-                            blockMismatch: errCode === 'ADMISSION_ID_PATIENT_MISMATCH',
-                            levelLabel: errCode === 'ADMISSION_ID_PATIENT_MISMATCH'
-                                ? 'Số nhập viện đang thuộc bệnh nhân khác'
-                                : (errCode === 'DUPLICATE_ACTIVE_ADMISSION_CASE' ? 'Cùng số nhập viện đang hoạt động' : 'Trùng họ tên và năm sinh (≤365 ngày)'),
-                            surgery: matchedCase
-                        }], candidateData, id);
-                    } else {
-                        Toast.warning(srvErr.message || 'Phát hiện hồ sơ trùng trên máy chủ.');
-                    }
-                }, 80);
-            });
+                if (matchedCase) {
+                    this._showDuplicateConfirmDialog([{
+                        level: errCode === 'ADMISSION_ID_PATIENT_MISMATCH' ? 0 : 1,
+                        tier: errCode === 'POTENTIAL_DUPLICATE_CONFIRM_REQUIRED' ? 2 : 1,
+                        blockMismatch: errCode === 'ADMISSION_ID_PATIENT_MISMATCH',
+                        levelLabel: errCode === 'ADMISSION_ID_PATIENT_MISMATCH'
+                            ? 'Số nhập viện đang thuộc bệnh nhân khác'
+                            : (errCode === 'DUPLICATE_ACTIVE_ADMISSION_CASE' ? 'Cùng số nhập viện đang hoạt động' : 'Trùng họ tên và năm sinh (≤365 ngày)'),
+                        surgery: matchedCase
+                    }], candidateData, id);
+                } else {
+                    Toast.warning(srvErr.message || 'Phát hiện hồ sơ trùng trên máy chủ.');
+                }
+                return;
+            }
 
-            // P1: Clear auto-save draft on successful save
+            const hasPermanentReject = syncErrors.some(x => {
+                const st = x?.error?.status;
+                const msg = x?.error?.message;
+                return (typeof st === 'number' && st >= 400 && st < 500)
+                    || ['Unauthorized', 'StaleClient', 'AbortedByAuthEpoch'].includes(msg);
+            });
+            if (hasPermanentReject) {
+                // Server rejected the mutation and Store rolled back _data.surgeries:
+                // keep the modal + user's form inputs open and restore submit button.
+                restoreBtn();
+                return;
+            }
+
+            const hasTransientError = syncErrors.length > 0 || syncRes?.ok === false;
+
+            // Clear auto-save draft only after save settled (confirmed 200 or queued offline)
             const formKey = form?.getAttribute('data-autosave-key') || `surgery-${id || 'new'}`;
             try { Modal.clearDraft(formKey); } catch (_) {}
             if (!addNextAfter) {
@@ -3933,14 +3934,19 @@ const SurgeryPage = {
                 this._selectedDayStr = surgeryDate;
             }
 
+            if (hasTransientError) {
+                App.renderCurrentPage();
+                if (addNextAfter) {
+                    this.openForm(null, surgeryDate, { sandbox: isSandboxCase });
+                }
+                Toast.warning('⚠️ Chưa kết nối được máy chủ — ca mổ tạm lưu trên máy, sẽ tự đồng bộ khi có mạng.');
+                return;
+            }
+
             if (openApprovalAfter && typeof SurgeryApprovalPage !== 'undefined') {
                 App.navigate('surgery-approval');
-                Promise.resolve(syncPromise).then(() => {
-                    if (typeof App !== 'undefined' && App.currentPage === 'surgery-approval') {
-                        App.renderCurrentPage();
-                    }
-                    SurgeryApprovalPage.openCaseModal(savedId, { source: 'schedule' });
-                });
+                App.renderCurrentPage();
+                SurgeryApprovalPage.openCaseModal(savedId, { source: 'schedule' });
                 Toast.success(id ? 'Đã cập nhật & mở hồ sơ trên Tab Duyệt mổ' : '🧪 Đã lưu ca giả lập & chuyển sang Tab Duyệt mổ');
             } else if (addNextAfter) {
                 App.renderCurrentPage();
@@ -3956,11 +3962,6 @@ const SurgeryPage = {
             } else {
                 App.renderCurrentPage();
                 if (isSandboxCase) {
-                    Promise.resolve(syncPromise).then(() => {
-                        if (typeof App !== 'undefined' && App.currentPage === 'surgery') {
-                            App.renderCurrentPage();
-                        }
-                    });
                     Toast.success(id
                         ? '🧪 Đã cập nhật ca giả lập [TEST] trên Lịch mổ'
                         : '🧪 Đã thêm ca giả lập [TEST] lên Lịch mổ — Bấm nhãn 📝 Chưa trình trên thẻ ca hoặc mở Tab Duyệt mổ để thực hành!');

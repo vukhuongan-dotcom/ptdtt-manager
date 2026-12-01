@@ -4417,15 +4417,23 @@ def _reconcile_linked_robot_surgery_edit(
         )
         else "robot"
     )
+    approach_changed = (merged.get("approachType") or "") != (old_r.get("approachType") or "")
+    type_changed = (merged.get("surgeryType") or "") != (old_r.get("surgeryType") or "")
     if expected_approach == "robot":
-        if merged.get("approachType") != "robot" or merged.get("surgeryType") != "robot":
+        # Guard against changing approach/type away from Robot, without letting an untouched
+        # legacy record with mismatched surgeryType poison unrelated bulk PUTs.
+        if (approach_changed and merged.get("approachType") != "robot") or (
+            type_changed and old_r.get("surgeryType") == "robot" and merged.get("surgeryType") != "robot"
+        ):
             raise ApprovalEngineError(
                 409,
                 "ROBOT_APPROACH_LOCKED",
                 f"Ca mổ #{merged.get('id')} đang liên kết Điều phối Robot ({robot_code}) — không thể đổi khác đường mổ Robot.",
             )
     else:
-        if merged.get("approachType") != "noisoi" or merged.get("surgeryType") not in ("chuongtrinh", "yeucau", "bankhan"):
+        if (approach_changed and merged.get("approachType") != "noisoi") or (
+            type_changed and merged.get("surgeryType") not in ("chuongtrinh", "yeucau", "bankhan")
+        ):
             raise ApprovalEngineError(
                 409,
                 "ROBOT_APPROACH_LOCKED",

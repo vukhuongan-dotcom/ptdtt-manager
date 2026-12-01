@@ -2160,6 +2160,8 @@ def register_robot_schedule_routes(app, sf_mod):
                 "updatedBy": uname,
             }
 
+            surg["surgeryType"] = "robot"
+            surg["approachType"] = "robot"
             surg["robotCaseId"] = code
             surg["robotSystem"] = r_sys
             surg["robotCaseSlot"] = slot

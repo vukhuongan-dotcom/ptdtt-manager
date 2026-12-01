@@ -4,7 +4,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612011745;
+const CLIENT_BUILD = 2612012035;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -763,7 +763,16 @@ const Store = {
     },
 
     async _flushDirtyCollections() {
-        if (this._syncingDirtyCollections) return { ok: true, pending: true, errors: [] };
+        if (this._syncingDirtyCollections) {
+            if (this._activeFlushPromise) {
+                const prevRes = await this._activeFlushPromise;
+                if (this._dirtyCollections.size > 0) {
+                    return this._flushDirtyCollections();
+                }
+                return prevRes;
+            }
+            return { ok: true, pending: true, errors: [] };
+        }
         if (!this._dirtyCollections.size) return { ok: true, errors: [] };
 
         if (!this._hasLoadedServerOnce) {
@@ -781,6 +790,10 @@ const Store = {
         this._syncingDirtyCollections = true;
         let shouldRetry = false;
         const errors = [];
+        let resolveActiveFlush = null;
+        this._activeFlushPromise = new Promise(resolve => {
+            resolveActiveFlush = resolve;
+        });
 
         try {
             const collections = this._orderedDirtyCollections();
@@ -838,6 +851,7 @@ const Store = {
                     console.log(`[Store] ✅ Saved collection ${collection}`);
                 } catch (e) {
                     if (e.message === 'Unauthorized' || e.message === 'StaleClient' || e.message === 'AbortedByAuthEpoch') {
+                        errors.push({ collection, error: e, message: e.message || 'Phiên làm việc đã thay đổi' });
                         continue;
                     }
                     const currentGen = this._mutationGen[collection] || sentGen;
@@ -933,6 +947,11 @@ const Store = {
             } catch (_) { }
         } finally {
             this._syncingDirtyCollections = false;
+            const finalResult = { ok: errors.length === 0, errors };
+            if (resolveActiveFlush) {
+                resolveActiveFlush(finalResult);
+                this._activeFlushPromise = null;
+            }
             if (shouldRetry) {
                 this._queueDirtyCollectionsSync();
             }
