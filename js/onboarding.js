@@ -896,7 +896,7 @@ const RobotTutorial = {
             {
                 icon: '🗂️',
                 title: '5 Phân Mục Theo Đúng 5 Bước Lâm Sàng',
-                desc: `🩺 Lịch tư vấn & Chờ xếp (B1–B3) · 📅 Lịch mổ đã xếp Robot & Nội soi · 🏥 Theo dõi phòng & XV chờ (B4) · ⏸️ Không mổ / Hoãn / Rác · 📊 Đã mổ & Thống kê${p.canConfigureCoordinators ? ' · ⚙️ Cấu hình' : ''}. Hỗ trợ tìm nhanh theo BN, phòng, nguồn Cấp cứu/Phòng khám & BS cho nhập.`,
+                desc: `🩺 Lịch tư vấn & Chờ xếp (B1–B3) · 📅 Lịch mổ đã xếp theo 3 hệ thống (H1, H2, D) & Nội soi · 🏥 Theo dõi phòng & XV chờ (B4) · ⏸️ Không mổ / Hoãn / Rác · 📊 Đã mổ & Thống kê${(p.canConfigureCoordinators || p.canConfigureDavinciQuota) ? ' · ⚙️ Cấu hình' : ''}. Hỗ trợ tìm nhanh theo BN, hệ thống H1/H2/D, phòng, nguồn Cấp cứu/Phòng khám & BS cho nhập.`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap']
             },
             {
@@ -908,7 +908,7 @@ const RobotTutorial = {
             {
                 icon: '🩺',
                 title: 'Bước 2–3 · Xếp Lịch TV & BS Tư Vấn Chốt Kết Quả',
-                desc: 'Bước 2: Chọn BS tư vấn (TS. Hữu / BS. An / BS. Hậu), xem số ca đã xếp theo buổi Sáng/Chiều & bấm "Copy lịch TV Zalo". Bước 3: BS tư vấn chốt 1 chạm Mổ Robot (Ca 1–3) | Chuyển Nội soi (Loại PT & PTV chính) | Cân nhắc | Không đồng ý mổ.',
+                desc: 'Bước 2: Chọn BS tư vấn (TS. Hữu / BS. An / BS. Hậu), xem số ca đã xếp theo buổi Sáng/Chiều & bấm "Copy lịch TV Zalo". Bước 3: BS tư vấn chốt 1 chạm Mổ Robot (chọn hệ thống H1 Hinotori 1 / H2 Hinotori 2 / D Da Vinci + Ca 1–3) | Chuyển Nội soi | Cân nhắc | Không đồng ý mổ.',
                 targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="consult"]', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-panel']
             },
             {

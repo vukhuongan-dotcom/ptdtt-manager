@@ -2487,6 +2487,184 @@
     color: #FECACA;
 }
 
+/* FEAT-257: Robot System + Slot Badges & Inline Selector */
+.surg-card-robot-line {
+    margin-top: 3px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.surg-robot-sys-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    line-height: 1.25;
+    white-space: nowrap;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.surg-robot-sys-badge--h1 {
+    background: rgba(3, 105, 161, 0.12);
+    color: #0369A1;
+    border: 1px solid rgba(3, 105, 161, 0.28);
+}
+.surg-robot-sys-badge--h2 {
+    background: rgba(4, 120, 87, 0.12);
+    color: #047857;
+    border: 1px solid rgba(4, 120, 87, 0.28);
+}
+.surg-robot-sys-badge--d {
+    background: rgba(109, 40, 217, 0.12);
+    color: #6D28D9;
+    border: 1px solid rgba(109, 40, 217, 0.28);
+}
+.surg-robot-sys-badge--unset {
+    background: rgba(180, 83, 9, 0.12);
+    color: #B45309;
+    border: 1px solid rgba(180, 83, 9, 0.28);
+}
+
+.surg-robot-slot-group {
+    margin-top: 10px;
+}
+.surg-robot-slot-card {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(3, 105, 161, 0.24);
+    background: rgba(14, 165, 233, 0.05);
+}
+.surg-robot-slot-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.surg-robot-slot-title {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--text-primary, #0F172A);
+}
+.surg-robot-dq-note {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #92400E;
+}
+.surg-robot-dq-note.is-retired {
+    color: #991B1B;
+}
+.surg-robot-row {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 10px;
+}
+@media (max-width: 680px) {
+    .surg-robot-row {
+        grid-template-columns: 1fr;
+    }
+}
+.surg-robot-sublabel {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-secondary, #475569);
+    margin-bottom: 5px;
+}
+.surg-robot-chips {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+@media (max-width: 480px) {
+    .surg-robot-chips:not(.surg-robot-chips--slots) {
+        grid-template-columns: 1fr;
+    }
+}
+.surg-robot-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    min-height: 40px;
+    padding: 6px 9px;
+    border-radius: 9px;
+    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.16));
+    background: var(--bg-primary, #FFFFFF);
+    color: var(--text-primary, #0F172A);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: left;
+}
+.surg-robot-chip small {
+    font-size: 0.68rem;
+    font-weight: 500;
+    color: var(--text-secondary, #475569);
+}
+.surg-robot-chip.active {
+    background: #1E3A8A;
+    border-color: #1E3A8A;
+    color: #FFFFFF;
+}
+.surg-robot-chip.active small {
+    color: #E0E7FF;
+}
+.surg-robot-chip:disabled {
+    opacity: 0.54;
+    cursor: not-allowed;
+}
+
+[data-theme="dark"] .surg-robot-sys-badge--h1 {
+    background: rgba(56, 189, 248, 0.18);
+    color: #7DD3FC;
+    border-color: rgba(56, 189, 248, 0.36);
+}
+[data-theme="dark"] .surg-robot-sys-badge--h2 {
+    background: rgba(52, 211, 153, 0.18);
+    color: #6EE7B7;
+    border-color: rgba(52, 211, 153, 0.36);
+}
+[data-theme="dark"] .surg-robot-sys-badge--d {
+    background: rgba(167, 139, 250, 0.20);
+    color: #DDD6FE;
+    border-color: rgba(167, 139, 250, 0.38);
+}
+[data-theme="dark"] .surg-robot-sys-badge--unset {
+    background: rgba(251, 191, 36, 0.18);
+    color: #FDE68A;
+    border-color: rgba(251, 191, 36, 0.36);
+}
+[data-theme="dark"] .surg-robot-slot-card {
+    background: rgba(56, 189, 248, 0.08);
+    border-color: rgba(56, 189, 248, 0.26);
+}
+[data-theme="dark"] .surg-robot-dq-note {
+    color: #FDE68A;
+}
+[data-theme="dark"] .surg-robot-dq-note.is-retired {
+    color: #FECACA;
+}
+[data-theme="dark"] .surg-robot-chip {
+    background: #141C33;
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #F1F5F9;
+}
+[data-theme="dark"] .surg-robot-chip small {
+    color: #94A3B8;
+}
+[data-theme="dark"] .surg-robot-chip.active {
+    background: #1D4ED8;
+    border-color: #60A5FA;
+    color: #FFFFFF;
+}
+
 
 
 

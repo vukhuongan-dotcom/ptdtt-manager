@@ -553,6 +553,7 @@ class TestFeat256RobotConsultants(unittest.TestCase):
                             page_hau.screenshot(path=str(ARTIFACT_SCRATCH / "feat256_robot_decide_modal.png"), full_page=False)
 
                         page_hau.fill("#rbt-inp-date", _iso_offset(2 + pass_idx))
+                        page_hau.click('[data-rbt-pick-system="H1"]')
                         page_hau.fill("#rbt-inp-dec-proc", "Phẫu thuật Robot cắt trước thấp (LAR)")
                         page_hau.check("#rbt-inp-dec-print-after")
                         page_hau.click('[data-rbt-action="submit_decide_consult"]')

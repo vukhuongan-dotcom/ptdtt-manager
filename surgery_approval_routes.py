@@ -26,6 +26,7 @@ from surgery_approval_engine import (
     DEPUTY_STAFF_ID,
     GENESIS_HASH,
     PROTECTED_APPROVAL_COLLECTIONS,
+    ROBOT_SYSTEM_META,
     RULE_VERSION,
     SCHEMA_VERSION,
     TRAINEE_STAFF_IDS,
@@ -53,6 +54,7 @@ from surgery_approval_engine import (
     get_approval_config,
     get_archive_dir,
     get_attribution_journal_path,
+    get_davinci_quota_summary,
     get_journal_path,
     get_pod_room_info,
     get_robot_config,
@@ -528,6 +530,7 @@ def register_surgery_approval_routes(app, sf_mod):
                     cur["positionNote"] = centry["positionNote"]
                 base_attending[sid] = cur
             years = sorted([int(y) for y in db_copy_scheds.keys() if str(y).isdigit()], reverse=True)
+            rcfg = get_robot_config(db)
             return jsonify({
                 "catalogVersion": catalog.get("catalogVersion", ""),
                 "procedures": catalog.get("procedures") or [],
@@ -536,6 +539,8 @@ def register_surgery_approval_routes(app, sf_mod):
                 "overColumnPolicy": pm.get("overColumnPolicy") or {},
                 "surgicalColumnSchedules": db_copy_scheds,
                 "latestColumnYear": years[0] if years else 2026,
+                "robotSystems": copy.deepcopy(ROBOT_SYSTEM_META),
+                "davinciSummary": get_davinci_quota_summary(db, rcfg),
             })
         except ApprovalEngineError as e:
             return jsonify(e.to_dict()), e.status_code

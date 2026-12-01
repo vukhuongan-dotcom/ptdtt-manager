@@ -414,15 +414,51 @@ def can_user_access_sandbox(user: dict, db: dict) -> bool:
 
 DEFAULT_ROBOT_CONSULTANT_STAFF_IDS = [1, 2, 5]
 
+ROBOT_VALID_SYSTEMS = ("H1", "H2", "D")
+
+ROBOT_SYSTEM_META = {
+    "H1": {
+        "code": "H1",
+        "label": "Hinotori 1",
+        "shortLabel": "H1",
+        "standardDailySlots": 2,
+        "maxDailySlots": 3,
+    },
+    "H2": {
+        "code": "H2",
+        "label": "Hinotori 2",
+        "shortLabel": "H2",
+        "standardDailySlots": 2,
+        "maxDailySlots": 3,
+    },
+    "D": {
+        "code": "D",
+        "label": "Da Vinci",
+        "shortLabel": "D",
+        "standardDailySlots": 3,
+        "maxDailySlots": 3,
+    },
+}
+
+DEFAULT_DAVINCI_QUOTA = {
+    "effectiveFrom": "2026-12-01",
+    "initialHospitalLimit": 17,
+    "remainingHospitalSlots": 17,
+    "retired": False,
+    "retiredNote": "",
+}
+
 DEFAULT_ROBOT_CONFIG = {
     "goLiveDate": "2026-11-21",
     "coordinators": ["vcnguyen", "lvhoan"],
     "consultantStaffIds": [1, 2, 5],
-    "robotConfigSchemaVersion": 2,
+    "robotConfigSchemaVersion": 3,
     "defaultSchedulerName": "Quang",
     "robotRooms": ["PM Robot"],
     "defaultOperatingRoom": "PM Robot",
-    "sharedSingleRobotSystem": True,
+    "sharedSingleRobotSystem": False,
+    "robotSystems": copy.deepcopy(ROBOT_SYSTEM_META),
+    "davinciQuota": copy.deepcopy(DEFAULT_DAVINCI_QUOTA),
     "defaultDurationMinutes": 180,
     "trashAutoArchiveDays": 14,
     "postponeLookbackDays": 7,
@@ -470,6 +506,11 @@ ROBOT_POSTPONE_REASONS = {
 _HHMM_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
+def normalize_robot_system(val) -> str:
+    txt = str(val or "").strip().upper()
+    return txt if txt in ROBOT_VALID_SYSTEMS else ""
+
+
 def get_robot_config(db: dict) -> dict:
     cfg = copy.deepcopy(DEFAULT_ROBOT_CONFIG)
     stored = (db or {}).get("robotConfig")
@@ -500,17 +541,122 @@ def get_robot_config(db: dict) -> dict:
                 seen_cons.add(cint)
                 norm_cons.append(cint)
     cfg["consultantStaffIds"] = norm_cons or list(DEFAULT_ROBOT_CONSULTANT_STAFF_IDS)
-    cfg["robotConfigSchemaVersion"] = int(cfg.get("robotConfigSchemaVersion") or 1)
+    cfg["robotConfigSchemaVersion"] = int(cfg.get("robotConfigSchemaVersion") or 3)
     rooms = cfg.get("robotRooms")
     if not isinstance(rooms, list) or not rooms:
         cfg["robotRooms"] = ["PM Robot"]
     else:
         cfg["robotRooms"] = [str(r).strip() for r in rooms if str(r).strip()] or ["PM Robot"]
-    cfg["sharedSingleRobotSystem"] = bool(cfg.get("sharedSingleRobotSystem", True))
+    if isinstance(stored, dict) and "sharedSingleRobotSystem" in stored:
+        cfg["sharedSingleRobotSystem"] = bool(stored.get("sharedSingleRobotSystem"))
+    else:
+        cfg["sharedSingleRobotSystem"] = False
+
+    norm_systems = copy.deepcopy(ROBOT_SYSTEM_META)
+    raw_systems = cfg.get("robotSystems")
+    if isinstance(raw_systems, dict):
+        for code, meta in ROBOT_SYSTEM_META.items():
+            ov = raw_systems.get(code)
+            if isinstance(ov, dict):
+                merged_meta = copy.deepcopy(meta)
+                if ov.get("label"):
+                    merged_meta["label"] = str(ov["label"]).strip()
+                norm_systems[code] = merged_meta
+    cfg["robotSystems"] = norm_systems
+
+    raw_dq = cfg.get("davinciQuota")
+    dq = copy.deepcopy(DEFAULT_DAVINCI_QUOTA)
+    if isinstance(raw_dq, dict):
+        eff = str(raw_dq.get("effectiveFrom") or "").strip()
+        if is_valid_iso_date(eff):
+            dq["effectiveFrom"] = eff
+        try:
+            init_lim = int(raw_dq.get("initialHospitalLimit", 17))
+            dq["initialHospitalLimit"] = max(0, min(init_lim, 100))
+        except (ValueError, TypeError):
+            dq["initialHospitalLimit"] = 17
+        try:
+            rem_slots = int(raw_dq.get("remainingHospitalSlots", dq["initialHospitalLimit"]))
+            dq["remainingHospitalSlots"] = max(0, min(rem_slots, 100))
+        except (ValueError, TypeError):
+            dq["remainingHospitalSlots"] = dq["initialHospitalLimit"]
+        dq["retired"] = bool(raw_dq.get("retired", False))
+        dq["retiredNote"] = str(raw_dq.get("retiredNote") or "").strip()[:200]
+    cfg["davinciQuota"] = dq
+
     cfg["defaultDurationMinutes"] = int(cfg.get("defaultDurationMinutes") or 180)
     cfg["trashAutoArchiveDays"] = int(cfg.get("trashAutoArchiveDays") or 14)
     cfg["postponeLookbackDays"] = int(cfg.get("postponeLookbackDays") or 7)
     return cfg
+
+
+def is_davinci_available(cfg: dict) -> bool:
+    dq = ((cfg or {}).get("davinciQuota") if isinstance(cfg, dict) else None) or DEFAULT_DAVINCI_QUOTA
+    try:
+        rem = int(dq.get("remainingHospitalSlots", 0) or 0)
+    except (ValueError, TypeError):
+        rem = 0
+    return (not bool(dq.get("retired"))) and (rem > 0)
+
+
+def get_davinci_quota_summary(db: dict, cfg: dict = None) -> dict:
+    cfg = cfg if isinstance(cfg, dict) else get_robot_config(db)
+    dq = cfg.get("davinciQuota") or DEFAULT_DAVINCI_QUOTA
+    eff_from = str(dq.get("effectiveFrom") or "2026-12-01")
+    dept_used = 0
+    for rc in (db or {}).get("robotCases") or []:
+        if not isinstance(rc, dict):
+            continue
+        if rc.get("isTestSandboxCase") is True:
+            continue
+        if rc.get("status") not in ("da_xep_robot", "da_mo"):
+            continue
+        if normalize_robot_system(rc.get("robotSystem")) != "D":
+            continue
+        s_date = str(rc.get("surgeryDate") or "").strip()
+        if is_valid_iso_date(s_date) and s_date >= eff_from:
+            dept_used += 1
+    for s in (db or {}).get("surgeries") or []:
+        if not isinstance(s, dict):
+            continue
+        if s.get("isTestSandboxCase") is True or s.get("robotCaseId"):
+            continue
+        if s.get("approachType") != "robot" and s.get("surgeryType") != "robot":
+            continue
+        sys_code = normalize_robot_system(
+            s.get("robotSystem") or ((s.get("robotSyncMeta") or {}).get("robotSystem") if isinstance(s.get("robotSyncMeta"), dict) else "")
+        )
+        if sys_code != "D":
+            continue
+        s_date = str(s.get("date") or "").strip()
+        if is_valid_iso_date(s_date) and s_date >= eff_from:
+            dept_used += 1
+    return {
+        "effectiveFrom": eff_from,
+        "initialHospitalLimit": int(dq.get("initialHospitalLimit", 17) or 0),
+        "remainingHospitalSlots": int(dq.get("remainingHospitalSlots", 0) or 0),
+        "retired": bool(dq.get("retired")),
+        "retiredNote": str(dq.get("retiredNote") or ""),
+        "isAvailable": is_davinci_available(cfg),
+        "deptCasesUsed": dept_used,
+    }
+
+
+def adjust_davinci_remaining_in_lock(db: dict, delta: int) -> int:
+    if not delta:
+        cfg = get_robot_config(db)
+        return int((cfg.get("davinciQuota") or {}).get("remainingHospitalSlots", 0) or 0)
+    cfg = get_robot_config(db)
+    dq = cfg.setdefault("davinciQuota", copy.deepcopy(DEFAULT_DAVINCI_QUOTA))
+    cur = int(dq.get("remainingHospitalSlots", 0) or 0)
+    max_cap = max(50, int(dq.get("initialHospitalLimit", 17) or 17), cur)
+    new_val = max(0, min(cur + int(delta), max_cap))
+    dq["remainingHospitalSlots"] = new_val
+    db_cfg = db.setdefault("robotConfig", cfg)
+    db_cfg["davinciQuota"] = copy.deepcopy(dq)
+    revs = db.setdefault("_revisions", {})
+    revs["robotConfig"] = int(revs.get("robotConfig", 1) or 1) + 1
+    return new_val
 
 
 def normalize_phone_vn(raw_phone, *, required: bool = False) -> str:
@@ -651,12 +797,13 @@ def check_robot_slot_conflicts_in_lock(
 ) -> tuple:
     """
     Inside _DB_LOCK_FILE, evaluates hard blocking conflicts and informational warnings across:
-      1) Active slot-holding robotCases (cho_duyet_tien_phau, cho_duyet_luu_vien, cho_mo, xuat_vien_cho w/ slot)
-      2) Unlinked active surgeries[] (robotApproach collision, same-day Ca 1 / surgeryTime overlap for mainSurgeon)
+      1) Active slot-holding robotCases (per robotSystem H1/H2/D + cross-machine mainSurgeon check)
+      2) Unlinked active surgeries[] (per robotSystem + caseSlot, Ca 1 / surgeryTime overlap for mainSurgeon)
     Returns (blocking_conflicts, info_warnings, deterministic_conflict_fingerprint).
     """
     s_date = str(candidate.get("surgeryDate") or "").strip()
     s_slot = str(candidate.get("caseSlot") or "").strip()
+    s_sys = normalize_robot_system(candidate.get("robotSystem"))
     s_room = str(candidate.get("operatingRoom") or "").strip()
     s_surgeon = candidate.get("mainSurgeonId")
     is_sbx = bool(candidate.get("isTestSandboxCase") is True)
@@ -666,7 +813,13 @@ def check_robot_slot_conflicts_in_lock(
         return [], [], sha256_hex("[]")
 
     cfg = get_robot_config(db)
-    shared_robot = bool(cfg.get("sharedSingleRobotSystem", True))
+    shared_robot = bool(cfg.get("sharedSingleRobotSystem", False))
+    sys_meta = (cfg.get("robotSystems") or ROBOT_SYSTEM_META).get(s_sys) or {
+        "code": s_sys,
+        "label": s_sys or "Robot",
+        "standardDailySlots": 2,
+        "maxDailySlots": 3,
+    }
     blocking = []
     warnings = []
     same_day_system_cases = []
@@ -684,15 +837,17 @@ def check_robot_slot_conflicts_in_lock(
         if str(other.get("surgeryDate") or "").strip() != s_date:
             continue
         other_slot = str(other.get("caseSlot") or "").strip()
+        other_sys = normalize_robot_system(other.get("robotSystem"))
         other_room = str(other.get("operatingRoom") or "").strip()
         other_surgeon = other.get("mainSurgeonId")
-        same_room_or_machine = (s_room and other_room and s_room == other_room) or shared_robot
-        if same_room_or_machine and other_slot:
+
+        same_system = shared_robot or (bool(s_sys) and other_sys == s_sys) or (not s_sys and not other_sys)
+        if same_system and other_slot:
             same_day_system_cases.append(other_code or "ROBOT")
         if not other_slot or other_slot != s_slot:
             continue
 
-        if same_room_or_machine:
+        if same_system:
             blocking.append({
                 "source": "robotCases",
                 "conflictType": "ROBOT_ROOM_OR_SYSTEM_SLOT_CONFLICT",
@@ -700,6 +855,7 @@ def check_robot_slot_conflicts_in_lock(
                 "patientName": other.get("patientName"),
                 "status": other.get("status"),
                 "surgeryDate": s_date,
+                "robotSystem": other_sys or s_sys,
                 "operatingRoom": other_room or s_room,
                 "caseSlot": other_slot,
                 "mainSurgeonId": other_surgeon,
@@ -713,22 +869,12 @@ def check_robot_slot_conflicts_in_lock(
                 "patientName": other.get("patientName"),
                 "status": other.get("status"),
                 "surgeryDate": s_date,
+                "robotSystem": other_sys,
                 "operatingRoom": other_room,
                 "caseSlot": other_slot,
                 "mainSurgeonId": other_surgeon,
                 "phone": other.get("phone"),
             })
-
-    if len(same_day_system_cases) >= 3:
-        blocking.append({
-            "source": "robotCases",
-            "conflictType": "ROBOT_DAILY_CAPACITY_EXCEEDED",
-            "robotCaseCode": ", ".join(same_day_system_cases[:3]),
-            "patientName": f"Đã đủ {len(same_day_system_cases)}/3 ca Robot trong ngày",
-            "surgeryDate": s_date,
-            "operatingRoom": s_room or "PM Robot",
-            "caseSlot": s_slot,
-        })
 
     for surg in (db.get("surgeries") or []):
         if not isinstance(surg, dict):
@@ -745,17 +891,52 @@ def check_robot_slot_conflicts_in_lock(
 
         is_unlinked_robot = (surg.get("approachType") == "robot" or surg.get("surgeryType") == "robot")
         if is_unlinked_robot:
-            blocking.append({
-                "source": "surgeries",
-                "conflictType": "UNLINKED_ROBOT_SURGERY_ON_DATE",
-                "surgeryId": sid,
-                "patientName": surg.get("patientName"),
-                "surgeryDate": s_date,
-                "mainSurgeonId": surg.get("mainSurgeon"),
-                "isFirstCase": bool(surg.get("isFirstCase")),
-                "surgeryTime": surg.get("surgeryTime"),
-            })
-            continue
+            surg_meta = surg.get("robotSyncMeta") if isinstance(surg.get("robotSyncMeta"), dict) else {}
+            surg_sys = normalize_robot_system(surg.get("robotSystem") or surg_meta.get("robotSystem"))
+            surg_slot = str(surg.get("robotCaseSlot") or surg_meta.get("caseSlot") or ("Ca 1" if surg.get("isFirstCase") else "")).strip()
+            same_surg_sys = shared_robot or (bool(s_sys) and surg_sys == s_sys)
+
+            if same_surg_sys and surg_slot:
+                same_day_system_cases.append(f"S#{sid}")
+            if same_surg_sys and surg_slot and surg_slot == s_slot:
+                blocking.append({
+                    "source": "surgeries",
+                    "conflictType": "WEEKLY_ROBOT_SLOT_CONFLICT",
+                    "surgeryId": sid,
+                    "patientName": surg.get("patientName"),
+                    "surgeryDate": s_date,
+                    "robotSystem": surg_sys or s_sys,
+                    "caseSlot": surg_slot,
+                    "mainSurgeonId": surg.get("mainSurgeon"),
+                    "isFirstCase": bool(surg.get("isFirstCase")),
+                    "surgeryTime": surg.get("surgeryTime"),
+                })
+                continue
+            if is_pos_int(s_surgeon) and surg.get("mainSurgeon") == s_surgeon and surg_slot and surg_slot == s_slot:
+                blocking.append({
+                    "source": "surgeries",
+                    "conflictType": "ROBOT_SURGEON_SLOT_CONFLICT",
+                    "surgeryId": sid,
+                    "patientName": surg.get("patientName"),
+                    "surgeryDate": s_date,
+                    "robotSystem": surg_sys,
+                    "caseSlot": surg_slot,
+                    "mainSurgeonId": surg.get("mainSurgeon"),
+                    "surgeryTime": surg.get("surgeryTime"),
+                })
+                continue
+            if not surg_sys and (not surg_slot or surg_slot == s_slot):
+                warnings.append({
+                    "source": "surgeries",
+                    "conflictType": "UNLINKED_ROBOT_SURGERY_ON_DATE",
+                    "surgeryId": sid,
+                    "patientName": surg.get("patientName"),
+                    "surgeryDate": s_date,
+                    "mainSurgeonId": surg.get("mainSurgeon"),
+                    "caseSlot": surg_slot,
+                })
+            if not (is_pos_int(s_surgeon) and surg.get("mainSurgeon") == s_surgeon):
+                continue
 
         if is_pos_int(s_surgeon) and surg.get("mainSurgeon") == s_surgeon:
             if s_slot == "Ca 1" and surg.get("isFirstCase") is True:
@@ -793,8 +974,30 @@ def check_robot_slot_conflicts_in_lock(
                 "approachType": surg.get("approachType"),
             })
 
+    max_daily = int(sys_meta.get("maxDailySlots", 3) or 3)
+    if len(same_day_system_cases) >= max_daily:
+        blocking.append({
+            "source": "robotCases",
+            "conflictType": "ROBOT_DAILY_CAPACITY_EXCEEDED",
+            "robotCaseCode": ", ".join(same_day_system_cases[:3]),
+            "patientName": f"Hệ thống {sys_meta.get('label') or s_sys or 'Robot'} ngày {s_date} đã đủ {len(same_day_system_cases)}/{max_daily} ca tối đa",
+            "surgeryDate": s_date,
+            "robotSystem": s_sys,
+            "operatingRoom": s_room or "PM Robot",
+            "caseSlot": s_slot,
+        })
+    elif s_sys in ("H1", "H2") and (s_slot == "Ca 3" or len(same_day_system_cases) >= 2):
+        warnings.append({
+            "source": "robotCases",
+            "conflictType": "HINOTORI_OVER_STANDARD_2_CASES",
+            "robotSystem": s_sys,
+            "surgeryDate": s_date,
+            "caseSlot": s_slot,
+            "message": f"Lưu ý: {sys_meta.get('label', s_sys)} định mức chuẩn 2 ca/ngày (ca này thuộc mức vượt chuẩn Ca 3).",
+        })
+
     fp_keys = sorted(
-        f"{c.get('source')}:{c.get('conflictType')}:{c.get('robotCaseCode') or c.get('surgeryId')}:{c.get('caseSlot') or ''}"
+        f"{c.get('source')}:{c.get('conflictType')}:{c.get('robotCaseCode') or c.get('surgeryId')}:{c.get('robotSystem') or ''}:{c.get('caseSlot') or ''}"
         for c in blocking
     )
     return blocking, warnings, sha256_hex(canonical_json(fp_keys))
@@ -818,6 +1021,7 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
         else "robot"
     )
     slot = str(rcase.get("caseSlot") or "") if sched_approach == "robot" else ""
+    r_sys = normalize_robot_system(rcase.get("robotSystem")) if sched_approach == "robot" else ""
     base["patientName"] = normalize_patient_name_upper(str(rcase.get("patientName") or ""))
     if is_pos_int(rcase.get("birthYear")):
         base["birthYear"] = int(rcase["birthYear"])
@@ -839,6 +1043,8 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
         base["surgeryType"] = "robot"
         base["approachType"] = "robot"
         op_room = str(rcase.get("operatingRoom") or "PM Robot")
+    base["robotSystem"] = r_sys
+    base["robotCaseSlot"] = slot
     base["date"] = str(rcase.get("surgeryDate") or "").strip()
     base["mainSurgeon"] = rcase.get("mainSurgeonId")
     base["assistSurgeon1"] = rcase.get("assistSurgeon1") if is_pos_int(rcase.get("assistSurgeon1")) else None
@@ -857,6 +1063,7 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
     base["robotCaseId"] = str(rcase.get("robotCaseCode") or rcase.get("soNV") or "").strip()
     base["robotSyncMeta"] = {
         "scheduledApproach": sched_approach,
+        "robotSystem": r_sys,
         "operatingRoom": op_room,
         "caseSlot": slot,
         "wardRoom": str(rcase.get("wardRoom") or ""),
@@ -3975,6 +4182,12 @@ def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
             r[canon] = int(r[canon].strip())
         r.pop(alias, None)
 
+    if old_rec is not None:
+        if "robotSystem" not in r and "robotSystem" in old_rec:
+            r["robotSystem"] = old_rec.get("robotSystem")
+        if "robotCaseSlot" not in r and "robotCaseSlot" in old_rec:
+            r["robotCaseSlot"] = old_rec.get("robotCaseSlot")
+
     if is_pos_int(r.get("mainSurgeon")):
         r["mainSurgeonStaffId"] = int(r["mainSurgeon"])
     else:
@@ -4210,7 +4423,9 @@ def _reconcile_linked_robot_surgery_edit(
         ("duration", "durationMinutes"),
         ("surgeryTime", "surgeryTime"),
     ]
-    if expected_approach == "noisoi":
+    if expected_approach == "robot":
+        synced_pairs.extend([("robotSystem", "robotSystem"), ("robotCaseSlot", "caseSlot")])
+    else:
         synced_pairs.append(("surgeryType", "scheduledSurgeryType"))
     changed_keys = [sk for sk, _ in synced_pairs if (old_r.get(sk) or None) != (merged.get(sk) or None)]
     if not changed_keys:
@@ -4254,19 +4469,65 @@ def _reconcile_linked_robot_surgery_edit(
             )
 
     perms = resolve_robot_permissions(user, db)
-    if any(k in changed_keys for k in ("date", "mainSurgeon")) and not perms["canEditSchedule"]:
+    if any(k in changed_keys for k in ("date", "mainSurgeon", "robotSystem", "robotCaseSlot")) and not perms["canEditSchedule"]:
         raise ApprovalEngineError(
             403,
             "ROBOT_SCHEDULE_COORDINATOR_REQUIRED",
-            "Chỉ Ban Chủ nhiệm hoặc Điều phối viên Robot mới có quyền đổi Ngày mổ / PTV chính của ca liên kết.",
+            "Chỉ Ban Chủ nhiệm hoặc Điều phối viên Robot mới có quyền đổi Ngày mổ / Hệ thống / Ca / PTV chính của ca liên kết.",
             {"robotCaseCode": robot_code},
         )
 
-    if expected_approach == "robot" and any(k in changed_keys for k in ("date", "mainSurgeon", "surgeryTime")):
+    r_cfg = get_robot_config(db)
+    eff_from = str((r_cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+    old_sys = normalize_robot_system(old_r.get("robotSystem") or rcase.get("robotSystem"))
+    old_date = str(old_r.get("date") or rcase.get("surgeryDate") or "").strip()
+    new_date = str(merged.get("date") or "").strip()
+    eff_sys = old_sys
+    eff_slot = str(rcase.get("caseSlot") or "").strip()
+    if expected_approach == "robot":
+        if "robotSystem" in changed_keys:
+            raw_sys_in = str(merged.get("robotSystem") or "").strip()
+            eff_sys = normalize_robot_system(raw_sys_in)
+            if raw_sys_in and not eff_sys:
+                raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", "Hệ thống Robot phải là H1, H2 hoặc D.")
+            merged["robotSystem"] = eff_sys
+        else:
+            eff_sys = old_sys
+            merged["robotSystem"] = eff_sys
+        if "robotCaseSlot" in changed_keys:
+            eff_slot = str(merged.get("robotCaseSlot") or "").strip()
+            if eff_slot and eff_slot not in ROBOT_VALID_SLOTS:
+                raise ApprovalEngineError(422, "INVALID_CASE_SLOT", "Ca mổ Robot phải là Ca 1, Ca 2 hoặc Ca 3.")
+            merged["robotCaseSlot"] = eff_slot
+        else:
+            merged["robotCaseSlot"] = eff_slot
+
+    was_d_in_quota = (
+        rcase.get("status") in ("da_xep_robot", "da_mo")
+        and old_sys == "D"
+        and is_valid_iso_date(old_date)
+        and old_date >= eff_from
+    )
+    now_d_in_quota = (
+        expected_approach == "robot"
+        and rcase.get("status") in ("da_xep_robot", "da_mo")
+        and eff_sys == "D"
+        and is_valid_iso_date(new_date)
+        and new_date >= eff_from
+    )
+    if now_d_in_quota and not was_d_in_quota and not is_davinci_available(r_cfg):
+        raise ApprovalEngineError(
+            422,
+            "DAVINCI_RETIRED_OR_EXHAUSTED",
+            "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn Hinotori 1 (H1) hoặc Hinotori 2 (H2).",
+        )
+
+    if expected_approach == "robot" and any(k in changed_keys for k in ("date", "mainSurgeon", "surgeryTime", "robotSystem", "robotCaseSlot")):
         cand_slot = {
-            "surgeryDate": merged.get("date"),
+            "surgeryDate": new_date,
+            "robotSystem": eff_sys,
             "operatingRoom": rcase.get("operatingRoom") or "PM Robot",
-            "caseSlot": rcase.get("caseSlot") or ("Ca 1" if merged.get("isFirstCase") else "Ca 2"),
+            "caseSlot": eff_slot or ("Ca 1" if merged.get("isFirstCase") else "Ca 2"),
             "mainSurgeonId": merged.get("mainSurgeon"),
             "durationMinutes": merged.get("duration") or rcase.get("durationMinutes") or 180,
             "surgeryTime": merged.get("surgeryTime"),
@@ -4289,7 +4550,7 @@ def _reconcile_linked_robot_surgery_edit(
             raise ApprovalEngineError(
                 409,
                 "SCHEDULE_SLOT_CONFLICT",
-                "Ngày mổ hoặc PTV mới bị trùng slot Điều phối Robot. Vui lòng thao tác tại Tab Điều phối Robot.",
+                "Ngày mổ, hệ thống Robot hoặc PTV mới bị trùng slot Điều phối Robot. Vui lòng thao tác tại Tab Điều phối Robot.",
                 {
                     "robotCaseCode": robot_code,
                     "conflicts": masked_conflicts,
@@ -4300,8 +4561,16 @@ def _reconcile_linked_robot_surgery_edit(
     for sk, rk in synced_pairs:
         if sk in changed_keys:
             rcase[rk] = str(merged.get(sk) or "").strip() if rk == "admissionId" else copy.deepcopy(merged.get(sk))
+    if expected_approach == "robot":
+        rcase["robotSystem"] = eff_sys
+        if eff_slot:
+            rcase["caseSlot"] = eff_slot
+            merged["isFirstCase"] = (eff_slot == "Ca 1")
     if "mainSurgeon" in changed_keys:
         rcase["mainSurgeonName"] = resolve_staff_name_by_id(db, merged.get("mainSurgeon"))
+    if rcase.get("isTestSandboxCase") is not True and was_d_in_quota != now_d_in_quota:
+        adjust_davinci_remaining_in_lock(db, -1 if now_d_in_quota else 1)
+
     rcase["caseRevision"] = int(rcase.get("caseRevision", 1) or 1) + 1
     rcase["updatedAt"] = now_vn_iso()
     rcase["updatedBy"] = user.get("username") or user.get("sub") or "unknown"
@@ -4309,6 +4578,7 @@ def _reconcile_linked_robot_surgery_edit(
     merged["robotSyncMeta"] = {
         **(old_r.get("robotSyncMeta") or {}),
         "scheduledApproach": expected_approach,
+        "robotSystem": (rcase.get("robotSystem") or "") if expected_approach == "robot" else "",
         "operatingRoom": (rcase.get("operatingRoom") or "PM Robot") if expected_approach == "robot" else "",
         "caseSlot": (rcase.get("caseSlot") or "") if expected_approach == "robot" else "",
         "wardRoom": str(rcase.get("wardRoom") or ""),
@@ -4322,6 +4592,47 @@ def _reconcile_linked_robot_surgery_edit(
     revs = db.setdefault("_revisions", {})
     revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
     return copy.deepcopy(rcase)
+
+
+def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: dict) -> None:
+    if merged.get("robotCaseId") or (old_r and old_r.get("robotCaseId")):
+        return
+    r_cfg = get_robot_config(db)
+    eff_from = str((r_cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+
+    was_robot = bool(old_r and (old_r.get("approachType") == "robot" or old_r.get("surgeryType") == "robot"))
+    old_sys = normalize_robot_system((old_r or {}).get("robotSystem")) if was_robot else ""
+    old_date = str((old_r or {}).get("date") or "").strip()
+    was_d_in_quota = was_robot and old_sys == "D" and is_valid_iso_date(old_date) and old_date >= eff_from
+
+    is_robot = (merged.get("approachType") == "robot" or merged.get("surgeryType") == "robot")
+    if not is_robot:
+        merged["robotSystem"] = ""
+        merged["robotCaseSlot"] = ""
+        now_d_in_quota = False
+    else:
+        raw_sys = str(merged.get("robotSystem") or "").strip()
+        new_sys = normalize_robot_system(raw_sys)
+        if raw_sys and not new_sys:
+            raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", "Hệ thống Robot phải là H1, H2 hoặc D.")
+        raw_slot = str(merged.get("robotCaseSlot") or "").strip()
+        if raw_slot and raw_slot not in ROBOT_VALID_SLOTS:
+            raise ApprovalEngineError(422, "INVALID_CASE_SLOT", "Ca mổ Robot phải là Ca 1, Ca 2 hoặc Ca 3.")
+        merged["robotSystem"] = new_sys
+        merged["robotCaseSlot"] = raw_slot
+        if raw_slot:
+            merged["isFirstCase"] = (raw_slot == "Ca 1")
+        new_date = str(merged.get("date") or "").strip()
+        now_d_in_quota = (new_sys == "D") and is_valid_iso_date(new_date) and new_date >= eff_from
+        if now_d_in_quota and not was_d_in_quota and not is_davinci_available(r_cfg):
+            raise ApprovalEngineError(
+                422,
+                "DAVINCI_RETIRED_OR_EXHAUSTED",
+                "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn Hinotori 1 (H1) hoặc Hinotori 2 (H2).",
+            )
+
+    if merged.get("isTestSandboxCase") is not True and was_d_in_quota != now_d_in_quota:
+        adjust_davinci_remaining_in_lock(db, -1 if now_d_in_quota else 1)
 
 
 def protect_and_reconcile_surgeries_put(
@@ -4403,6 +4714,7 @@ def protect_and_reconcile_surgeries_put(
             else:
                 raw_clean.pop("isTestSandboxCase", None)
             fresh = initialize_new_surgery_record(raw_clean, catalog, db)
+            _normalize_and_guard_unlinked_weekly_robot(fresh, None, db)
             validate_and_assign_episode_identity(
                 rec=fresh,
                 raw_client_override=raw_client_override,
@@ -4457,6 +4769,8 @@ def protect_and_reconcile_surgeries_put(
             old_r=old_r,
             db=db,
         )
+        if synced_rcase is None:
+            _normalize_and_guard_unlinked_weekly_robot(merged, old_r, db)
 
         if cfg.get("sandboxOnlyMode") is True and merged.get("isTestSandboxCase") is not True and old_r.get("isTestSandboxCase") is not True:
             for k in APPROVAL_METADATA_FIELDS_TO_STRIP:

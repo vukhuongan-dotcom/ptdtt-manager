@@ -30,10 +30,13 @@ from surgery_approval_engine import (
     ROBOT_POSTPONE_REASONS,
     ROBOT_REFUSAL_REASONS,
     ROBOT_SLOT_HOLDING_STATUSES,
+    ROBOT_SYSTEM_META,
     ROBOT_VALID_SLOTS,
+    ROBOT_VALID_SYSTEMS,
     ROBOT_WARD_ROOMS,
     TRAINEE_STAFF_IDS,
     ApprovalEngineError,
+    adjust_davinci_remaining_in_lock,
     allocate_next_surgery_id,
     apply_tier_a_and_schedule_invalidation,
     build_robot_handoff_notifications,
@@ -42,8 +45,10 @@ from surgery_approval_engine import (
     check_robot_slot_conflicts_in_lock,
     format_doctor_full_name,
     get_approval_config,
+    get_davinci_quota_summary,
     get_robot_config,
     initialize_new_surgery_record,
+    is_davinci_available,
     is_pos_int,
     is_strict_int,
     is_valid_iso_date,
@@ -51,6 +56,7 @@ from surgery_approval_engine import (
     mask_phone_vn,
     normalize_patient_name_upper,
     normalize_phone_vn,
+    normalize_robot_system,
     now_vn,
     now_vn_iso,
     parse_iso_dt,
@@ -456,6 +462,7 @@ def _extended_robot_permissions(real_user: dict, db: dict) -> dict:
         "canSoftDelete": can_manage,
         "canArchiveDeleted": can_manage,
         "canConfigureCoordinators": is_bcn,
+        "canConfigureDavinciQuota": bool(is_bcn or perms.get("isCoordinator")),
         "canAccessSandbox": can_user_access_sandbox(real_user, db),
         "canPrintPctxh": True,
     }
@@ -622,6 +629,25 @@ def _validate_expected_timeframe(raw_val) -> str:
     return val
 
 
+def _is_active_davinci_quota_case(rcase: dict, eff_from: str) -> bool:
+    if not isinstance(rcase, dict) or rcase.get("isTestSandboxCase") is True:
+        return False
+    if rcase.get("status") not in ("da_xep_robot", "da_mo"):
+        return False
+    if normalize_robot_system(rcase.get("robotSystem")) != "D":
+        return False
+    s_date = str(rcase.get("surgeryDate") or "").strip()
+    return bool(is_valid_iso_date(s_date) and s_date >= eff_from)
+
+
+def _format_robot_sys_slot_label(sys_code: str, slot: str) -> str:
+    s_sys = normalize_robot_system(sys_code)
+    s_slot = str(slot or "").strip()
+    if s_sys and s_slot:
+        return f"{s_sys} · {s_slot}"
+    return s_sys or s_slot or "Chưa chọn máy"
+
+
 def _validate_schedule_fields(
     body: dict,
     db: dict,
@@ -632,8 +658,12 @@ def _validate_schedule_fields(
     approach: str = "robot",
 ) -> dict:
     cfg = get_robot_config(db)
+    eff_from = str((cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
     s_date = str(body["surgeryDate"] if "surgeryDate" in body else (existing_case or {}).get("surgeryDate") or "").strip()
     s_slot = str(body["caseSlot"] if "caseSlot" in body else (existing_case or {}).get("caseSlot") or "").strip()
+    raw_sys_in = body["robotSystem"] if "robotSystem" in body else (existing_case or {}).get("robotSystem")
+    raw_sys_str = str(raw_sys_in or "").strip()
+    s_sys = normalize_robot_system(raw_sys_str)
     s_room = str(
         body["operatingRoom"]
         if "operatingRoom" in body
@@ -646,10 +676,21 @@ def _validate_schedule_fields(
     if approach == "robot":
         if require_date_slot and (not s_date or not s_slot):
             raise ApprovalEngineError(422, "SCHEDULE_DATE_SLOT_REQUIRED", "Vui lòng chọn đầy đủ Ngày mổ dự kiến và Ca mổ (Ca 1–Ca 3, tối đa 3 ca/ngày).")
+        if raw_sys_str and not s_sys:
+            raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", f"Hệ thống Robot phải là một trong các giá trị: {', '.join(ROBOT_VALID_SYSTEMS)}.")
+        if not s_sys:
+            existing_sys = normalize_robot_system((existing_case or {}).get("robotSystem"))
+            if existing_sys:
+                s_sys = existing_sys
+            elif s_date and s_date < eff_from and is_davinci_available(cfg):
+                s_sys = "D"
+            else:
+                s_sys = "H1"
     else:
         if not s_date:
             raise ApprovalEngineError(422, "SURGERY_DATE_REQUIRED", "Vui lòng chọn Ngày mổ Nội soi dự kiến.")
         s_slot = ""
+        s_sys = ""
         s_room = ""
 
     if s_date:
@@ -674,9 +715,23 @@ def _validate_schedule_fields(
         valid_rooms = list(cfg.get("robotRooms") or ["PM Robot"])
         if s_room not in valid_rooms:
             raise ApprovalEngineError(422, "INVALID_OPERATING_ROOM", f"Phòng mổ Robot hợp lệ gồm: {', '.join(valid_rooms)}.")
+        was_already_d = bool(
+            existing_case
+            and existing_case.get("status") in ("da_xep_robot", "da_mo")
+            and normalize_robot_system(existing_case.get("robotSystem")) == "D"
+            and is_valid_iso_date(str(existing_case.get("surgeryDate") or "").strip())
+            and str(existing_case.get("surgeryDate") or "").strip() >= eff_from
+        )
+        if s_sys == "D" and s_date >= eff_from and not was_already_d and not is_davinci_available(cfg):
+            raise ApprovalEngineError(
+                422,
+                "DAVINCI_RETIRED_OR_EXHAUSTED",
+                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã ngưng hoạt động. Vui lòng chọn Hinotori 1 (H1) hoặc Hinotori 2 (H2).",
+            )
 
     return {
         "surgeryDate": s_date,
+        "robotSystem": s_sys,
         "caseSlot": s_slot,
         "operatingRoom": s_room,
         "surgeryTime": s_time,
@@ -692,6 +747,7 @@ def _check_conflict_or_override(
     exclude_surgery_id,
     body: dict,
     perms: dict,
+    warnings_out: list = None,
 ):
     blocking, warnings, fp = check_robot_slot_conflicts_in_lock(
         db,
@@ -699,6 +755,8 @@ def _check_conflict_or_override(
         exclude_robot_code=exclude_robot_code,
         exclude_surgery_id=exclude_surgery_id,
     )
+    if isinstance(warnings_out, list):
+        warnings_out.extend(warnings)
     if not blocking:
         return None
 
@@ -706,7 +764,7 @@ def _check_conflict_or_override(
         raise ApprovalEngineError(
             409,
             "ROBOT_DAILY_CAPACITY_EXCEEDED",
-            "Hệ thống Robot đã đạt công suất tối đa 3 ca/ngày. Vui lòng chọn ngày khác.",
+            "Hệ thống Robot được chọn đã đạt công suất tối đa 3 ca/ngày. Vui lòng chọn hệ thống khác (H1/H2) hoặc ngày khác.",
             {
                 "conflicts": _mask_conflict_list(blocking, perms),
                 "warnings": warnings,
@@ -1087,6 +1145,11 @@ def migrate_robot_cases_v2(db: dict, catalog: dict = None, cfg: dict = None, sf_
         rcfg["robotConfigSchemaVersion"] = 2
         db["robotConfig"] = rcfg
         config_changed = True
+    if raw_ver < 3:
+        rcfg["sharedSingleRobotSystem"] = False
+        rcfg["robotConfigSchemaVersion"] = 3
+        db["robotConfig"] = rcfg
+        config_changed = True
 
     for rc in (db.get("robotCases") or []):
         if not isinstance(rc, dict):
@@ -1186,7 +1249,7 @@ def migrate_robot_cases_v2(db: dict, catalog: dict = None, cfg: dict = None, sf_
 def _needs_lazy_rollover(db: dict, today_str: str) -> bool:
     raw_cfg = (db or {}).get("robotConfig")
     robot_cfg = get_robot_config(db)
-    if not isinstance(raw_cfg, dict) or int(raw_cfg.get("robotConfigSchemaVersion") or 1) < 2:
+    if not isinstance(raw_cfg, dict) or int(raw_cfg.get("robotConfigSchemaVersion") or 1) < 3:
         return True
     archive_days = int(robot_cfg.get("trashAutoArchiveDays") or 14)
     now_utc = datetime.now(timezone.utc)
@@ -1586,6 +1649,15 @@ def register_robot_schedule_routes(app, sf_mod):
                     "method": s.get("method") or "",
                     "approachType": s.get("approachType") or "",
                     "surgeryType": s.get("surgeryType") or "",
+                    "robotSystem": normalize_robot_system(
+                        s.get("robotSystem")
+                        or ((s.get("robotSyncMeta") or {}).get("robotSystem") if isinstance(s.get("robotSyncMeta"), dict) else "")
+                    ),
+                    "robotCaseSlot": str(
+                        s.get("robotCaseSlot")
+                        or ((s.get("robotSyncMeta") or {}).get("caseSlot") if isinstance(s.get("robotSyncMeta"), dict) else "")
+                        or ""
+                    ).strip(),
                     "mainSurgeon": s.get("mainSurgeon"),
                     "mainSurgeonName": resolve_staff_name_by_id(db, s.get("mainSurgeon")),
                     "assistSurgeon1": s.get("assistSurgeon1"),
@@ -1655,11 +1727,14 @@ def register_robot_schedule_routes(app, sf_mod):
                 "upcomingReadmit": sum(1 for c in real_vis if c.get("status") in ROBOT_ACTIVE_SCHEDULE_STATUSES and c.get("inpatientState") == "xuat_vien_cho"),
             }
 
+            rcfg_now = get_robot_config(db)
             return jsonify({
                 "ok": True,
                 "todayVn": today_str,
                 "permissions": perms,
-                "robotConfig": get_robot_config(db),
+                "robotConfig": rcfg_now,
+                "robotSystems": copy.deepcopy(ROBOT_SYSTEM_META),
+                "davinciSummary": get_davinci_quota_summary(db, rcfg_now),
                 "cases": visible_cases,
                 "myActionCounts": my_action_counts,
                 "historicalRobotSurgeries": historical_robot,
@@ -1672,6 +1747,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "refusalReasons": ROBOT_REFUSAL_REASONS,
                 "postponeReasons": ROBOT_POSTPONE_REASONS,
                 "validSlots": list(ROBOT_VALID_SLOTS),
+                "validSystems": list(ROBOT_VALID_SYSTEMS),
                 "robotCasesRevision": int((db.get("_revisions") or {}).get("robotCases", 1)),
                 "configRevision": int((db.get("_revisions") or {}).get("robotConfig", 1)),
                 "version": sf_mod._get_file_version(),
@@ -1723,6 +1799,7 @@ def register_robot_schedule_routes(app, sf_mod):
             }
             sched_fields = {
                 "surgeryDate",
+                "robotSystem",
                 "caseSlot",
                 "operatingRoom",
                 "surgeryTime",
@@ -1818,6 +1895,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "scheduledApproach": "",
                 "scheduledSurgeryType": "",
                 "surgeryDate": "",
+                "robotSystem": "",
                 "caseSlot": "",
                 "operatingRoom": get_robot_config(db).get("defaultOperatingRoom") or "PM Robot",
                 "surgeryTime": "",
@@ -1841,6 +1919,7 @@ def register_robot_schedule_routes(app, sf_mod):
             }
 
             override_audit = None
+            sched_warnings = []
             linked_ops = []
             rec_ref = None
             committed_notifs = []
@@ -1870,6 +1949,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     exclude_surgery_id=None,
                     body=body,
                     perms=perms,
+                    warnings_out=sched_warnings,
                 )
                 if override_audit:
                     rcase["conflictOverrideHistory"] = [override_audit]
@@ -1881,6 +1961,9 @@ def register_robot_schedule_routes(app, sf_mod):
                 rcase["consultDecidedByUsername"] = uname
                 rcase["consultDecidedByName"] = creator_display
                 db.setdefault("robotCases", []).append(rcase)
+                eff_from = str((get_robot_config(db).get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+                if _is_active_davinci_quota_case(rcase, eff_from):
+                    adjust_davinci_remaining_in_lock(db, -1)
                 rec_ref, s_op = _upsert_active_linked_surgery(
                     db,
                     rcase,
@@ -1902,6 +1985,8 @@ def register_robot_schedule_routes(app, sf_mod):
                     "ok": True,
                     "case": copy.deepcopy(rcase),
                     "overrideAudit": override_audit,
+                    "warnings": sched_warnings,
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                 },
                 "wal": _build_wal_spec(
                     action="robot_case_created",
@@ -1928,7 +2013,7 @@ def register_robot_schedule_routes(app, sf_mod):
             if not perms["canLinkExistingSurgery"]:
                 raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Ban Chủ nhiệm hoặc Điều phối viên Robot mới có quyền liên kết ca mổ sẵn có.")
 
-            _validate_allowed_fields(body, {"action", "surgeryId", "phone", "caseSlot", "operatingRoom", "wardRoom", "note", "expectedSurgeryRevision"})
+            _validate_allowed_fields(body, {"action", "surgeryId", "phone", "robotSystem", "caseSlot", "operatingRoom", "wardRoom", "note", "expectedSurgeryRevision"})
             act = str(body.get("action") or "link_existing_surgery").strip()
             if act != "link_existing_surgery":
                 raise ApprovalEngineError(422, "INVALID_ACTION", "Action phải là link_existing_surgery.")
@@ -1965,7 +2050,26 @@ def register_robot_schedule_routes(app, sf_mod):
             slot = str(body.get("caseSlot") or ("Ca 1" if surg.get("isFirstCase") else "Ca 2")).strip()
             if slot not in ROBOT_VALID_SLOTS:
                 raise ApprovalEngineError(422, "INVALID_CASE_SLOT", "Ca mổ không hợp lệ (Ca 1–Ca 3, tối đa 3 ca/ngày).")
-            room = str(body.get("operatingRoom") or get_robot_config(db).get("defaultOperatingRoom") or "PM Robot").strip()
+            rcfg = get_robot_config(db)
+            eff_from = str((rcfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+            s_date = str(surg.get("date") or "").strip()
+            raw_sys_in = body["robotSystem"] if "robotSystem" in body else (surg.get("robotSystem") or ((surg.get("robotSyncMeta") or {}).get("robotSystem") if isinstance(surg.get("robotSyncMeta"), dict) else ""))
+            raw_sys_str = str(raw_sys_in or "").strip()
+            r_sys = normalize_robot_system(raw_sys_str)
+            if raw_sys_str and not r_sys:
+                raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", f"Hệ thống Robot phải là một trong các giá trị: {', '.join(ROBOT_VALID_SYSTEMS)}.")
+            if not r_sys:
+                r_sys = "D" if (s_date and s_date < eff_from and is_davinci_available(rcfg)) else "H1"
+            was_surg_dq = (
+                not bool(surg.get("isTestSandboxCase") is True)
+                and normalize_robot_system(surg.get("robotSystem")) == "D"
+                and is_valid_iso_date(s_date)
+                and s_date >= eff_from
+            )
+            if r_sys == "D" and is_valid_iso_date(s_date) and s_date >= eff_from and not was_surg_dq and not is_davinci_available(rcfg):
+                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn Hinotori 1 (H1) hoặc Hinotori 2 (H2).")
+
+            room = str(body.get("operatingRoom") or rcfg.get("defaultOperatingRoom") or "PM Robot").strip()
             ward_room = _normalize_ward_room(body.get("wardRoom"), required=False)
 
             is_sbx = bool(surg.get("isTestSandboxCase") is True)
@@ -1973,7 +2077,6 @@ def register_robot_schedule_routes(app, sf_mod):
             now_iso = now_vn_iso()
             uname = perms["username"]
             actor_name = format_doctor_full_name(actor) or _staff_display_name(db, perms["staffId"], uname)
-            s_date = str(surg.get("date") or "").strip()
             today_str = _today_vn_iso()
             is_hist = bool(is_valid_iso_date(s_date) and s_date < today_str)
 
@@ -2005,6 +2108,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "scheduledApproach": "robot",
                 "scheduledSurgeryType": "robot",
                 "surgeryDate": s_date,
+                "robotSystem": r_sys,
                 "caseSlot": slot,
                 "operatingRoom": room,
                 "surgeryTime": str(surg.get("surgeryTime") or "").strip(),
@@ -2034,8 +2138,12 @@ def register_robot_schedule_routes(app, sf_mod):
             }
 
             surg["robotCaseId"] = code
+            surg["robotSystem"] = r_sys
+            surg["robotCaseSlot"] = slot
+            surg["isFirstCase"] = (slot == "Ca 1")
             surg["robotSyncMeta"] = {
                 "scheduledApproach": "robot",
+                "robotSystem": r_sys,
                 "operatingRoom": room,
                 "caseSlot": slot,
                 "wardRoom": ward_room,
@@ -2046,6 +2154,8 @@ def register_robot_schedule_routes(app, sf_mod):
                 "robotCaseRevision": 1,
                 "syncedAt": now_iso,
             }
+            if _is_active_davinci_quota_case(rcase, eff_from) and not was_surg_dq:
+                adjust_davinci_remaining_in_lock(db, -1)
 
             db.setdefault("robotCases", []).append(rcase)
             revs = db.setdefault("_revisions", {})
@@ -2058,6 +2168,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "ok": True,
                     "case": copy.deepcopy(rcase),
                     "linkedSurgeryId": sid,
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                 },
                 "wal": _build_wal_spec(
                     action="robot_linked_existing_surgery",
@@ -2095,6 +2206,10 @@ def register_robot_schedule_routes(app, sf_mod):
 
             rev_before = _enforce_case_occ(rcase, body, real_user, db)
             cur_status = rcase.get("status")
+            rcfg_pre = get_robot_config(db)
+            eff_from = str((rcfg_pre.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+            was_in_dq = _is_active_davinci_quota_case(rcase, eff_from)
+            was_scheduled_unoperated = (cur_status == "da_xep_robot" and was_in_dq)
             now_iso = now_vn_iso()
             uname = perms["username"]
             actor_name = format_doctor_full_name(actor) or _staff_display_name(db, perms["staffId"], uname)
@@ -2102,6 +2217,7 @@ def register_robot_schedule_routes(app, sf_mod):
             linked_ops = []
             rec_ref = None
             override_audit = None
+            sched_warnings = []
             committed_notifs = []
 
             if action == "schedule_consult":
@@ -2161,6 +2277,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         "decision",
                         "consultedByStaffId",
                         "surgeryDate",
+                        "robotSystem",
                         "caseSlot",
                         "operatingRoom",
                         "surgeryTime",
@@ -2230,6 +2347,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         exclude_surgery_id=rcase.get("canonicalSurgeryId"),
                         body=body,
                         perms=perms,
+                        warnings_out=sched_warnings,
                     )
                     rcase.update(sched)
                     if override_audit:
@@ -2250,7 +2368,8 @@ def register_robot_schedule_routes(app, sf_mod):
                         event_label="robot_decided_robot",
                     )
                     linked_ops.append(s_op)
-                    msg = f"{cons_short} chốt Mổ Robot {_fmt_vi_date(rcase['surgeryDate'])} ({rcase['caseSlot']}) · {room_lbl} ({code})."
+                    sys_slot_lbl = _format_robot_sys_slot_label(rcase.get("robotSystem"), rcase.get("caseSlot"))
+                    msg = f"{cons_short} chốt Mổ Robot {_fmt_vi_date(rcase['surgeryDate'])} ({sys_slot_lbl}) · {room_lbl} ({code})."
 
                 elif decision == "noisoi":
                     raw_sid = body.get("mainSurgeonId")
@@ -2294,6 +2413,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["scheduledApproach"] = ""
                     rcase["scheduledSurgeryType"] = ""
                     rcase["surgeryDate"] = ""
+                    rcase["robotSystem"] = ""
                     rcase["caseSlot"] = ""
                     rcase["inpatientState"] = "noi_tru"
                     rcase["plannedReadmitDate"] = ""
@@ -2312,6 +2432,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["status"] = "can_nhac"
                     rcase["scheduledApproach"] = ""
                     rcase["scheduledSurgeryType"] = ""
+                    rcase["robotSystem"] = ""
                     rcase["inpatientState"] = "noi_tru"
                     t_op = _move_active_surgery_to_trash(
                         db,
@@ -2421,7 +2542,7 @@ def register_robot_schedule_routes(app, sf_mod):
             elif action == "edit_schedule":
                 _validate_allowed_fields(
                     body,
-                    {"action", "expectedRevision", "surgeryDate", "caseSlot", "operatingRoom", "surgeryTime", "durationMinutes", "mainSurgeonId", "assistSurgeon1", "scheduledSurgeryType", "note", "confirmConflict", "conflictOverrideReason", "expectedConflictFingerprint"},
+                    {"action", "expectedRevision", "surgeryDate", "robotSystem", "caseSlot", "operatingRoom", "surgeryTime", "durationMinutes", "mainSurgeonId", "assistSurgeon1", "scheduledSurgeryType", "note", "confirmConflict", "conflictOverrideReason", "expectedConflictFingerprint"},
                 )
                 if not perms["canEditSchedule"]:
                     raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Ban Chủ nhiệm hoặc Điều phối viên mới có quyền điều chỉnh lịch mổ.")
@@ -2450,6 +2571,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         exclude_surgery_id=rcase.get("canonicalSurgeryId"),
                         body=body,
                         perms=perms,
+                        warnings_out=sched_warnings,
                     )
                     if override_audit:
                         rcase.setdefault("conflictOverrideHistory", []).append(override_audit)
@@ -2581,6 +2703,7 @@ def register_robot_schedule_routes(app, sf_mod):
 
                 rcase["previousScheduleSnapshot"] = {
                     "surgeryDate": rcase.get("surgeryDate"),
+                    "robotSystem": rcase.get("robotSystem"),
                     "caseSlot": rcase.get("caseSlot"),
                     "operatingRoom": rcase.get("operatingRoom"),
                     "scheduledApproach": rcase.get("scheduledApproach") or ("noisoi" if cur_status == "da_xep_noisoi" else "robot"),
@@ -2697,6 +2820,17 @@ def register_robot_schedule_routes(app, sf_mod):
             else:
                 raise ApprovalEngineError(422, "INVALID_ACTION", f"Hành động cập nhật không hợp lệ: {action}.")
 
+            if action in ("decide_consult", "edit_schedule"):
+                now_in_dq = _is_active_davinci_quota_case(rcase, eff_from)
+                if now_in_dq and not was_in_dq:
+                    adjust_davinci_remaining_in_lock(db, -1)
+                elif was_in_dq and not now_in_dq:
+                    adjust_davinci_remaining_in_lock(db, 1)
+            elif action in ("postpone", "soft_delete"):
+                now_in_dq = _is_active_davinci_quota_case(rcase, eff_from)
+                if was_scheduled_unoperated and not now_in_dq:
+                    adjust_davinci_remaining_in_lock(db, 1)
+
             if committed_notifs:
                 db.setdefault("notifications", []).extend(copy.deepcopy(committed_notifs))
                 db.setdefault("_revisions", {})["notifications"] = int(db.get("_revisions", {}).get("notifications", 1)) + 1
@@ -2713,6 +2847,8 @@ def register_robot_schedule_routes(app, sf_mod):
                     "ok": True,
                     "case": copy.deepcopy(rcase),
                     "overrideAudit": override_audit,
+                    "warnings": sched_warnings,
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                 },
                 "wal": _build_wal_spec(
                     action=wal_action,
@@ -2810,13 +2946,28 @@ def register_robot_schedule_routes(app, sf_mod):
     def update_robot_config():
         def _tx(*, db, body, real_user, actor, catalog, cfg):
             perms = _extended_robot_permissions(real_user, db)
-            if not perms["canConfigureCoordinators"]:
-                raise ApprovalEngineError(403, "ROBOT_BCN_REQUIRED", "Chỉ Ban Chủ nhiệm khoa hoặc Super Admin mới có quyền cấu hình Điều phối viên.")
+            is_bcn = bool(perms.get("canConfigureCoordinators"))
+            can_dq = bool(perms.get("canConfigureDavinciQuota"))
+            if not (is_bcn or can_dq):
+                raise ApprovalEngineError(403, "ROBOT_BCN_REQUIRED", "Chỉ Ban Chủ nhiệm khoa hoặc Điều phối viên Robot mới có quyền cập nhật cấu hình Robot.")
 
             _validate_allowed_fields(
                 body,
-                {"action", "coordinators", "consultantStaffIds", "defaultSchedulerName", "postponeLookbackDays", "trashAutoArchiveDays", "expectedConfigRevision"},
+                {
+                    "action",
+                    "coordinators",
+                    "consultantStaffIds",
+                    "defaultSchedulerName",
+                    "postponeLookbackDays",
+                    "trashAutoArchiveDays",
+                    "davinciQuota",
+                    "expectedConfigRevision",
+                },
             )
+            bcn_only_keys = {"coordinators", "consultantStaffIds", "defaultSchedulerName", "postponeLookbackDays", "trashAutoArchiveDays"}
+            if not is_bcn and any(k in body for k in bcn_only_keys):
+                raise ApprovalEngineError(403, "ROBOT_CONFIG_FORBIDDEN", "Chỉ Ban Chủ nhiệm khoa mới có quyền thay đổi nhân sự Điều phối viên, Tư vấn viên hoặc tham số hệ thống.")
+
             revs = db.setdefault("_revisions", {})
             cur_cfg_rev = int(revs.get("robotConfig", 1) or 1)
             if "expectedConfigRevision" in body and body.get("expectedConfigRevision") is not None:
@@ -2890,15 +3041,55 @@ def register_robot_schedule_routes(app, sf_mod):
                     raise ApprovalEngineError(422, "INVALID_ARCHIVE_DAYS", "Số ngày tự động lưu trữ thùng rác phải từ 7–90 ngày.")
                 rcfg["trashAutoArchiveDays"] = ad
 
-            rcfg["robotConfigSchemaVersion"] = 2
+            if "davinciQuota" in body:
+                raw_dq = body.get("davinciQuota")
+                if not isinstance(raw_dq, dict):
+                    raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Thông tin hạn mức Da Vinci phải là đối tượng JSON hợp lệ.")
+                cur_dq = copy.deepcopy(rcfg.get("davinciQuota") or {})
+                if "effectiveFrom" in raw_dq:
+                    eff = str(raw_dq.get("effectiveFrom") or "").strip()
+                    if not is_valid_iso_date(eff):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Ngày áp dụng hạn mức Da Vinci phải đúng định dạng YYYY-MM-DD.")
+                    cur_dq["effectiveFrom"] = eff
+                if "initialHospitalLimit" in raw_dq:
+                    if isinstance(raw_dq.get("initialHospitalLimit"), bool):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Tổng hạn mức Da Vinci phải là số nguyên 1–100.")
+                    try:
+                        ilim = int(raw_dq.get("initialHospitalLimit"))
+                    except (ValueError, TypeError):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Tổng hạn mức Da Vinci phải là số nguyên.")
+                    if ilim < 1 or ilim > 100:
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Tổng hạn mức Da Vinci phải từ 1–100.")
+                    cur_dq["initialHospitalLimit"] = ilim
+                if "remainingHospitalSlots" in raw_dq:
+                    if isinstance(raw_dq.get("remainingHospitalSlots"), bool):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Số ca Da Vinci còn lại phải là số nguyên 0–50.")
+                    try:
+                        rem = int(raw_dq.get("remainingHospitalSlots"))
+                    except (ValueError, TypeError):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Số ca Da Vinci còn lại phải là số nguyên.")
+                    if rem < 0 or rem > 50:
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Số ca Da Vinci còn lại toàn viện phải từ 0–50.")
+                    cur_dq["remainingHospitalSlots"] = rem
+                if "retired" in raw_dq:
+                    if not isinstance(raw_dq.get("retired"), bool):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Trạng thái ngưng Da Vinci (retired) phải là true/false.")
+                    cur_dq["retired"] = bool(raw_dq.get("retired"))
+                if "retiredNote" in raw_dq:
+                    cur_dq["retiredNote"] = str(raw_dq.get("retiredNote") or "").strip()[:200]
+                rcfg["davinciQuota"] = cur_dq
+
+            rcfg["robotConfigSchemaVersion"] = 3
             db["robotConfig"] = rcfg
             revs["robotConfig"] = cur_cfg_rev + 1
+            dq_summary = get_davinci_quota_summary(db, rcfg)
 
             return {
                 "httpStatus": 200,
                 "response": {
                     "ok": True,
                     "robotConfig": copy.deepcopy(rcfg),
+                    "davinciSummary": dq_summary,
                     "configRevision": revs["robotConfig"],
                 },
                 "wal": _build_wal_spec(
@@ -2907,7 +3098,12 @@ def register_robot_schedule_routes(app, sf_mod):
                     rev_before=cur_cfg_rev,
                     rev_after=revs["robotConfig"],
                     config_rec=rcfg,
-                    summary_extra={"coordinators": rcfg["coordinators"], "consultantStaffIds": rcfg["consultantStaffIds"], "defaultSchedulerName": rcfg["defaultSchedulerName"]},
+                    summary_extra={
+                        "coordinators": rcfg["coordinators"],
+                        "consultantStaffIds": rcfg["consultantStaffIds"],
+                        "defaultSchedulerName": rcfg["defaultSchedulerName"],
+                        "davinciQuota": rcfg["davinciQuota"],
+                    },
                 ),
             }
 

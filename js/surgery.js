@@ -546,12 +546,14 @@ const SurgeryPage = {
                             const mainDocName = Utils.getStaffName(s.mainSurgeon);
                             const assistName = s.assistSurgeon1 ? Utils.getStaffName(s.assistSurgeon1) : '';
                             const clinicalText = [s.diagnosis, s.method].filter(Boolean).join(' · ');
+                            const robotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
                             return `
                             <div class="surgery-card surgery-expanded surg-mobile-full-card" data-surgery-id="${s.id}" role="button" tabindex="0" onclick="SurgeryPage.viewDetail(${s.id})">
                                 <div class="surg-mc-top">
                                     <div class="surg-mc-top-left">
                                         <span class="surgery-card-order">${idx + 1}</span>
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
+                                        ${robotSysBadge}
                                         ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                     </div>
                                     ${showCaseApproval ? `<div class="surg-mc-top-right">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
@@ -592,6 +594,7 @@ const SurgeryPage = {
                     : (({ mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'NSTH', robot: 'Robot' })[s.approachType] || '');
                 const showCaseApproval = showApproval && SurgeryApprovalPage.isCaseApprovalEnabled(s);
                 const isCardExpanded = Boolean(this._allExpanded || (this._expandedCardIds && this._expandedCardIds.has(String(s.id))));
+                const desktopRobotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
                 return `
                             <div class="surgery-card ${isCardExpanded ? 'surgery-expanded' : 'surgery-compact'}" data-surgery-id="${s.id}" onclick="SurgeryPage.toggleCard(this, event)">
                                 <div class="surgery-card-compact-row">
@@ -602,6 +605,7 @@ const SurgeryPage = {
                                     ${SurgeryPage._renderOverColumnWarningBadge(s)}
                                     ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                 </div>
+                                ${desktopRobotSysBadge ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}</div>` : ''}
                                 ${s.robotCaseId ? (() => {
                                     const isNsSync = (s.robotSyncMeta && s.robotSyncMeta.scheduledApproach === 'noisoi') || s.approachType === 'noisoi';
                                     const isXvWait = s.robotSyncMeta && s.robotSyncMeta.inpatientState === 'xuat_vien_cho';
@@ -802,6 +806,18 @@ const SurgeryPage = {
                     <div class="surgery-detail-label">Đường mổ</div>
                     <div class="surgery-detail-value">${({ mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'Nội soi tiêu hoá', robot: 'Robot' })[s.approachType] || '—'}</div>
                 </div>
+                ${(() => {
+                    const rInfo = SurgeryPage._getRobotSystemSlotInfo(s);
+                    if (!rInfo.isRobot) return '';
+                    const sysFullNames = { H1: 'Hinotori 1 (H1)', H2: 'Hinotori 2 (H2)', D: 'Da Vinci (D)' };
+                    const sysTxt = rInfo.sys ? (sysFullNames[rInfo.sys] || rInfo.sys) : 'Chưa chọn máy';
+                    const fullTxt = rInfo.slot ? `${sysTxt} · ${rInfo.slot}` : sysTxt;
+                    const cls = rInfo.sys ? `surg-robot-sys-badge--${rInfo.sys.toLowerCase()}` : 'surg-robot-sys-badge--unset';
+                    return `<div class="surgery-detail-row">
+                    <div class="surgery-detail-label">Hệ thống &amp; Ca Robot</div>
+                    <div class="surgery-detail-value"><span class="surg-robot-sys-badge ${cls}">🤖 ${Utils.escapeHtml(fullTxt)}</span></div>
+                </div>`;
+                })()}
                 ${s.robotCaseId ? (() => {
                     const isNsSync = (s.robotSyncMeta && s.robotSyncMeta.scheduledApproach === 'noisoi') || s.approachType === 'noisoi';
                     const isXvWait = s.robotSyncMeta && s.robotSyncMeta.inpatientState === 'xuat_vien_cho';
@@ -880,13 +896,22 @@ const SurgeryPage = {
                         robotCertifiedStaffIds: Array.isArray(data.robotCertifiedStaffIds) ? data.robotCertifiedStaffIds : [1],
                         overColumnPolicy: data.overColumnPolicy || {},
                         surgicalColumnSchedules: data.surgicalColumnSchedules || null,
-                        latestColumnYear: data.latestColumnYear || null
+                        latestColumnYear: data.latestColumnYear || null,
+                        robotSystems: data.robotSystems || null,
+                        davinciSummary: data.davinciSummary || null
                     };
                     if (typeof StaffPage !== 'undefined' && data.surgicalColumnSchedules && !StaffPage._columnSchedules) {
                         StaffPage._columnSchedules = data.surgicalColumnSchedules;
                     }
                     if (document.querySelector('#modal form[data-autosave-key^="surgery-"]')) {
                         this._updateColumnHint();
+                        const rGroup = document.getElementById('surg-robot-slot-group');
+                        if (rGroup) {
+                            const curSys = document.getElementById('surg-inp-robot-system')?.value || '';
+                            const curSlot = document.getElementById('surg-inp-robot-slot')?.value || '';
+                            rGroup.innerHTML = this._renderFormRobotSystemSlotHtml(null, curSys, curSlot);
+                        }
+                        this._syncFormRobotSystemSlotVisibility();
                         const activeEl = document.activeElement;
                         if (activeEl && activeEl.name === 'method') {
                             this._onAcInput('method', activeEl);
@@ -1324,6 +1349,141 @@ const SurgeryPage = {
         toggleBtn.textContent = nextOpen ? '▾ Thu gọn BS phụ 1' : '＋ Chọn BS phụ 1 (tùy chọn)';
     },
 
+    _getRobotSystemSlotInfo(s) {
+        if (!s || (s.approachType !== 'robot' && s.surgeryType !== 'robot')) {
+            return { isRobot: false, sys: '', slot: '' };
+        }
+        const rawSys = String(s.robotSystem || (s.robotSyncMeta && s.robotSyncMeta.robotSystem) || '').trim().toUpperCase();
+        const sys = ['H1', 'H2', 'D'].includes(rawSys) ? rawSys : '';
+        const rawSlot = String(s.robotCaseSlot || (s.robotSyncMeta && s.robotSyncMeta.caseSlot) || '').trim();
+        const slot = ['Ca 1', 'Ca 2', 'Ca 3'].includes(rawSlot) ? rawSlot : '';
+        return { isRobot: true, sys, slot };
+    },
+
+    _renderRobotSystemSlotBadge(s) {
+        const info = this._getRobotSystemSlotInfo(s);
+        if (!info.isRobot) return '';
+        if (!info.sys && !info.slot) {
+            const sDate = String(s.date || '').trim();
+            if (!s.robotCaseId && (!sDate || sDate < '2026-12-01')) return '';
+            return `<span class="surg-robot-sys-badge surg-robot-sys-badge--unset" title="Chưa chọn hệ thống Robot">🤖 Chưa chọn máy</span>`;
+        }
+        const cls = info.sys ? `surg-robot-sys-badge--${info.sys.toLowerCase()}` : 'surg-robot-sys-badge--unset';
+        const sysPart = info.sys || 'Chưa chọn máy';
+        const text = info.slot ? `${sysPart} · ${info.slot}` : sysPart;
+        const fullMap = { H1: 'Hinotori 1 (H1)', H2: 'Hinotori 2 (H2)', D: 'Da Vinci (D)' };
+        const tip = `${info.sys ? (fullMap[info.sys] || info.sys) : 'Chưa chọn máy'}${info.slot ? ` — ${info.slot}` : ''}`;
+        return `<span class="surg-robot-sys-badge ${cls}" title="${Utils.escapeHtml(tip)}">🤖 ${Utils.escapeHtml(text)}</span>`;
+    },
+
+    _getDavinciSummaryFromCache() {
+        if (this._procedureCatalogCache && this._procedureCatalogCache.davinciSummary) {
+            return this._procedureCatalogCache.davinciSummary;
+        }
+        if (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap && RobotSchedulePage._bootstrap.davinciSummary) {
+            return RobotSchedulePage._bootstrap.davinciSummary;
+        }
+        return { effectiveFrom: '2026-12-01', initialHospitalLimit: 17, remainingHospitalSlots: 17, retired: false, isAvailable: true, deptCasesUsed: 0 };
+    },
+
+    _renderFormRobotSystemSlotHtml(existingRec, initSys = '', initSlot = '') {
+        const dq = this._getDavinciSummaryFromCache();
+        const effFrom = dq.effectiveFrom || '2026-12-01';
+        const wasExistingD = Boolean(
+            existingRec
+            && String(existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '').trim().toUpperCase() === 'D'
+            && String(existingRec.date || '') >= effFrom
+        );
+        const dAvail = Boolean(dq.isAvailable) || wasExistingD;
+        const curSys = ['H1', 'H2', 'D'].includes(String(initSys || '').toUpperCase()) ? String(initSys).toUpperCase() : '';
+        const curSlot = ['Ca 1', 'Ca 2', 'Ca 3'].includes(String(initSlot || '')) ? String(initSlot) : '';
+        const systems = [
+            { code: 'H1', label: 'H1 · Hinotori 1', sub: 'Chuẩn 2 ca/ngày' },
+            { code: 'H2', label: 'H2 · Hinotori 2', sub: 'Chuẩn 2 ca/ngày' },
+            { code: 'D', label: 'D · Da Vinci', sub: dAvail ? `Còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca` : 'Đã ngưng · Hết dụng cụ', disabled: !dAvail }
+        ];
+        const showHinotoriWarn = (curSys === 'H1' || curSys === 'H2') && curSlot === 'Ca 3';
+
+        return `<input type="hidden" name="robotSystem" id="surg-inp-robot-system" value="${Utils.escapeHtml(curSys)}">
+            <input type="hidden" name="robotCaseSlot" id="surg-inp-robot-slot" value="${Utils.escapeHtml(curSlot)}">
+            <div class="surg-robot-slot-card">
+                <div class="surg-robot-slot-head">
+                    <span class="surg-robot-slot-title">🤖 Hệ thống &amp; Ca mổ Robot</span>
+                    <span class="surg-robot-dq-note ${dq.isAvailable ? '' : 'is-retired'}">${dq.isAvailable ? `Da Vinci còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca từ 01/12` : '⛔ Da Vinci đã ngưng — chỉ chọn H1/H2'}</span>
+                </div>
+                <div class="surg-robot-row">
+                    <div>
+                        <div class="surg-robot-sublabel">Hệ thống máy <span class="form-required">*</span></div>
+                        <div class="surg-robot-chips" role="group" aria-label="Chọn hệ thống Robot">
+                            ${systems.map(item => `<button type="button" class="surg-robot-chip surg-robot-chip--${item.code.toLowerCase()} ${curSys === item.code ? 'active' : ''}" data-surg-robot-sys="${item.code}" aria-pressed="${curSys === item.code ? 'true' : 'false'}" ${item.disabled ? 'disabled' : ''} onclick="SurgeryPage._selectRobotSystemChip('${item.code}')"><span>${Utils.escapeHtml(item.label)}</span><small>${Utils.escapeHtml(item.sub)}</small></button>`).join('')}
+                        </div>
+                    </div>
+                    <div>
+                        <div class="surg-robot-sublabel">Ca mổ thứ mấy</div>
+                        <div class="surg-robot-chips surg-robot-chips--slots" role="group" aria-label="Chọn ca mổ Robot">
+                            ${['Ca 1', 'Ca 2', 'Ca 3'].map(sl => `<button type="button" class="surg-robot-chip ${curSlot === sl ? 'active' : ''}" data-surg-robot-slot="${sl}" aria-pressed="${curSlot === sl ? 'true' : 'false'}" onclick="SurgeryPage._selectRobotSlotChip('${sl}')"><span>${sl}</span></button>`).join('')}
+                        </div>
+                    </div>
+                </div>
+                <div id="surg-robot-hinotori-warn" class="surg-col-hint is-info" style="margin-top:8px;${showHinotoriWarn ? '' : 'display:none;'}">
+                    ℹ️ Lưu ý: <strong>Hinotori (H1/H2)</strong> định mức chuẩn 2 ca/ngày — vẫn có thể chọn Ca 3 khi cần.
+                </div>
+            </div>`;
+    },
+
+    _syncFormRobotSystemSlotVisibility(existingRec = null) {
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const group = document.getElementById('surg-robot-slot-group');
+        if (!form || !group) return;
+        const stype = form.querySelector('select[name="surgeryType"]')?.value || '';
+        const ap = document.getElementById('surgery-approach')?.value || '';
+        const isRobot = (stype === 'robot' || ap === 'robot');
+        group.hidden = !isRobot;
+        if (isRobot && !group.querySelector('#surg-inp-robot-system')) {
+            const curSys = existingRec ? (existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '') : '';
+            const curSlot = existingRec ? (existingRec.robotCaseSlot || existingRec.robotSyncMeta?.caseSlot || '') : '';
+            group.innerHTML = this._renderFormRobotSystemSlotHtml(existingRec, curSys, curSlot);
+        }
+    },
+
+    _selectRobotSystemChip(sysCode) {
+        const inp = document.getElementById('surg-inp-robot-system');
+        if (!inp) return;
+        inp.value = sysCode;
+        document.querySelectorAll('#surg-robot-slot-group [data-surg-robot-sys]').forEach(btn => {
+            const active = btn.dataset.surgRobotSys === sysCode;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        this._updateRobotHinotoriHint();
+    },
+
+    _selectRobotSlotChip(slotName) {
+        const inp = document.getElementById('surg-inp-robot-slot');
+        if (!inp) return;
+        const nextVal = (inp.value === slotName) ? '' : slotName;
+        inp.value = nextVal;
+        document.querySelectorAll('#surg-robot-slot-group [data-surg-robot-slot]').forEach(btn => {
+            const active = btn.dataset.surgRobotSlot === nextVal;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+        if (nextVal === 'Ca 1') {
+            const firstChk = document.getElementById('is-first-case');
+            if (firstChk && !firstChk.disabled) firstChk.checked = true;
+        }
+        this._updateRobotHinotoriHint();
+    },
+
+    _updateRobotHinotoriHint() {
+        const warnEl = document.getElementById('surg-robot-hinotori-warn');
+        if (!warnEl) return;
+        const sysVal = document.getElementById('surg-inp-robot-system')?.value || '';
+        const slotVal = document.getElementById('surg-inp-robot-slot')?.value || '';
+        const show = (sysVal === 'H1' || sysVal === 'H2') && slotVal === 'Ca 3';
+        warnEl.style.display = show ? '' : 'none';
+    },
+
     _selectSurgeryType(typeKey) {
         const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
         if (!form) return;
@@ -1333,6 +1493,7 @@ const SurgeryPage = {
         this._onSurgeryTypeChange(sel);
         sel.dispatchEvent(new Event('change', { bubbles: true }));
         this._syncSegmentedControls();
+        this._syncFormRobotSystemSlotVisibility();
         this._updateColumnHint();
     },
 
@@ -1344,6 +1505,7 @@ const SurgeryPage = {
         sel.value = approachKey;
         sel.dispatchEvent(new Event('change', { bubbles: true }));
         this._syncSegmentedControls();
+        this._syncFormRobotSystemSlotVisibility();
         this._updateColumnHint();
         const methodInput = form.querySelector('input[name="method"]');
         const methodList = document.getElementById('surg-ac-method');
@@ -2358,6 +2520,15 @@ const SurgeryPage = {
         if (optDetails && (notesVal.trim() || sbxChecked)) {
             optDetails.open = true;
         }
+        this._syncFormRobotSystemSlotVisibility();
+        const curRSys = document.getElementById('surg-inp-robot-system')?.value || '';
+        if (curRSys) this._selectRobotSystemChip(curRSys);
+        const curRSlot = document.getElementById('surg-inp-robot-slot')?.value || '';
+        document.querySelectorAll('#surg-robot-slot-group [data-surg-robot-slot]').forEach(btn => {
+            const active = btn.dataset.surgRobotSlot === curRSlot;
+            btn.classList.toggle('active', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
         this._updateColumnHint();
     },
 
@@ -2523,6 +2694,9 @@ const SurgeryPage = {
                     </div>
 
                     <div class="form-group surg-first-case-slot" id="first-case-group"></div>
+                    <div class="form-group surg-robot-slot-group" id="surg-robot-slot-group" ${initApproach === 'robot' ? '' : 'hidden'}>
+                        ${this._renderFormRobotSystemSlotHtml(s, s?.robotSystem || s?.robotSyncMeta?.robotSystem || '', s?.robotCaseSlot || s?.robotSyncMeta?.caseSlot || '')}
+                    </div>
                 </div>
 
                 <!-- Card 3: Chẩn đoán & Phương pháp PT -->
@@ -3402,6 +3576,35 @@ const SurgeryPage = {
                 restoreBtn();
                 return;
             }
+            let robotSystemVal = '';
+            let robotCaseSlotVal = '';
+            if (approachType === 'robot') {
+                robotSystemVal = String(f.get('robotSystem') || '').trim().toUpperCase();
+                if (!['H1', 'H2', 'D'].includes(robotSystemVal)) {
+                    robotSystemVal = '';
+                }
+                robotCaseSlotVal = String(f.get('robotCaseSlot') || '').trim();
+                if (!['Ca 1', 'Ca 2', 'Ca 3'].includes(robotCaseSlotVal)) {
+                    robotCaseSlotVal = '';
+                }
+                if (!id && !robotSystemVal) {
+                    Toast.warning('Vui lòng chọn Hệ thống Robot (H1, H2 hoặc D).');
+                    restoreBtn();
+                    return;
+                }
+                const dq = this._getDavinciSummaryFromCache();
+                const effFrom = dq.effectiveFrom || '2026-12-01';
+                const wasExistingD = Boolean(
+                    existingRec
+                    && String(existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '').trim().toUpperCase() === 'D'
+                    && String(existingRec.date || '') >= effFrom
+                );
+                if (robotSystemVal === 'D' && surgeryDate >= effFrom && !wasExistingD && dq && dq.isAvailable === false) {
+                    Toast.error('Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn Hinotori H1 hoặc H2.');
+                    restoreBtn();
+                    return;
+                }
+            }
 
             const rawMethod = String(f.get('method') || '').trim();
             const hasCatalog = Array.isArray(this._procedureCatalogCache?.procedures) && this._procedureCatalogCache.procedures.length > 0;
@@ -3444,6 +3647,8 @@ const SurgeryPage = {
                 admissionId: f.get('admissionId') ? f.get('admissionId').trim() : '',
                 surgeryType: surgeryType,
                 approachType: approachType,
+                robotSystem: robotSystemVal,
+                robotCaseSlot: robotCaseSlotVal,
                 date: surgeryDate,
                 duration: durationVal,
                 mainSurgeon: f.get('mainSurgeon') ? parseInt(f.get('mainSurgeon'), 10) : null,
@@ -3451,7 +3656,7 @@ const SurgeryPage = {
                 diagnosis: f.get('diagnosis') || '',
                 method: f.get('method') || '',
                 notes: f.get('notes') || '',
-                isFirstCase: !!f.get('isFirstCase'),
+                isFirstCase: robotCaseSlotVal ? (robotCaseSlotVal === 'Ca 1') : !!f.get('isFirstCase'),
                 ...(isSandboxCase ? { isTestSandboxCase: true } : {})
             };
 
@@ -3503,8 +3708,11 @@ const SurgeryPage = {
                 if (typeof RobotSchedulePage !== 'undefined' && isLinkedRobot) {
                     RobotSchedulePage._bootstrap = null;
                 }
+                if (approachType === 'robot' && robotSystemVal === 'D') {
+                    this._procedureCatalogCache = null;
+                }
                 const robotErr = syncRes?.errors?.find(x =>
-                    ['ROBOT_APPROACH_LOCKED', 'ROBOT_SCHEDULE_COORDINATOR_REQUIRED', 'CASE_REVISION_MISMATCH', 'SCHEDULE_SLOT_CONFLICT'].includes(x?.error?.errorCode || x?.error?.code)
+                    ['ROBOT_APPROACH_LOCKED', 'ROBOT_SCHEDULE_COORDINATOR_REQUIRED', 'CASE_REVISION_MISMATCH', 'SCHEDULE_SLOT_CONFLICT', 'DAVINCI_RETIRED_OR_EXHAUSTED', 'INVALID_ROBOT_SYSTEM'].includes(x?.error?.errorCode || x?.error?.code)
                 );
                 if (robotErr) {
                     Toast.error(robotErr.error?.message || robotErr.message || 'Lỗi đồng bộ Điều phối Robot.');
@@ -3855,6 +4063,7 @@ const SurgeryPage = {
             if (!isLocked) approach.disabled = false;
         }
         this._syncSegmentedControls();
+        this._syncFormRobotSystemSlotVisibility();
         this._updateColumnHint();
     },
 
@@ -3920,6 +4129,8 @@ const SurgeryPage = {
         } else {
             todaySurgeries.forEach((s, i) => {
                 const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
+                const rInfo = this._getRobotSystemSlotInfo(s);
+                const rExportSub = rInfo.isRobot ? [rInfo.sys, rInfo.slot].filter(Boolean).join(' · ') : '';
                 const bgColor = i % 2 === 0 ? '#ffffff' : '#f8fafc';
                 const approvalMeta = showApproval ? SurgeryApprovalPage.getScheduleShortBadgeMeta(s) : null;
                 const approvalCellHtml = showApproval
@@ -3932,7 +4143,7 @@ const SurgeryPage = {
                     <td style="padding:12px 10px;font-size:13px;color:#111">${s.admissionId || '—'}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#0a1628;font-weight:600">${s.diagnosis || '—'}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#111;font-style:italic">${s.method || '—'}</td>
-                    <td style="padding:12px 10px;text-align:center"><span style="background:${typeInfo.color};color:${typeInfo.onColor};padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap">${typeInfo.label}</span></td>
+                    <td style="padding:12px 10px;text-align:center"><span style="background:${typeInfo.color};color:${typeInfo.onColor};padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap">${typeInfo.label}</span>${rExportSub ? `<div style="margin-top:4px;font-size:11px;font-weight:700;color:#1e3a5f;white-space:nowrap">${Utils.escapeHtml(rExportSub)}</div>` : ''}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#111">${Utils.getStaffName(s.mainSurgeon) || '—'}${s.assistSurgeon1 ? '<br><span style="color:#333;font-size:12px">Phụ: ' + Utils.getStaffName(s.assistSurgeon1) + '</span>' : ''}</td>
                     <td style="padding:12px 10px;text-align:center;font-size:13px;color:#000;font-weight:600">${s.duration ? s.duration + 'p' : '—'}</td>
                     ${approvalCellHtml}

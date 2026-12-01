@@ -74,12 +74,27 @@
     };
 
     const VALID_SLOTS = ['Ca 1', 'Ca 2', 'Ca 3'];
+    const VALID_ROBOT_SYSTEMS = ['H1', 'H2', 'D'];
+    const DEFAULT_ROBOT_SYSTEM_META = {
+        H1: { code: 'H1', label: 'Hinotori 1', shortLabel: 'H1', standardDailySlots: 2, maxDailySlots: 3 },
+        H2: { code: 'H2', label: 'Hinotori 2', shortLabel: 'H2', standardDailySlots: 2, maxDailySlots: 3 },
+        D: { code: 'D', label: 'Da Vinci', shortLabel: 'D', standardDailySlots: 3, maxDailySlots: 3 }
+    };
+    const DEFAULT_DAVINCI_SUMMARY = {
+        effectiveFrom: '2026-12-01',
+        initialHospitalLimit: 17,
+        remainingHospitalSlots: 17,
+        retired: false,
+        retiredNote: '',
+        isAvailable: true,
+        deptCasesUsed: 0
+    };
     const DEFAULT_CONSULTANTS = [
         { id: 1, name: 'Nguyễn Phú Hữu', title: 'TS. BSCKII', fullName: 'TS. BSCKII. Nguyễn Phú Hữu', shortName: 'TS. Hữu', role: 'BS Trưởng khoa' },
         { id: 2, name: 'Vũ Khương An', title: 'BSCKII', fullName: 'BSCKII. Vũ Khương An', shortName: 'BS. An', role: 'BS Phó trưởng khoa' },
         { id: 5, name: 'Bùi Hồng Minh Hậu', title: 'BSCKII', fullName: 'BSCKII. Bùi Hồng Minh Hậu', shortName: 'BS. Hậu', role: 'Bác sĩ chính' }
     ];
-    const CLIENT_BUILD = '2611301620';
+    const CLIENT_BUILD = '2612011430';
     const ADMISSION_SOURCE_LABELS = {
         cap_cuu: 'Cấp cứu',
         phong_kham: 'Phòng khám'
@@ -287,6 +302,18 @@
         }
     }
 
+    function normRobotSystem(val) {
+        const txt = String(val == null ? '' : val).trim().toUpperCase();
+        return VALID_ROBOT_SYSTEMS.includes(txt) ? txt : '';
+    }
+
+    function fmtSystemFullName(sysCode, metaMap) {
+        const s = normRobotSystem(sysCode);
+        if (!s) return 'Chưa chọn máy';
+        const m = (metaMap && metaMap[s]) || DEFAULT_ROBOT_SYSTEM_META[s];
+        return m ? `${m.label} (${s})` : s;
+    }
+
     function openRobotModal(title, bodyHtml, footerHtml, opts = {}) {
         const size = (opts && ['wide', 'md', 'sm'].includes(opts.size)) ? opts.size : 'md';
         const mode = (opts && opts.mode) ? String(opts.mode) : '';
@@ -330,6 +357,7 @@
         _mobileWeekAllDays: false,
         _mobileSearchOpen: false,
         _weekApproachFilter: 'all',
+        _weekSystemFilter: 'all',
         _wardRoomFilter: 'all',
         _wardQuickFilter: 'all',
         _consultFilterMode: 'all',
@@ -369,6 +397,7 @@
             this._mobileWeekAllDays = false;
             this._mobileSearchOpen = false;
             this._weekApproachFilter = 'all';
+            this._weekSystemFilter = 'all';
             this._wardRoomFilter = 'all';
             this._wardQuickFilter = 'all';
             this._consultFilterMode = 'all';
@@ -490,6 +519,45 @@
 
         _cfg() {
             return (this._bootstrap && this._bootstrap.robotConfig) ? this._bootstrap.robotConfig : {};
+        },
+
+        _robotSystems() {
+            return (this._bootstrap && this._bootstrap.robotSystems) ? this._bootstrap.robotSystems : DEFAULT_ROBOT_SYSTEM_META;
+        },
+
+        _davinciSummary() {
+            if (this._bootstrap && this._bootstrap.davinciSummary) return this._bootstrap.davinciSummary;
+            const dq = (this._cfg() && this._cfg().davinciQuota) || {};
+            const rem = dq.remainingHospitalSlots != null ? Number(dq.remainingHospitalSlots) : 17;
+            const retired = Boolean(dq.retired);
+            return {
+                ...DEFAULT_DAVINCI_SUMMARY,
+                ...dq,
+                remainingHospitalSlots: rem,
+                retired,
+                isAvailable: !retired && rem > 0
+            };
+        },
+
+        _isDavinciSelectable(existingCase = null) {
+            const dq = this._davinciSummary();
+            if (dq.isAvailable) return true;
+            if (existingCase && normRobotSystem(existingCase.robotSystem) === 'D') {
+                const eff = dq.effectiveFrom || '2026-12-01';
+                return ['da_xep_robot', 'da_mo'].includes(existingCase.status) && String(existingCase.surgeryDate || '') >= eff;
+            }
+            return false;
+        },
+
+        _formatSystemSlotBadge(sysCode, slot, opts = {}) {
+            const s = normRobotSystem(sysCode);
+            const cls = s === 'H1' ? 'rbt-sys-badge--h1'
+                : (s === 'H2' ? 'rbt-sys-badge--h2'
+                    : (s === 'D' ? 'rbt-sys-badge--d' : 'rbt-sys-badge--unset'));
+            const sysText = s ? (opts.full ? fmtSystemFullName(s, this._robotSystems()) : s) : 'Chưa chọn máy';
+            const sl = String(slot || '').trim();
+            const txt = sl ? `${sysText} · ${sl}` : sysText;
+            return `<span class="rbt-badge rbt-sys-badge ${cls}">🤖 ${esc(txt)}</span>`;
         },
 
         _wardRooms() {
@@ -742,6 +810,30 @@
                     return;
                 }
 
+                const sysBtn = target.closest('[data-rbt-pick-system]');
+                if (sysBtn) {
+                    if (sysBtn.disabled) return;
+                    const sysVal = normRobotSystem(sysBtn.dataset.rbtPickSystem);
+                    const hiddenSys = document.getElementById('rbt-inp-system');
+                    if (hiddenSys) hiddenSys.value = sysVal;
+                    const wrap = document.getElementById('rbt-sys-picker-wrap');
+                    if (wrap) wrap.classList.remove('rbt-field-invalid');
+                    document.querySelectorAll('[data-rbt-pick-system]').forEach(el => {
+                        el.classList.toggle('is-selected', el.dataset.rbtPickSystem === sysVal);
+                    });
+                    const dIso = document.getElementById('rbt-inp-date')?.value || sysBtn.dataset.rbtDate || this._todayIso();
+                    const curSlot = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
+                    const slotHost = document.getElementById('rbt-create-slot-wrap')
+                        || document.getElementById('rbt-decide-slot-wrap')
+                        || document.getElementById('rbt-edit-sched-slot-wrap')
+                        || document.getElementById('rbt-link-slot-wrap');
+                    if (slotHost) {
+                        slotHost.innerHTML = this._renderSlotPickerHtml(dIso, curSlot, this._openCaseCode || '', sysVal);
+                    }
+                    this._markModalDirty();
+                    return;
+                }
+
                 const slotBtn = target.closest('[data-rbt-pick-slot]');
                 if (slotBtn) {
                     const slotVal = slotBtn.dataset.rbtPickSlot;
@@ -754,6 +846,7 @@
                     document.querySelectorAll('[data-rbt-pick-slot]').forEach(el => {
                         el.classList.toggle('is-selected', el.dataset.rbtPickSlot === slotVal);
                     });
+                    this._refreshHinotoriSoftWarn(slotVal);
                     this._markModalDirty();
                     return;
                 }
@@ -1025,6 +1118,9 @@
                 if (t.id === 'rbt-week-approach-filter') {
                     this._weekApproachFilter = t.value || 'all';
                     this._rerenderPage();
+                } else if (t.id === 'rbt-week-system-filter') {
+                    this._weekSystemFilter = t.value || 'all';
+                    this._rerenderPage();
                 } else if (t.id === 'rbt-ward-room-filter') {
                     this._wardRoomFilter = t.value || 'all';
                     this._rerenderPage();
@@ -1055,22 +1151,19 @@
                 } else if (t.id === 'rbt-inp-consult-date' && this._openModalMode === 'schedule_consult') {
                     this._updateConsultSlotHints(t.value);
                     this._markModalDirty();
-                } else if (t.id === 'rbt-inp-date' && this._openModalMode === 'decide_consult') {
-                    const slotHost = document.getElementById('rbt-decide-slot-wrap');
-                    if (slotHost) {
-                        slotHost.innerHTML = this._renderSlotPickerHtml(t.value, document.getElementById('rbt-inp-slot')?.value || 'Ca 1', this._openCaseCode);
+                } else if (t.id === 'rbt-inp-date' && ['decide_consult', 'edit_schedule', 'create_case'].includes(this._openModalMode)) {
+                    const curSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || '');
+                    const curSlot = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
+                    const sysHost = document.getElementById('rbt-sys-picker-host');
+                    if (sysHost) {
+                        const existingRc = this._openCaseCode ? this._findCase(this._openCaseCode) : null;
+                        sysHost.innerHTML = this._renderSystemPickerHtml(t.value, curSys, this._isDavinciSelectable(existingRc), this._openModalMode);
                     }
-                    this._markModalDirty();
-                } else if (t.id === 'rbt-inp-date' && this._openModalMode === 'edit_schedule') {
-                    const slotHost = document.getElementById('rbt-edit-sched-slot-wrap');
+                    const slotHost = document.getElementById('rbt-decide-slot-wrap')
+                        || document.getElementById('rbt-edit-sched-slot-wrap')
+                        || document.getElementById('rbt-create-slot-wrap');
                     if (slotHost) {
-                        slotHost.innerHTML = this._renderSlotPickerHtml(t.value, document.getElementById('rbt-inp-slot')?.value || 'Ca 1', this._openCaseCode);
-                    }
-                    this._markModalDirty();
-                } else if (t.id === 'rbt-inp-date' && this._openModalMode === 'create_case') {
-                    const slotHost = document.getElementById('rbt-create-slot-wrap');
-                    if (slotHost) {
-                        slotHost.innerHTML = this._renderSlotPickerHtml(t.value, document.getElementById('rbt-inp-slot')?.value || 'Ca 1', '');
+                        slotHost.innerHTML = this._renderSlotPickerHtml(t.value, curSlot, this._openCaseCode || '', curSys);
                     }
                     this._markModalDirty();
                 } else if (t.id === 'rbt-inp-sandbox') {
@@ -1305,6 +1398,15 @@
                 await this._submitConfigSave(el);
                 return;
             }
+            if (action === 'open_davinci_config') {
+                this._subtab = 'config';
+                this._rerenderPage();
+                setTimeout(() => {
+                    const remEl = document.getElementById('rbt-cfg-dq-rem');
+                    if (remEl) try { remEl.focus(); } catch (_) {}
+                }, 60);
+                return;
+            }
         },
 
         _rerenderPage() {
@@ -1381,7 +1483,7 @@
                 { id: 'declined_postponed', label: 'Không mổ / Hoãn / Rác', icon: '⏸️', count: countDeclined },
                 { id: 'completed', label: 'Đã mổ & Thống kê', icon: '📊', count: countCompleted }
             ];
-            if (p.canConfigureCoordinators) {
+            if (p.canConfigureCoordinators || p.canConfigureDavinciQuota) {
                 subtabs.push({ id: 'config', label: 'Cấu hình', icon: '⚙️', count: '' });
             }
 
@@ -1395,13 +1497,24 @@
                 const srcTxt = c.admissionSource === 'cap_cuu'
                     ? 'cấp cứu cap cuu'
                     : (c.admissionSource === 'phong_kham' ? 'phòng khám phong kham' : '');
+                const sysFull = c.robotSystem ? fmtSystemFullName(c.robotSystem, this._robotSystems()) : '';
                 const hay = [
                     c.robotCaseCode, c.patientName, c.admissionId, c.diagnosis,
                     c.robotProcedure, c.wardRoom, c.mainSurgeonName, c.createdByName,
-                    srcTxt, c.admittingDoctorName
+                    srcTxt, c.admittingDoctorName, c.robotSystem, sysFull, c.caseSlot
                 ].join(' ');
                 return foldVi(hay).includes(q);
             };
+
+            const dq = this._davinciSummary();
+            const dqBannerHtml = `<div id="rbt-davinci-banner" class="rbt-davinci-banner ${dq.isAvailable ? 'is-active' : 'is-retired'}">
+                <div class="rbt-davinci-banner__text">
+                    ${dq.isAvailable
+                        ? `⚠️ <strong>Da Vinci (D):</strong> còn <strong>${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)}</strong> ca toàn viện từ ${fmtViDate(dq.effectiveFrom)} (Khoa PTĐTT đã xếp <strong>${Number(dq.deptCasesUsed || 0)}</strong> ca) · Hết ${Number(dq.initialHospitalLimit)} ca sẽ ngưng hoạt động.`
+                        : `⛔ <strong>Da Vinci (D) đã ngưng hoạt động</strong> (hết dụng cụ / 0 ca còn lại) — Chỉ xếp lịch trên <strong>Hinotori H1 &amp; H2</strong>.${dq.retiredNote ? ` (${esc(dq.retiredNote)})` : ''}`}
+                </div>
+                ${p.canConfigureDavinciQuota ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_davinci_config">⚙️ Cập nhật Da Vinci</button>` : ''}
+            </div>`;
 
             const bodyHtml = this._renderActiveSubtab(cases.filter(matchesSearch), todayIso);
 
@@ -1493,6 +1606,7 @@
                         ${st.count !== '' ? `<span class="rbt-subtab-badge">${st.count}</span>` : ''}
                     </button>`).join('')}
                 </nav>
+                ${dqBannerHtml}
 
                 ${bodyHtml}
             </div>`;
@@ -1646,11 +1760,21 @@
 
         _renderWeekSubtab(cases, todayIso) {
             const p = this._perms();
+            const sysFilter = this._weekSystemFilter || 'all';
             const active = cases.filter(c => {
                 if (c.status !== 'da_xep_robot' && c.status !== 'da_xep_noisoi') return false;
                 if (this._weekApproachFilter === 'robot' && c.status !== 'da_xep_robot') return false;
                 if (this._weekApproachFilter === 'noisoi' && c.status !== 'da_xep_noisoi') return false;
                 if (this._weekApproachFilter === 'wait' && c.inpatientState !== 'xuat_vien_cho') return false;
+                if (sysFilter !== 'all') {
+                    if (c.status !== 'da_xep_robot') return false;
+                    const rs = normRobotSystem(c.robotSystem);
+                    if (sysFilter === 'unset') {
+                        if (rs) return false;
+                    } else if (rs !== sysFilter) {
+                        return false;
+                    }
+                }
                 return true;
             });
 
@@ -1671,7 +1795,7 @@
                     ? `<span class="rbt-badge rbt-badge--navy">${esc(APPROVAL_LABELS[c.approvalStatus] || c.approvalStatus)}</span>`
                     : '';
                 const approachBadge = isRobot
-                    ? `<span class="rbt-badge rbt-badge--green">🤖 Robot · ${esc(c.caseSlot || 'Ca ?')}</span>`
+                    ? this._formatSystemSlotBadge(c.robotSystem, c.caseSlot || 'Ca ?')
                     : `<span class="rbt-badge rbt-badge--ocean">🔬 Nội soi · ${esc(SURGERY_TYPE_LABELS[c.scheduledSurgeryType] || 'CT')}</span>`;
 
                 return `<article class="rbt-case-card rbt-case-card--${esc(c.status)}">
@@ -1708,8 +1832,15 @@
 
             const desktopCols = weekDays.map(dayIso => {
                 const dayCases = active.filter(c => c.surgeryDate === dayIso);
-                const robotCount = dayCases.filter(c => c.status === 'da_xep_robot' && !c.isTestSandboxCase).length;
-                const capCls = robotCount >= 3 ? 'is-full' : '';
+                const robotDay = dayCases.filter(c => c.status === 'da_xep_robot' && !c.isTestSandboxCase);
+                const robotCount = robotDay.length;
+                const sysSummaryParts = VALID_ROBOT_SYSTEMS
+                    .map(sys => {
+                        const n = robotDay.filter(c => normRobotSystem(c.robotSystem) === sys).length;
+                        return n ? `${sys}:${n}` : '';
+                    })
+                    .filter(Boolean);
+                const capText = sysSummaryParts.length ? sysSummaryParts.join(' · ') : `${robotCount} ca Robot`;
                 const slotsHtml = VALID_SLOTS.map(slotName => {
                     const slotCases = dayCases.filter(c => c.status === 'da_xep_robot' && (c.caseSlot || 'Ca 1') === slotName);
                     return `<div class="rbt-slot-section">
@@ -1727,7 +1858,7 @@
                 return `<div class="rbt-day-col ${dayIso === todayIso ? 'is-today' : ''}">
                     <div class="rbt-day-head">
                         <span>${fmtWeekdayVi(dayIso)} ${fmtViShortDate(dayIso)}</span>
-                        <span class="rbt-day-cap-hint ${capCls}">${robotCount}/3 Robot</span>
+                        <span class="rbt-day-cap-hint">${esc(capText)}</span>
                     </div>
                     <div class="rbt-day-body">
                         ${slotsHtml}
@@ -1795,6 +1926,13 @@
                             <option value="noisoi" ${this._weekApproachFilter === 'noisoi' ? 'selected' : ''}>🔬 Chuyển mổ Nội soi</option>
                             <option value="wait" ${this._weekApproachFilter === 'wait' ? 'selected' : ''}>🏠 Đang XV chờ giữ slot</option>
                         </select>
+                        <select id="rbt-week-system-filter" class="form-input" aria-label="Lọc theo hệ thống Robot">
+                            <option value="all" ${this._weekSystemFilter === 'all' ? 'selected' : ''}>Tất cả hệ thống</option>
+                            <option value="H1" ${this._weekSystemFilter === 'H1' ? 'selected' : ''}>H1 · Hinotori 1</option>
+                            <option value="H2" ${this._weekSystemFilter === 'H2' ? 'selected' : ''}>H2 · Hinotori 2</option>
+                            <option value="D" ${this._weekSystemFilter === 'D' ? 'selected' : ''}>D · Da Vinci</option>
+                            <option value="unset" ${this._weekSystemFilter === 'unset' ? 'selected' : ''}>Chưa chọn máy</option>
+                        </select>
                         <button type="button" class="btn btn-secondary" data-rbt-action="open_print_modal">🖨️ In P.CTXH</button>
                     </div>
                     ${this._renderSearchBarHtml()}
@@ -1838,7 +1976,7 @@
                     ? `<span class="rbt-badge rbt-badge--red">${waitDays < 0 ? 'Quá hạn nhập lại' : waitDays === 0 ? 'Hôm nay nhập lại' : `Còn ${waitDays} ngày nhập lại`}</span>`
                     : '';
                 const outcomeSummary = c.status === 'da_xep_robot'
-                    ? `🤖 Mổ Robot ${fmtViDate(c.surgeryDate)} (${c.caseSlot || ''})`
+                    ? `🤖 Mổ Robot ${fmtViDate(c.surgeryDate)} (${c.robotSystem ? `${c.robotSystem} · ` : ''}${c.caseSlot || 'Chưa rõ ca'})`
                     : c.status === 'da_xep_noisoi'
                         ? `🔬 Chuyển mổ Nội soi ${fmtViDate(c.surgeryDate)} · PTV: ${this._surgeonDisplay(c)}`
                         : c.status === 'khong_dong_y_mo'
@@ -1854,6 +1992,7 @@
                             <span class="rbt-badge rbt-badge--navy">🏥 ${esc(roomLabel(c.wardRoom))}</span>
                             ${this._admissionSourceBadgeHtml(c)}
                             <span class="rbt-badge ${sm.badge}">${esc(sm.label)}</span>
+                            ${c.status === 'da_xep_robot' ? this._formatSystemSlotBadge(c.robotSystem, c.caseSlot) : ''}
                             ${c.inpatientState === 'xuat_vien_cho' ? `<span class="rbt-badge rbt-badge--amber">🏠 XV chờ · Nhập lại ${fmtViDate(c.plannedReadmitDate)}</span>` : ''}
                             ${c.inpatientState === 'da_nhap_lai' ? `<span class="rbt-badge rbt-badge--green">✅ Đã nhập lại</span>` : ''}
                             ${dueTag}
@@ -2010,6 +2149,9 @@
             const doneList = cases
                 .filter(c => c.status === 'da_mo' && matchStats(c))
                 .sort((a, b) => String(b.surgeryDate || '').localeCompare(String(a.surgeryDate || '')));
+            const doneH1 = doneList.filter(c => normRobotSystem(c.robotSystem) === 'H1').length;
+            const doneH2 = doneList.filter(c => normRobotSystem(c.robotSystem) === 'H2').length;
+            const doneD = doneList.filter(c => normRobotSystem(c.robotSystem) === 'D').length;
             const visibleDone = doneList.slice(0, this._completedVisibleLimit);
 
             return `<div class="rbt-panel">
@@ -2036,7 +2178,7 @@
                     <div class="rbt-stat-pill rbt-stat-pill--green"><strong>${decidedRobot} (${convRobotPct}%)</strong><span>Chốt Mổ Robot</span></div>
                     <div class="rbt-stat-pill rbt-stat-pill--ocean"><strong>${decidedNs}</strong><span>Chuyển Nội soi</span></div>
                     <div class="rbt-stat-pill rbt-stat-pill--red"><strong>${decidedNo}</strong><span>Không đồng ý mổ</span></div>
-                    <div class="rbt-stat-pill rbt-stat-pill--navy"><strong>${doneList.length}</strong><span>Đã phẫu thuật</span></div>
+                    <div class="rbt-stat-pill rbt-stat-pill--navy"><strong>${doneList.length}</strong><span>Đã mổ (H1:${doneH1} · H2:${doneH2} · D:${doneD})</span></div>
                 </div>
 
                 <div class="rbt-table-wrap rbt-desktop-only">
@@ -2057,7 +2199,7 @@
                                 const code = c.robotCaseCode || c.soNV;
                                 return `<tr>
                                     <td class="rbt-col-code">${esc(code)}</td>
-                                    <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br><small>${esc(c.caseSlot || '—')}</small></td>
+                                    <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br>${c.robotSystem ? `<span class="rbt-sys-inline">${esc(c.robotSystem)} · ${esc(c.caseSlot || '—')}</span>` : `<small>${esc(c.caseSlot || '—')}</small>`}</td>
                                     <td class="rbt-col-patient">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</td>
                                     <td>${esc(roomLabel(c.wardRoom))}</td>
                                     <td>${esc(c.robotProcedure || c.diagnosis || '—')}</td>
@@ -2081,7 +2223,7 @@
                             return `<article class="rbt-case-card rbt-case-card--da_mo">
                                 <div class="rbt-case-top">
                                     <span class="rbt-case-code">${esc(code)}</span>
-                                    <span class="rbt-badge rbt-badge--navy">${fmtViDate(c.surgeryDate)} · ${esc(c.caseSlot || '')}</span>
+                                    ${this._formatSystemSlotBadge(c.robotSystem, `${fmtViDate(c.surgeryDate)}${c.caseSlot ? ` · ${c.caseSlot}` : ''}`)}
                                 </div>
                                 <div class="rbt-case-name">${escUpper(c.patientName)}</div>
                                 <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}</div>
@@ -2101,16 +2243,41 @@
 
         _renderConfigSubtab() {
             const p = this._perms();
-            if (!p.canConfigureCoordinators) {
-                return `<div class="rbt-panel"><div class="rbt-empty">Chỉ Ban Chủ nhiệm khoa mới có quyền cấu hình Điều phối viên.</div></div>`;
+            const isBcn = Boolean(p.canConfigureCoordinators);
+            const canDq = Boolean(p.canConfigureDavinciQuota);
+            if (!isBcn && !canDq) {
+                return `<div class="rbt-panel"><div class="rbt-empty">Chỉ Ban Chủ nhiệm khoa hoặc Điều phối viên mới có quyền cấu hình.</div></div>`;
             }
             const cfg = this._cfg();
+            const dq = this._davinciSummary();
             const coords = new Set((cfg.coordinators || []).map(x => String(x).toLowerCase()));
             const consultantIds = new Set((Array.isArray(cfg.consultantStaffIds) && cfg.consultantStaffIds.length ? cfg.consultantStaffIds : [1, 2, 5]).map(Number));
             const accounts = (this._bootstrap && Array.isArray(this._bootstrap.staffAccounts)) ? this._bootstrap.staffAccounts : [];
             const surgeonCandidates = this._surgeons();
 
-            return `<div class="rbt-panel">
+            const davinciCardHtml = `<div class="rbt-config-section rbt-davinci-cfg-card">
+                <h3 style="margin-bottom:6px;">🛡️ Hạn mức &amp; Trạng thái Hệ thống Da Vinci (D) từ ${fmtViDate(dq.effectiveFrom)}</h3>
+                <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:12px;">Theo thông báo bệnh viện, Da Vinci chỉ còn dụng cụ cho 17 ca toàn viện từ 01/12/2026. Khi số ca còn lại về 0 hoặc bật Ngưng hoạt động, hệ thống sẽ khóa chọn Da Vinci cho ca mới (chỉ cho xếp Hinotori H1 &amp; H2).</p>
+                <div class="rbt-form-grid">
+                    <div>
+                        <label class="form-label" for="rbt-cfg-dq-rem">Số ca Da Vinci còn lại toàn viện (0–50)</label>
+                        <input id="rbt-cfg-dq-rem" type="number" min="0" max="50" class="form-input" value="${Number(dq.remainingHospitalSlots ?? 17)}">
+                        <small style="color:var(--text-muted);display:block;margin-top:4px;">Khoa PTĐTT đã xếp từ ${fmtViDate(dq.effectiveFrom)}: <strong>${Number(dq.deptCasesUsed || 0)}</strong> ca (giới hạn đầu: ${Number(dq.initialHospitalLimit || 17)} ca).</small>
+                    </div>
+                    <div>
+                        <label class="form-label" for="rbt-cfg-dq-note">Ghi chú trạng thái Da Vinci</label>
+                        <input id="rbt-cfg-dq-note" type="text" maxlength="200" class="form-input" value="${esc(dq.retiredNote || '')}" placeholder="VD: Đã hết dụng cụ theo thông báo KHTH">
+                    </div>
+                    <div class="rbt-form-grid--full">
+                        <label class="rbt-check-card">
+                            <input id="rbt-cfg-dq-retired" type="checkbox" ${dq.retired ? 'checked' : ''}>
+                            <span><strong>⛔ Đã ngưng hoạt động Da Vinci (Hết dụng cụ)</strong> — Khóa chọn D cho ca xếp mới</span>
+                        </label>
+                    </div>
+                </div>
+            </div>`;
+
+            const bcnSectionHtml = isBcn ? `<div class="rbt-config-section" style="margin-top:18px;">
                 <h3>⚙️ Cấu hình Điều phối viên &amp; Bác sĩ Tư vấn Robot</h3>
                 <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:14px;">Chọn các tài khoản Điều phối viên xếp lịch (Bước 2) và danh sách Bác sĩ tư vấn phẫu thuật Robot (Bước 3, mặc định: TS. Hữu, BS. An, BS. Hậu).</p>
                 <div class="rbt-form-grid">
@@ -2151,8 +2318,13 @@
                         <input id="rbt-cfg-archive" type="number" min="1" max="90" class="form-input" value="${Number(cfg.trashAutoArchiveDays || 14)}">
                     </div>
                 </div>
+            </div>` : '';
+
+            return `<div class="rbt-panel">
+                ${davinciCardHtml}
+                ${bcnSectionHtml}
                 <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end;">
-                    <button type="button" class="btn btn-primary" data-rbt-action="save_config">Lưu cấu hình</button>
+                    <button type="button" class="btn btn-primary" data-rbt-action="save_config">${isBcn ? 'Lưu cấu hình' : 'Lưu trạng thái Da Vinci'}</button>
                 </div>
             </div>`;
         },
@@ -2161,33 +2333,95 @@
             return `<div id="rbt-dirty-guard-banner" class="rbt-dirty-banner" hidden>⚠️ Bạn đang có dữ liệu chưa lưu. Hãy bấm <strong>Lưu</strong> hoặc bấm Đóng/Hủy thêm một lần nữa để thoát.</div>`;
         },
 
-        _renderSlotPickerHtml(dateIso, selectedSlot, excludeCode = '') {
+        _countRobotDayBySystem(dateIso, excludeCode = '') {
             const dIso = String(dateIso || '').trim();
+            const counts = { H1: 0, H2: 0, D: 0 };
+            this._cases().forEach(c => {
+                if (excludeCode && (c.robotCaseCode || c.soNV) === excludeCode) return;
+                if (c.isTestSandboxCase) return;
+                if (c.status !== 'da_xep_robot') return;
+                if (c.surgeryDate !== dIso) return;
+                const s = normRobotSystem(c.robotSystem);
+                if (s && counts[s] !== undefined) counts[s] += 1;
+            });
+            return counts;
+        },
+
+        _renderSystemPickerHtml(dateIso, selectedSys = '', allowExistingD = false, modalKind = 'create_case', excludeCode = '') {
+            const dIso = String(dateIso || '').trim();
+            const sel = normRobotSystem(selectedSys);
+            const counts = this._countRobotDayBySystem(dIso, excludeCode);
+            const dq = this._davinciSummary();
+            const dCanPick = dq.isAvailable || allowExistingD;
+            const systems = this._robotSystems();
+
+            const cards = VALID_ROBOT_SYSTEMS.map(code => {
+                const meta = systems[code] || DEFAULT_ROBOT_SYSTEM_META[code];
+                const cnt = counts[code] || 0;
+                const std = meta.standardDailySlots || 2;
+                let subTxt = code === 'D'
+                    ? (dCanPick ? `${cnt}/3 ca · còn ${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)} toàn viện` : 'Đã ngưng · Hết dụng cụ')
+                    : `${cnt}/${std} ca chuẩn (tối đa 3)`;
+                const disabled = (code === 'D' && !dCanPick);
+                return `<button type="button" class="rbt-sys-btn rbt-sys-btn--${code.toLowerCase()} ${sel === code ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}" data-rbt-pick-system="${code}" data-rbt-date="${esc(dIso)}" ${disabled ? 'disabled' : ''}>
+                    <strong>${esc(code)} · ${esc(meta.label)}</strong>
+                    <small>${esc(subTxt)}</small>
+                </button>`;
+            }).join('');
+
+            return `<input type="hidden" id="rbt-inp-system" value="${esc(sel)}">
+                <label class="form-label">Hệ thống phẫu thuật Robot *</label>
+                <div id="rbt-sys-picker-wrap" class="rbt-sys-picker" role="group" aria-label="Chọn hệ thống Robot">${cards}</div>`;
+        },
+
+        _refreshHinotoriSoftWarn(slotVal) {
+            const warnEl = document.getElementById('rbt-hinotori-soft-warn');
+            if (!warnEl) return;
+            const curSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || '');
+            warnEl.hidden = !((curSys === 'H1' || curSys === 'H2') && slotVal === 'Ca 3');
+        },
+
+        _renderSlotPickerHtml(dateIso, selectedSlot, excludeCode = '', selectedSys = '') {
+            const dIso = String(dateIso || '').trim();
+            const rSys = normRobotSystem(selectedSys);
             const occ = { 'Ca 1': [], 'Ca 2': [], 'Ca 3': [] };
-            let totalDay = 0;
+            let totalSysDay = 0;
             this._cases().forEach(c => {
                 if ((c.robotCaseCode || c.soNV) === excludeCode) return;
                 if (c.isTestSandboxCase) return;
                 if (c.status !== 'da_xep_robot') return;
                 if (c.surgeryDate !== dIso) return;
+                const cSys = normRobotSystem(c.robotSystem);
+                if (rSys && cSys !== rSys) return;
+                if (!rSys) return;
                 const sl = VALID_SLOTS.includes(c.caseSlot) ? c.caseSlot : 'Ca 1';
                 occ[sl].push((typeof Utils !== 'undefined' && Utils.normalizePatientName && c.patientName) ? Utils.normalizePatientName(c.patientName) : (c.patientName || c.robotCaseCode));
-                totalDay += 1;
+                totalSysDay += 1;
             });
             const sel = VALID_SLOTS.includes(selectedSlot) ? selectedSlot : 'Ca 1';
+            const systems = this._robotSystems();
+            const sysMeta = rSys ? (systems[rSys] || DEFAULT_ROBOT_SYSTEM_META[rSys]) : null;
+            const stdCap = sysMeta ? sysMeta.standardDailySlots : 2;
+            const capHintHtml = rSys
+                ? `Công suất <strong>${esc(sysMeta.label)} (${esc(rSys)})</strong> ngày ${dIso ? fmtViDate(dIso) : 'đã chọn'}: <strong>${totalSysDay}/${stdCap} ca chuẩn</strong> (tối đa 3 ca) ${totalSysDay >= 3 ? '⚠️ ĐÃ ĐỦ 3 CA TỐI ĐA' : ''}`
+                : `Chọn hệ thống <strong>H1 / H2 / D</strong> ở trên để xem trống/đã kín chính xác theo từng máy.`;
+            const showHinotoriWarn = (rSys === 'H1' || rSys === 'H2') && sel === 'Ca 3';
 
             return `<input type="hidden" id="rbt-inp-slot" value="${esc(sel)}">
-            <div class="rbt-day-cap-hint ${totalDay >= 3 ? 'is-full' : ''}" style="margin-bottom:6px;">
-                Công suất Robot ngày ${dIso ? fmtViDate(dIso) : 'đã chọn'}: <strong>${totalDay}/3 ca</strong> ${totalDay >= 3 ? '⚠️ ĐÃ ĐỦ 3 CA/NGÀY' : ''}
+            <div class="rbt-day-cap-hint ${totalSysDay >= 3 ? 'is-full' : ''}" style="margin-bottom:6px;">
+                ${capHintHtml}
             </div>
             <div class="rbt-slot-pills">
                 ${VALID_SLOTS.map(slot => {
                     const busy = occ[slot].length > 0;
                     return `<button type="button" class="rbt-slot-pill ${sel === slot ? 'is-selected' : ''} ${busy ? 'is-busy' : ''}" data-rbt-pick-slot="${slot}">
                         <strong>${slot} (${slotToStartTime(slot)})</strong>
-                        <span class="rbt-slot-pill__sub">${busy ? `Đã có: ${esc(occ[slot][0])}` : 'Còn trống'}</span>
+                        <span class="rbt-slot-pill__sub">${!rSys ? 'Chọn theo ca' : (busy ? `Đã kín: ${esc(occ[slot][0])}` : 'Còn trống')}</span>
                     </button>`;
                 }).join('')}
+            </div>
+            <div id="rbt-hinotori-soft-warn" class="rbt-soft-warn" ${showHinotoriWarn ? '' : 'hidden'}>
+                ℹ️ Lưu ý: <strong>Hinotori (H1/H2)</strong> định mức chuẩn 2 ca/ngày — ca thứ 3 vẫn được phép xếp khi có chỉ định tăng cường.
             </div>`;
         },
 
@@ -2524,8 +2758,11 @@
                         ${datePresetsHtml('rbt-inp-date', todayIso)}
                         <div class="rbt-date-wrap"><input id="rbt-inp-date" type="date" class="form-input" value="${addDaysIso(todayIso, 2)}"></div>
                     </div>
+                    <div id="rbt-sys-picker-host" class="rbt-form-grid--full">
+                        ${this._renderSystemPickerHtml(addDaysIso(todayIso, 2), '', this._isDavinciSelectable(), 'create_case')}
+                    </div>
                     <div id="rbt-create-slot-wrap" class="rbt-form-grid--full">
-                        ${this._renderSlotPickerHtml(addDaysIso(todayIso, 2), 'Ca 1', '')}
+                        ${this._renderSlotPickerHtml(addDaysIso(todayIso, 2), 'Ca 1', '', '')}
                     </div>` : ''}
                     <div class="rbt-form-grid--full">
                         <label class="rbt-check-card">
@@ -2654,7 +2891,18 @@
             if (sbxEl && sbxEl.checked) payload.isTestSandboxCase = true;
 
             if (mode === 'create_case') {
+                const pickedSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || '');
+                if (!pickedSys) {
+                    const wrap = document.getElementById('rbt-sys-picker-wrap');
+                    if (wrap) {
+                        wrap.classList.add('rbt-field-invalid');
+                        wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    notifyToast('Vui lòng chọn Hệ thống Robot (H1, H2 hoặc D).', 'error');
+                    return;
+                }
                 payload.surgeryDate = document.getElementById('rbt-inp-date')?.value || '';
+                payload.robotSystem = pickedSys;
                 payload.caseSlot = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
                 this._attachConflictOverride(payload);
             }
@@ -2831,8 +3079,11 @@
                             ${datePresetsHtml('rbt-inp-date', todayIso)}
                             <div class="rbt-date-wrap"><input id="rbt-inp-date" type="date" class="form-input" value="${esc(defSurgDate)}"></div>
                         </div>
+                        <div id="rbt-sys-picker-host" style="margin-bottom:10px;">
+                            ${this._renderSystemPickerHtml(defSurgDate, normRobotSystem(rc.robotSystem), this._isDavinciSelectable(rc), 'decide_consult', code)}
+                        </div>
                         <div id="rbt-decide-slot-wrap">
-                            ${this._renderSlotPickerHtml(defSurgDate, rc.caseSlot || 'Ca 1', code)}
+                            ${this._renderSlotPickerHtml(defSurgDate, rc.caseSlot || 'Ca 1', code, normRobotSystem(rc.robotSystem))}
                         </div>
                     </div>
                     <div>
@@ -2917,7 +3168,18 @@
 
             let printAfter = false;
             if (decision === 'robot') {
+                const pickedSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || '');
+                if (!pickedSys) {
+                    const wrap = document.getElementById('rbt-sys-picker-wrap');
+                    if (wrap) {
+                        wrap.classList.add('rbt-field-invalid');
+                        wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    notifyToast('Vui lòng chọn Hệ thống Robot (H1, H2 hoặc D).', 'error');
+                    return;
+                }
                 body.surgeryDate = document.getElementById('rbt-inp-date')?.value || '';
+                body.robotSystem = pickedSys;
                 body.caseSlot = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
                 body.mainSurgeonId = Number(document.getElementById('rbt-inp-dec-surgeon-robot')?.value || 1);
                 this._attachConflictOverride(body);
@@ -3147,8 +3409,11 @@
                     ${datePresetsHtml('rbt-inp-date', todayIso)}
                     <div class="rbt-date-wrap"><input id="rbt-inp-date" type="date" class="form-input" value="${esc(rc.surgeryDate || addDaysIso(todayIso, 2))}"></div>
                 </div>
-                ${!isNs ? `<div id="rbt-edit-sched-slot-wrap" class="rbt-form-grid--full">
-                    ${this._renderSlotPickerHtml(rc.surgeryDate || addDaysIso(todayIso, 2), rc.caseSlot || 'Ca 1', code)}
+                ${!isNs ? `<div id="rbt-sys-picker-host" class="rbt-form-grid--full">
+                    ${this._renderSystemPickerHtml(rc.surgeryDate || addDaysIso(todayIso, 2), normRobotSystem(rc.robotSystem), this._isDavinciSelectable(rc), 'edit_schedule', code)}
+                </div>
+                <div id="rbt-edit-sched-slot-wrap" class="rbt-form-grid--full">
+                    ${this._renderSlotPickerHtml(rc.surgeryDate || addDaysIso(todayIso, 2), rc.caseSlot || 'Ca 1', code, normRobotSystem(rc.robotSystem))}
                 </div>` : ''}
                 <div class="rbt-form-grid--full">
                     <label class="form-label" for="rbt-es-surgeon">PTV chính</label>
@@ -3189,6 +3454,17 @@
             if (isNs) {
                 body.scheduledSurgeryType = document.getElementById('rbt-es-type')?.value || 'chuongtrinh';
             } else {
+                const pickedSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || '');
+                if (!pickedSys) {
+                    const wrap = document.getElementById('rbt-sys-picker-wrap');
+                    if (wrap) {
+                        wrap.classList.add('rbt-field-invalid');
+                        wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    }
+                    notifyToast('Vui lòng chọn Hệ thống Robot (H1, H2 hoặc D).', 'error');
+                    return;
+                }
+                body.robotSystem = pickedSys;
                 body.caseSlot = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
                 this._attachConflictOverride(body);
             }
@@ -3242,19 +3518,16 @@
                 : [];
             const s = unlinked.find(x => String(x.id) === String(surgeryId));
             if (!s) return;
-            const defSlot = s.isFirstCase ? 'Ca 1' : 'Ca 2';
-            const slotPicker = this._renderSegmentedSelectHtml(
-                'rbt-lk-slot',
-                VALID_SLOTS.map(sl => ({ value: sl, label: `${sl} (${slotToStartTime(sl)})`, fullLabel: sl })),
-                defSlot,
-                'rbt-seg-group--3'
-            );
+            const defSys = normRobotSystem(s.robotSystem);
+            const defSlot = VALID_SLOTS.includes(s.robotCaseSlot) ? s.robotCaseSlot : (s.isFirstCase ? 'Ca 1' : 'Ca 2');
             const html = `${this._dirtyBannerHtml()}
             <div class="rbt-sheet-summary"><strong>${escUpper(s.patientName)}</strong> · Ngày ${fmtViDate(s.date)} · ${esc(s.mainSurgeonName)}</div>
             <div class="rbt-form-grid">
-                <div class="rbt-form-grid--full">
-                    <label class="form-label" for="rbt-lk-slot">Ca mổ Robot *</label>
-                    ${slotPicker}
+                <div id="rbt-sys-picker-host" class="rbt-form-grid--full">
+                    ${this._renderSystemPickerHtml(s.date, defSys, defSys === 'D', 'link_surgery')}
+                </div>
+                <div id="rbt-link-slot-wrap" class="rbt-form-grid--full">
+                    ${this._renderSlotPickerHtml(s.date, defSlot, '', defSys)}
                 </div>
                 <div class="rbt-form-grid--full">
                     <label class="form-label" for="rbt-lk-ward">Phòng bệnh</label>
@@ -3272,6 +3545,16 @@
         },
 
         async _submitLinkSurgery(surgeryId, btnEl) {
+            const pickedSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || '');
+            if (!pickedSys) {
+                const wrap = document.getElementById('rbt-sys-picker-wrap');
+                if (wrap) {
+                    wrap.classList.add('rbt-field-invalid');
+                    wrap.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+                notifyToast('Vui lòng chọn Hệ thống Robot (H1, H2 hoặc D).', 'error');
+                return;
+            }
             if (btnEl) btnEl.disabled = true;
             try {
                 if (!this._inflightIdem) this._inflightIdem = newIdempotencyKey();
@@ -3281,7 +3564,8 @@
                     body: {
                         action: 'link_existing_surgery',
                         surgeryId: Number(surgeryId),
-                        caseSlot: document.getElementById('rbt-lk-slot')?.value || 'Ca 1',
+                        robotSystem: pickedSys,
+                        caseSlot: document.getElementById('rbt-inp-slot')?.value || 'Ca 1',
                         wardRoom: document.getElementById('rbt-lk-ward')?.value || '',
                         phone: document.getElementById('rbt-lk-phone')?.value?.trim() || ''
                     }
@@ -3363,7 +3647,8 @@
                 <div><strong>Bác sĩ tư vấn / Người nhập KQ:</strong> ${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}${rc.consultDecidedByName ? ` (Nhập KQ: ${esc(rc.consultDecidedByName)})` : ''}</div>
                 ${rc.consultNote ? `<div><strong>Ghi chú tư vấn:</strong> ${esc(rc.consultNote)}</div>` : ''}
                 ${rc.refusalReason ? `<div><strong>Lý do không mổ:</strong> ${esc(this._refusalReasons()[rc.refusalReason] || rc.refusalReason)}</div>` : ''}
-                ${rc.surgeryDate ? `<div><strong>Lịch phẫu thuật:</strong> ${fmtViDate(rc.surgeryDate)} ${rc.caseSlot ? `· ${esc(rc.caseSlot)}` : ''} · PTV: ${esc(this._surgeonDisplay(rc))}</div>` : ''}
+                ${(rc.status === 'da_xep_robot' || rc.robotSystem) ? `<div><strong>Hệ thống &amp; Ca Robot:</strong> ${this._formatSystemSlotBadge(rc.robotSystem, rc.caseSlot || 'Chưa rõ ca', { full: true })}</div>` : ''}
+                ${rc.surgeryDate ? `<div><strong>Lịch phẫu thuật:</strong> ${fmtViDate(rc.surgeryDate)} ${rc.robotSystem ? `· ${esc(fmtSystemFullName(rc.robotSystem, this._robotSystems()))}` : ''} ${rc.caseSlot ? `· ${esc(rc.caseSlot)}` : ''} · PTV: ${esc(this._surgeonDisplay(rc))}</div>` : ''}
                 ${rc.note ? `<div><strong>Ghi chú khác:</strong> ${esc(rc.note)}</div>` : ''}
             </div>`;
 
@@ -3586,6 +3871,7 @@
             }
 
             const singleRc = (scope === 'single' && rows.length === 1) ? rows[0] : null;
+            const singleSysFull = singleRc ? fmtSystemFullName(singleRc.robotSystem, this._robotSystems()) : '';
             const bodyBlock = singleRc
                 ? `<div class="rbt-a5-referral-card">
                     <div><strong>Mã hồ sơ:</strong> ${esc(singleRc.robotCaseCode)}</div>
@@ -3593,21 +3879,22 @@
                     <div><strong>Phòng bệnh:</strong> ${esc(roomLabel(singleRc.wardRoom))} &nbsp;·&nbsp; <strong>Số nhập viện:</strong> ${esc(singleRc.admissionId || '—')}</div>
                     <div><strong>Chẩn đoán:</strong> ${esc(singleRc.diagnosis || '—')}</div>
                     <div><strong>Phương pháp PT Robot:</strong> ${esc(singleRc.robotProcedure || '—')}</div>
-                    <div><strong>Ngày mổ dự kiến:</strong> ${fmtViDate(singleRc.surgeryDate)} (${esc(singleRc.caseSlot || 'Ca 1')}) &nbsp;·&nbsp; <strong>PTV chính:</strong> ${esc(this._surgeonDisplay(singleRc))}</div>
+                    <div><strong>Hệ thống Robot:</strong> ${esc(singleSysFull)} · ${esc(singleRc.caseSlot || 'Ca 1')}</div>
+                    <div><strong>Ngày mổ dự kiến:</strong> ${fmtViDate(singleRc.surgeryDate)} (${esc(singleRc.robotSystem ? `${singleRc.robotSystem} · ` : '')}${esc(singleRc.caseSlot || 'Ca 1')}) &nbsp;·&nbsp; <strong>PTV chính:</strong> ${esc(this._surgeonDisplay(singleRc))}</div>
                     <div><strong>Bác sĩ tư vấn Robot:</strong> ${esc(singleRc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}</div>
                     <div><strong>Tình trạng lưu trú:</strong> ${singleRc.inpatientState === 'xuat_vien_cho' ? `Xuất viện chờ (Hẹn nhập lại ${fmtViDate(singleRc.plannedReadmitDate)})` : 'Đang nằm viện'}</div>
                 </div>`
                 : `<table class="rbt-a5-table">
                     <colgroup>
-                        <col style="width:13%">
-                        <col style="width:32%">
+                        <col style="width:15%">
+                        <col style="width:30%">
                         <col style="width:12%">
                         <col style="width:25%">
                         <col style="width:18%">
                     </colgroup>
                     <thead>
                         <tr>
-                            <th>Ngày / Ca</th>
+                            <th>Ngày / Máy / Ca</th>
                             <th>Họ tên BN (NS)</th>
                             <th>Phòng</th>
                             <th>Chẩn đoán &amp; PP Robot</th>
@@ -3616,7 +3903,7 @@
                     </thead>
                     <tbody>
                         ${rows.length ? rows.map(c => `<tr>
-                            <td class="rbt-col-nowrap">${fmtViShortDate(c.surgeryDate)}<br>${esc(c.caseSlot || '')}</td>
+                            <td class="rbt-col-nowrap">${fmtViShortDate(c.surgeryDate)}<br>${c.robotSystem ? `<strong>${esc(c.robotSystem)}</strong> · ` : ''}${esc(c.caseSlot || '')}</td>
                             <td class="rbt-a5-col-patient"><strong>${escUpper(c.patientName)}</strong> <span class="rbt-a5-yob">(${esc(c.birthYear || '—')})</span></td>
                             <td class="rbt-col-nowrap">${esc(roomLabel(c.wardRoom))}</td>
                             <td>${esc(c.diagnosis || '')} — ${esc(c.robotProcedure || '')}</td>
@@ -3663,16 +3950,16 @@
 
         _handleMutationError(err) {
             const data = err.data || {};
-            if (err.status === 409 && err.code === 'ROBOT_SCHEDULE_CONFLICT') {
+            if (err.status === 409 && ['ROBOT_SCHEDULE_CONFLICT', 'SCHEDULE_SLOT_CONFLICT'].includes(err.code)) {
                 this._conflictState = {
                     fingerprint: data.conflictFingerprint || '',
                     conflicts: data.conflicts || []
                 };
                 const host = document.getElementById('rbt-modal-conflict-host');
                 if (host) {
-                    const items = (data.conflicts || []).map(c => `<li>${escUpper(c.patientName || c.robotCaseCode)} (${fmtViDate(c.surgeryDate)} · ${esc(c.caseSlot || '')})</li>`).join('');
+                    const items = (data.conflicts || []).map(c => `<li>${escUpper(c.patientName || c.robotCaseCode)} (${fmtViDate(c.surgeryDate)} ${c.robotSystem ? `· ${esc(c.robotSystem)} ` : ''}· ${esc(c.caseSlot || '')})</li>`).join('');
                     host.innerHTML = `<div class="rbt-conflict-box" style="margin-top:12px;">
-                        <strong>⚠️ Phát hiện trùng lịch hoặc vượt 3 ca Robot/ngày:</strong>
+                        <strong>⚠️ Phát hiện trùng lịch hoặc trùng PTV / công suất Robot:</strong>
                         <ul class="rbt-conflict-list">${items}</ul>
                         <label class="rbt-check-card" style="margin-top:8px;">
                             <input id="rbt-inp-override-confirm" type="checkbox">
@@ -3737,25 +4024,39 @@
         async _submitConfigSave(btnEl) {
             if (btnEl) btnEl.disabled = true;
             try {
-                const coords = Array.from(document.querySelectorAll('.rbt-cfg-coord:checked')).map(el => el.value);
-                const consultantIds = Array.from(document.querySelectorAll('.rbt-cfg-consultant:checked'))
-                    .map(el => Number(el.value))
-                    .filter(n => Number.isInteger(n) && n > 0);
-                if (!consultantIds.length) {
-                    notifyToast('Vui lòng chọn ít nhất 1 Bác sĩ tư vấn phẫu thuật Robot.', 'error');
-                    return;
-                }
+                const p = this._perms();
+                const isBcn = Boolean(p.canConfigureCoordinators);
+                const remRaw = Number(document.getElementById('rbt-cfg-dq-rem')?.value ?? 17);
+                const dqPayload = {
+                    remainingHospitalSlots: Number.isFinite(remRaw) ? Math.max(0, Math.min(50, Math.trunc(remRaw))) : 17,
+                    retired: Boolean(document.getElementById('rbt-cfg-dq-retired')?.checked),
+                    retiredNote: document.getElementById('rbt-cfg-dq-note')?.value?.trim() || ''
+                };
                 const body = {
-                    coordinators: coords,
-                    consultantStaffIds: consultantIds,
-                    defaultSchedulerName: document.getElementById('rbt-cfg-scheduler')?.value?.trim() || 'BSCKII. Võ Chí Nguyện',
-                    postponeLookbackDays: Number(document.getElementById('rbt-cfg-lookback')?.value || 7),
-                    trashAutoArchiveDays: Number(document.getElementById('rbt-cfg-archive')?.value || 14),
+                    davinciQuota: dqPayload,
                     expectedConfigRevision: Number((this._bootstrap && this._bootstrap.configRevision) || 1)
                 };
+                if (isBcn) {
+                    const coords = Array.from(document.querySelectorAll('.rbt-cfg-coord:checked')).map(el => el.value);
+                    const consultantIds = Array.from(document.querySelectorAll('.rbt-cfg-consultant:checked'))
+                        .map(el => Number(el.value))
+                        .filter(n => Number.isInteger(n) && n > 0);
+                    if (!consultantIds.length) {
+                        notifyToast('Vui lòng chọn ít nhất 1 Bác sĩ tư vấn phẫu thuật Robot.', 'error');
+                        return;
+                    }
+                    body.coordinators = coords;
+                    body.consultantStaffIds = consultantIds;
+                    body.defaultSchedulerName = document.getElementById('rbt-cfg-scheduler')?.value?.trim() || 'BSCKII. Võ Chí Nguyện';
+                    body.postponeLookbackDays = Number(document.getElementById('rbt-cfg-lookback')?.value || 7);
+                    body.trashAutoArchiveDays = Number(document.getElementById('rbt-cfg-archive')?.value || 14);
+                }
                 await this._apiJson('/api/robot/config', { method: 'PUT', body });
+                if (typeof SurgeryPage !== 'undefined') {
+                    SurgeryPage._procedureCatalogCache = null;
+                }
                 await this.ensureLoaded(true);
-                notifyToast('Đã lưu cấu hình Điều phối Robot.', 'success');
+                notifyToast(isBcn ? 'Đã lưu cấu hình Điều phối Robot.' : 'Đã cập nhật trạng thái Da Vinci.', 'success');
                 this._rerenderPage();
             } catch (err) {
                 this._handleMutationError(err);

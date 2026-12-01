@@ -2588,3 +2588,206 @@
         max-width: 230px;
     }
 }
+
+/* FEAT-257: Multi-Robot Systems (H1, H2, D) & Da Vinci 17-Case Quota */
+.rbt-davinci-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 9px 14px;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+.rbt-davinci-banner.is-active {
+    background: rgba(217, 119, 6, 0.10);
+    border: 1px solid rgba(217, 119, 6, 0.35);
+    color: #92400E;
+}
+.rbt-davinci-banner.is-retired {
+    background: rgba(220, 38, 38, 0.10);
+    border: 1px solid rgba(220, 38, 38, 0.35);
+    color: #991B1B;
+}
+.rbt-davinci-banner__text {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.rbt-sys-badge {
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+.rbt-sys-badge--h1 {
+    background: rgba(3, 105, 161, 0.12);
+    color: #0369A1;
+    border: 1px solid rgba(3, 105, 161, 0.28);
+}
+.rbt-sys-badge--h2 {
+    background: rgba(4, 120, 87, 0.12);
+    color: #047857;
+    border: 1px solid rgba(4, 120, 87, 0.28);
+}
+.rbt-sys-badge--d {
+    background: rgba(109, 40, 217, 0.12);
+    color: #6D28D9;
+    border: 1px solid rgba(109, 40, 217, 0.28);
+}
+.rbt-sys-badge--unset {
+    background: rgba(180, 83, 9, 0.12);
+    color: #B45309;
+    border: 1px solid rgba(180, 83, 9, 0.30);
+}
+.rbt-sys-inline {
+    display: inline-block;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #0369A1;
+}
+
+.rbt-sys-picker {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+@media (max-width: 600px) {
+    .rbt-sys-picker {
+        grid-template-columns: 1fr;
+    }
+}
+.rbt-sys-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    border: 1.5px solid var(--border-default, rgba(15, 23, 42, 0.16));
+    background: var(--bg-secondary, #F8FAFC);
+    color: var(--text-primary, #0F172A);
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    min-height: 54px;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.rbt-sys-btn strong {
+    font-size: 0.86rem;
+    line-height: 1.25;
+}
+.rbt-sys-btn small {
+    font-size: 0.74rem;
+    color: var(--text-secondary, #475569);
+    line-height: 1.25;
+}
+.rbt-sys-btn--h1.is-selected {
+    background: rgba(3, 105, 161, 0.12);
+    border-color: #0369A1;
+    color: #0C4A6E;
+    box-shadow: 0 0 0 2px rgba(3, 105, 161, 0.18);
+}
+.rbt-sys-btn--h2.is-selected {
+    background: rgba(4, 120, 87, 0.12);
+    border-color: #047857;
+    color: #064E3B;
+    box-shadow: 0 0 0 2px rgba(4, 120, 87, 0.18);
+}
+.rbt-sys-btn--d.is-selected {
+    background: rgba(109, 40, 217, 0.12);
+    border-color: #6D28D9;
+    color: #4C1D95;
+    box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.18);
+}
+.rbt-sys-btn.is-disabled,
+.rbt-sys-btn:disabled {
+    opacity: 0.56;
+    cursor: not-allowed;
+    background: rgba(148, 163, 184, 0.12);
+}
+
+.rbt-soft-warn {
+    margin-top: 8px;
+    padding: 8px 11px;
+    border-radius: 8px;
+    background: rgba(14, 165, 233, 0.10);
+    border: 1px solid rgba(14, 165, 233, 0.30);
+    color: #0369A1;
+    font-size: 0.80rem;
+    line-height: 1.4;
+}
+
+.rbt-davinci-cfg-card {
+    padding: 14px;
+    border-radius: 12px;
+    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.12));
+    background: var(--bg-secondary, #F8FAFC);
+}
+
+[data-theme="dark"] .rbt-davinci-banner.is-active {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.36);
+    color: #FDE68A;
+}
+[data-theme="dark"] .rbt-davinci-banner.is-retired {
+    background: rgba(248, 113, 113, 0.16);
+    border-color: rgba(248, 113, 113, 0.40);
+    color: #FECACA;
+}
+[data-theme="dark"] .rbt-sys-badge--h1 {
+    background: rgba(56, 189, 248, 0.18);
+    color: #7DD3FC;
+    border-color: rgba(56, 189, 248, 0.38);
+}
+[data-theme="dark"] .rbt-sys-badge--h2 {
+    background: rgba(52, 211, 153, 0.18);
+    color: #6EE7B7;
+    border-color: rgba(52, 211, 153, 0.38);
+}
+[data-theme="dark"] .rbt-sys-badge--d {
+    background: rgba(167, 139, 250, 0.20);
+    color: #DDD6FE;
+    border-color: rgba(167, 139, 250, 0.40);
+}
+[data-theme="dark"] .rbt-sys-badge--unset {
+    background: rgba(251, 191, 36, 0.18);
+    color: #FDE68A;
+    border-color: rgba(251, 191, 36, 0.38);
+}
+[data-theme="dark"] .rbt-sys-inline {
+    color: #7DD3FC;
+}
+[data-theme="dark"] .rbt-sys-btn {
+    background: #141C33;
+    border-color: rgba(148, 163, 184, 0.28);
+    color: #F1F5F9;
+}
+[data-theme="dark"] .rbt-sys-btn small {
+    color: #94A3B8;
+}
+[data-theme="dark"] .rbt-sys-btn--h1.is-selected {
+    background: rgba(56, 189, 248, 0.22);
+    border-color: #38BDF8;
+    color: #FFFFFF;
+}
+[data-theme="dark"] .rbt-sys-btn--h2.is-selected {
+    background: rgba(52, 211, 153, 0.22);
+    border-color: #34D399;
+    color: #FFFFFF;
+}
+[data-theme="dark"] .rbt-sys-btn--d.is-selected {
+    background: rgba(167, 139, 250, 0.24);
+    border-color: #A78BFA;
+    color: #FFFFFF;
+}
+[data-theme="dark"] .rbt-soft-warn {
+    background: rgba(56, 189, 248, 0.16);
+    border-color: rgba(56, 189, 248, 0.36);
+    color: #BAE6FD;
+}
+[data-theme="dark"] .rbt-davinci-cfg-card {
+    background: #12182D;
+    border-color: rgba(148, 163, 184, 0.24);
+}
