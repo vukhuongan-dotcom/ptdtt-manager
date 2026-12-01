@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612011430`
+> 📌 **Current Build Stamp:** `2612011745`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
+- Tinh gọn hệ thống Robot còn Hinotori (H, 2 chỗ song song/Ca, chuẩn 4->6 ca/ngày) và Da Vinci (D, 17 ca toàn viện), cảnh báo live & chặn cứng trùng ca PTV xuyên hệ thống (H<->D và H<->H) (`[FEAT-258]`, build `v2612011745`).
 - Nâng cấp Điều phối Robot đa hệ thống H1/H2/D, hạn mức & khóa Da Vinci 17 ca từ 01/12/2026, hiển thị Hệ thống + Ca mổ trên Lịch mổ tuần, Chi tiết ca mổ, Ảnh JPEG & Phiếu P.CTXH A5 (v2612011430) (`[FEAT-257]`, commit `61d24f7`, build `v2612011430`).
 - Mở rộng danh sách Bác sĩ tư vấn phẫu thuật Robot Khoa PTĐTT lên 3 người: TS. Hữu, BS. An, BS. Hậu (v2611301620) (`[FEAT-256]`, commit `dc68cd6`, build `v2611301620`).
 - Quản lý Xếp cột phẫu thuật theo năm (116/TB-KHTH 19/10/2026 & QĐ 1073/QĐ-BVBD), badge cảnh báo ! đỏ + chú thích Lịch mổ tuần & Xếp loại PT trong Chi tiết ca mổ (v2611301145) (`[FEAT-255]`, commit `3b8e650`, build `v2611301145`).

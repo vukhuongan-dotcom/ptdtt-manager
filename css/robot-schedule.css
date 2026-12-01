@@ -2589,7 +2589,7 @@
     }
 }
 
-/* FEAT-257: Multi-Robot Systems (H1, H2, D) & Da Vinci 17-Case Quota */
+/* FEAT-257 & FEAT-258: Robot Systems (Hinotori H 4->6, Da Vinci D) & Surgeon Hard-Block */
 .rbt-davinci-banner {
     display: flex;
     align-items: center;
@@ -2621,6 +2621,7 @@
     font-weight: 700;
     letter-spacing: 0.01em;
 }
+.rbt-sys-badge--h,
 .rbt-sys-badge--h1 {
     background: rgba(3, 105, 161, 0.12);
     color: #0369A1;
@@ -2650,7 +2651,7 @@
 
 .rbt-sys-picker {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
 }
 @media (max-width: 600px) {
@@ -2683,6 +2684,7 @@
     color: var(--text-secondary, #475569);
     line-height: 1.25;
 }
+.rbt-sys-btn--h.is-selected,
 .rbt-sys-btn--h1.is-selected {
     background: rgba(3, 105, 161, 0.12);
     border-color: #0369A1;
@@ -2719,6 +2721,29 @@
     line-height: 1.4;
 }
 
+.rbt-hard-block-alert {
+    margin-top: 8px;
+    padding: 10px 12px;
+    border-radius: 9px;
+    background: #FEF2F2;
+    border: 1.5px solid #EF4444;
+    color: #991B1B;
+    font-size: 0.82rem;
+    line-height: 1.45;
+}
+
+.rbt-hinotori-cap-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+@media (max-width: 680px) {
+    .rbt-hinotori-cap-group {
+        grid-template-columns: 1fr;
+    }
+}
+
+.rbt-hinotori-cfg-card,
 .rbt-davinci-cfg-card {
     padding: 14px;
     border-radius: 12px;
@@ -2736,6 +2761,7 @@
     border-color: rgba(248, 113, 113, 0.40);
     color: #FECACA;
 }
+[data-theme="dark"] .rbt-sys-badge--h,
 [data-theme="dark"] .rbt-sys-badge--h1 {
     background: rgba(56, 189, 248, 0.18);
     color: #7DD3FC;
@@ -2767,6 +2793,7 @@
 [data-theme="dark"] .rbt-sys-btn small {
     color: #94A3B8;
 }
+[data-theme="dark"] .rbt-sys-btn--h.is-selected,
 [data-theme="dark"] .rbt-sys-btn--h1.is-selected {
     background: rgba(56, 189, 248, 0.22);
     border-color: #38BDF8;
@@ -2787,6 +2814,12 @@
     border-color: rgba(56, 189, 248, 0.36);
     color: #BAE6FD;
 }
+[data-theme="dark"] .rbt-hard-block-alert {
+    background: #3B0A0A;
+    border-color: #F87171;
+    color: #FECACA;
+}
+[data-theme="dark"] .rbt-hinotori-cfg-card,
 [data-theme="dark"] .rbt-davinci-cfg-card {
     background: #12182D;
     border-color: rgba(148, 163, 184, 0.24);

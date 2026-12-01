@@ -539,7 +539,7 @@ def register_surgery_approval_routes(app, sf_mod):
                 "overColumnPolicy": pm.get("overColumnPolicy") or {},
                 "surgicalColumnSchedules": db_copy_scheds,
                 "latestColumnYear": years[0] if years else 2026,
-                "robotSystems": copy.deepcopy(ROBOT_SYSTEM_META),
+                "robotSystems": copy.deepcopy(rcfg.get("robotSystems") or ROBOT_SYSTEM_META),
                 "davinciSummary": get_davinci_quota_summary(db, rcfg),
             })
         except ApprovalEngineError as e:

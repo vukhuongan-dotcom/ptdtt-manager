@@ -677,7 +677,7 @@ def _validate_schedule_fields(
         if require_date_slot and (not s_date or not s_slot):
             raise ApprovalEngineError(422, "SCHEDULE_DATE_SLOT_REQUIRED", "Vui lòng chọn đầy đủ Ngày mổ dự kiến và Ca mổ (Ca 1–Ca 3, tối đa 3 ca/ngày).")
         if raw_sys_str and not s_sys:
-            raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", f"Hệ thống Robot phải là một trong các giá trị: {', '.join(ROBOT_VALID_SYSTEMS)}.")
+            raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", "Hệ thống Robot phải là Hinotori (H) hoặc Da Vinci (D).")
         if not s_sys:
             existing_sys = normalize_robot_system((existing_case or {}).get("robotSystem"))
             if existing_sys:
@@ -685,7 +685,7 @@ def _validate_schedule_fields(
             elif s_date and s_date < eff_from and is_davinci_available(cfg):
                 s_sys = "D"
             else:
-                s_sys = "H1"
+                s_sys = "H"
     else:
         if not s_date:
             raise ApprovalEngineError(422, "SURGERY_DATE_REQUIRED", "Vui lòng chọn Ngày mổ Nội soi dự kiến.")
@@ -726,7 +726,7 @@ def _validate_schedule_fields(
             raise ApprovalEngineError(
                 422,
                 "DAVINCI_RETIRED_OR_EXHAUSTED",
-                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã ngưng hoạt động. Vui lòng chọn Hinotori 1 (H1) hoặc Hinotori 2 (H2).",
+                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
             )
 
     return {
@@ -761,15 +761,38 @@ def _check_conflict_or_override(
         return None
 
     if any(c.get("conflictType") == "ROBOT_DAILY_CAPACITY_EXCEEDED" for c in blocking):
+        cand_sys = normalize_robot_system(candidate.get("robotSystem"))
+        max_day = 6 if cand_sys == "H" else 3
+        sys_lbl = "Hinotori" if cand_sys == "H" else ("Da Vinci" if cand_sys == "D" else "Robot")
+        other_hint = "Vui lòng chọn hệ thống khác hoặc ngày khác."
         raise ApprovalEngineError(
             409,
             "ROBOT_DAILY_CAPACITY_EXCEEDED",
-            "Hệ thống Robot được chọn đã đạt công suất tối đa 3 ca/ngày. Vui lòng chọn hệ thống khác (H1/H2) hoặc ngày khác.",
+            f"Hệ thống {sys_lbl} đã đạt công suất tối đa {max_day} ca/ngày. {other_hint}",
             {
                 "conflicts": _mask_conflict_list(blocking, perms),
                 "warnings": warnings,
                 "conflictFingerprint": fp,
                 "canOverrideConflict": False,
+            },
+        )
+
+    surgeon_conflicts = [c for c in blocking if c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT"]
+    if surgeon_conflicts:
+        first_c = surgeon_conflicts[0]
+        doc_name = resolve_staff_name_by_id(db, first_c.get("mainSurgeonId")) or "PTV đã chọn"
+        other_sys = normalize_robot_system(first_c.get("robotSystem"))
+        other_sys_lbl = "Da Vinci" if other_sys == "D" else ("Hinotori" if other_sys == "H" else "Robot")
+        raise ApprovalEngineError(
+            409,
+            "SCHEDULE_SLOT_CONFLICT",
+            f"Trùng ca phẫu thuật viên: {doc_name} đã có lịch mổ {other_sys_lbl} ({first_c.get('caseSlot') or candidate.get('caseSlot')}) ngày {candidate.get('surgeryDate')}. Một PTV không thể mổ 2 ca Robot cùng khung giờ.",
+            {
+                "conflicts": _mask_conflict_list(blocking, perms),
+                "warnings": warnings,
+                "conflictFingerprint": fp,
+                "canOverrideConflict": False,
+                "hardBlockReason": "ROBOT_SURGEON_SLOT_CONFLICT",
             },
         )
 
@@ -1733,7 +1756,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "todayVn": today_str,
                 "permissions": perms,
                 "robotConfig": rcfg_now,
-                "robotSystems": copy.deepcopy(ROBOT_SYSTEM_META),
+                "robotSystems": copy.deepcopy(rcfg_now.get("robotSystems") or ROBOT_SYSTEM_META),
                 "davinciSummary": get_davinci_quota_summary(db, rcfg_now),
                 "cases": visible_cases,
                 "myActionCounts": my_action_counts,
@@ -2057,9 +2080,9 @@ def register_robot_schedule_routes(app, sf_mod):
             raw_sys_str = str(raw_sys_in or "").strip()
             r_sys = normalize_robot_system(raw_sys_str)
             if raw_sys_str and not r_sys:
-                raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", f"Hệ thống Robot phải là một trong các giá trị: {', '.join(ROBOT_VALID_SYSTEMS)}.")
+                raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", "Hệ thống Robot phải là Hinotori (H) hoặc Da Vinci (D).")
             if not r_sys:
-                r_sys = "D" if (s_date and s_date < eff_from and is_davinci_available(rcfg)) else "H1"
+                r_sys = "D" if (s_date and s_date < eff_from and is_davinci_available(rcfg)) else "H"
             was_surg_dq = (
                 not bool(surg.get("isTestSandboxCase") is True)
                 and normalize_robot_system(surg.get("robotSystem")) == "D"
@@ -2067,7 +2090,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 and s_date >= eff_from
             )
             if r_sys == "D" and is_valid_iso_date(s_date) and s_date >= eff_from and not was_surg_dq and not is_davinci_available(rcfg):
-                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn Hinotori 1 (H1) hoặc Hinotori 2 (H2).")
+                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).")
 
             room = str(body.get("operatingRoom") or rcfg.get("defaultOperatingRoom") or "PM Robot").strip()
             ward_room = _normalize_ward_room(body.get("wardRoom"), required=False)
@@ -2961,6 +2984,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "postponeLookbackDays",
                     "trashAutoArchiveDays",
                     "davinciQuota",
+                    "hinotoriStandardDailySlots",
                     "expectedConfigRevision",
                 },
             )
@@ -3079,7 +3103,21 @@ def register_robot_schedule_routes(app, sf_mod):
                     cur_dq["retiredNote"] = str(raw_dq.get("retiredNote") or "").strip()[:200]
                 rcfg["davinciQuota"] = cur_dq
 
-            rcfg["robotConfigSchemaVersion"] = 3
+            if "hinotoriStandardDailySlots" in body:
+                raw_h_std = body.get("hinotoriStandardDailySlots")
+                if isinstance(raw_h_std, bool):
+                    raise ApprovalEngineError(422, "INVALID_HINOTORI_CAPACITY", "Công suất định mức Hinotori phải là 4 hoặc 6 ca/ngày.")
+                try:
+                    h_std = int(raw_h_std)
+                except (ValueError, TypeError):
+                    raise ApprovalEngineError(422, "INVALID_HINOTORI_CAPACITY", "Công suất định mức Hinotori phải là 4 hoặc 6 ca/ngày.")
+                if h_std not in (4, 6):
+                    raise ApprovalEngineError(422, "INVALID_HINOTORI_CAPACITY", "Công suất định mức Hinotori chỉ chấp nhận 4 hoặc 6 ca/ngày.")
+                rcfg.setdefault("robotSystems", copy.deepcopy(ROBOT_SYSTEM_META))
+                rcfg["robotSystems"].setdefault("H", copy.deepcopy(ROBOT_SYSTEM_META["H"]))
+                rcfg["robotSystems"]["H"]["standardDailySlots"] = h_std
+
+            rcfg["robotConfigSchemaVersion"] = 4
             db["robotConfig"] = rcfg
             revs["robotConfig"] = cur_cfg_rev + 1
             dq_summary = get_davinci_quota_summary(db, rcfg)
@@ -3089,6 +3127,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "response": {
                     "ok": True,
                     "robotConfig": copy.deepcopy(rcfg),
+                    "robotSystems": copy.deepcopy(rcfg.get("robotSystems") or ROBOT_SYSTEM_META),
                     "davinciSummary": dq_summary,
                     "configRevision": revs["robotConfig"],
                 },
@@ -3103,6 +3142,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         "consultantStaffIds": rcfg["consultantStaffIds"],
                         "defaultSchedulerName": rcfg["defaultSchedulerName"],
                         "davinciQuota": rcfg["davinciQuota"],
+                        "hinotoriStandardDailySlots": (rcfg.get("robotSystems") or {}).get("H", {}).get("standardDailySlots", 4),
                     },
                 ),
             }

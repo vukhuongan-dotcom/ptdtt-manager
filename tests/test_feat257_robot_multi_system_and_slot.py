@@ -229,61 +229,67 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
             },
         )
 
-    def test_tc01_parallel_3_systems_and_cross_machine_surgeon_conflict(self):
+    def test_tc01_parallel_hinotori_and_davinci_and_cross_machine_surgeon_conflict(self):
         _, _, client = self._new_env()
         target_day = _iso_offset(3)
         if target_day < "2026-12-01":
             target_day = "2026-12-10"
 
-        # 3 different systems on SAME day & SAME Ca 1 with 3 different surgeons -> ALL 201!
+        # 2 parallel Hinotori (H1/H2 normalized -> H) + 1 Da Vinci on SAME day & SAME Ca 1 with 3 different surgeons -> ALL 201!
         r_h1 = self._create_robot_case(client, patient="BN TONG HOP MOT", s_date=target_day, robot_system="H1", slot="Ca 1", surgeon_id=1)
         self.assertEqual(r_h1.status_code, 201, r_h1.get_data(as_text=True))
-        self.assertEqual(r_h1.get_json()["case"]["robotSystem"], "H1")
+        self.assertEqual(r_h1.get_json()["case"]["robotSystem"], "H")
 
         r_h2 = self._create_robot_case(client, patient="BN TONG HOP HAI", s_date=target_day, robot_system="H2", slot="Ca 1", surgeon_id=2)
         self.assertEqual(r_h2.status_code, 201, r_h2.get_data(as_text=True))
-        self.assertEqual(r_h2.get_json()["case"]["robotSystem"], "H2")
+        self.assertEqual(r_h2.get_json()["case"]["robotSystem"], "H")
 
         r_d = self._create_robot_case(client, patient="BN TONG HOP BA", s_date=target_day, robot_system="D", slot="Ca 1", surgeon_id=5)
         self.assertEqual(r_d.status_code, 201, r_d.get_data(as_text=True))
         self.assertEqual(r_d.get_json()["case"]["robotSystem"], "D")
 
-        # Same system + same slot -> 409 SCHEDULE_SLOT_CONFLICT
-        r_same_sys = self._create_robot_case(client, patient="BN TRUNG MAY MOT", s_date=target_day, robot_system="H1", slot="Ca 1", surgeon_id=4)
+        # 3rd Hinotori in same Ca 1 (exceeds 2/2 parallel slots) -> 409 SCHEDULE_SLOT_CONFLICT
+        r_same_sys = self._create_robot_case(client, patient="BN TRUNG MAY MOT", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=4)
         self.assertEqual(r_same_sys.status_code, 409)
         self.assertEqual(r_same_sys.get_json()["code"], "SCHEDULE_SLOT_CONFLICT")
         self.assertTrue(any(c.get("conflictType") == "ROBOT_ROOM_OR_SYSTEM_SLOT_CONFLICT" for c in r_same_sys.get_json()["conflicts"]))
 
-        # Different system (H2 · Ca 2) vs H1 · Ca 2 SAME surgeonId=1 -> 409 ROBOT_SURGEON_SLOT_CONFLICT
-        r_h1_c2 = self._create_robot_case(client, patient="BN MAY H1 CA HAI", s_date=target_day, robot_system="H1", slot="Ca 2", surgeon_id=1)
+        # Same Ca 2 SAME surgeonId=1 across Hinotori parallel -> 409 ROBOT_SURGEON_SLOT_CONFLICT (hard block, no override)
+        r_h1_c2 = self._create_robot_case(client, patient="BN MAY H CA HAI", s_date=target_day, robot_system="H", slot="Ca 2", surgeon_id=1)
         self.assertEqual(r_h1_c2.status_code, 201)
-        r_h2_c2_same_doc = self._create_robot_case(client, patient="BN TRUNG PTV XUYEN MAY", s_date=target_day, robot_system="H2", slot="Ca 2", surgeon_id=1)
+        r_h2_c2_same_doc = self._create_robot_case(client, patient="BN TRUNG PTV XUYEN MAY", s_date=target_day, robot_system="H", slot="Ca 2", surgeon_id=1)
         self.assertEqual(r_h2_c2_same_doc.status_code, 409)
+        self.assertFalse(r_h2_c2_same_doc.get_json().get("canOverrideConflict", True))
         self.assertTrue(any(c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT" for c in r_h2_c2_same_doc.get_json()["conflicts"]))
 
-    def test_tc02_hinotori_soft_warning_and_per_system_capacity_3(self):
+    def test_tc02_hinotori_soft_warning_and_capacity_4_to_6(self):
         _, _, client = self._new_env()
         target_day = _iso_offset(4)
 
-        r1 = self._create_robot_case(client, patient="BN H1 CA MOT", s_date=target_day, robot_system="H1", slot="Ca 1", surgeon_id=1)
-        r2 = self._create_robot_case(client, patient="BN H1 CA HAI", s_date=target_day, robot_system="H1", slot="Ca 2", surgeon_id=2)
-        self.assertEqual(r1.status_code, 201)
-        self.assertEqual(r2.status_code, 201)
+        r1 = self._create_robot_case(client, patient="BN H CA MOT A", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)
+        r2 = self._create_robot_case(client, patient="BN H CA MOT B", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=2)
+        r3 = self._create_robot_case(client, patient="BN H CA HAI A", s_date=target_day, robot_system="H", slot="Ca 2", surgeon_id=4)
+        r4 = self._create_robot_case(client, patient="BN H CA HAI B", s_date=target_day, robot_system="H", slot="Ca 2", surgeon_id=5)
+        for rx in (r1, r2, r3, r4):
+            self.assertEqual(rx.status_code, 201, rx.get_data(as_text=True))
 
-        # Ca 3 on H1 succeeds with soft warning HINOTORI_OVER_STANDARD_2_CASES
-        r3 = self._create_robot_case(client, patient="BN H1 CA BA", s_date=target_day, robot_system="H1", slot="Ca 3", surgeon_id=5)
-        self.assertEqual(r3.status_code, 201, r3.get_data(as_text=True))
-        warns = r3.get_json().get("warnings") or []
-        self.assertTrue(any(w.get("conflictType") == "HINOTORI_OVER_STANDARD_2_CASES" for w in warns))
+        # 5th & 6th cases (Ca 3) on H succeed with soft warning HINOTORI_OVER_STANDARD_SLOTS
+        r5 = self._create_robot_case(client, patient="BN H CA BA A", s_date=target_day, robot_system="H", slot="Ca 3", surgeon_id=1)
+        self.assertEqual(r5.status_code, 201, r5.get_data(as_text=True))
+        warns = r5.get_json().get("warnings") or []
+        self.assertTrue(any(w.get("conflictType") == "HINOTORI_OVER_STANDARD_SLOTS" for w in warns))
 
-        # 4th case on H1 -> 409 ROBOT_DAILY_CAPACITY_EXCEEDED
-        r4 = self._create_robot_case(client, patient="BN H1 VUOT 3 CA", s_date=target_day, robot_system="H1", slot="Ca 1", surgeon_id=4)
-        self.assertEqual(r4.status_code, 409)
-        self.assertEqual(r4.get_json()["code"], "ROBOT_DAILY_CAPACITY_EXCEEDED")
+        r6 = self._create_robot_case(client, patient="BN H CA BA B", s_date=target_day, robot_system="H", slot="Ca 3", surgeon_id=2)
+        self.assertEqual(r6.status_code, 201, r6.get_data(as_text=True))
 
-        # H2 on the same day is STILL empty and accepts Ca 1 -> 201
-        r_h2 = self._create_robot_case(client, patient="BN H2 DOC LAP", s_date=target_day, robot_system="H2", slot="Ca 1", surgeon_id=4)
-        self.assertEqual(r_h2.status_code, 201)
+        # 7th case on H -> 409 ROBOT_DAILY_CAPACITY_EXCEEDED
+        r7 = self._create_robot_case(client, patient="BN H VUOT 6 CA", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=6)
+        self.assertEqual(r7.status_code, 409)
+        self.assertEqual(r7.get_json()["code"], "ROBOT_DAILY_CAPACITY_EXCEEDED")
+
+        # Da Vinci on the same day is STILL empty and accepts Ca 1 -> 201 (with another surgeon)
+        r_d = self._create_robot_case(client, patient="BN D DOC LAP", s_date=target_day, robot_system="D", slot="Ca 1", surgeon_id=6)
+        self.assertEqual(r_d.status_code, 201)
 
     def test_tc03_davinci_17_quota_auto_decrement_restore_and_retirement(self):
         _, _, client = self._new_env()
@@ -372,9 +378,9 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
 
         data_resp = client.get("/api/data", headers=self._headers("vkan")).get_json()
         s_rec = next(x for x in data_resp["surgeries"] if x["id"] == sid)
-        self.assertEqual(s_rec["robotSystem"], "H2")
+        self.assertEqual(s_rec["robotSystem"], "H")
         self.assertEqual(s_rec["robotCaseSlot"], "Ca 2")
-        self.assertEqual(s_rec["robotSyncMeta"]["robotSystem"], "H2")
+        self.assertEqual(s_rec["robotSyncMeta"]["robotSystem"], "H")
 
         # Direct unlinked Weekly Schedule Robot entry saves robotSystem + robotCaseSlot & consumes Da Vinci quota
         direct_id = 992571
@@ -571,27 +577,27 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
                 page.wait_for_timeout(150)
 
                 week_txt = page.inner_text("#robot-schedule-page")
-                self.assertIn("H1 · Ca 1", week_txt)
-                self.assertIn("H2 · Ca 2", week_txt)
-                self.assertIn("D · Ca 1", week_txt)
+                self.assertIn("Hinotori · Ca 1", week_txt)
+                self.assertIn("Hinotori · Ca 2", week_txt)
+                self.assertIn("Da Vinci · Ca 1", week_txt)
 
                 # Verify A5 sheet HTML contains system & slot
                 a5_html = page.evaluate(f"() => {{ RobotSchedulePage._printState.scope = 'single'; RobotSchedulePage._printState.caseCode = {json.dumps(h1_code)}; return RobotSchedulePage._buildA5SheetHtml(); }}")
-                self.assertIn("Hinotori 1 (H1)", a5_html)
+                self.assertIn("Hinotori", a5_html)
                 self.assertIn("Ca 1", a5_html)
 
-                # Filter to H2 -> H1 card hidden, H2 card shown
-                page.select_option("#rbt-week-system-filter", "H2")
+                # Filter to D -> Hinotori cards hidden, Da Vinci card shown
+                page.select_option("#rbt-week-system-filter", "D")
                 page.wait_for_timeout(100)
                 filtered_txt = page.inner_text("#robot-schedule-page .rbt-week-grid")
-                self.assertIn("H2 · Ca 2", filtered_txt)
+                self.assertIn("Da Vinci · Ca 1", filtered_txt)
                 self.assertNotIn("BN GIA LAP H1 MOT", filtered_txt)
                 page.select_option("#rbt-week-system-filter", "all")
 
-                # Open direct create modal -> pick H1 + Ca 3 -> see Hinotori soft warning -> capture screenshot 1
+                # Open direct create modal -> pick H + Ca 3 -> see Hinotori soft warning -> capture screenshot 1
                 page.evaluate("() => RobotSchedulePage.openCreateModal('create_case')")
                 page.wait_for_selector("#rbt-sys-picker-wrap", timeout=5000)
-                page.click('[data-rbt-pick-system="H1"]')
+                page.click('[data-rbt-pick-system="H"]')
                 page.click('[data-rbt-pick-slot="Ca 3"]')
                 page.wait_for_timeout(120)
                 self.assertTrue(page.is_visible("#rbt-hinotori-soft-warn"))
@@ -608,9 +614,9 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
                 page.wait_for_selector(".surgery-week-grid", timeout=8000)
                 page.wait_for_timeout(200)
                 surg_grid_txt = page.inner_text(".surgery-week-grid")
-                self.assertIn("H1 · Ca 1", surg_grid_txt)
-                self.assertIn("H2 · Ca 2", surg_grid_txt)
-                self.assertIn("D · Ca 1", surg_grid_txt)
+                self.assertIn("Hinotori · Ca 1", surg_grid_txt)
+                self.assertIn("Hinotori · Ca 2", surg_grid_txt)
+                self.assertIn("Da Vinci · Ca 1", surg_grid_txt)
 
                 # Capture Dark Mode Weekly Schedule screenshot (Zero PHI)
                 page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
@@ -622,7 +628,7 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
                 page.evaluate(f"() => SurgeryPage.viewDetail({h1_sid})")
                 page.wait_for_selector(".surgery-detail", timeout=5000)
                 det_txt = page.inner_text("#modal .surgery-detail")
-                self.assertIn("Hinotori 1 (H1) · Ca 1", det_txt)
+                self.assertIn("Hinotori · Ca 1", det_txt)
                 page.evaluate("() => Modal.close(true)")
                 page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')")
 
@@ -631,7 +637,7 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
                 page.wait_for_selector('.surg-approach-btn[data-approach="robot"]', timeout=5000)
                 page.click('.surg-approach-btn[data-approach="robot"]')
                 page.wait_for_selector("#surg-robot-slot-group:not([hidden])", timeout=3000)
-                page.click('#surg-robot-slot-group [data-surg-robot-sys="H1"]')
+                page.click('#surg-robot-slot-group [data-surg-robot-sys="H"]')
                 page.click('#surg-robot-slot-group [data-surg-robot-slot="Ca 3"]')
                 page.wait_for_timeout(120)
                 self.assertTrue(page.is_visible("#surg-robot-hinotori-warn"))
@@ -672,19 +678,19 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
                 mpage.wait_for_selector(".surgery-mobile-day-view .surg-mobile-full-card", timeout=8000)
                 mpage.wait_for_timeout(200)
                 mob_txt = mpage.inner_text(".surgery-mobile-day-view")
-                self.assertIn("H1 · Ca 1", mob_txt)
+                self.assertIn("H · Ca 1", mob_txt)
                 for dark in (False, True):
                     mpage.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{'dark' if dark else 'light'}')")
                     ov = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
                     self.assertLessEqual(ov, 0, f"Mobile surgery overflow dark={dark}: {ov}")
 
-                # Check Daily JPEG export HTML includes H1 · Ca 1 & NO '!' warning badge
+                # Check Daily JPEG export HTML includes Hinotori · Ca 1 & NO '!' warning badge
                 exp_html = mpage.evaluate(f"""() => {{
                     window.__origCreateEl = window.__origCreateEl || document.createElement.bind(document);
                     SurgeryPage._exportImageForDate(new Date({json.dumps(target_day + 'T00:00:00')}));
                     return document.getElementById('surgery-export-target')?.innerHTML || '';
                 }}""")
-                self.assertIn("H1 · Ca 1", exp_html)
+                self.assertIn("Hinotori · Ca 1", exp_html)
                 self.assertNotIn("surg-overcol-badge", exp_html)
             finally:
                 ctx_mob.close()
