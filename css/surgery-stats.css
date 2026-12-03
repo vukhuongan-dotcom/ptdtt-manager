@@ -2182,3 +2182,389 @@
 
 
 
+
+
+/* ===== DISEASE MODEL SUBTAB (FEAT-261) ===== */
+.sstats-dm-root {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.sstats-dm-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 14px 18px;
+}
+
+.sstats-dm-toolbar-title {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.sstats-dm-toolbar-sub {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 3px;
+}
+
+.sstats-dm-filter-pills {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.sstats-dm-pill {
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.14));
+    background: var(--bg-secondary, #f8fafc);
+    color: var(--text-secondary, #334155);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.sstats-dm-pill.active {
+    background: #1E3A8A;
+    border-color: #1E3A8A;
+    color: #FFFFFF;
+}
+
+.sstats-dm-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.sstats-dm-kpi-card {
+    padding: 14px 16px;
+    border-left: 4px solid #1E3A8A;
+}
+
+.sstats-dm-kpi-card.is-malignant {
+    border-left-color: #DC2626;
+}
+
+.sstats-dm-kpi-card.is-benign {
+    border-left-color: #15803D;
+}
+
+.sstats-dm-kpi-label {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--text-muted);
+}
+
+.sstats-dm-kpi-value {
+    font-size: 1.48rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    margin: 4px 0;
+}
+
+.sstats-dm-kpi-pct {
+    font-size: 0.92rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.sstats-dm-kpi-sub {
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.sstats-dm-charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.sstats-dm-panel {
+    padding: 16px 18px;
+}
+
+.sstats-dm-panel-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.sstats-dm-panel-hdr h3 {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.sstats-dm-panel-hint {
+    font-size: 0.76rem;
+    color: var(--text-muted);
+}
+
+.sstats-dm-legend {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.sstats-dm-dot {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    margin-right: 5px;
+}
+
+.sstats-dm-dot.is-malignant, .sstats-dm-bar-fill.is-malignant, .sstats-dm-age-seg.is-malignant {
+    background: #DC2626;
+}
+
+.sstats-dm-dot.is-benign, .sstats-dm-bar-fill.is-benign, .sstats-dm-age-seg.is-benign {
+    background: #1E3A8A;
+}
+
+.sstats-dm-dot.is-other, .sstats-dm-bar-fill.is-other, .sstats-dm-age-seg.is-other {
+    background: #64748B;
+}
+
+.sstats-dm-bars, .sstats-dm-age-list {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.sstats-dm-bar-meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.78rem;
+    margin-bottom: 3px;
+}
+
+.sstats-dm-bar-name {
+    color: var(--text-primary);
+    font-weight: 600;
+    min-width: 0;
+}
+
+.sstats-dm-bar-num {
+    color: var(--text-secondary);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sstats-dm-bar-track, .sstats-dm-age-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--bg-tertiary, rgba(15, 23, 42, 0.08));
+    overflow: hidden;
+    display: flex;
+}
+
+.sstats-dm-bar-fill, .sstats-dm-age-seg {
+    height: 100%;
+    transition: width 0.25s ease;
+}
+
+.sstats-dm-age-row {
+    display: grid;
+    grid-template-columns: 118px minmax(0, 1fr) 86px;
+    align-items: center;
+    gap: 10px;
+    font-size: 0.78rem;
+}
+
+.sstats-dm-age-label {
+    color: var(--text-primary);
+    font-weight: 600;
+}
+
+.sstats-dm-age-val {
+    text-align: right;
+    color: var(--text-secondary);
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sstats-dm-approach-box {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px dashed var(--border-default, rgba(15, 23, 42, 0.14));
+}
+
+.sstats-dm-approach-title {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+}
+
+.sstats-dm-approach-strip {
+    height: 14px;
+    border-radius: 999px;
+    overflow: hidden;
+    display: flex;
+    background: var(--bg-tertiary, rgba(15, 23, 42, 0.08));
+    margin-bottom: 8px;
+}
+
+.sstats-dm-app-seg {
+    height: 100%;
+}
+
+.sstats-dm-app-seg.is-lap, .sstats-dm-dot.is-lap { background: #2563EB; }
+.sstats-dm-app-seg.is-robot, .sstats-dm-dot.is-robot { background: #7C3AED; }
+.sstats-dm-app-seg.is-open, .sstats-dm-dot.is-open { background: #D97706; }
+.sstats-dm-app-seg.is-nsth, .sstats-dm-dot.is-nsth { background: #0F766E; }
+
+.sstats-dm-approach-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.sstats-dm-code {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    background: rgba(30, 58, 138, 0.10);
+    color: #1E3A8A;
+    white-space: nowrap;
+}
+
+.sstats-dm-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.sstats-dm-badge.is-malignant { background: rgba(220, 38, 38, 0.12); color: #B91C1C; }
+.sstats-dm-badge.is-benign { background: rgba(21, 128, 61, 0.12); color: #166534; }
+.sstats-dm-badge.is-other { background: rgba(100, 116, 139, 0.15); color: #475569; }
+
+.sstats-dm-axis-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 3px;
+}
+
+.sstats-dm-axis-chips span {
+    font-size: 0.68rem;
+    padding: 1px 6px;
+    border-radius: 5px;
+    background: var(--bg-secondary, #f1f5f9);
+    color: var(--text-secondary, #475569);
+}
+
+.sstats-dm-icd-row {
+    cursor: pointer;
+}
+
+.sstats-dm-icd-row:hover, .sstats-dm-icd-row.is-selected {
+    background: rgba(30, 58, 138, 0.05);
+}
+
+.sstats-dm-drilldown-row > td {
+    padding: 0 !important;
+    background: var(--bg-secondary, #f8fafc);
+}
+
+.sstats-dm-drilldown-box {
+    padding: 12px 14px;
+}
+
+.sstats-dm-drilldown-hdr {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+    font-size: 0.82rem;
+}
+
+@media (max-width: 960px) {
+    .sstats-dm-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .sstats-dm-charts-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .sstats-dm-kpi-grid {
+        grid-template-columns: 1fr;
+    }
+    .sstats-dm-pill {
+        min-height: 44px;
+    }
+    .sstats-dm-age-row {
+        grid-template-columns: 96px minmax(0, 1fr) 74px;
+        gap: 6px;
+    }
+}
+
+[data-theme="dark"] .sstats-dm-pill {
+    background: #131A35;
+    border-color: rgba(178, 193, 253, 0.18);
+    color: #E2E8F0;
+}
+
+[data-theme="dark"] .sstats-dm-pill.active {
+    background: #3B82F6;
+    border-color: #3B82F6;
+    color: #FFFFFF;
+}
+
+[data-theme="dark"] .sstats-dm-code {
+    background: rgba(59, 130, 246, 0.22);
+    color: #93C5FD;
+}
+
+[data-theme="dark"] .sstats-dm-badge.is-malignant {
+    background: rgba(248, 113, 113, 0.18);
+    color: #FCA5A5;
+}
+
+[data-theme="dark"] .sstats-dm-badge.is-benign {
+    background: rgba(74, 222, 128, 0.18);
+    color: #86EFAC;
+}
+
+[data-theme="dark"] .sstats-dm-axis-chips span {
+    background: #0C1022;
+    color: #CBD5E1;
+}
+
+[data-theme="dark"] .sstats-dm-dot.is-benign,
+[data-theme="dark"] .sstats-dm-bar-fill.is-benign,
+[data-theme="dark"] .sstats-dm-age-seg.is-benign {
+    background: #3B82F6;
+}
+
+[data-theme="dark"] .sstats-dm-drilldown-row > td {
+    background: #0C1022;
+}
