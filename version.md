@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
-- Mô hình bệnh tật năm 2026 theo ICD-10 x 6 Trục năng lực (Web + DOCX/PDF/XLSX/PPTX) (`[FEAT-261]`, build `v2612030930`).
+- Mô hình bệnh tật năm 2026 theo ICD-10 x 6 Trục năng lực (Web + DOCX/PDF/XLSX/PPTX) (`[FEAT-261]`, commit `c04eeea`, build `v2612030930`).
 - Tinh gọn hệ thống Robot còn Hinotori (H, 2 chỗ song song/Ca, chuẩn 4->6 ca/ngày) và Da Vinci (D, 17 ca toàn viện), cảnh báo live & chặn cứng trùng ca PTV xuyên hệ thống (H<->D và H<->H) (`[FEAT-258]`, commit `aa1f5d8`, build `v2612011745`).
 - Nâng cấp Điều phối Robot đa hệ thống H1/H2/D, hạn mức & khóa Da Vinci 17 ca từ 01/12/2026, hiển thị Hệ thống + Ca mổ trên Lịch mổ tuần, Chi tiết ca mổ, Ảnh JPEG & Phiếu P.CTXH A5 (v2612011430) (`[FEAT-257]`, commit `61d24f7`, build `v2612011430`).
 - Mở rộng danh sách Bác sĩ tư vấn phẫu thuật Robot Khoa PTĐTT lên 3 người: TS. Hữu, BS. An, BS. Hậu (v2611301620) (`[FEAT-256]`, commit `dc68cd6`, build `v2611301620`).
