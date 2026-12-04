@@ -618,7 +618,7 @@ const SchedulePage = {
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.exportPDF()" id="export-pdf-btn" aria-label="Xuất lịch phân công tuần">
                         📄 Xuất tuần
                     </button>
-                    <button type="button" class="btn btn-secondary btn-sm" id="sched-tutorial-btn" onclick="if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})" title="Xem hướng dẫn lập Lịch phân công tuần (7 bước)" aria-label="Xem hướng dẫn lập Lịch phân công tuần">
+                    <button type="button" class="btn btn-secondary btn-sm" id="sched-tutorial-btn" onclick="if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})" title="Xem hướng dẫn lập Lịch phân công tuần (6 bước)" aria-label="Xem hướng dẫn lập Lịch phân công tuần">
                         ❓ Hướng dẫn
                     </button>
                     ${isAdmin ? `
@@ -904,7 +904,7 @@ const SchedulePage = {
             <div class="sched-sheet-actions">
                 <button type="button" id="sched-mobile-menu-tutorial-btn" class="sched-sheet-btn" onclick="Modal.close();if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})">
                     <span>❓ Hướng dẫn phân công tuần</span>
-                    <span>7 bước</span>
+                    <span>6 bước</span>
                 </button>
                 <button type="button" class="sched-sheet-btn" onclick="Modal.close();SchedulePage.exportPDF()">
                     <span>📄 Xuất ảnh Lịch phân công tuần</span>
@@ -1505,19 +1505,7 @@ const SchedulePage = {
             };
         });
 
-        const placeholders = [];
-        rawEntries.forEach((e, idx) => {
-            if (!e || e.source === 'linked') return;
-            placeholders.push({
-                ...e,
-                entryId: String(e.entryId || `manual-${weekKey}-${idx}`),
-                source: 'manual_placeholder',
-                robotSystem: String(e.robotSystem || 'H').toUpperCase() === 'D' ? 'D' : 'H',
-                _origIdx: idx
-            });
-        });
-
-        const rows = [...linkedRows, ...placeholders].sort((a, b) => {
+        const rows = [...linkedRows].sort((a, b) => {
             const dc = String(a.day || '').localeCompare(String(b.day || ''));
             if (dc !== 0) return dc;
             if ((a.session || 1) !== (b.session || 1)) return (a.session || 1) - (b.session || 1);
@@ -1570,8 +1558,7 @@ const SchedulePage = {
             if (resolved.isLegacy) return `<span class="badge badge-info">Ca ${entry.session}</span>`;
             const sys = entry.robotSystem === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
             const cls = entry.robotSystem === 'D' ? 'sched-rbt-sys--d' : 'sched-rbt-sys--h';
-            const tag = entry.source === 'manual_placeholder' ? ' <span class="sched-rbt-ph-tag">Dự phòng</span>' : '';
-            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(sys)} · Ca ${entry.session || 1}</span>${tag}`;
+            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(sys)} · Ca ${entry.session || 1}</span>`;
         };
 
         const renderEntryActions = (entry) => {
@@ -1582,15 +1569,7 @@ const SchedulePage = {
                     <button class="btn-icon text-danger" onclick="SchedulePage.removeRobotEntry(${entry._origIdx})" title="Xoá ca mổ">${Utils.deleteIcon()}</button>
                 </div>`;
             }
-            if (entry.source === 'linked') {
-                return `<button type="button" class="btn btn-secondary btn-sm sched-rbt-assist-btn" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Phân công BS phụ 1–3">${Utils.editIcon()} Phụ 1–3</button>`;
-            }
-            const hasMergeTargets = resolved.linkedSurgeries.some(ls => ls.day === entry.day || !ls.doctors.some(Boolean)) || resolved.linkedSurgeries.length > 0;
-            return `<div class="flex items-center justify-center gap-4 flex-wrap">
-                ${hasMergeTargets ? `<button type="button" class="btn btn-primary btn-sm sched-rbt-merge-btn" onclick="SchedulePage.openMergePlaceholderModal('${Utils.escapeHtml(entry.entryId)}')" title="Gộp kíp phụ dự phòng vào ca mổ chính thức">🔗 Gộp ca</button>` : ''}
-                <button type="button" class="btn-icon" onclick="SchedulePage.openRobotForm(${entry._origIdx})" title="Sửa ca dự phòng">${Utils.editIcon()}</button>
-                <button type="button" class="btn-icon text-danger" onclick="SchedulePage.removeRobotEntry(${entry._origIdx})" title="Xoá ca dự phòng">${Utils.deleteIcon()}</button>
-            </div>`;
+            return `<button type="button" class="btn btn-secondary btn-sm sched-rbt-assist-btn" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Phân công BS phụ 1–3">${Utils.editIcon()} Phụ 1–3</button>`;
         };
 
         const renderCardsHtml = () => {
@@ -1600,13 +1579,13 @@ const SchedulePage = {
                     <div class="robot-empty-icon">🏖️</div>
                     <div class="robot-empty-text">
                         ${isDayView
-                            ? `Không có ca mổ Robot vào <strong>${selectedDayLabel} (${dayNum}/${dayMonth})</strong>`
-                            : 'Chưa có lịch mổ Robot tuần này'
+                            ? `Không có ca mổ Robot chính thức vào <strong>${selectedDayLabel} (${dayNum}/${dayMonth})</strong>`
+                            : 'Chưa có ca mổ Robot chính thức tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)'
                         }
                     </div>
-                    ${canEditRobot ? `
+                    ${(resolved.isLegacy && canEditRobot) ? `
                     <button class="btn btn-outline btn-sm mt-8" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
-                        ${Utils.plusIcon()} ${resolved.isLegacy ? 'Thêm ca mổ Robot' : 'Thêm ca dự phòng'} ${isDayView ? `cho ${selectedDayLabel}` : ''}
+                        ${Utils.plusIcon()} Thêm ca mổ Robot ${isDayView ? `cho ${selectedDayLabel}` : ''}
                     </button>` : ''}
                 </div>`;
             }
@@ -1624,13 +1603,11 @@ const SchedulePage = {
                     const doc0Name = entry.doctors?.[0] ? this.getShortName(entry.doctors[0]) : '—';
                     const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
                     const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
-                    const clinicalInfo = entry.source === 'linked'
-                        ? `<div class="sched-rbt-mobile-clinical">
+                    const clinicalInfo = `<div class="sched-rbt-mobile-clinical">
                             <div><strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${entry.birthYear})` : ''}</div>
                             <div class="sched-rbt-mobile-sub">${Utils.escapeHtml([entry.diagnosis, entry.method].filter(Boolean).join(' · ') || '—')}</div>
                             <div class="sched-rbt-mobile-sub">PTV: <strong>${entry.mainSurgeon ? Utils.escapeHtml(this.getShortName(entry.mainSurgeon)) : '—'}</strong></div>
-                        </div>`
-                        : (entry.note ? `<div class="sched-rbt-mobile-clinical"><div class="sched-rbt-mobile-sub">📝 ${Utils.escapeHtml(entry.note)}</div></div>` : '');
+                        </div>`;
 
                     return `
                     <div class="robot-card-item">
@@ -1729,14 +1706,10 @@ const SchedulePage = {
                             const doc0Name = entry.doctors?.[0] ? this.getShortName(entry.doctors[0]) : '—';
                             const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
                             const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
-                            const patCell = entry.source === 'linked'
-                                ? `<strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` <span class="text-muted">(${entry.birthYear})</span>` : ''}`
-                                : `<span class="text-muted">Ca dự phòng${entry.note ? ` · ${Utils.escapeHtml(entry.note)}` : ''}</span>`;
-                            const clinCell = entry.source === 'linked'
-                                ? `${entry.diagnosis ? `<div>${Utils.escapeHtml(entry.diagnosis)}</div>` : ''}${entry.method ? `<div class="text-muted" style="font-size:0.78rem">${Utils.escapeHtml(entry.method)}</div>` : (!entry.diagnosis ? '—' : '')}`
-                                : '—';
+                            const patCell = `<strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` <span class="text-muted">(${entry.birthYear})</span>` : ''}`;
+                            const clinCell = `${entry.diagnosis ? `<div>${Utils.escapeHtml(entry.diagnosis)}</div>` : ''}${entry.method ? `<div class="text-muted" style="font-size:0.78rem">${Utils.escapeHtml(entry.method)}</div>` : (!entry.diagnosis ? '—' : '')}`;
                             const mainCell = entry.mainSurgeon ? `<strong>${Utils.escapeHtml(this.getShortName(entry.mainSurgeon))}</strong>` : '—';
-                            return `<tr class="${entry.source === 'manual_placeholder' ? 'sched-rbt-row--placeholder' : 'sched-rbt-row--linked'}" data-robot-entry-id="${Utils.escapeHtml(entry.entryId)}">
+                            return `<tr class="sched-rbt-row--linked" data-robot-entry-id="${Utils.escapeHtml(entry.entryId)}">
                                 <td><strong>${dateFormatted}</strong></td>
                                 <td>${fmtSysCaBadge(entry)}</td>
                                 <td>${patCell}</td>
@@ -1747,7 +1720,7 @@ const SchedulePage = {
                                 <td>${doc2Name}</td>
                                 ${canEditRobot ? `<td style="text-align:center">${renderEntryActions(entry)}</td>` : ''}
                             </tr>`;
-                        }).join('') : `<tr><td colspan="${emptyColspan}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có lịch mổ Robot tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)'}</td></tr>`}
+                        }).join('') : `<tr><td colspan="${emptyColspan}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot chính thức vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có ca mổ Robot chính thức tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)'}</td></tr>`}
                     </tbody>
                 </table>
             </div>`;
@@ -1777,8 +1750,8 @@ const SchedulePage = {
                     <span class="badge robot-card-header-badge ${badgeClass}">${countBadgeText}</span>
                     ${consultChipHtml}
                 </div>
-                ${canEditRobot ? `<button class="btn btn-primary btn-sm" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
-                    ${Utils.plusIcon()} ${resolved.isLegacy ? 'Thêm ca mổ Robot' : '+ Thêm ca dự phòng'}
+                ${(resolved.isLegacy && canEditRobot) ? `<button class="btn btn-primary btn-sm" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
+                    ${Utils.plusIcon()} Thêm ca mổ Robot
                 </button>` : ''}
             </div>
             ${renderCardsHtml()}
@@ -1910,70 +1883,16 @@ const SchedulePage = {
         }
     },
 
-    openMergePlaceholderModal(entryId) {
-        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
-        const dates = this.getWeekDates(this.weekOffset);
-        const weekKey = this.getWeekKey(dates);
-        if (!this.canEditRobotAssistants(weekKey)) return;
-        const schedule = this.getScheduleData(weekKey);
-        const resolved = this._resolveWeekRobotRows(schedule, weekKey, dates);
-        const ph = resolved.rows.find(r => r.entryId === entryId && r.source === 'manual_placeholder');
-        if (!ph) return;
-        const targets = resolved.linkedSurgeries.slice().sort((a, b) => {
-            const aSame = a.day === ph.day ? 0 : 1;
-            const bSame = b.day === ph.day ? 0 : 1;
-            if (aSame !== bSame) return aSame - bSame;
-            return String(a.day).localeCompare(String(b.day));
-        });
-        if (!targets.length) {
-            Toast.warning('Tuần này chưa có ca mổ Robot chính thức để gộp.');
-            return;
-        }
-        const docsLabel = [0, 1, 2].map(i => ph.doctors?.[i] ? this.getShortName(ph.doctors[i]) : '—').join(' · ');
-        const html = `
-            <form id="robot-merge-form" onsubmit="SchedulePage.submitMergePlaceholder(event, '${Utils.escapeHtml(weekKey)}', '${Utils.escapeHtml(entryId)}')">
-                <div class="card p-12 mb-12" style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px">
-                    <div style="font-weight:700">Ca dự phòng (${Utils.formatDate(ph.day)} · Ca ${ph.session || 1})</div>
-                    <div style="font-size:0.85rem;margin-top:4px">Ê-kíp dự kiến: <strong>${Utils.escapeHtml(docsLabel)}</strong></div>
-                </div>
-                <div class="form-group mb-16">
-                    <label class="form-label" style="font-weight:600">Chọn ca mổ Robot chính thức để gộp vào:</label>
-                    <select class="form-select" id="robot-merge-target" required>
-                        ${targets.map(t => `<option value="${t.surgeryId}">${Utils.formatDate(t.day)} · ${t.robotSystem === 'D' ? 'Da Vinci' : 'Hinotori'} ${t.caseSlot} — ${Utils.escapeHtml(Utils.normalizePatientName(t.patientName))} (PTV: ${t.mainSurgeon ? Utils.escapeHtml(this.getShortName(t.mainSurgeon)) : '—'})</option>`).join('')}
-                    </select>
-                </div>
-                <div class="modal-footer flex justify-end gap-8">
-                    <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                    <button type="submit" class="btn btn-primary" id="robot-merge-submit-btn">🔗 Gộp vào ca này</button>
-                </div>
-            </form>`;
-        Modal.open('🔗 Gộp ca dự phòng vào Lịch mổ chính thức', html);
-    },
-
-    async submitMergePlaceholder(e, weekKey, entryId) {
-        e.preventDefault();
-        const targetId = parseInt(document.getElementById('robot-merge-target')?.value || '0', 10);
-        if (!targetId) return;
-        const btn = document.getElementById('robot-merge-submit-btn');
-        if (btn) btn.disabled = true;
-        try {
-            await Store.mergeRobotPlaceholder({ weekKey, placeholderEntryId: entryId, targetSurgeryId: targetId });
-            Modal.close();
-            Toast.success('Đã gộp ê-kíp dự phòng vào ca mổ chính thức!', 'Lịch Robot');
-            App.renderCurrentPage();
-        } catch (err) {
-            Toast.error(err?.message || 'Không thể gộp ca dự phòng.');
-        } finally {
-            if (btn) btn.disabled = false;
-        }
-    },
-
     openRobotForm(editIdx = null, defaultDayStr = null) {
         if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         const isLegacy = !weekKey || weekKey < '2026-11-30';
-        if (isLegacy ? !this.canEditSchedule(weekKey) : !this.canEditRobotAssistants(weekKey)) return;
+        if (!isLegacy) {
+            Toast.info('Lịch mổ Robot chỉ phân công trực tiếp trên ca mổ chính thức từ Điều phối Robot / Lịch mổ tuần.');
+            return;
+        }
+        if (!this.canEditSchedule(weekKey)) return;
         const schedule = this.getScheduleData(weekKey);
         const robotEntries = schedule?.robotSurgery ? [...schedule.robotSurgery] : [];
 
@@ -2056,13 +1975,13 @@ const SchedulePage = {
                 <div class="modal-footer flex justify-end gap-8">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
                     <button type="submit" class="btn btn-primary">
-                        💾 ${isEdit ? 'Cập nhật ca dự phòng' : (isLegacy ? 'Lưu ca mổ Robot' : 'Lưu ca dự phòng')}
+                        💾 ${isEdit ? 'Cập nhật ca mổ Robot' : 'Lưu ca mổ Robot'}
                     </button>
                 </div>
             </form>
         `;
 
-        Modal.open(isEdit ? '🤖 Chỉnh sửa ca dự phòng Robot' : (isLegacy ? '🤖 Thêm ca mổ Robot mới' : '🤖 Thêm ca dự phòng Robot'), formHtml);
+        Modal.open(isEdit ? '🤖 Chỉnh sửa ca mổ Robot' : '🤖 Thêm ca mổ Robot mới', formHtml);
     },
 
     async saveRobotForm(e, editIdx = null) {
@@ -2070,13 +1989,14 @@ const SchedulePage = {
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         const isLegacy = !weekKey || weekKey < '2026-11-30';
+        if (!isLegacy) {
+            return Toast.info('Lịch mổ Robot chỉ phân công trực tiếp trên ca mổ chính thức từ Điều phối Robot / Lịch mổ tuần.');
+        }
         const schedule = this.getScheduleData(weekKey);
         const robotEntries = schedule?.robotSurgery ? [...schedule.robotSurgery] : [];
 
         const day = document.getElementById('robot-day-select')?.value;
         const session = parseInt(document.getElementById('robot-session-select')?.value || '1', 10);
-        const sysVal = isLegacy ? undefined : (document.getElementById('robot-sys-select')?.value || 'H');
-        const noteVal = isLegacy ? undefined : (document.getElementById('robot-note-input')?.value?.trim() || '');
         const doc0 = document.getElementById('robot-doc-0')?.value ? parseInt(document.getElementById('robot-doc-0').value, 10) : null;
         const doc1 = document.getElementById('robot-doc-1')?.value ? parseInt(document.getElementById('robot-doc-1').value, 10) : null;
         const doc2 = document.getElementById('robot-doc-2')?.value ? parseInt(document.getElementById('robot-doc-2').value, 10) : null;
@@ -2086,18 +2006,7 @@ const SchedulePage = {
             return Toast.error('Các BS phụ 1–3 trong cùng ca mổ không được trùng nhau.');
         }
 
-        const existingEntry = (editIdx !== null && editIdx >= 0 && editIdx < robotEntries.length) ? robotEntries[editIdx] : null;
-        const newEntry = isLegacy
-            ? { day, session, doctors: [doc0, doc1, doc2] }
-            : {
-                entryId: existingEntry?.entryId || `manual-${weekKey}-${Date.now()}`,
-                source: 'manual_placeholder',
-                day,
-                robotSystem: sysVal || 'H',
-                session,
-                ...(noteVal ? { note: noteVal } : {}),
-                doctors: [doc0, doc1, doc2]
-            };
+        const newEntry = { day, session, doctors: [doc0, doc1, doc2] };
 
         if (editIdx !== null && editIdx >= 0 && editIdx < robotEntries.length) {
             robotEntries[editIdx] = newEntry;
@@ -2111,7 +2020,7 @@ const SchedulePage = {
         }
 
         Modal.close();
-        Toast.success(editIdx !== null ? 'Đã cập nhật ca mổ Robot!' : 'Đã thêm ca dự phòng Robot!', 'Lịch Robot');
+        Toast.success(editIdx !== null ? 'Đã cập nhật ca mổ Robot!' : 'Đã thêm ca mổ Robot!', 'Lịch Robot');
         App.renderCurrentPage();
     },
 
@@ -2119,10 +2028,13 @@ const SchedulePage = {
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         const isLegacy = !weekKey || weekKey < '2026-11-30';
-        if (isLegacy ? !this.canEditSchedule(weekKey) : !this.canEditRobotAssistants(weekKey)) return;
+        if (!isLegacy) {
+            return Toast.info('Không xóa ca Robot chính thức tại đây; vui lòng thao tác trên Điều phối Robot / Lịch mổ tuần.');
+        }
+        if (!this.canEditSchedule(weekKey)) return;
         const confirmed = await Confirm.show({
             title: 'Xoá ca mổ Robot',
-            message: 'Bạn có chắc chắn muốn xoá ca dự phòng Robot này?',
+            message: 'Bạn có chắc chắn muốn xoá ca mổ Robot này?',
             icon: '⚠️',
             type: 'warning',
             confirmText: 'Xoá ca mổ',
@@ -2138,7 +2050,7 @@ const SchedulePage = {
 
         const saved = await this._upsertSchedule(weekKey, dates, { robotSurgery, robotAssistIntent: true });
         if (!saved?.ok) return Toast.error(saved?.errors?.[0]?.message || 'Chưa lưu được lịch Robot.');
-        Toast.info('Đã xoá ca dự phòng Robot.', 'Lịch Robot');
+        Toast.info('Đã xoá ca mổ Robot.', 'Lịch Robot');
         App.renderCurrentPage();
     },
 
@@ -2529,12 +2441,8 @@ const SchedulePage = {
                     const sysLabel = entry.robotSystem === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
                     const sysBg = entry.robotSystem === 'D' ? '#FEF3C7' : '#DBEAFE';
                     const sysColor = entry.robotSystem === 'D' ? '#92400E' : '#1E40AF';
-                    const patHtml = entry.source === 'linked'
-                        ? `<strong>${escH(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${escH(entry.birthYear)})` : ''}`
-                        : `<span style="color:#64748b">Ca dự phòng${entry.note ? ` · ${escH(entry.note)}` : ''}</span>`;
-                    const clinHtml = entry.source === 'linked'
-                        ? `${entry.diagnosis ? `<div style="font-weight:600;color:#0f172a">${escH(entry.diagnosis)}</div>` : ''}${entry.method ? `<div style="color:#475569;margin-top:2px">${escH(entry.method)}</div>` : ''}`
-                        : '—';
+                    const patHtml = `<strong>${escH(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${escH(entry.birthYear)})` : ''}`;
+                    const clinHtml = `${entry.diagnosis ? `<div style="font-weight:600;color:#0f172a">${escH(entry.diagnosis)}</div>` : ''}${entry.method ? `<div style="color:#475569;margin-top:2px">${escH(entry.method)}</div>` : ''}`;
                     const mainDoc = entry.mainSurgeon ? (this.getShortName(entry.mainSurgeon) || '—') : '—';
                     const rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
                     return `<tr style="background:${rowBg}">

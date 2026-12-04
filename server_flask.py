@@ -1002,7 +1002,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
             for new_r in candidate_items:
                 if not isinstance(new_r, dict):
                     continue
-                new_r.pop('robotAssistIntent', None)
+                had_robot_intent = bool(new_r.pop('robotAssistIntent', None))
                 wk = new_r.get('weekKey', '')
                 if wk < '2026-11-30':
                     continue
@@ -1011,9 +1011,19 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
                 old_by_eid = {str(e.get('entryId') or '').strip(): e for e in old_entries_list if isinstance(e, dict) and e.get('entryId')}
                 old_by_sid = {int(e['surgeryId']): e for e in old_entries_list if isinstance(e, dict) and _is_pos_int(e.get('surgeryId'))}
                 r_entries = new_r.get('robotSurgery') if isinstance(new_r.get('robotSurgery'), list) else []
+                filtered_entries = []
                 for entry in r_entries:
                     if not isinstance(entry, dict):
                         continue
+                    if entry.get('source') != 'linked':
+                        if had_robot_intent:
+                            raise ApprovalEngineError(
+                                422,
+                                'ROBOT_PLACEHOLDER_DISABLED',
+                                'Lịch mổ Robot chỉ hiển thị và phân công trực tiếp trên các ca mổ chính thức từ Điều phối Robot / Lịch mổ tuần (không tạo ca dự phòng).',
+                            )
+                        continue
+                    filtered_entries.append(entry)
                     e_day = str(entry.get('day') or '').strip()
                     e_sys = normalize_robot_system(entry.get('robotSystem')) or 'H'
                     old_e = None
@@ -1034,7 +1044,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
                                 'Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).',
                             )
                     raw_docs = entry.get('doctors') if isinstance(entry.get('doctors'), list) else [None, None, None]
-                    if entry.get('source') == 'linked' and _is_pos_int(entry.get('surgeryId')) and int(entry['surgeryId']) in surg_by_id:
+                    if _is_pos_int(entry.get('surgeryId')) and int(entry['surgeryId']) in surg_by_id:
                         surg = surg_by_id[int(entry['surgeryId'])]
                         cur_docs = [
                             int(surg['assistSurgeon1']) if _is_pos_int(surg.get('assistSurgeon1')) else None,
@@ -1064,16 +1074,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
                                     surg['robotSyncMeta']['robotCaseRevision'] = rcase['caseRevision']
                                 revs_full['robotCases'] = int(revs_full.get('robotCases', 1) or 1) + 1
                             entry['doctors'] = [a1, a2, a3]
-                    else:
-                        if is_valid_iso_date(e_day) and any(_is_pos_int(x) for x in raw_docs[:3]):
-                            a1, a2, a3 = validate_robot_assistants_and_conflicts(
-                                full_data,
-                                surgery_date=e_day,
-                                main_surgeon_id=None,
-                                assist_ids=raw_docs,
-                                schedule_override=new_r,
-                            )
-                            entry['doctors'] = [a1, a2, a3]
+                new_r['robotSurgery'] = filtered_entries
 
         return _stamp_audit_fields(user, old_items, candidate_items, collection)
 

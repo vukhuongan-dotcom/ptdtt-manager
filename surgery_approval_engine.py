@@ -1343,39 +1343,11 @@ def sync_robot_surgeries_to_weekly_schedules(db: dict, *, min_week_key: str = "2
         if not wk or wk < min_week_key:
             continue
         old_entries = sched.get("robotSurgery") if isinstance(sched.get("robotSurgery"), list) else []
-        placeholders = []
-        for idx_e, entry in enumerate(old_entries):
-            if not isinstance(entry, dict):
-                continue
-            src = str(entry.get("source") or "").strip()
-            if src == "linked":
-                continue
-            # Keep manual_placeholder or legacy unlinked entries from >= min_week_key as placeholders
-            p_day = str(entry.get("day") or "").strip()
-            if not is_valid_iso_date(p_day):
-                continue
-            raw_docs = entry.get("doctors") if isinstance(entry.get("doctors"), list) else [None, None, None]
-            clean_docs = [int(raw_docs[i]) if (i < len(raw_docs) and is_pos_int(raw_docs[i])) else None for i in range(3)]
-            p_sys = normalize_robot_system(entry.get("robotSystem")) or "H"
-            p_sess = int(entry.get("session") or 1)
-            if p_sess not in (1, 2, 3):
-                p_sess = 1
-            eid = str(entry.get("entryId") or "").strip() or f"manual-{wk}-{p_day}-{p_sys}-{p_sess}-{idx_e + 1}"
-            placeholders.append({
-                "entryId": eid,
-                "source": "manual_placeholder",
-                "day": p_day,
-                "robotSystem": p_sys,
-                "session": p_sess,
-                **({"note": str(entry.get("note") or "").strip()} if entry.get("note") else {}),
-                "doctors": clean_docs,
-            })
-
         linked_rows = sorted(
             by_week.get(wk, []),
             key=lambda e: (e["day"], e["session"], e["robotSystem"], e["surgeryId"]),
         )
-        new_entries = linked_rows + sorted(placeholders, key=lambda e: (e["day"], e["session"], e["robotSystem"], e["entryId"]))
+        new_entries = linked_rows
         if old_entries != new_entries:
             sched["robotSurgery"] = new_entries
             if wk not in changed_weeks:

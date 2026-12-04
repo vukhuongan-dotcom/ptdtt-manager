@@ -3409,94 +3409,11 @@ def register_robot_schedule_routes(app, sf_mod):
     @app.route("/api/robot-assistants/merge-placeholder", methods=["POST"])
     def merge_robot_placeholder():
         def _tx(*, db, body, real_user, actor, catalog, cfg):
-            if not can_edit_robot_assistants(real_user):
-                raise ApprovalEngineError(
-                    403,
-                    "ROBOT_ASSIST_EDITOR_REQUIRED",
-                    "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền gộp ca dự phòng vào ca mổ Robot chính thức.",
-                )
-            _validate_allowed_fields(body, {"weekKey", "placeholderEntryId", "targetSurgeryId"})
-            wk = str(body.get("weekKey") or "").strip()
-            ph_id = str(body.get("placeholderEntryId") or "").strip()
-            raw_sid = body.get("targetSurgeryId")
-            if not wk or not ph_id or not is_pos_int(raw_sid):
-                raise ApprovalEngineError(422, "INVALID_MERGE_PAYLOAD", "Thiếu thông tin weekKey, placeholderEntryId hoặc targetSurgeryId.")
-
-            sched_week = next((it for it in (db.get("schedules") or []) if isinstance(it, dict) and it.get("weekKey") == wk), None)
-            if sched_week is None:
-                raise ApprovalEngineError(404, "SCHEDULE_WEEK_NOT_FOUND", f"Không tìm thấy lịch công tác tuần {wk}.")
-            robot_entries = sched_week.get("robotSurgery") if isinstance(sched_week.get("robotSurgery"), list) else []
-            ph_entry = next((e for e in robot_entries if isinstance(e, dict) and str(e.get("entryId") or "").strip() == ph_id and e.get("source") != "linked"), None)
-            if ph_entry is None:
-                raise ApprovalEngineError(404, "PLACEHOLDER_NOT_FOUND", "Không tìm thấy ca dự phòng cần gộp.")
-
-            sid_int = int(raw_sid)
-            surg = next((s for s in (db.get("surgeries") or []) if isinstance(s, dict) and s.get("id") == sid_int), None)
-            if surg is None or (surg.get("approachType") != "robot" and surg.get("surgeryType") != "robot"):
-                raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", "Không tìm thấy ca mổ Robot đích trên Lịch mổ tuần.")
-
-            raw_docs = ph_entry.get("doctors") if isinstance(ph_entry.get("doctors"), list) else [None, None, None]
-            s_date = str(surg.get("date") or "").strip()
-            a1, a2, a3 = validate_robot_assistants_and_conflicts(
-                db,
-                surgery_date=s_date,
-                main_surgeon_id=surg.get("mainSurgeon"),
-                assist_ids=raw_docs,
+            raise ApprovalEngineError(
+                410,
+                "ROBOT_PLACEHOLDER_DISABLED",
+                "Chức năng ca dự phòng đã ngừng sử dụng; vui lòng phân công Phụ 1–3 trực tiếp trên ca mổ Robot chính thức.",
             )
-
-            rev_before = int(surg.get("caseRevision", 1) or 1)
-            rev_after = rev_before + 1
-            surg["assistSurgeon1"] = a1
-            surg["assistSurgeon2"] = a2
-            surg["assistSurgeon3"] = a3
-            surg["caseRevision"] = rev_after
-
-            perms = _extended_robot_permissions(real_user, db)
-            now_iso = now_vn_iso()
-            uname = perms["username"]
-            revs = db.setdefault("_revisions", {})
-            revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
-
-            rcase = _find_robot_case(db, str(surg.get("robotCaseId")).strip()) if str(surg.get("robotCaseId") or "").strip() else None
-            if rcase is not None:
-                rcase["assistSurgeon1"] = a1
-                rcase["assistSurgeon2"] = a2
-                rcase["assistSurgeon3"] = a3
-                rcase["caseRevision"] = int(rcase.get("caseRevision", 1) or 1) + 1
-                rcase["updatedAt"] = now_iso
-                rcase["updatedBy"] = uname
-                if isinstance(surg.get("robotSyncMeta"), dict):
-                    surg["robotSyncMeta"]["robotCaseRevision"] = rcase["caseRevision"]
-                    surg["robotSyncMeta"]["syncedAt"] = now_iso
-                revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
-
-            sched_week["robotSurgery"] = [e for e in robot_entries if not (isinstance(e, dict) and str(e.get("entryId") or "").strip() == ph_id)]
-            sync_robot_surgeries_to_weekly_schedules(db, bump_revision=False)
-            revs["schedules"] = int(revs.get("schedules", 1)) + 1
-
-            return {
-                "httpStatus": 200,
-                "response": {
-                    "ok": True,
-                    "mergedEntryId": ph_id,
-                    "surgery": copy.deepcopy(surg),
-                    "case": copy.deepcopy(rcase) if rcase is not None else None,
-                    "scheduleWeek": copy.deepcopy(sched_week),
-                    "surgeriesRevision": revs["surgeries"],
-                    "robotCasesRevision": int(revs.get("robotCases", 1)),
-                    "schedulesRevision": int(revs.get("schedules", 1)),
-                },
-                "wal": _build_wal_spec(
-                    action="robot_placeholder_merged",
-                    rcase=rcase,
-                    rev_before=rev_before,
-                    rev_after=rev_after,
-                    linked_ops=[{"op": "upsert_active", "record": copy.deepcopy(surg)}],
-                    record_ref=surg,
-                    surgery_id=surg.get("id"),
-                    summary_extra={"mergedEntryId": ph_id, "surgeryId": surg.get("id"), "assistants": [a1, a2, a3]},
-                ),
-            }
 
         return _run_wal_tx(
             action_key="robot_placeholder_merge",

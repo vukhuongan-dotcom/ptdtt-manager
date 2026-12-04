@@ -94,7 +94,7 @@
         { id: 2, name: 'Vũ Khương An', title: 'BSCKII', fullName: 'BSCKII. Vũ Khương An', shortName: 'BS. An', role: 'BS Phó trưởng khoa' },
         { id: 5, name: 'Bùi Hồng Minh Hậu', title: 'BSCKII', fullName: 'BSCKII. Bùi Hồng Minh Hậu', shortName: 'BS. Hậu', role: 'Bác sĩ chính' }
     ];
-    const CLIENT_BUILD = '2612041315';
+    const CLIENT_BUILD = '2612041400';
     const ADMISSION_SOURCE_LABELS = {
         cap_cuu: 'Cấp cứu',
         phong_kham: 'Phòng khám'

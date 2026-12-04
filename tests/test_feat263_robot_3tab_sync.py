@@ -352,7 +352,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
         legacy_rec = next(s for s in db["schedules"] if s.get("weekKey") == "2026-11-16")
         self.assertEqual(legacy_rec["robotSurgery"], [{"day": "2026-11-18", "session": 1, "doctors": [4, 5, 6]}])
 
-        # 1e. Add manual_placeholder via BS Minh (ptminh) and merge into linked surgery sid1
+        # 1e. Deprecated manual_placeholder & merge-placeholder are blocked (422/410), while legacy client schedule saves strip stale placeholders cleanly (200)
         sched_rev = db["_revisions"]["schedules"]
         wk_copy = copy.deepcopy(wk_rec)
         ph_id = "manual-test-ph-1"
@@ -362,32 +362,36 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             "day": target_date,
             "robotSystem": "H",
             "session": 2,
-            "note": "Ca dự phòng T4",
             "doctors": [5, 7, 10],
         })
         new_schedules = [wk_copy if s.get("weekKey") == wk else s for s in db["schedules"]]
-        ph_put = client.put(
+        ph_intent_put = client.put(
             "/api/data/schedules",
             headers=self._headers("ptminh"),
-            json={"baseRevision": sched_rev, "items": new_schedules},
+            json={"baseRevision": sched_rev, "items": [{**wk_copy, "robotAssistIntent": True} if s.get("weekKey") == wk else s for s in db["schedules"]]},
         )
-        self.assertEqual(ph_put.status_code, 200, ph_put.get_data(as_text=True))
+        self.assertEqual(ph_intent_put.status_code, 422, ph_intent_put.get_data(as_text=True))
+        self.assertEqual(ph_intent_put.get_json().get("code"), "ROBOT_PLACEHOLDER_DISABLED")
 
         merge_res = client.post(
             "/api/robot-assistants/merge-placeholder",
             headers=self._headers("ptminh"),
             json={"weekKey": wk, "placeholderEntryId": ph_id, "targetSurgeryId": sid1},
         )
-        self.assertEqual(merge_res.status_code, 200, merge_res.get_data(as_text=True))
-        m_json = merge_res.get_json()
-        self.assertEqual(m_json["surgery"]["assistSurgeon1"], 5)
-        self.assertEqual(m_json["surgery"]["assistSurgeon2"], 7)
-        self.assertEqual(m_json["surgery"]["assistSurgeon3"], 10)
-        self.assertEqual(m_json["case"]["assistSurgeon2"], 7)
-        self.assertEqual(m_json["case"]["assistSurgeon3"], 10)
-        self.assertFalse(any(e.get("entryId") == ph_id for e in m_json["scheduleWeek"]["robotSurgery"]))
-        linked_entry = next(e for e in m_json["scheduleWeek"]["robotSurgery"] if e.get("surgeryId") == sid1)
-        self.assertEqual(linked_entry["doctors"], [5, 7, 10])
+        self.assertEqual(merge_res.status_code, 410, merge_res.get_data(as_text=True))
+        self.assertEqual(merge_res.get_json().get("code"), "ROBOT_PLACEHOLDER_DISABLED")
+
+        # Stale tab regular schedule save strips placeholder and keeps linked surgeries intact
+        stale_put = client.put(
+            "/api/data/schedules",
+            headers=self._headers("ptminh"),
+            json={"baseRevision": sched_rev, "items": new_schedules},
+        )
+        self.assertEqual(stale_put.status_code, 200, stale_put.get_data(as_text=True))
+        db_clean = self._read_db(db_file)
+        wk_after_clean = next(s for s in db_clean["schedules"] if s.get("weekKey") == wk)
+        self.assertFalse(any(e.get("source") != "linked" for e in wk_after_clean["robotSurgery"]))
+        self.assertTrue(any(e.get("surgeryId") == sid1 for e in wk_after_clean["robotSurgery"]))
 
     # ── Gate 2: Strict RBAC & Approval Preservation ──
     def test_gate2_strict_rbac_and_approved_preservation(self):
@@ -867,7 +871,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
                     localStorage.setItem('ptdtt_icon_guide_v261121_dismissed', '1');
                     localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed', '1');
                     localStorage.setItem('ptdtt_robot_tutorial_v3_dismissed', '1');
-                    localStorage.setItem('ptdtt_schedule_tutorial_v1_dismissed', '1');
+                    localStorage.setItem('ptdtt_schedule_tutorial_v2_dismissed', '1');
                     localStorage.setItem('ptdtt_theme', dark ? 'dark' : 'light');
                     if (document.documentElement) {{
                         if (dark) document.documentElement.setAttribute('data-theme', 'dark');
@@ -889,6 +893,9 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             page.evaluate("App.navigate('schedule')")
             page.wait_for_selector(".robot-table--synced", timeout=8000)
             page.wait_for_selector("#sched-robot-consult-chip:not([hidden])", timeout=8000)
+            self.assertEqual(page.locator('button:has-text("Thêm ca dự phòng")').count(), 0)
+            self.assertEqual(page.locator('button:has-text("Gộp ca")').count(), 0)
+            self.assertEqual(page.locator(".sched-rbt-ph-tag").count(), 0)
 
             # Open Phụ 1-3 modal on /schedule -> check trucKhoa (7) & trucBV (10) & mainSurgeon (1) disabled, select 5, 8, 12
             page.click(f'tr[data-robot-entry-id="surg-{sid}"] .sched-rbt-assist-btn')
@@ -971,6 +978,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             page_dd.wait_for_selector(".robot-table--synced", timeout=8000)
             self.assertEqual(page_dd.locator(".sched-rbt-assist-btn").count(), 0, "ĐD Trưởng must NOT see Phụ 1-3 edit buttons")
             self.assertEqual(page_dd.locator('button:has-text("Thêm ca dự phòng")').count(), 0, "ĐD Trưởng must NOT see + Thêm ca dự phòng")
+            self.assertEqual(page_dd.locator(".sched-rbt-ph-tag").count(), 0)
             self.assertEqual(errs_dd, [], f"Console/Page errors on Desktop Dark: {errs_dd}")
             ctx_dd.close()
 

@@ -398,16 +398,6 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     background: rgba(245, 158, 11, 0.22);
     color: #fcd34d;
 }
-.sched-rbt-ph-tag {
-    display: inline-block;
-    padding: 2px 6px;
-    border-radius: 6px;
-    font-size: 0.7rem;
-    font-weight: 700;
-    background: rgba(100, 116, 139, 0.15);
-    color: var(--text-secondary);
-    margin-left: 4px;
-}
 .sched-rbt-mobile-clinical {
     margin-bottom: 10px;
     font-size: 0.85rem;
@@ -418,8 +408,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     color: var(--text-secondary);
     margin-top: 2px;
 }
-.sched-rbt-assist-btn,
-.sched-rbt-merge-btn {
+.sched-rbt-assist-btn {
     min-height: 36px;
     font-size: 0.78rem;
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Playwright E2E & Contract Verification Suite for FEAT-264:
-Permanent Interactive Spotlight Tutorial on `Lịch phân công tuần` (`ScheduleTutorial`, 7 Steps)
+"""Playwright E2E & Contract Verification Suite for FEAT-264 / FEAT-265:
+Permanent Interactive Spotlight Tutorial on `Lịch phân công tuần` (`ScheduleTutorial`, 6 Steps)
 specifically tailored for BS. Phạm Thị Tuyết Minh (staffId: 12) & BCN Khoa.
 Tests:
   - Auto-starts permanently for BS Minh (pttminh, staffId=12) and BCN (vkan, staffId=2)
   - Personalized Step 1 greeting for BS Minh ("Tuyết Minh")
-  - Walks all 7 steps (ArrowRight/ArrowLeft + dots + Next/Finish) checking content (11/12, Phụ 1-3, dự phòng, Gộp ca)
+  - Walks all 6 steps (ArrowRight/ArrowLeft + dots + Next/Finish) checking content (chính thức, 11/12, Phụ 1-3) & ZERO placeholder UI
   - Does NOT auto-start for ĐD Trưởng (ntnthuy, staffId=3, isAdmin=True) or Read-only viewer (dieu_duong_xem), while manual buttons always open
   - Session close ('Đóng') vs Permanent per-user dismiss ('Đã hiểu, không tự mở lại')
   - Clean auto-close when navigating away or opening modals (`openRobotAssistModal`, `openMobileToolsSheet`)
@@ -32,7 +32,7 @@ from werkzeug.serving import make_server
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SCRATCH_DIR = pathlib.Path(
-    "/Users/khuonganvu/.gemini/antigravity/brain/6d9b695e-5d81-4b39-9a0f-bbf442e40c96/scratch"
+    "/Users/khuonganvu/.gemini/antigravity/brain/04b85c7d-ab2d-4a0f-8197-650ce870ccfa/scratch"
 )
 
 
@@ -111,17 +111,7 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
                     "weekLabel": f"{monday.strftime('%d/%m')} – {(monday + timedelta(days=6)).strftime('%d/%m/%Y')}",
                     "positions": {},
                     "notes": "",
-                    "robotSurgery": [
-                        {
-                            "entryId": "ph-seed-264",
-                            "source": "manual_placeholder",
-                            "day": case_day,
-                            "robotSystem": "H",
-                            "session": 1,
-                            "note": "Ca dự phòng test tutorial",
-                            "doctors": [5, None, None],
-                        }
-                    ],
+                    "robotSurgery": [],
                 }
             ],
             "reports7h": [],
@@ -329,32 +319,35 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
         self.assertEqual(page.evaluate("() => Auth.getSession()?.username"), username)
         return ctx, page, console_errs, page_errs
 
-    def test_01_bs_minh_auto_start_personalized_7_steps_and_dismiss(self):
+    def test_01_bs_minh_auto_start_personalized_6_steps_and_dismiss(self):
         ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username="pttminh")
         try:
             page.click("#nav-schedule")
             page.wait_for_selector("#schedule-tutorial-overlay #sched-tut-card", timeout=6000)
 
             badge1 = page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text()
-            self.assertIn("Bước 1/7", badge1)
+            self.assertIn("Bước 1/6", badge1)
             desc1 = page.locator("#schedule-tutorial-overlay .rbt-tut-desc").inner_text()
             self.assertIn("Tuyết Minh", desc1)
 
+            # Assert zero placeholder references in Schedule UI & Tutorial
+            self.assertEqual(page.locator('button:has-text("Thêm ca dự phòng")').count(), 0)
+            self.assertEqual(page.locator(".sched-rbt-ph-tag").count(), 0)
+
             # Keyboard ArrowRight & ArrowLeft + step dots
             page.keyboard.press("ArrowRight")
-            self.assertIn("Bước 2/7", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 2/6", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
             page.keyboard.press("ArrowLeft")
-            self.assertIn("Bước 1/7", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 1/6", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
 
-            # Walk steps 4, 5, 6 and verify clinical rules content
+            # Walk steps 2..6 and verify clinical rules content
             expected_keywords = {
-                4: ("11/12", "Tư vấn Robot"),
+                4: ("chính thức", "11/12", "Tư vấn Robot"),
                 5: ("Phụ 1–3", "Trực khoa"),
-                6: ("dự phòng", "Gộp ca"),
             }
-            for step_num in range(2, 8):
+            for step_num in range(2, 7):
                 page.click("#sched-tut-next-btn")
-                self.assertIn(f"Bước {step_num}/7", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
+                self.assertIn(f"Bước {step_num}/6", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
                 spot_visible = page.evaluate("() => getComputedStyle(document.getElementById('sched-tut-spotlight')).display !== 'none'")
                 self.assertTrue(spot_visible, f"Spotlight hidden at step {step_num}")
                 if step_num in expected_keywords:
@@ -362,11 +355,15 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
                     for kw in expected_keywords[step_num]:
                         self.assertIn(kw, dtxt)
 
+            steps_dump = page.evaluate("() => JSON.stringify(ScheduleTutorial.getSteps())")
+            self.assertNotIn("dự phòng", steps_dump)
+            self.assertNotIn("Gộp ca", steps_dump)
+
             self.assertIn("Hoàn tất", page.locator("#sched-tut-next-btn").inner_text())
             page.click("#sched-tut-next-btn")
             self.assertEqual(page.locator("#schedule-tutorial-overlay").count(), 0)
             self.assertEqual(
-                page.evaluate("() => localStorage.getItem('ptdtt_schedule_tutorial_v1_dismissed:pttminh')"),
+                page.evaluate("() => localStorage.getItem('ptdtt_schedule_tutorial_v2_dismissed:pttminh')"),
                 "1",
             )
 
@@ -406,11 +403,11 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
             page.click("#sched-tut-close-btn")
             self.assertEqual(page.locator("#schedule-tutorial-overlay").count(), 0)
             self.assertEqual(
-                page.evaluate("() => sessionStorage.getItem('ptdtt_schedule_tutorial_v1_session:vkan')"),
+                page.evaluate("() => sessionStorage.getItem('ptdtt_schedule_tutorial_v2_session:vkan')"),
                 "1",
             )
             self.assertIsNone(
-                page.evaluate("() => localStorage.getItem('ptdtt_schedule_tutorial_v1_dismissed:vkan')")
+                page.evaluate("() => localStorage.getItem('ptdtt_schedule_tutorial_v2_dismissed:vkan')")
             )
             self.assertEqual(cerr, [])
             self.assertEqual(perr, [])

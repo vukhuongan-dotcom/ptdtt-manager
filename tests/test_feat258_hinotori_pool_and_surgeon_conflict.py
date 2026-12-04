@@ -586,7 +586,7 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                     localStorage.setItem('ptdtt_session', {json.dumps(json.dumps(session_obj, ensure_ascii=False))});
                     sessionStorage.setItem('ptdtt_session', {json.dumps(json.dumps(session_obj, ensure_ascii=False))});
                     localStorage.setItem('ptdtt_onboarding_done', 'true');
-                    localStorage.setItem('ptdtt_schedule_tutorial_v1_dismissed', '1');
+                    localStorage.setItem('ptdtt_schedule_tutorial_v2_dismissed', '1');
                     localStorage.setItem('ptdtt_icon_guide_v261121_dismissed', '1');
                     localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed', '1');
                     localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed:' + {json.dumps(username)}, '1');

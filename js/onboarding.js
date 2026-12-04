@@ -1238,11 +1238,11 @@ const RobotTutorial = {
     }
 };
 
-// ===== PERMANENT WEEKLY DUTY SCHEDULE TUTORIAL (FEAT-264 · BS MINH & BCN AUTO-SHOW · ZERO-LOCAL-PHI) =====
+// ===== PERMANENT WEEKLY DUTY SCHEDULE TUTORIAL (FEAT-264 / FEAT-265 · BS MINH & BCN AUTO-SHOW · ZERO-LOCAL-PHI) =====
 const ScheduleTutorial = {
-    STORAGE_KEY_GLOBAL: 'ptdtt_schedule_tutorial_v1_dismissed',
-    STORAGE_KEY_PREFIX: 'ptdtt_schedule_tutorial_v1_dismissed:',
-    SESSION_KEY_PREFIX: 'ptdtt_schedule_tutorial_v1_session:',
+    STORAGE_KEY_GLOBAL: 'ptdtt_schedule_tutorial_v2_dismissed',
+    STORAGE_KEY_PREFIX: 'ptdtt_schedule_tutorial_v2_dismissed:',
+    SESSION_KEY_PREFIX: 'ptdtt_schedule_tutorial_v2_session:',
     currentStep: 0,
     _isOpen: false,
     _autoTimer: null,
@@ -1363,21 +1363,15 @@ const ScheduleTutorial = {
             },
             {
                 icon: '🤖',
-                title: 'Bảng Mổ Robot 8 Cột, Chip Tư Vấn & Mốc 11/12',
-                desc: 'Cuối trang tự đồng bộ đủ ca Robot tuần này (Ngày, Hệ thống/Ca, BN, Chẩn đoán/PP, PTV chính, Phụ 1–3) kèm chip "🩺 Tư vấn Robot". Từ 11/12 Hinotori đạt 6 ca/ngày; tự tắt Da Vinci sau 11/12.',
+                title: 'Bảng Mổ Robot Chính Thức (8 Cột) & Mốc 11/12',
+                desc: 'Cuối trang chỉ hiển thị các ca Robot chính thức tự động đồng bộ từ Điều phối Robot & Lịch mổ tuần (Ngày, Hệ thống/Ca, BN, Chẩn đoán/PP, PTV chính, Phụ 1–3) kèm chip "🩺 Tư vấn Robot". Từ 11/12 Hinotori 6 ca/ngày; tự tắt Da Vinci sau 11/12.',
                 targets: ['#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary', '#schedule-page .page-header']
             },
             {
                 icon: '✏️',
                 title: 'Phân Công Phụ 1–3 & Chặn Cứng Trùng Trực',
-                desc: 'Bấm "✏️ Phụ 1–3" ngay trên ca Robot để gán ê-kíp; máy tự khóa BS đang PTV chính, Trực khoa hoặc Trực BV và đồng bộ ngay về 2 tab kia. Nếu ca đổi ngày, Phụ 1–3 tự xóa và báo chuông BS Minh.',
+                desc: 'Bấm "✏️ Phụ 1–3" trực tiếp trên ca Robot chính thức để gán ê-kíp; máy tự khóa BS đang PTV chính, Trực khoa hoặc Trực BV và đồng bộ ngay về 2 tab kia. Nếu ca đổi ngày, Phụ 1–3 tự xóa và báo chuông BS Minh.',
                 targets: ['#schedule-page .sched-rbt-assist-btn', '#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary']
-            },
-            {
-                icon: '🔗',
-                title: 'Ca Dự Phòng Cuối Tuần & Gộp Ca 1 Chạm',
-                desc: 'Khi chưa có hồ sơ BN chính thức, BS Minh & BCN bấm "+ Thêm ca dự phòng" để giữ kíp Phụ 1–3 trước. Khi có ca mổ thật trong tuần, bấm "🔗 Gộp ca" để chuyển trọn Phụ 1–3 chỉ bằng 1 chạm.',
-                targets: ['#schedule-page .robot-card-header .btn-primary', '#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary']
             },
             {
                 icon: '💾',
