@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
-- Tách dòng gộp C15_C26_OTHER thành 7 mặt bệnh ung thư cụ thể có mã ICD-10 riêng, thêm nhóm C50_C80_NON_GI_INVASIVE và sửa lỗi lookahead tắc ruột bã thức ăn/K phổi (`[FEAT-269]`, build `v2612041538`).
+- Tách dòng gộp C15_C26_OTHER thành 7 mặt bệnh ung thư cụ thể có mã ICD-10 riêng, thêm nhóm C50_C80_NON_GI_INVASIVE và sửa lỗi lookahead tắc ruột bã thức ăn/K phổi (`[FEAT-269]`, commit `3906d80`, build `v2612041538`).
 - Bỏ hoàn toàn cơ chế Ca dự phòng (manual_placeholder) — chỉ hiển thị & phân công Phụ 1–3 trên ca Robot chính thức + rút gọn Tutorial BS Minh còn 6 bước (`[FEAT-265]`, commit `25213a2`, build `v2612041400`).
 - Cập nhật Tutorial Lịch mổ tuần (7 bước) & Điều phối Robot (8 bước) đồng bộ FEAT-263/11-12 và tạo mới Tutorial Phân công tuần cho BS Minh (7 bước) (`[FEAT-264]`, commit `6c63797`, build `v2612041315`).
 - Đồng bộ 2 chiều Lịch mổ Robot & Ê-kíp Phụ 1–3 xuyên suốt 3 Tab + Quy tắc Robot từ 11/12/2026 (`[FEAT-263]`, commit `6968396`, build `v2612041245`).
