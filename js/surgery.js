@@ -3651,7 +3651,7 @@ const SurgeryPage = {
         if (dialog) dialog.remove();
     },
 
-    _rescheduleSurgery(existingSurgeryId, targetDate) {
+    async _rescheduleSurgery(existingSurgeryId, targetDate) {
         const all = this.getAllSurgeries();
         const idx = all.findIndex(x => String(x.id) === String(existingSurgeryId));
         if (idx === -1) {
@@ -3707,8 +3707,7 @@ const SurgeryPage = {
 
         const oldDate = existing.date;
         const isRobotResched = (existing.approachType === 'robot' || existing.surgeryType === 'robot') && oldDate && targetDate && oldDate !== targetDate;
-        all[idx] = {
-            ...existing,
+        const patchPayload = {
             ...(formObj.patientName ? { patientName: formObj.patientName } : {}),
             ...(formObj.birthYear ? { birthYear: formObj.birthYear } : {}),
             ...(formObj.admissionId ? { admissionId: formObj.admissionId } : {}),
@@ -3727,11 +3726,43 @@ const SurgeryPage = {
                 toDate: targetDate,
                 at: new Date().toISOString(),
                 by: actorMeta.username
-            }
+            },
+            ...(existing.caseRevision != null ? {
+                caseRevision: existing.caseRevision,
+                expectedCaseRevision: existing.caseRevision
+            } : {}),
+            ...(existing.robotSyncMeta && typeof existing.robotSyncMeta === 'object' ? {
+                robotSyncMeta: existing.robotSyncMeta
+            } : {})
         };
 
         try {
-            this.saveSurgeries(all);
+            let syncRes = null;
+            const canUseAtomic = typeof Store !== 'undefined'
+                && typeof Store.saveSurgeryAtomic === 'function'
+                && (typeof navigator === 'undefined' || navigator.onLine !== false)
+                && !(Store._dirtyCollections && Store._dirtyCollections.has('surgeries'));
+            if (canUseAtomic) {
+                syncRes = await Store.saveSurgeryAtomic(existing.id, patchPayload);
+                if (!syncRes.ok && !syncRes.transient) {
+                    return;
+                }
+            }
+            if (!syncRes || syncRes.transient) {
+                all[idx] = {
+                    ...existing,
+                    ...patchPayload
+                };
+                syncRes = await this.saveSurgeries(all);
+                const syncErrors = Array.isArray(syncRes?.errors) ? syncRes.errors : [];
+                const permReject = syncErrors.some(x => {
+                    const st = x?.error?.status;
+                    const msg = x?.error?.message;
+                    return (typeof st === 'number' && st >= 400 && st < 500)
+                        || ['Unauthorized', 'StaleClient', 'AbortedByAuthEpoch'].includes(msg);
+                });
+                if (permReject) return;
+            }
             try { Modal.clearDraft('surgery-new'); } catch (_) {}
             try { Modal.clearDraft('surgery-0'); } catch (_) {}
             this._closeDuplicateConfirmDialog();
@@ -4004,30 +4035,68 @@ const SurgeryPage = {
             }
 
             let savedId = id;
-            if (id) {
-                const idx = all.findIndex(x => String(x.id) === String(id));
-                if (idx !== -1) {
-                    all[idx] = {
-                        ...all[idx],
-                        ...data,
-                        updatedBy: actorMeta   // audit trail: who last edited
-                    };
+            const atomicPayload = {
+                ...data,
+                ...(id ? {
+                    updatedBy: actorMeta,
+                    ...(existingRec && existingRec.caseRevision != null ? {
+                        caseRevision: existingRec.caseRevision,
+                        expectedCaseRevision: existingRec.caseRevision
+                    } : {}),
+                    ...(existingRec && existingRec.robotSyncMeta && typeof existingRec.robotSyncMeta === 'object' ? {
+                        robotSyncMeta: existingRec.robotSyncMeta
+                    } : {})
+                } : {
+                    createdBy: actorMeta
+                })
+            };
+
+            let syncRes = null;
+            let usedAtomic = false;
+            const canUseAtomic = typeof Store !== 'undefined'
+                && typeof Store.saveSurgeryAtomic === 'function'
+                && (typeof navigator === 'undefined' || navigator.onLine !== false)
+                && !(Store._dirtyCollections && Store._dirtyCollections.has('surgeries'));
+
+            if (canUseAtomic) {
+                syncRes = await Store.saveSurgeryAtomic(id || null, atomicPayload);
+                if (!syncRes?.transient) {
+                    usedAtomic = true;
+                    if (syncRes?.ok && syncRes.result?.surgery?.id != null) {
+                        savedId = syncRes.result.surgery.id;
+                    }
+                }
+            }
+
+            if (!usedAtomic) {
+                if (id) {
+                    const idx = all.findIndex(x => String(x.id) === String(id));
+                    if (idx !== -1) {
+                        all[idx] = {
+                            ...all[idx],
+                            ...data,
+                            updatedBy: actorMeta   // audit trail: who last edited
+                        };
+                    } else {
+                        data.id = id;
+                        data.createdBy = actorMeta;
+                        all.push(data);
+                    }
                 } else {
-                    data.id = id;
-                    data.createdBy = actorMeta;
+                    data.id = Date.now();
+                    savedId = data.id;
+                    data.createdBy = actorMeta;    // audit trail: who created
                     all.push(data);
                 }
-            } else {
-                data.id = Date.now();
-                savedId = data.id;
-                data.createdBy = actorMeta;    // audit trail: who created
-                all.push(data);
+                syncRes = await this.saveSurgeries(all);
+                if (typeof RobotSchedulePage !== 'undefined' && isLinkedRobot) {
+                    RobotSchedulePage._bootstrap = null;
+                }
+            } else if (typeof RobotSchedulePage !== 'undefined' && isLinkedRobot && syncRes?.ok && !syncRes.result?.case) {
+                // Non-synced fields updated on linked Robot case: keep cached bootstrap intact
             }
-            const syncRes = await this.saveSurgeries(all);
-            if (typeof RobotSchedulePage !== 'undefined' && isLinkedRobot) {
-                RobotSchedulePage._bootstrap = null;
-            }
-            if (approachType === 'robot' && robotSystemVal === 'D') {
+
+            if (approachType === 'robot' && robotSystemVal === 'D' && !(syncRes?.ok && syncRes.result?.davinciSummary)) {
                 this._procedureCatalogCache = null;
             }
 
@@ -4045,7 +4114,7 @@ const SurgeryPage = {
                 restoreBtn();
                 const srvErr = dupErrEntry.error;
                 const errCode = srvErr.errorCode || srvErr.code;
-                const matchedCase = srvErr.detail?.details?.matchedCase;
+                const matchedCase = srvErr.detail?.details?.matchedCase || srvErr.detail?.matchedCase;
                 if (matchedCase) {
                     this._showDuplicateConfirmDialog([{
                         level: errCode === 'ADMISSION_ID_PATIENT_MISMATCH' ? 0 : 1,

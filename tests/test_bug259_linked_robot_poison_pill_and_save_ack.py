@@ -498,7 +498,7 @@ class TestBug259LinkedRobotPoisonPillAndSaveAck(unittest.TestCase):
             block_state = {"reject": True}
 
             def _handle_put_surgeries(route):
-                if route.request.method == "PUT" and block_state["reject"]:
+                if route.request.method in ("PUT", "POST", "PATCH") and block_state["reject"]:
                     route.fulfill(
                         status=409,
                         content_type="application/json",
@@ -512,6 +512,7 @@ class TestBug259LinkedRobotPoisonPillAndSaveAck(unittest.TestCase):
                     route.continue_()
 
             ctx.route("**/api/data/surgeries*", _handle_put_surgeries)
+            ctx.route("**/api/surgeries*", _handle_put_surgeries)
             ctx.add_init_script(
                 f"""
                 localStorage.setItem('ptdtt_cache_ver', '2609281105');

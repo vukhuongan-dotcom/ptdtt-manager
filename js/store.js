@@ -4,7 +4,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612041400;
+const CLIENT_BUILD = 2612041525;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -1201,6 +1201,126 @@ const Store = {
         const res = await resp.json();
         this.applyRobotAssistSyncResult(res);
         return res;
+    },
+
+    applySurgeryMutationResult(res) {
+        if (!res || typeof res !== 'object' || !this._data) return;
+        this._serverAvailable = true;
+        if (res.version) this._serverVersion = res.version;
+        if (!this._serverRevisions) this._serverRevisions = {};
+        if (res.revisions && typeof res.revisions === 'object') {
+            this._serverRevisions = { ...this._serverRevisions, ...res.revisions };
+        }
+        if (res.surgeriesRevision != null) this._serverRevisions.surgeries = res.surgeriesRevision;
+        if (res.schedulesRevision != null) this._serverRevisions.schedules = res.schedulesRevision;
+        if (res.robotCasesRevision != null) this._serverRevisions.robotCases = res.robotCasesRevision;
+        this._lastEtag = null;
+
+        if (!this._serverSyncedData) this._serverSyncedData = {};
+        const upsertInList = (list, rec, matchKey = 'id') => {
+            if (!Array.isArray(list) || !rec || rec[matchKey] == null) return;
+            const idx = list.findIndex(x => x && String(x[matchKey]) === String(rec[matchKey]));
+            if (idx >= 0) list[idx] = this._clone(rec);
+            else list.push(this._clone(rec));
+        };
+
+        if (res.surgery && res.surgery.id != null) {
+            if (!Array.isArray(this._data.surgeries)) this._data.surgeries = [];
+            upsertInList(this._data.surgeries, res.surgery, 'id');
+            if (Array.isArray(this._serverSyncedData.surgeries)) {
+                upsertInList(this._serverSyncedData.surgeries, res.surgery, 'id');
+            }
+        }
+        if (Array.isArray(res.updatedSurgeries)) {
+            res.updatedSurgeries.forEach(peer => {
+                if (!peer || peer.id == null) return;
+                upsertInList(this._data.surgeries, peer, 'id');
+                if (Array.isArray(this._serverSyncedData.surgeries)) {
+                    upsertInList(this._serverSyncedData.surgeries, peer, 'id');
+                }
+            });
+        }
+        if (Array.isArray(res.scheduleWeeks)) {
+            if (!Array.isArray(this._data.schedules)) this._data.schedules = [];
+            res.scheduleWeeks.forEach(wkRec => {
+                if (!wkRec || !wkRec.weekKey) return;
+                upsertInList(this._data.schedules, wkRec, 'weekKey');
+                if (Array.isArray(this._serverSyncedData.schedules)) {
+                    upsertInList(this._serverSyncedData.schedules, wkRec, 'weekKey');
+                }
+            });
+        }
+        if (res.nextIds && typeof res.nextIds === 'object') {
+            if (!this._data.nextIds) this._data.nextIds = {};
+            if (res.nextIds.surgeries != null) this._data.nextIds.surgeries = res.nextIds.surgeries;
+            if (res.nextIds.schedules != null) this._data.nextIds.schedules = res.nextIds.schedules;
+        }
+
+        if (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap) {
+            if ((res.case || res.davinciSummary) && typeof RobotSchedulePage._upsertCaseInMemory === 'function') {
+                RobotSchedulePage._upsertCaseInMemory(res.case || null, res.davinciSummary || null);
+            }
+        }
+        if (res.davinciSummary && typeof SurgeryPage !== 'undefined' && SurgeryPage._procedureCatalogCache) {
+            SurgeryPage._procedureCatalogCache.davinciSummary = this._clone(res.davinciSummary);
+        }
+
+        this._saveLocal();
+    },
+
+    async saveSurgeryAtomic(id, payload, opts = {}) {
+        const isEdit = Boolean(id);
+        const idem = opts.idempotencyKey || (
+            (typeof crypto !== 'undefined' && crypto.randomUUID)
+                ? `surg_${crypto.randomUUID()}`
+                : `surg_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`
+        );
+        const url = isEdit
+            ? `/api/surgeries/${encodeURIComponent(id)}`
+            : '/api/surgeries';
+        try {
+            const resp = await this._api(url, {
+                method: isEdit ? 'PATCH' : 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Idempotency-Key': idem
+                },
+                body: JSON.stringify(payload || {})
+            });
+            const res = await resp.json();
+            this.applySurgeryMutationResult(res);
+            return { ok: true, result: res, errors: [] };
+        } catch (e) {
+            const msg = e?.message || 'Lỗi lưu ca mổ';
+            const isAuthOrStale = ['Unauthorized', 'StaleClient', 'AbortedByAuthEpoch'].includes(msg);
+            const errCode = e?.errorCode || e?.code || '';
+            const isDuplicate409 = e?.status === 409 && [
+                'POTENTIAL_DUPLICATE_CONFIRM_REQUIRED',
+                'DUPLICATE_ACTIVE_ADMISSION_CASE',
+                'ADMISSION_ID_PATIENT_MISMATCH'
+            ].includes(errCode);
+            const isPermanent4xx = typeof e?.status === 'number' && e.status >= 400 && e.status < 500;
+
+            if (e?.status === 409 && errCode === 'CASE_REVISION_MISMATCH') {
+                const srvSurg = e?.detail?.details?.serverSurgery || e?.detail?.serverSurgery;
+                const srvCase = e?.detail?.details?.serverCase || e?.detail?.serverCase;
+                if (srvSurg || srvCase) {
+                    this.applySurgeryMutationResult({
+                        surgery: srvSurg || null,
+                        case: srvCase || null
+                    });
+                }
+            }
+
+            if (isPermanent4xx && !isDuplicate409 && !isAuthOrStale) {
+                this._notifySyncError(`Không thể lưu ca mổ: ${msg}`);
+            }
+            return {
+                ok: false,
+                transient: !(isPermanent4xx || isAuthOrStale),
+                errors: [{ collection: 'surgeries', error: e, message: msg }]
+            };
+        }
     },
 
     _buildStaffStatusSummary(staffId, dateStr) {

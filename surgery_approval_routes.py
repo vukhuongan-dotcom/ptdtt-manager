@@ -68,9 +68,12 @@ from surgery_approval_engine import (
     is_valid_iso_date,
     load_or_init_journal_checkpoint,
     load_procedure_catalog,
+    mask_phone_vn,
     now_vn,
     now_vn_iso,
     parse_iso_dt,
+    prepare_single_surgery_create,
+    prepare_single_surgery_patch,
     query_journal_reverse_paginated,
     read_last_valid_jsonl_record_adaptive,
     reconcile_dual_journals_and_db,
@@ -78,6 +81,7 @@ from surgery_approval_engine import (
     record_contributor_on_surgery,
     ensure_surgical_column_schedules_dict,
     resolve_case_actor_role,
+    resolve_robot_permissions,
     resolve_surgical_columns_for_year,
     resolve_effective_actor,
     resolve_live_user_fail_closed,
@@ -450,6 +454,11 @@ def register_surgery_approval_routes(app, sf_mod):
                         rec_in_db["lastAttributionSeq"] = attr_written[-1]["attributionSeq"]
                     if isinstance(resp_payload.get("surgery"), dict) and resp_payload["surgery"].get("id") == rec_in_db.get("id"):
                         resp_payload["surgery"] = copy.deepcopy(rec_in_db)
+                rc_in_db = wal_spec.get("robotCaseRef")
+                if isinstance(rc_in_db, dict):
+                    rc_in_db["lastJournalSeq"] = entry["eventSeq"]
+                    if isinstance(resp_payload.get("case"), dict):
+                        resp_payload["case"] = copy.deepcopy(rc_in_db)
                 resp_payload["journalSeq"] = entry["eventSeq"]
                 if attr_written:
                     resp_payload["attributionSeqs"] = [a["attributionSeq"] for a in attr_written]
@@ -2248,7 +2257,260 @@ def register_surgery_approval_routes(app, sf_mod):
         except ApprovalEngineError as e:
             return jsonify(e.to_dict()), e.status_code
 
-    # ───────────────────────── Atomic Trash, Restore & Purge APIs ─────────────────────────
+    # ───────────────────────── Atomic Create/Patch, Trash, Restore & Purge APIs ─────────────────────────
+
+    def _mask_surgery_mutation_response(payload: dict, real_user: dict, db: dict) -> dict:
+        if not isinstance(payload, dict):
+            return payload
+        perms = resolve_robot_permissions(real_user, db)
+        out = copy.deepcopy(payload)
+        if isinstance(out.get("case"), dict):
+            out["case"] = serialize_robot_case_for_user(out["case"], real_user, db)
+        if isinstance(out.get("serverCase"), dict):
+            out["serverCase"] = serialize_robot_case_for_user(out["serverCase"], real_user, db)
+        if isinstance(out.get("details"), dict) and isinstance(out["details"].get("serverCase"), dict):
+            out["details"]["serverCase"] = serialize_robot_case_for_user(out["details"]["serverCase"], real_user, db)
+
+        def _mask_conflicts_list(items):
+            if not isinstance(items, list) or perms.get("canViewFullPhone"):
+                return items
+            masked = []
+            for c in items:
+                if isinstance(c, dict) and "phone" in c:
+                    c2 = copy.deepcopy(c)
+                    c2["phone"] = mask_phone_vn(c2.get("phone"))
+                    masked.append(c2)
+                else:
+                    masked.append(c)
+            return masked
+
+        if isinstance(out.get("conflicts"), list):
+            out["conflicts"] = _mask_conflicts_list(out["conflicts"])
+        if isinstance(out.get("details"), dict) and isinstance(out["details"].get("conflicts"), list):
+            out["details"]["conflicts"] = _mask_conflicts_list(out["details"]["conflicts"])
+        return out
+
+    @app.route("/api/surgeries", methods=["POST"])
+    def atomic_create_surgery():
+        def _handler(db, body, real_user, actor, catalog, cfg):
+            if not (sf_mod._is_admin(real_user) or sf_mod._is_doctor(real_user)):
+                raise ApprovalEngineError(403, "FORBIDDEN", "Chỉ Bác sĩ và Quản trị viên mới có quyền thêm ca mổ.")
+
+            req_date = str(body.get("date") or "").strip()
+            if not real_user.get("isSuperAdmin") and sf_mod.is_surgery_week_locked(req_date):
+                raise ApprovalEngineError(
+                    403,
+                    "WEEK_LOCKED",
+                    f"Tuần của ngày {req_date} đã khóa (> 7 ngày). Chỉ Super Admin mới có quyền thêm ca.",
+                )
+
+            req_id = body.get("id")
+            if is_pos_int(req_id):
+                trash_ids = {
+                    t.get("id") for t in (db.get("surgeriesTrash") or [])
+                    if isinstance(t, dict) and is_pos_int(t.get("id"))
+                }
+                if req_id in trash_ids:
+                    raise ApprovalEngineError(
+                        409,
+                        "USE_DEDICATED_TRASH_RESTORE_API",
+                        f"Ca mổ #{req_id} đang nằm trong Thùng rác. Vui lòng khôi phục qua POST /api/surgeries/{req_id}/restore.",
+                    )
+
+            surgeries = db.setdefault("surgeries", [])
+            allocated_id = sf_mod._derive_safe_next_id("surgeries", surgeries, db)
+            r_cfg = get_robot_config(db)
+
+            res = prepare_single_surgery_create(
+                user=real_user,
+                raw_payload=body,
+                db=db,
+                catalog=catalog,
+                cfg=cfg,
+                r_cfg=r_cfg,
+                allocated_id=allocated_id,
+            )
+            fresh = res["record"]
+            surgeries.append(fresh)
+
+            safe_next_id = sf_mod._derive_safe_next_id("surgeries", surgeries, db)
+            db.setdefault("nextIds", {})["surgeries"] = safe_next_id
+            revs = db.setdefault("_revisions", {})
+            revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+
+            changed_weeks = sync_robot_surgeries_to_weekly_schedules(db)
+            schedule_weeks = [
+                copy.deepcopy(w) for w in (db.get("schedules") or [])
+                if isinstance(w, dict) and w.get("weekKey") in changed_weeks
+            ]
+            revs.setdefault("schedules", 1)
+
+            uname = str(real_user.get("username") or real_user.get("sub") or "unknown")
+            sf_mod.audit_log(uname, "surgery.create", {
+                "id": fresh.get("id"),
+                "date": fresh.get("date"),
+                "approachType": fresh.get("approachType"),
+                "surgeryType": fresh.get("surgeryType"),
+            })
+
+            wal_spec = None
+            wi = res.get("walInfo")
+            if isinstance(wi, dict):
+                wal_spec = {
+                    "action": wi["action"],
+                    "surgeryId": fresh.get("id"),
+                    "caseRevBefore": wi["rev_before"],
+                    "caseRevAfter": wi["rev_after"],
+                    "summary": wi["summary"],
+                    "committedStatePatch": wi["committedStatePatch"],
+                }
+                if wi.get("attachRecordRef"):
+                    wal_spec["recordRef"] = fresh
+
+            return {
+                "httpStatus": 201,
+                "response": {
+                    "ok": True,
+                    "surgery": copy.deepcopy(fresh),
+                    "updatedSurgeries": res.get("updatedPeers") or [],
+                    "case": None,
+                    "scheduleWeeks": schedule_weeks,
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
+                    "nextIds": {
+                        "surgeries": safe_next_id,
+                        "schedules": (db.get("nextIds") or {}).get("schedules"),
+                    },
+                    "surgeriesRevision": revs["surgeries"],
+                    "schedulesRevision": int(revs.get("schedules", 1)),
+                },
+                "wal": wal_spec,
+            }
+
+        return _run_wal_tx(
+            action_key="surgery.create",
+            surgery_id=None,
+            enforce_canary_gate=False,
+            require_build_header=True,
+            response_post_serializer=_mask_surgery_mutation_response,
+            handler_fn=_handler,
+        )
+
+    @app.route("/api/surgeries/<int:sid>", methods=["PATCH"])
+    def atomic_patch_surgery(sid):
+        def _handler(db, body, real_user, actor, catalog, cfg):
+            if not (sf_mod._is_admin(real_user) or sf_mod._is_doctor(real_user)):
+                raise ApprovalEngineError(403, "FORBIDDEN", "Chỉ Bác sĩ và Quản trị viên mới có quyền cập nhật ca mổ.")
+
+            surgeries = db.setdefault("surgeries", [])
+            idx = next((i for i, s in enumerate(surgeries) if isinstance(s, dict) and s.get("id") == sid), -1)
+            if idx < 0:
+                in_trash = any(
+                    isinstance(t, dict)
+                    and t.get("id") == sid
+                    and (t.get("isTestSandboxCase") is not True or can_user_access_sandbox(real_user, db))
+                    for t in (db.get("surgeriesTrash") or [])
+                )
+                if in_trash:
+                    raise ApprovalEngineError(
+                        409,
+                        "USE_DEDICATED_TRASH_RESTORE_API",
+                        f"Ca mổ #{sid} đang nằm trong Thùng rác. Vui lòng khôi phục qua POST /api/surgeries/{sid}/restore.",
+                    )
+                raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", f"Không tìm thấy ca mổ #{sid}.")
+
+            old_r = surgeries[idx]
+            if old_r.get("isTestSandboxCase") is True and not can_user_access_sandbox(real_user, db):
+                raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", f"Không tìm thấy ca mổ #{sid}.")
+
+            old_date = str(old_r.get("date") or "")
+            new_date = str(body.get("date") if "date" in body else old_date)
+            if not real_user.get("isSuperAdmin") and (
+                sf_mod.is_surgery_week_locked(old_date) or sf_mod.is_surgery_week_locked(new_date)
+            ):
+                raise ApprovalEngineError(
+                    403,
+                    "WEEK_LOCKED",
+                    "Ca mổ thuộc tuần đã khóa (> 7 ngày). Chỉ Super Admin mới có quyền sửa hoặc dời ngày.",
+                )
+
+            r_cfg = get_robot_config(db)
+            res = prepare_single_surgery_patch(
+                user=real_user,
+                old_r=old_r,
+                raw_body=body,
+                db=db,
+                catalog=catalog,
+                cfg=cfg,
+                r_cfg=r_cfg,
+            )
+            merged = res["record"]
+            surgeries[idx] = merged
+
+            safe_next_id = sf_mod._derive_safe_next_id("surgeries", surgeries, db)
+            db.setdefault("nextIds", {})["surgeries"] = safe_next_id
+            revs = db.setdefault("_revisions", {})
+            revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+
+            changed_weeks = sync_robot_surgeries_to_weekly_schedules(db)
+            schedule_weeks = [
+                copy.deepcopy(w) for w in (db.get("schedules") or [])
+                if isinstance(w, dict) and w.get("weekKey") in changed_weeks
+            ]
+            revs.setdefault("schedules", 1)
+
+            live_rc = res.get("liveRcaseRef")
+            uname = str(real_user.get("username") or real_user.get("sub") or "unknown")
+            sf_mod.audit_log(uname, "surgery.patch", {
+                "id": sid,
+                "date": merged.get("date"),
+                "approachType": merged.get("approachType"),
+                "robotCaseId": merged.get("robotCaseId"),
+            })
+
+            wal_spec = None
+            wi = res.get("walInfo")
+            if isinstance(wi, dict):
+                wal_spec = {
+                    "action": wi["action"],
+                    "surgeryId": sid,
+                    "caseRevBefore": wi["rev_before"],
+                    "caseRevAfter": wi["rev_after"],
+                    "summary": wi["summary"],
+                    "committedStatePatch": wi["committedStatePatch"],
+                }
+                if wi.get("attachRecordRef"):
+                    wal_spec["recordRef"] = merged
+                if isinstance(wi.get("robotCaseRef"), dict):
+                    wal_spec["robotCaseRef"] = wi["robotCaseRef"]
+
+            return {
+                "httpStatus": 200,
+                "response": {
+                    "ok": True,
+                    "surgery": copy.deepcopy(merged),
+                    "updatedSurgeries": res.get("updatedPeers") or [],
+                    "case": copy.deepcopy(live_rc) if isinstance(live_rc, dict) else None,
+                    "scheduleWeeks": schedule_weeks,
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
+                    "nextIds": {
+                        "surgeries": safe_next_id,
+                        "schedules": (db.get("nextIds") or {}).get("schedules"),
+                    },
+                    "surgeriesRevision": revs["surgeries"],
+                    "robotCasesRevision": int(revs.get("robotCases", 1)),
+                    "schedulesRevision": int(revs.get("schedules", 1)),
+                },
+                "wal": wal_spec,
+            }
+
+        return _run_wal_tx(
+            action_key="surgery.patch",
+            surgery_id=sid,
+            enforce_canary_gate=False,
+            require_build_header=True,
+            response_post_serializer=_mask_surgery_mutation_response,
+            handler_fn=_handler,
+        )
 
     @app.route("/api/surgeries/<int:sid>/trash", methods=["POST"])
     def atomic_trash_surgery(sid):

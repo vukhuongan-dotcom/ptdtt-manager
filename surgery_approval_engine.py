@@ -5596,6 +5596,297 @@ def protect_and_reconcile_surgeries_put(
     return out_items
 
 
+def prepare_single_surgery_create(
+    *,
+    user: dict,
+    raw_payload: dict,
+    db: dict,
+    catalog: dict,
+    cfg: dict,
+    r_cfg: dict,
+    allocated_id: int,
+) -> dict:
+    """
+    Shared domain preparation for atomic POST /api/surgeries:
+    reuses alias normalization, TRAINEE guard, SERVER_OWNED field stripping,
+    unlinked Robot guard + slot conflict check, and 2-tier episodeId identity validation.
+    """
+    raw_clean = copy.deepcopy(raw_payload) if isinstance(raw_payload, dict) else {}
+    raw_clean.pop("_clientBuild", None)
+    raw_clean.pop("expectedCaseRevision", None)
+    raw_client_override = raw_clean.get("duplicateOverride")
+    raw_clean["id"] = allocated_id
+
+    allow_sbx = can_user_access_sandbox(user, db)
+    wants_sandbox = raw_clean.get("isTestSandboxCase") is True
+    if wants_sandbox and allow_sbx:
+        raw_clean["isTestSandboxCase"] = True
+        pname = normalize_patient_name_upper(str(raw_clean.get("patientName") or ""))
+        if pname and "[test]" not in pname.lower():
+            raw_clean["patientName"] = f"[TEST] {pname}"
+        elif pname:
+            raw_clean["patientName"] = pname
+    else:
+        raw_clean.pop("isTestSandboxCase", None)
+
+    uname = str((user or {}).get("username") or (user or {}).get("sub") or "unknown")
+    raw_clean["updatedBy"] = uname
+    if not raw_clean.get("createdBy"):
+        raw_clean["createdBy"] = {
+            "username": uname,
+            "name": (user or {}).get("name") or uname,
+            "at": now_vn_iso(),
+        }
+
+    fresh = initialize_new_surgery_record(raw_clean, catalog, db)
+    _normalize_and_guard_unlinked_weekly_robot(fresh, None, db, user=user, r_cfg=r_cfg)
+
+    surgeries = db.get("surgeries") or []
+    validate_and_assign_episode_identity(
+        rec=fresh,
+        raw_client_override=raw_client_override,
+        active_pool=lambda: surgeries,
+        user=user,
+        old_rec=None,
+    )
+
+    updated_peers = []
+    ov = fresh.get("duplicateOverride")
+    if isinstance(ov, dict) and ov.get("resolution") == "same_admission_multistage":
+        peer_id = ov.get("matchedWithId")
+        if is_pos_int(peer_id):
+            peer = next((s for s in surgeries if isinstance(s, dict) and s.get("id") == peer_id), None)
+            if isinstance(peer, dict):
+                updated_peers.append(copy.deepcopy(peer))
+
+    if _should_check_unlinked_weekly_robot_conflict(fresh, None):
+        _enforce_unlinked_weekly_robot_conflicts(db, surgeries + [fresh], [fresh])
+
+    wal_info = None
+    if fresh.get("isTestSandboxCase") is True:
+        wal_info = {
+            "action": "sandbox_create_from_schedule",
+            "rev_before": 0,
+            "rev_after": int(fresh.get("caseRevision", 1) or 1),
+            "summary": {
+                "changedTierAFields": [],
+                "statusBefore": None,
+                "statusAfter": (fresh.get("approval") or {}).get("status"),
+                "isTestSandboxCase": True,
+            },
+            "committedStatePatch": {
+                "patchKind": "surgery_upsert",
+                "surgeryRecord": copy.deepcopy(fresh),
+            },
+            "attachRecordRef": True,
+            "robotCaseRef": None,
+        }
+
+    return {
+        "record": fresh,
+        "updatedPeers": updated_peers,
+        "walInfo": wal_info,
+    }
+
+
+def prepare_single_surgery_patch(
+    *,
+    user: dict,
+    old_r: dict,
+    raw_body: dict,
+    db: dict,
+    catalog: dict,
+    cfg: dict,
+    r_cfg: dict,
+) -> dict:
+    """
+    Shared domain preparation for atomic PATCH /api/surgeries/<id>:
+    - Strictly checks expectedCaseRevision when provided (all cases)
+    - Passes raw_body directly (never old_r OCC tokens) as raw_new to _reconcile_linked_robot_surgery_edit
+      so missing/stale caseRevision or robotSyncMeta.robotCaseRevision cannot bypass 409 OCC
+    - Reuses alias normalization, TRAINEE guard, SERVER_OWNED field restoration,
+      2-tier episode identity check, 2-way Robot sync, unlinked Robot guard & Tier-A invalidation.
+    """
+    body_in = raw_body if isinstance(raw_body, dict) else {}
+    old_rev = old_r.get("caseRevision")
+    if is_strict_int(old_rev) and "expectedCaseRevision" in body_in and body_in.get("expectedCaseRevision") is not None:
+        exp_rev = body_in.get("expectedCaseRevision")
+        if not is_strict_int(exp_rev) or int(exp_rev) != int(old_rev):
+            raise ApprovalEngineError(
+                409,
+                "CASE_REVISION_MISMATCH",
+                "Dữ liệu ca mổ vừa được cập nhật ở phiên làm việc khác. Vui lòng tải lại bản mới nhất.",
+                {
+                    "currentCaseRevision": int(old_rev),
+                    "expectedCaseRevision": exp_rev,
+                    "serverSurgery": copy.deepcopy(old_r),
+                },
+            )
+
+    incoming = {
+        k: v for k, v in body_in.items()
+        if k not in ("_clientBuild", "expectedCaseRevision", "id")
+    }
+    candidate_input = copy.deepcopy(old_r)
+    candidate_input.update(copy.deepcopy(incoming))
+    candidate_input["id"] = old_r.get("id")
+
+    # Separate OCC token carrier so partial/stale callers never silently inherit old_r revisions
+    occ_raw = body_in
+    raw_client_override = body_in.get("duplicateOverride")
+
+    norm_new = normalize_surgery_aliases(candidate_input, old_r)
+    ms = norm_new.get("mainSurgeon")
+    if is_pos_int(ms) and ms in TRAINEE_STAFF_IDS:
+        raise ApprovalEngineError(
+            422,
+            "INVALID_MAIN_SURGEON",
+            "Bác sĩ học viên / Bác sĩ nội trú chưa xếp cột không được đứng tên BS mổ chính.",
+        )
+
+    merged = copy.deepcopy(norm_new)
+    if old_r.get("isTestSandboxCase") is True:
+        merged["isTestSandboxCase"] = True
+        pname = str(merged.get("patientName") or "").strip()
+        if pname and "[test]" not in pname.lower():
+            merged["patientName"] = f"[TEST] {pname}"
+    else:
+        merged.pop("isTestSandboxCase", None)
+
+    for sf in SERVER_OWNED_SURGERY_FIELDS:
+        if sf in old_r:
+            merged[sf] = copy.deepcopy(old_r[sf])
+        else:
+            merged.pop(sf, None)
+
+    uname = str((user or {}).get("username") or (user or {}).get("sub") or "unknown")
+    merged["updatedBy"] = uname
+
+    surgeries = db.get("surgeries") or []
+    validate_and_assign_episode_identity(
+        rec=merged,
+        raw_client_override=raw_client_override,
+        active_pool=lambda: surgeries,
+        user=user,
+        old_rec=old_r,
+    )
+
+    updated_peers = []
+    ov = merged.get("duplicateOverride")
+    if isinstance(ov, dict) and ov.get("resolution") == "same_admission_multistage":
+        peer_id = ov.get("matchedWithId")
+        if is_pos_int(peer_id) and peer_id != old_r.get("id"):
+            peer = next((s for s in surgeries if isinstance(s, dict) and s.get("id") == peer_id), None)
+            if isinstance(peer, dict):
+                updated_peers.append(copy.deepcopy(peer))
+
+    synced_rcase = _reconcile_linked_robot_surgery_edit(
+        user=user,
+        raw_new=occ_raw,
+        merged=merged,
+        old_r=old_r,
+        db=db,
+        r_cfg=r_cfg,
+    )
+
+    live_rcase_ref = None
+    if synced_rcase is not None:
+        rc_code = str(synced_rcase.get("robotCaseCode") or synced_rcase.get("soNV") or "").strip()
+        for rc_live in (db.get("robotCases") or []):
+            if isinstance(rc_live, dict) and str(rc_live.get("robotCaseCode") or rc_live.get("soNV") or "").strip() == rc_code:
+                live_rcase_ref = rc_live
+                break
+    else:
+        _normalize_and_guard_unlinked_weekly_robot(merged, old_r, db, user=user, r_cfg=r_cfg)
+        if _should_check_unlinked_weekly_robot_conflict(merged, old_r):
+            sid = old_r.get("id")
+            sim_items = [merged if (isinstance(s, dict) and s.get("id") == sid) else s for s in surgeries]
+            _enforce_unlinked_weekly_robot_conflicts(db, sim_items, [merged])
+
+    wal_info = None
+    if cfg.get("sandboxOnlyMode") is True and merged.get("isTestSandboxCase") is not True and old_r.get("isTestSandboxCase") is not True:
+        for k_strip in APPROVAL_METADATA_FIELDS_TO_STRIP:
+            merged.pop(k_strip, None)
+        if synced_rcase is not None:
+            wal_info = {
+                "action": "robot_synced_from_weekly_schedule",
+                "rev_before": 1,
+                "rev_after": 1,
+                "summary": {
+                    "robotCaseCode": synced_rcase.get("robotCaseCode"),
+                    "changedTierAFields": [],
+                    "statusBefore": None,
+                    "statusAfter": (merged.get("approval") or {}).get("status"),
+                    "isTestSandboxCase": False,
+                },
+                "committedStatePatch": {
+                    "patchKind": "robot_tx",
+                    "robotCaseRecords": [copy.deepcopy(synced_rcase)],
+                    "linkedSurgeryOps": [{"op": "upsert_active", "record": copy.deepcopy(merged)}],
+                },
+                "attachRecordRef": False,
+                "robotCaseRef": live_rcase_ref,
+            }
+    else:
+        changed_any, rev_before, rev_after, transition_action, changed_fields, old_status = apply_tier_a_and_schedule_invalidation(
+            merged,
+            old_r,
+            catalog,
+            db,
+            cfg,
+        )
+        if synced_rcase is not None:
+            if not changed_any:
+                rev_before = int(merged.get("caseRevision", 1) or 1)
+                rev_after = rev_before + 1
+                merged["caseRevision"] = rev_after
+            wal_info = {
+                "action": transition_action or "robot_synced_from_weekly_schedule",
+                "rev_before": rev_before,
+                "rev_after": rev_after,
+                "summary": {
+                    "robotCaseCode": synced_rcase.get("robotCaseCode"),
+                    "changedTierAFields": changed_fields,
+                    "statusBefore": old_status,
+                    "statusAfter": (merged.get("approval") or {}).get("status"),
+                    "isTestSandboxCase": bool(merged.get("isTestSandboxCase") is True),
+                },
+                "committedStatePatch": {
+                    "patchKind": "robot_tx",
+                    "robotCaseRecords": [copy.deepcopy(synced_rcase)],
+                    "linkedSurgeryOps": [{"op": "upsert_active", "record": copy.deepcopy(merged)}],
+                },
+                "attachRecordRef": True,
+                "robotCaseRef": live_rcase_ref,
+            }
+        elif transition_action is not None:
+            wal_info = {
+                "action": transition_action,
+                "rev_before": rev_before,
+                "rev_after": rev_after,
+                "summary": {
+                    "changedTierAFields": changed_fields,
+                    "statusBefore": old_status,
+                    "statusAfter": (merged.get("approval") or {}).get("status"),
+                    "isTestSandboxCase": bool(merged.get("isTestSandboxCase") is True),
+                },
+                "committedStatePatch": {
+                    "patchKind": "surgery_upsert",
+                    "surgeryRecord": copy.deepcopy(merged),
+                },
+                "attachRecordRef": True,
+                "robotCaseRef": None,
+            }
+
+    return {
+        "record": merged,
+        "syncedRcase": synced_rcase,
+        "liveRcaseRef": live_rcase_ref,
+        "updatedPeers": updated_peers,
+        "walInfo": wal_info,
+    }
+
+
 # ───────────────────────── Migration M1..M6 + QĐ3 Scope & EpisodeId ─────────────────────────
 
 def run_surgery_approval_migration(db: dict, data_dir: str, base_dir: str, *, force: bool = False) -> dict:

@@ -885,24 +885,35 @@ def _atomic_merge_collection(collection, server_items, base_items, new_items, da
     merged_list.extend(added_records)
     return merged_list, reassigned_ids
 
-def _stamp_audit_fields(user, old_items, candidate_items, collection):
+def _stamp_audit_fields(user, old_items, candidate_items, collection, *, shallow_unchanged=False):
     """Stamp server-verified updatedBy onto added/modified records and preserve unchanged records' updatedBy."""
     username = (user or {}).get('sub') or 'unknown'
     old_map = {_record_primary_key(collection, r): r for r in (old_items or []) if _record_primary_key(collection, r) is not None}
     stamped = []
     for r in candidate_items:
-        rec = copy.deepcopy(r)
-        pk = _record_primary_key(collection, rec)
+        pk = _record_primary_key(collection, r)
         if pk in old_map:
             old_r = old_map[pk]
-            if _changed_field_keys(old_r, rec):
+            if _changed_field_keys(old_r, r):
+                rec = copy.deepcopy(r)
                 rec['updatedBy'] = username
+            elif shallow_unchanged:
+                if ('updatedBy' in old_r) == ('updatedBy' in r) and old_r.get('updatedBy') == r.get('updatedBy'):
+                    rec = r
+                else:
+                    rec = dict(r)
+                    if 'updatedBy' in old_r:
+                        rec['updatedBy'] = old_r['updatedBy']
+                    else:
+                        rec.pop('updatedBy', None)
             else:
+                rec = copy.deepcopy(r)
                 if 'updatedBy' in old_r:
                     rec['updatedBy'] = old_r['updatedBy']
                 else:
                     rec.pop('updatedBy', None)
         else:
+            rec = copy.deepcopy(r)
             rec['updatedBy'] = username
         stamped.append(rec)
     return stamped
@@ -1094,7 +1105,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
             for old_r, new_r, _ckeys in auth_diff['modified']:
                 if is_surgery_week_locked(old_r.get('date', '')) or is_surgery_week_locked(new_r.get('date', '')):
                     raise CollectionAuthError(403, 'Ca mổ thuộc tuần đã khóa (> 7 ngày). Chỉ Super Admin mới có quyền sửa hoặc dời ngày.')
-        stamped_surgeries = _stamp_audit_fields(user, old_items, candidate_items, collection)
+        stamped_surgeries = _stamp_audit_fields(user, old_items, candidate_items, collection, shallow_unchanged=True)
         return protect_and_reconcile_surgeries_put(
             user=user,
             old_items=old_items,
@@ -1736,9 +1747,41 @@ def put_collection(collection):
 
             response_items = _filter_visible(effective_items)
 
-            # Build audit summary using diff_collection
+            # Build audit summary directly from final_auth_diff (avoids a 3rd full O(N) scan in diff_collection)
             try:
-                summary_diff = diff_collection(old_items, effective_items, collection)
+                ignore_fields = {'updatedBy', 'createdBy', 'id'}
+                watch_fields = set(_DIFF_LABEL_FIELDS.get(collection, []))
+                added_s = [
+                    {'id': r.get('id'), 'label': _record_label(r, collection), 'record': r}
+                    for r in final_auth_diff['added'][:20]
+                    if isinstance(r, dict) and 'id' in r
+                ]
+                removed_s = [
+                    {'id': r.get('id'), 'label': _record_label(r, collection), 'record': r}
+                    for r in final_auth_diff['removed'][:20]
+                    if isinstance(r, dict) and 'id' in r
+                ]
+                changed_s = []
+                for old_r, new_r, ckeys in final_auth_diff['modified']:
+                    if not (isinstance(old_r, dict) and isinstance(new_r, dict) and 'id' in old_r and 'id' in new_r):
+                        continue
+                    frm, to = {}, {}
+                    for k in ((set(ckeys) | ((set(old_r) | set(new_r)) & watch_fields)) - ignore_fields):
+                        if watch_fields and k not in watch_fields:
+                            continue
+                        ov, nv = old_r.get(k), new_r.get(k)
+                        if ov != nv:
+                            frm[k] = ov
+                            to[k] = nv
+                    if frm:
+                        changed_s.append({
+                            'id': new_r['id'],
+                            'label': _record_label(new_r, collection),
+                            'from': frm,
+                            'to': to,
+                        })
+                        if len(changed_s) >= 20:
+                            break
                 diff_detail = {
                     'count': len(effective_items),
                     'nextId': safe_next_id,
@@ -1747,9 +1790,9 @@ def put_collection(collection):
                     'removed': len(final_auth_diff['removed']),
                     'changed': len(final_auth_diff['modified']),
                     'diff': {
-                        'added': summary_diff['added'][:20],
-                        'removed': summary_diff['removed'][:20],
-                        'changed': summary_diff['changed'][:20]
+                        'added': added_s,
+                        'removed': removed_s,
+                        'changed': changed_s,
                     }
                 }
             except Exception:
