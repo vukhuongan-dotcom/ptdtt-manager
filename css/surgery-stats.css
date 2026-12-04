@@ -2460,8 +2460,13 @@
 }
 
 .sstats-dm-badge.is-malignant { background: rgba(220, 38, 38, 0.12); color: #B91C1C; }
+.sstats-dm-badge.is-uncertain { background: rgba(217, 119, 6, 0.14); color: #B45309; }
 .sstats-dm-badge.is-benign { background: rgba(21, 128, 61, 0.12); color: #166534; }
 .sstats-dm-badge.is-other { background: rgba(100, 116, 139, 0.15); color: #475569; }
+
+.sstats-dm-dot.is-uncertain, .sstats-dm-bar-fill.is-uncertain, .sstats-dm-age-seg.is-uncertain {
+    background: #D97706;
+}
 
 .sstats-dm-axis-chips {
     display: flex;
@@ -2549,9 +2554,20 @@
     color: #FCA5A5;
 }
 
+[data-theme="dark"] .sstats-dm-badge.is-uncertain {
+    background: rgba(245, 158, 11, 0.22);
+    color: #FCD34D;
+}
+
 [data-theme="dark"] .sstats-dm-badge.is-benign {
     background: rgba(74, 222, 128, 0.18);
     color: #86EFAC;
+}
+
+[data-theme="dark"] .sstats-dm-dot.is-uncertain,
+[data-theme="dark"] .sstats-dm-bar-fill.is-uncertain,
+[data-theme="dark"] .sstats-dm-age-seg.is-uncertain {
+    background: #F59E0B;
 }
 
 [data-theme="dark"] .sstats-dm-axis-chips span {

@@ -74,6 +74,7 @@ SAMPLE_CASES = [
     {"id": 19, "date": "2026-11-18", "birthYear": 1991, "surgeryType": "chuongtrinh", "approachType": "noisoi", "diagnosis": "Nang niệu rốn", "method": "PTNS cắt nang niệu rốn"},
     {"id": 20, "date": "2026-11-26", "birthYear": 1963, "surgeryType": "yeucau", "approachType": "mo", "diagnosis": "Hẹp niệu quản trái", "method": "Tạo hình niệu quản"},
     {"id": 21, "date": "2026-12-10", "birthYear": 1970, "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Trĩ độ IV", "method": "Cắt trĩ Milligan-Morgan"},
+    {"id": 22, "date": "2026-11-28", "birthYear": 1965, "surgeryType": "yeucau", "approachType": "noisoi", "diagnosis": "U dưới niêm trực tràng", "method": "PTNS cắt u dưới niêm"},
 ]
 
 
@@ -191,14 +192,14 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
         self.assertEqual(res_11m["cutoffInfo"]["cutoffDate"], "2026-11-30")
         self.assertEqual(res_11m["cutoffInfo"]["completedMonths"], 11)
         self.assertFalse(res_11m["cutoffInfo"]["isFullYear"])
-        self.assertEqual(res_11m["current"]["total"], 20)
+        self.assertEqual(res_11m["current"]["total"], 21)
         self.assertEqual(res_11m["scheduledFutureCount"], 1)
 
         res_12m = dme.aggregate_disease_model(SAMPLE_CASES, tax, year=2026, cutoff_date="auto", today_vn="2027-01-02")
         self.assertEqual(res_12m["cutoffInfo"]["cutoffDate"], "2026-12-31")
         self.assertEqual(res_12m["cutoffInfo"]["completedMonths"], 12)
         self.assertTrue(res_12m["cutoffInfo"]["isFullYear"])
-        self.assertEqual(res_12m["current"]["total"], 21)
+        self.assertEqual(res_12m["current"]["total"], 22)
         self.assertEqual(res_12m["scheduledFutureCount"], 0)
         self.assertIsNone(res_12m["projectedFullYearTotal"])
 
@@ -325,15 +326,21 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         }}""")
                         page.wait_for_selector("#sstats-disease-model-root", timeout=5000)
 
-                        # Check KPI total (20 past/present cases in SAMPLE_CASES up to today 2026-12-03, excluding Dec 10 future)
+                        # Check KPI total (21 past/present cases in SAMPLE_CASES up to today, excluding Dec 10 future)
                         kpi_total = page.inner_text("#sstats-dm-kpi-total").strip()
-                        self.assertEqual(kpi_total, "20")
+                        self.assertEqual(kpi_total, "21")
 
                         # Test malignancy filter toggle -> Ác tính
                         page.click('.sstats-dm-pill[data-dm-filter="malignant"]')
                         page.wait_for_timeout(120)
                         mal_total = page.inner_text("#sstats-dm-kpi-total").strip()
                         self.assertEqual(mal_total, "5")
+
+                        # Test uncertain filter toggle -> Nghi ác / Chưa GPB (D37-D48)
+                        page.click('.sstats-dm-pill[data-dm-filter="uncertain"]')
+                        page.wait_for_timeout(120)
+                        unc_total = page.inner_text("#sstats-dm-kpi-total").strip()
+                        self.assertEqual(unc_total, "1")
 
                         # Reset filter back to all
                         page.click('.sstats-dm-pill[data-dm-filter="all"]')
@@ -351,7 +358,7 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         # Reset drilldown & switch period to 'all'
                         page.evaluate("() => SurgeryStatsPage.setPeriod('all')")
                         page.wait_for_timeout(100)
-                        self.assertEqual(page.inner_text("#sstats-dm-kpi-total").strip(), "20")
+                        self.assertEqual(page.inner_text("#sstats-dm-kpi-total").strip(), "21")
 
                         self.assertEqual(console_errs, [])
                         self.assertEqual(page_errs, [])
@@ -360,6 +367,143 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
         finally:
             srv.shutdown()
             srv_thread.join(timeout=5)
+
+    def test_04_taxonomy_ssot_json_vs_generated_js(self):
+        json_tax = json.loads((REPO_ROOT / "data" / "disease_taxonomy_2026.json").read_text(encoding="utf-8"))
+        dm_src = (REPO_ROOT / "js" / "disease-model.js").read_text(encoding="utf-8")
+        self.assertNotIn("DEFAULT_TAXONOMY", dm_src, "js/disease-model.js must not hardcode DEFAULT_TAXONOMY")
+
+        node_script = f"""
+const fs = require('fs');
+const vm = require('vm');
+const genCode = fs.readFileSync({json.dumps(str(REPO_ROOT / 'js' / 'disease-taxonomy.generated.js'))}, 'utf8');
+const dmCode = fs.readFileSync({json.dumps(str(REPO_ROOT / 'js' / 'disease-model.js'))}, 'utf8');
+const ctx = {{ window: {{}}, console, RegExp, Array, Object, String, Number, Math, Date, Set, Map, JSON }};
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext(genCode + '\\n' + dmCode, ctx);
+console.log(JSON.stringify({{ winTax: ctx.window.DISEASE_TAXONOMY_2026, engTax: ctx.DiseaseModelEngine.TAXONOMY }}));
+"""
+        proc = subprocess.run([_node_bin(), "-e", node_script], capture_output=True, text=True, check=True)
+        js_data = json.loads(proc.stdout)
+        self.assertEqual(js_data["winTax"], json_tax)
+        self.assertEqual(js_data["engTax"], json_tax)
+
+    def test_05_full_2026_anonymized_js_vs_python_parity_including_axis(self):
+        fixture_path = REPO_ROOT / "tests" / "fixtures" / "surgeries_2026_anonymized.json"
+        rows = json.loads(fixture_path.read_text(encoding="utf-8"))
+        self.assertGreaterEqual(len(rows), 2000)
+
+        forbidden_phi = {"patientName", "name", "phone", "patientPhone", "cccd", "address", "notes", "surgeon", "patientId"}
+        for r in rows:
+            self.assertFalse(forbidden_phi.intersection(r.keys()), f"PHI field found in fixture row id={r.get('id')}: {forbidden_phi.intersection(r.keys())}")
+
+        compiled_py = dme.CompiledTaxonomy(dme.load_taxonomy())
+        py_out = [
+            {
+                "id": r["id"],
+                "icdGroup": d["icdGroup"],
+                "conditionKey": d["conditionKey"],
+                "malignancy": d["malignancy"],
+                "hasCancerHistory": bool(d["hasCancerHistory"]),
+                "clinicalAxis": d["clinicalAxis"],
+            }
+            for r in rows
+            for d in [dme.classify_surgery_disease(r, compiled_py)]
+        ]
+
+        node_script = f"""
+const fs = require('fs');
+const vm = require('vm');
+const genCode = fs.readFileSync({json.dumps(str(REPO_ROOT / 'js' / 'disease-taxonomy.generated.js'))}, 'utf8');
+const dmCode = fs.readFileSync({json.dumps(str(REPO_ROOT / 'js' / 'disease-model.js'))}, 'utf8');
+const ssCode = fs.readFileSync({json.dumps(str(REPO_ROOT / 'js' / 'surgery-stats.js'))}, 'utf8');
+const ctx = {{
+  window: {{}},
+  document: {{ createElement: () => ({{}}) }},
+  console, RegExp, Array, Object, String, Number, Math, Date, Set, Map, JSON,
+  SurgeryMetrics: {{
+    getApproach: (s) => (s.approachType || '').toUpperCase() || 'OPEN',
+    getType: (s) => (s.surgeryType || '').toLowerCase(),
+  }},
+  App: {{}}, Store: {{}}, Auth: {{}}, Toast: {{}},
+}};
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext(genCode + '\\n' + dmCode + '\\n' + ssCode + '\\nthis.SurgeryStatsPage = SurgeryStatsPage;', ctx);
+const engine = ctx.DiseaseModelEngine;
+const compiled = engine.compileTaxonomy(engine.TAXONOMY);
+const rows = JSON.parse(fs.readFileSync({json.dumps(str(fixture_path))}, 'utf8'));
+const out = rows.map(s => {{
+  const dm = engine.classifySurgery(s, compiled);
+  const axis = ctx.SurgeryStatsPage.classifySurgery(s);
+  return {{
+    id: s.id,
+    icdGroup: dm.icdGroup,
+    conditionKey: dm.conditionKey,
+    malignancy: dm.malignancy,
+    hasCancerHistory: Boolean(dm.hasCancerHistory),
+    clinicalAxis: axis,
+  }};
+}});
+console.log(JSON.stringify(out));
+"""
+        proc = subprocess.run([_node_bin(), "-e", node_script], capture_output=True, text=True, check=True)
+        js_out = json.loads(proc.stdout)
+        self.assertEqual(len(js_out), len(py_out))
+        mismatches = [
+            {"id": p["id"], "js": j, "py": p}
+            for j, p in zip(js_out, py_out)
+            if j != p
+        ]
+        self.assertEqual(mismatches, [], f"Parity mismatches found: {mismatches[:5]}")
+
+    def test_06_bug262_regression_cases(self):
+        reg_cases = [
+            {"id": 1, "diagnosis": "K trực tràng giữa", "method": "PT robot cắt trước thấp + mở hồi tràng ra da", "exp_icd": "C19_C21", "exp_mal": "malignant"},
+            {"id": 2, "diagnosis": "K trực tràng thấp", "method": "PT Miles", "exp_icd": "C19_C21", "exp_mal": "malignant"},
+            {"id": 3, "diagnosis": "K đại tràng sigma tắc ruột", "method": "PT Hartmann", "exp_icd": "C18", "exp_mal": "malignant"},
+            {"id": 4, "diagnosis": "Tắc ruột do K đại tràng xuống", "method": "Mở hậu môn nhân tạo đại tràng ngang giải áp", "exp_icd": "C18", "exp_mal": "malignant"},
+            {"id": 5, "diagnosis": "Hồi tràng ra da / K trực tràng đã mổ", "method": "Đóng hồi tràng ra da", "exp_icd": "Z43_Z93", "exp_mal": "benign", "exp_hist": True},
+            {"id": 6, "diagnosis": "Hậu môn nhân tạo đại tràng sigma", "method": "Tái lập lưu thông tiêu hóa", "exp_icd": "Z43_Z93", "exp_mal": "benign", "exp_hist": False},
+            {"id": 7, "diagnosis": "Thoát vị vết mổ sau đóng HMNT / K đại tràng đã mổ", "method": "PTNS đặt lưới phục hồi thành bụng", "exp_icd": "K42_K44", "exp_mal": "benign"},
+            {"id": 8, "diagnosis": "Rò hậu môn", "method": "PT laser điều trị rò hậu môn", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign"},
+            {"id": 9, "diagnosis": "Sa trực tràng kiểu túi", "method": "PT STARR", "exp_icd": "K60_K62_OTHER", "exp_mal": "benign"},
+            {"id": 10, "diagnosis": "Rò hậu môn phức tạp", "method": "PT cắt mô xơ đường rò kiểu Saint-Mark", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign"},
+            {"id": 11, "diagnosis": "Áp xe ruột thừa", "method": "PTNS cắt ruột thừa + rửa bụng", "exp_icd": "K35_K56_K65", "exp_mal": "benign"},
+            {"id": 12, "diagnosis": "Trĩ độ III / K phổi đã điều trị", "method": "PT Longo", "exp_icd": "K64", "exp_mal": "benign"},
+            {"id": 13, "diagnosis": "U dưới niêm đại tràng sigma", "method": "PTNS cắt u dưới niêm", "exp_icd": "D37_D48", "exp_mal": "uncertain"},
+            {"id": 14, "diagnosis": "U trực tràng LST-NG", "method": "Cắt u qua ngả hậu môn", "exp_icd": "D37_D48", "exp_mal": "uncertain"},
+            {"id": 15, "diagnosis": "U hang vị nghi hóa ác", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "D37_D48", "exp_mal": "uncertain"},
+            {"id": 16, "diagnosis": "Rò vùng cùng cụt", "method": "Cắt đường rò vùng cùng cụt", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign", "exp_cond": "pilonidal_sinus"},
+            {"id": 17, "diagnosis": "Hẹp miệng nối trực tràng / K trực tràng đã mổ", "method": "Nội soi tiêu hóa nong miệng nối", "exp_icd": "K60_K62_OTHER", "exp_mal": "benign"},
+            {"id": 18, "diagnosis": "Hẹp môn vị do K hang vị", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant"},
+        ]
+
+        compiled_py = dme.CompiledTaxonomy(dme.load_taxonomy())
+        node_cases = [{"id": c["id"], "diagnosis": c["diagnosis"], "method": c["method"], "date": "2026-06-01"} for c in reg_cases]
+        node_script = (
+            f"const dm = require({json.dumps(str(REPO_ROOT / 'js' / 'disease-model.js'))});"
+            f"const cases = {json.dumps(node_cases, ensure_ascii=False)};"
+            "console.log(JSON.stringify(cases.map(s => dm.classifySurgery(s))));"
+        )
+        proc = subprocess.run([_node_bin(), "-e", node_script], capture_output=True, text=True, check=True)
+        js_out = json.loads(proc.stdout)
+
+        for tc, j in zip(reg_cases, js_out):
+            payload = {"id": tc["id"], "diagnosis": tc["diagnosis"], "method": tc["method"], "date": "2026-06-01"}
+            p = dme.classify_surgery_disease(payload, compiled_py)
+            with self.subTest(case_id=tc["id"], diag=tc["diagnosis"]):
+                self.assertEqual(p["icdGroup"], tc["exp_icd"], f"PY failed for {tc}")
+                self.assertEqual(j["icdGroup"], tc["exp_icd"], f"JS failed for {tc}")
+                self.assertEqual(p["malignancy"], tc["exp_mal"])
+                self.assertEqual(j["malignancy"], tc["exp_mal"])
+                if "exp_hist" in tc:
+                    self.assertEqual(bool(p["hasCancerHistory"]), tc["exp_hist"])
+                    self.assertEqual(bool(j["hasCancerHistory"]), tc["exp_hist"])
+                if "exp_cond" in tc:
+                    self.assertEqual(p["conditionKey"], tc["exp_cond"])
+                    self.assertEqual(j["conditionKey"], tc["exp_cond"])
 
 
 if __name__ == "__main__":

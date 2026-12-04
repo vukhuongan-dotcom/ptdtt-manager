@@ -2397,8 +2397,8 @@ const SurgeryStatsPage = {
         const maxCondCount = top12.length ? Math.max(...top12.map(c => c.count), 1) : 1;
         const maxAgeCount = (summary.byAgeGroup || []).length ? Math.max(...summary.byAgeGroup.map(a => a.total), 1) : 1;
 
-        const malClass = (m) => m === 'malignant' ? 'is-malignant' : (m === 'benign' ? 'is-benign' : 'is-other');
-        const malText = (m) => m === 'malignant' ? 'Ác tính' : (m === 'benign' ? 'Lành tính' : 'Khác');
+        const malClass = (m) => m === 'malignant' ? 'is-malignant' : (m === 'benign' ? 'is-benign' : (m === 'uncertain' ? 'is-uncertain' : 'is-other'));
+        const malText = (m) => m === 'malignant' ? 'Ác tính' : (m === 'benign' ? 'Lành tính' : (m === 'uncertain' ? 'Nghi ác / Chưa GPB' : 'Khác'));
 
         const appTotal = Math.max(summary.total, 1);
         const appItems = [
@@ -2431,6 +2431,7 @@ const SurgeryStatsPage = {
                 <div class="sstats-dm-filter-pills" role="group" aria-label="Lọc theo tính chất bệnh">
                     <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'all' ? 'active' : ''}" data-dm-filter="all" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('all')">Tất cả (${summary.totalAll})</button>
                     <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'malignant' ? 'active' : ''}" data-dm-filter="malignant" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('malignant')">🔴 Ác tính / Ung thư (${summary.malignantAll})</button>
+                    ${summary.uncertainAll > 0 ? `<button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'uncertain' ? 'active' : ''}" data-dm-filter="uncertain" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('uncertain')">⚠️ Chưa GPB (${summary.uncertainAll})</button>` : ''}
                     <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'benign' ? 'active' : ''}" data-dm-filter="benign" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('benign')">🟢 Lành tính (${summary.benignAll})</button>
                 </div>
             </div>
@@ -2466,6 +2467,7 @@ const SurgeryStatsPage = {
                         <h3>Top 12 Mặt Bệnh Phẫu Thuật Chuẩn Hóa</h3>
                         <div class="sstats-dm-legend">
                             <span><i class="sstats-dm-dot is-malignant"></i>Ác tính</span>
+                            ${summary.uncertainCount > 0 ? '<span><i class="sstats-dm-dot is-uncertain"></i>Chưa GPB</span>' : ''}
                             <span><i class="sstats-dm-dot is-benign"></i>Lành tính</span>
                         </div>
                     </div>
@@ -2493,13 +2495,15 @@ const SurgeryStatsPage = {
                     <div class="sstats-dm-age-list">
                         ${(summary.byAgeGroup || []).map(ag => {
                             const malW = Math.round((ag.malignant * 100) / maxAgeCount);
+                            const uncW = Math.round(((ag.uncertain || 0) * 100) / maxAgeCount);
                             const benW = Math.round((ag.benign * 100) / maxAgeCount);
                             const othW = Math.max(0, Math.round((ag.other * 100) / maxAgeCount));
                             return `
                             <div class="sstats-dm-age-row">
                                 <div class="sstats-dm-age-label">${Utils.escapeHtml(ag.label)}</div>
-                                <div class="sstats-dm-age-track" title="Ác tính: ${ag.malignant} · Lành tính: ${ag.benign}">
+                                <div class="sstats-dm-age-track" title="Ác tính: ${ag.malignant} · Nghi ác chưa GPB: ${ag.uncertain || 0} · Lành tính: ${ag.benign}">
                                     ${malW > 0 ? `<div class="sstats-dm-age-seg is-malignant" style="width:${malW}%"></div>` : ''}
+                                    ${uncW > 0 ? `<div class="sstats-dm-age-seg is-uncertain" style="width:${uncW}%"></div>` : ''}
                                     ${benW > 0 ? `<div class="sstats-dm-age-seg is-benign" style="width:${benW}%"></div>` : ''}
                                     ${othW > 0 ? `<div class="sstats-dm-age-seg is-other" style="width:${othW}%"></div>` : ''}
                                 </div>

@@ -1,5 +1,5 @@
 {
-  "version": "2026.1",
+  "version": "2026.2",
   "title": "Hệ phân loại Mô hình Bệnh tật 2 tầng Khoa Phẫu thuật Đại trực tràng (ICD-10 x 6 Trục năng lực)",
   "ageGroups": [
     { "key": "<40", "label": "Dưới 40 tuổi", "min": 0, "max": 39 },
@@ -18,11 +18,29 @@
       "shortLabel": "Hậu môn nhân tạo (Z43/Z93)",
       "malignancy": "benign",
       "target": "diag_or_method",
-      "patterns": [
-        "(?:hoi trang ra da|hau mon nhan tao|\\bhmnt\\b|dong hoi trang|dong hau mon|tai lap luu thong|lap lai luu thong|dong stoma|mo hoi trang ra da|mo dai trang ra da|lo mo thong|sa hmnt|hep hmnt|hartmann reversal)"
+      "patterns": [],
+      "diagPatterns": [
+        "^(?:hoi trang ra da|hau mon nhan tao|hmnt\\b|sa hmnt|sa hau mon nhan tao|hep hmnt|hep hau mon nhan tao|lo mo thong|stoma\\b|dong hoi trang|dong hau mon|dong hmnt|dai trang.*ra da)"
+      ],
+      "methodPatterns": [
+        "(?:dong hoi trang|dong hau mon|dong hmnt|dong dai trang ra da|dong stoma|dong lo mo thong|tai lap luu thong|lap lai luu thong|hartmann reversal|sua hmnt|sua lai hmnt|sua hau mon nhan tao|tao hinh hmnt|tao hinh hau mon nhan tao|phau thuat dong\\b)"
       ],
       "excludeDiagPatterns": [
-        "(?:\\bk\\b|ung thu|\\bu ac\\b|carcinom).*(?:chua mo|chua phau thuat)"
+        "^(?:thoat vi|hep mieng noi|xuat huyet|tac ruot|ban tac ruot|nhiem trung|ap xe)"
+      ]
+    },
+    {
+      "key": "D37_D48",
+      "icdCode": "D37–D48",
+      "label": "U tiêu hóa chưa rõ bản chất / Nghi ác chưa GPB",
+      "shortLabel": "U dưới niêm / Nghi ác chưa GPB (D37–D48)",
+      "malignancy": "uncertain",
+      "target": "diag",
+      "patterns": [
+        "(?:u duoi niem|lst-?ng|nghi hoa ac|nghi ac tinh|\\bnghi ac\\b|\\bnghi k\\b|\\btheo doi k\\b)"
+      ],
+      "excludeDiagPatterns": [
+        "(?:(?<!nghi )(?<!theo doi )(?<!td )\\bk\\b|ung thu|\\bu ac\\b|carcinom|carcinomatosis|carcimatosis|\\bgist\\b|sarcoma|lymphoma)"
       ]
     },
     {
@@ -34,9 +52,11 @@
       "target": "diag",
       "patterns": [
         "(?:^|\\b)(?:k|ung thu|u ac|carcinom|ca)\\b.*(?:truc trang|ong hau mon|noi dai truc trang|dt-tt|sigma.?truc trang)",
-        "(?:truc trang|ong hau mon).*(?:k|ung thu|u ac|carcinom)",
-        "(?:^|\\b)u (?:truc trang|duoi niem truc trang)\\b",
-        "\\bu lst-ng truc trang\\b"
+        "(?:truc trang|ong hau mon).*\\b(?:k|ung thu|u ac|carcinom)\\b",
+        "(?:^|\\b)u truc trang\\b"
+      ],
+      "excludeDiagPatterns": [
+        "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
       ]
     },
     {
@@ -48,8 +68,11 @@
       "target": "diag",
       "patterns": [
         "(?:^|\\b)(?:k|ung thu|u ac|carcinom|ca)\\b.*(?:dai trang|manh trang|hoi manh trang|sigma|goc gan|goc lach)",
-        "(?:dai trang|manh trang|hoi manh trang|sigma).*(?:k|ung thu|u ac|carcinom)",
+        "(?:dai trang|manh trang|hoi manh trang|sigma).*\\b(?:k|ung thu|u ac|carcinom)\\b",
         "(?:^|\\b)u (?:cua )?(?:dai trang|manh trang|hoi manh trang|sigma|goc gan|goc lach)\\b"
+      ],
+      "excludeDiagPatterns": [
+        "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
       ]
     },
     {
@@ -61,7 +84,11 @@
       "target": "diag",
       "patterns": [
         "(?:^|\\b)(?:k|ung thu|u ac|carcinom|carcinomatosis|carcimatosis|sarcoma|gist|u mo dem)\\b",
-        "\\b(?:u hang vi|u duoi niem (?:than vi|hang vi|phinh vi|da day|ta trang|thuc quan)|u da day|u tuy|u gan|u duong mat|u thuc quan|u ruot non|u hoi trang|u hong trang|u sau phuc mac|di can|ac tinh|lymphoma)\\b"
+        "\\b(?:u hang vi|u da day|u tuy|u gan|u duong mat|u thuc quan|u ruot non|u hoi trang|u hong trang|u sau phuc mac|di can|ac tinh|lymphoma)\\b"
+      ],
+      "excludeDiagPatterns": [
+        "^(?!.*(?:da day|thuc quan|ta trang|ruot non|hoi trang|hong trang|hang vi|than vi|phinh vi|tam vi|gan|duong mat|tui mat|\\btuy\\b|gist|u mo dem|sarcoma|carcinomatosis|carcimatosis|sau phuc mac|lymphoma)).*\\b(?:k|ung thu|u ac|carcinom|u)\\s+(?:phoi|bang quang|co tu cung|tu cung|noi mac tu cung|buong trung|vu|tuyen giap|tien liet|tuyen tien liet|than|am dao|thanh quan|vom|nao)\\b",
+        "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
       ]
     },
     {
@@ -72,7 +99,7 @@
       "malignancy": "benign",
       "target": "diag_or_method",
       "patterns": [
-        "(?:\\btri\\b|bui tri|sa tri)"
+        "(?:(?<!dieu )(?<!vi )(?<!hoa )(?<!xa )\\btri\\b|bui tri|sa tri)"
       ]
     },
     {
@@ -83,7 +110,7 @@
       "malignancy": "benign",
       "target": "diag_or_method",
       "patterns": [
-        "(?:ro hau mon|ro canh hau mon|ro truc trang|ap xe|apxe|abcess|abscess|ro luan|ro luon|viem mu canh hau mon|xoang.*long|pilonidal|ro cung cut|ro vung cung cut|ro vung mong)"
+        "(?:ro hau mon|ro canh hau mon|ro truc trang|ro luan|ro luon|viem mu canh hau mon|xoang.*long|pilonidal|ro cung cut|ro vung cung cut|ro vung mong|(?:ap xe|apxe|abcess|abscess)[^|]*(?:hau mon|truc trang|tang sinh mon|cung cut|vung mong|ro )|(?:dan luu ap xe hau mon))"
       ]
     },
     {
@@ -116,7 +143,7 @@
       "malignancy": "benign",
       "target": "diag_or_method",
       "patterns": [
-        "(?:thoat vi ben|thoat vi dui)"
+        "(?:thoat vi ben|thoat vi dui|vung ben)"
       ]
     },
     {
@@ -149,7 +176,7 @@
       "malignancy": "benign",
       "target": "diag_or_method",
       "patterns": [
-        "(?:ruot thua|tac ruot|ban tac ruot|thung da day|thung tang rong|thung ruot|viem phuc mac|xoan dai trang|long ruot|long dai trang|long hoi manh trang|thoat vi noi|hoai tu ruot|xuat huyet tieu hoa|chan thuong bung|go dinh|di vat.*(?:dai trang|hoi trang|xuyen thanh))"
+        "(?:ruot thua|tac ruot|ban tac ruot|thung da day|thung tang rong|thung ruot|viem phuc mac|xoan dai trang|long ruot|long dai trang|long hoi manh trang|thoat vi noi|hoai tu ruot|xuat huyet tieu hoa|xuat huyet noi|chan thuong bung|go dinh|di vat.*(?:dai trang|hoi trang|xuyen thanh))"
       ]
     },
     {
@@ -179,7 +206,7 @@
       "label": "Đóng/mở HMNT sau mổ ung thư ĐTT",
       "icdGroup": "Z43_Z93",
       "malignancy": "benign",
-      "patterns": ["(?:hoi trang ra da|hau mon nhan tao|\\bhmnt\\b|dong hoi trang|tai lap luu thong|dong stoma|sa hmnt)"],
+      "patterns": ["(?:hoi trang ra da|hau mon nhan tao|\\bhmnt\\b|dong hoi trang|tai lap luu thong|dong stoma|sa hmnt|hep hmnt|hartmann reversal|sua hmnt)"],
       "requireCancerHistory": true
     },
     {
@@ -187,6 +214,20 @@
       "label": "Đóng/mở HMNT lành tính / nguyên nhân khác",
       "icdGroup": "Z43_Z93",
       "malignancy": "benign",
+      "patterns": [".*"]
+    },
+    {
+      "key": "submucosal_lstng_tumor",
+      "label": "U dưới niêm / U LST-NG tiêu hóa (chưa GPB)",
+      "icdGroup": "D37_D48",
+      "malignancy": "uncertain",
+      "patterns": ["(?:u duoi niem|lst-?ng)"]
+    },
+    {
+      "key": "suspected_malignant_nogpb",
+      "label": "U / Tổn thương nghi hóa ác chưa GPB",
+      "icdGroup": "D37_D48",
+      "malignancy": "uncertain",
       "patterns": [".*"]
     },
     {
@@ -201,7 +242,7 @@
       "label": "Xoang tổ lông / Rò cùng cụt (Pilonidal)",
       "icdGroup": "K60_K61_FISTULA",
       "malignancy": "benign",
-      "patterns": ["(?:xoang.*long|pilonidal|ro cung cut|xoang cung cut)"]
+      "patterns": ["(?:xoang.*long|pilonidal|ro cung cut|ro vung cung cut|xoang cung cut)"]
     },
     {
       "key": "perianal_abscess",

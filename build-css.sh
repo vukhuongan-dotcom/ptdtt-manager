@@ -8,6 +8,9 @@ set -e
 OUT="css/app.bundle.css"
 VER="${1:-$(date +%y%m%d%H%M)}"
 
+echo "=== Syncing disease taxonomy SSoT JS ==="
+python3 scripts/sync_disease_taxonomy.py
+
 echo "=== Building CSS bundle (version: $VER) ==="
 
 # Thứ tự cứng: variables PHẢI đầu tiên (các file khác dùng CSS vars)

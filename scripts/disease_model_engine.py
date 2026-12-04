@@ -314,7 +314,10 @@ class CompiledTaxonomy:
             self.icd_groups.append({
                 **grp,
                 "_patterns": [re.compile(p) for p in (grp.get("patterns") or [])],
+                "_diag_patterns": [re.compile(p) for p in (grp.get("diagPatterns") or [])],
+                "_method_patterns": [re.compile(p) for p in (grp.get("methodPatterns") or [])],
                 "_exclude_diag": [re.compile(p) for p in (grp.get("excludeDiagPatterns") or [])],
+                "_exclude_method": [re.compile(p) for p in (grp.get("excludeMethodPatterns") or [])],
             })
         self.condition_rules = []
         for rule in taxonomy.get("conditionRules") or []:
@@ -344,12 +347,28 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
         if grp.get("target") == "fallback":
             matched_grp = grp
             break
-        if grp["_exclude_diag"] and any(rx.search(diag_norm) for rx in grp["_exclude_diag"]):
+        diag_pats = grp["_diag_patterns"]
+        method_pats = grp["_method_patterns"]
+        pats = grp["_patterns"]
+
+        match_diag = any(rx.search(diag_norm) for rx in diag_pats)
+        match_method = any(rx.search(method_norm) for rx in method_pats)
+        base_match = match_diag or match_method
+        if pats:
+            haystack = diag_norm if grp.get("target") == "diag" else dm_norm
+            if any(rx.search(haystack) for rx in pats):
+                base_match = True
+        if not base_match:
             continue
-        haystack = diag_norm if grp.get("target") == "diag" else dm_norm
-        if any(rx.search(haystack) for rx in grp["_patterns"]):
-            matched_grp = grp
-            break
+
+        excl_diag = any(rx.search(diag_norm) for rx in grp["_exclude_diag"])
+        excl_method = any(rx.search(method_norm) for rx in grp["_exclude_method"])
+        if excl_method:
+            continue
+        if excl_diag and not match_method:
+            continue
+        matched_grp = grp
+        break
     if matched_grp is None:
         matched_grp = compiled.icd_groups[-1]
 
@@ -483,6 +502,7 @@ def aggregate_disease_model(
         total = len(classified)
         malignant_count = sum(1 for c in classified if c["malignancy"] == "malignant")
         benign_count = sum(1 for c in classified if c["malignancy"] == "benign")
+        uncertain_count = sum(1 for c in classified if c["malignancy"] == "uncertain")
         other_count = sum(1 for c in classified if c["malignancy"] == "other")
         stoma_cancer_hist = sum(1 for c in classified if c["icdGroup"] == "Z43_Z93" and c["hasCancerHistory"])
         gender_filled = sum(1 for s in items if str(s.get("gender") or "").strip())
@@ -525,10 +545,10 @@ def aggregate_disease_model(
 
         cond_map: dict[str, dict[str, Any]] = {}
         age_map: dict[str, dict[str, Any]] = {
-            g["key"]: {"key": g["key"], "label": g["label"], "total": 0, "malignant": 0, "benign": 0, "other": 0}
+            g["key"]: {"key": g["key"], "label": g["label"], "total": 0, "malignant": 0, "benign": 0, "uncertain": 0, "other": 0}
             for g in (taxonomy.get("ageGroups") or [])
         }
-        age_map["unknown"] = {"key": "unknown", "label": "Chưa rõ tuổi", "total": 0, "malignant": 0, "benign": 0, "other": 0}
+        age_map["unknown"] = {"key": "unknown", "label": "Chưa rõ tuổi", "total": 0, "malignant": 0, "benign": 0, "uncertain": 0, "other": 0}
 
         month_map: dict[str, dict[str, Any]] = {}
         unclassified_samples: dict[str, int] = {}
@@ -591,6 +611,7 @@ def aggregate_disease_model(
                         "total": 0,
                         "malignant": 0,
                         "benign": 0,
+                        "uncertain": 0,
                         "other": 0,
                         "misCount": 0,
                         "robot": 0,
@@ -654,6 +675,8 @@ def aggregate_disease_model(
             "malignantPct": _pct(malignant_count, total),
             "benignCount": benign_count,
             "benignPct": _pct(benign_count, total),
+            "uncertainCount": uncertain_count,
+            "uncertainPct": _pct(uncertain_count, total),
             "otherCount": other_count,
             "otherPct": _pct(other_count, total),
             "classifiedCount": total - other_count,
@@ -717,6 +740,8 @@ if __name__ == "__main__":
         "malignantPct": cur["malignantPct"],
         "benignCount": cur["benignCount"],
         "benignPct": cur["benignPct"],
+        "uncertainCount": cur["uncertainCount"],
+        "uncertainPct": cur["uncertainPct"],
         "classifiedPct": cur["classifiedPct"],
         "otherCount": cur["otherCount"],
         "stomaCancerHistoryCount": cur["stomaCancerHistoryCount"],

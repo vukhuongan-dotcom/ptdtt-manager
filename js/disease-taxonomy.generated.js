@@ -1,0 +1,434 @@
+// AUTO-GENERATED FROM data/disease_taxonomy_2026.json — DO NOT EDIT DIRECTLY.
+// Run: python3 scripts/sync_disease_taxonomy.py
+(function (root) {
+    'use strict';
+    const taxonomy = {
+    "version": "2026.2",
+    "title": "Hệ phân loại Mô hình Bệnh tật 2 tầng Khoa Phẫu thuật Đại trực tràng (ICD-10 x 6 Trục năng lực)",
+    "ageGroups": [
+        {
+            "key": "<40",
+            "label": "Dưới 40 tuổi",
+            "min": 0,
+            "max": 39
+        },
+        {
+            "key": "40-49",
+            "label": "40–49 tuổi",
+            "min": 40,
+            "max": 49
+        },
+        {
+            "key": "50-59",
+            "label": "50–59 tuổi",
+            "min": 50,
+            "max": 59
+        },
+        {
+            "key": "60-69",
+            "label": "60–69 tuổi",
+            "min": 60,
+            "max": 69
+        },
+        {
+            "key": "70-79",
+            "label": "70–79 tuổi",
+            "min": 70,
+            "max": 79
+        },
+        {
+            "key": ">=80",
+            "label": "Từ 80 tuổi trở lên",
+            "min": 80,
+            "max": 150
+        }
+    ],
+    "cancerHistoryPattern": "(?:\\bk\\b|ung thu|\\bu ac\\b|carcinom|carcimatosis)",
+    "icdGroups": [
+        {
+            "key": "Z43_Z93",
+            "icdCode": "Z43 / Z93",
+            "label": "Đóng, mở & sửa Hậu môn nhân tạo",
+            "shortLabel": "Hậu môn nhân tạo (Z43/Z93)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [],
+            "diagPatterns": [
+                "^(?:hoi trang ra da|hau mon nhan tao|hmnt\\b|sa hmnt|sa hau mon nhan tao|hep hmnt|hep hau mon nhan tao|lo mo thong|stoma\\b|dong hoi trang|dong hau mon|dong hmnt|dai trang.*ra da)"
+            ],
+            "methodPatterns": [
+                "(?:dong hoi trang|dong hau mon|dong hmnt|dong dai trang ra da|dong stoma|dong lo mo thong|tai lap luu thong|lap lai luu thong|hartmann reversal|sua hmnt|sua lai hmnt|sua hau mon nhan tao|tao hinh hmnt|tao hinh hau mon nhan tao|phau thuat dong\\b)"
+            ],
+            "excludeDiagPatterns": [
+                "^(?:thoat vi|hep mieng noi|xuat huyet|tac ruot|ban tac ruot|nhiem trung|ap xe)"
+            ]
+        },
+        {
+            "key": "D37_D48",
+            "icdCode": "D37–D48",
+            "label": "U tiêu hóa chưa rõ bản chất / Nghi ác chưa GPB",
+            "shortLabel": "U dưới niêm / Nghi ác chưa GPB (D37–D48)",
+            "malignancy": "uncertain",
+            "target": "diag",
+            "patterns": [
+                "(?:u duoi niem|lst-?ng|nghi hoa ac|nghi ac tinh|\\bnghi ac\\b|\\bnghi k\\b|\\btheo doi k\\b)"
+            ],
+            "excludeDiagPatterns": [
+                "(?:(?<!nghi )(?<!theo doi )(?<!td )\\bk\\b|ung thu|\\bu ac\\b|carcinom|carcinomatosis|carcimatosis|\\bgist\\b|sarcoma|lymphoma)"
+            ]
+        },
+        {
+            "key": "C19_C21",
+            "icdCode": "C19–C21",
+            "label": "Ung thư trực tràng, nối sigma–TT & ống hậu môn",
+            "shortLabel": "K Trực tràng & Ống HM (C19–C21)",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:^|\\b)(?:k|ung thu|u ac|carcinom|ca)\\b.*(?:truc trang|ong hau mon|noi dai truc trang|dt-tt|sigma.?truc trang)",
+                "(?:truc trang|ong hau mon).*\\b(?:k|ung thu|u ac|carcinom)\\b",
+                "(?:^|\\b)u truc trang\\b"
+            ],
+            "excludeDiagPatterns": [
+                "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
+            ]
+        },
+        {
+            "key": "C18",
+            "icdCode": "C18",
+            "label": "Ung thư đại tràng các đoạn",
+            "shortLabel": "K Đại tràng (C18)",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:^|\\b)(?:k|ung thu|u ac|carcinom|ca)\\b.*(?:dai trang|manh trang|hoi manh trang|sigma|goc gan|goc lach)",
+                "(?:dai trang|manh trang|hoi manh trang|sigma).*\\b(?:k|ung thu|u ac|carcinom)\\b",
+                "(?:^|\\b)u (?:cua )?(?:dai trang|manh trang|hoi manh trang|sigma|goc gan|goc lach)\\b"
+            ],
+            "excludeDiagPatterns": [
+                "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
+            ]
+        },
+        {
+            "key": "C15_C26_OTHER",
+            "icdCode": "C15–C17, C22–C26",
+            "label": "Ung thư dạ dày, thực quản, GIST & tiêu hóa khác",
+            "shortLabel": "K Dạ dày, GIST & TH khác (C15–C26)",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:^|\\b)(?:k|ung thu|u ac|carcinom|carcinomatosis|carcimatosis|sarcoma|gist|u mo dem)\\b",
+                "\\b(?:u hang vi|u da day|u tuy|u gan|u duong mat|u thuc quan|u ruot non|u hoi trang|u hong trang|u sau phuc mac|di can|ac tinh|lymphoma)\\b"
+            ],
+            "excludeDiagPatterns": [
+                "^(?!.*(?:da day|thuc quan|ta trang|ruot non|hoi trang|hong trang|hang vi|than vi|phinh vi|tam vi|gan|duong mat|tui mat|\\btuy\\b|gist|u mo dem|sarcoma|carcinomatosis|carcimatosis|sau phuc mac|lymphoma)).*\\b(?:k|ung thu|u ac|carcinom|u)\\s+(?:phoi|bang quang|co tu cung|tu cung|noi mac tu cung|buong trung|vu|tuyen giap|tien liet|tuyen tien liet|than|am dao|thanh quan|vom|nao)\\b",
+                "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
+            ]
+        },
+        {
+            "key": "K64",
+            "icdCode": "K64",
+            "label": "Bệnh trĩ (nội / ngoại / hỗn hợp / xuất huyết)",
+            "shortLabel": "Bệnh trĩ (K64)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:(?<!dieu )(?<!vi )(?<!hoa )(?<!xa )\\btri\\b|bui tri|sa tri)"
+            ]
+        },
+        {
+            "key": "K60_K61_FISTULA",
+            "icdCode": "K60.3–K61 / L05",
+            "label": "Rò hậu môn, Áp xe cạnh hậu môn & Xoang lông cùng cụt",
+            "shortLabel": "Rò HM / Áp xe / Xoang lông (K60–K61)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:ro hau mon|ro canh hau mon|ro truc trang|ro luan|ro luon|viem mu canh hau mon|xoang.*long|pilonidal|ro cung cut|ro vung cung cut|ro vung mong|(?:ap xe|apxe|abcess|abscess)[^|]*(?:hau mon|truc trang|tang sinh mon|cung cut|vung mong|ro )|(?:dan luu ap xe hau mon))"
+            ]
+        },
+        {
+            "key": "A63_0",
+            "icdCode": "A63.0",
+            "label": "Condyloma / Sùi mào gà hậu môn",
+            "shortLabel": "Condyloma hậu môn (A63.0)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:condyloma|sui mao ga|u nhu hau mon)"
+            ]
+        },
+        {
+            "key": "K60_K62_OTHER",
+            "icdCode": "K60.0–K62",
+            "label": "Bệnh hậu môn – trực tràng lành tính khác (Nứt, Hẹp, Sa)",
+            "shortLabel": "Nứt / Hẹp / Sa HM-TT (K60–K62)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:nut hau mon|nut ke hau mon|hep hau mon|sa truc trang|sa san chau|da thua hau mon|u hau mon|polyp hau mon|polyp ong hau mon|polyp truc trang|sa niem truc trang|tui thua truc trang|rectocele|di vat.*truc trang|rach co that|loet truc trang|hep mieng noi truc trang|ro bang quang truc trang|ro am dao truc trang)"
+            ]
+        },
+        {
+            "key": "K40",
+            "icdCode": "K40",
+            "label": "Thoát vị bẹn & đùi",
+            "shortLabel": "Thoát vị bẹn (K40)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:thoat vi ben|thoat vi dui|vung ben)"
+            ]
+        },
+        {
+            "key": "K42_K44",
+            "icdCode": "K42–K44",
+            "label": "Thoát vị rốn, vết mổ cũ, thành bụng & khe hoành",
+            "shortLabel": "Thoát vị rốn / vết mổ / thành bụng (K42–K44)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:thoat vi|nhao thanh bung|khuyet thanh bung)"
+            ]
+        },
+        {
+            "key": "K80_K83",
+            "icdCode": "K80–K83",
+            "label": "Sỏi & bệnh lý túi mật – đường mật",
+            "shortLabel": "Sỏi & Bệnh lý Túi mật (K80–K83)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:tui mat|duong mat|ong mat chu|soi mat|nang gan|ap xe gan)"
+            ]
+        },
+        {
+            "key": "K35_K56_K65",
+            "icdCode": "K35, K56, K65",
+            "label": "Cấp cứu bụng (Viêm ruột thừa, Tắc ruột, Thủng tạng rỗng)",
+            "shortLabel": "Ruột thừa / Tắc ruột / Cấp cứu (K35–K65)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:ruot thua|tac ruot|ban tac ruot|thung da day|thung tang rong|thung ruot|viem phuc mac|xoan dai trang|long ruot|long dai trang|long hoi manh trang|thoat vi noi|hoai tu ruot|xuat huyet tieu hoa|xuat huyet noi|chan thuong bung|go dinh|di vat.*(?:dai trang|hoi trang|xuyen thanh))"
+            ]
+        },
+        {
+            "key": "K21_D12_E66_BENIGN",
+            "icdCode": "K21–K22, D12, E66",
+            "label": "Tiêu hóa trên lành tính, Polyp, Túi thừa, Béo phì & Nang/U lành",
+            "shortLabel": "TH trên lành tính / Polyp / Nang (K21–D12)",
+            "malignancy": "benign",
+            "target": "diag_or_method",
+            "patterns": [
+                "(?:co that tam vi|trao nguoc|gerd|beo phi|polyp|tui thua|viem dai trang|crohn|viem loet dai|loet da day|hep mon vi|hep hanh ta trang|hep mieng noi thuc quan|hep ta trang|u lanh|nang |u mac treo|lipoma|u mo|buou mo|u thanh bung|u duoi da|u ba|ro ron|viem mo te bao|u nang mong|nieu ron)"
+            ]
+        },
+        {
+            "key": "OTHER",
+            "icdCode": "Khác",
+            "label": "Bệnh lý ngoại khoa khác / cần rà soát",
+            "shortLabel": "Ngoại khoa khác",
+            "malignancy": "other",
+            "target": "fallback",
+            "patterns": []
+        }
+    ],
+    "conditionRules": [
+        {
+            "key": "stoma_after_cancer",
+            "label": "Đóng/mở HMNT sau mổ ung thư ĐTT",
+            "icdGroup": "Z43_Z93",
+            "malignancy": "benign",
+            "patterns": [
+                "(?:hoi trang ra da|hau mon nhan tao|\\bhmnt\\b|dong hoi trang|tai lap luu thong|dong stoma|sa hmnt|hep hmnt|hartmann reversal|sua hmnt)"
+            ],
+            "requireCancerHistory": true
+        },
+        {
+            "key": "stoma_other",
+            "label": "Đóng/mở HMNT lành tính / nguyên nhân khác",
+            "icdGroup": "Z43_Z93",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "submucosal_lstng_tumor",
+            "label": "U dưới niêm / U LST-NG tiêu hóa (chưa GPB)",
+            "icdGroup": "D37_D48",
+            "malignancy": "uncertain",
+            "patterns": [
+                "(?:u duoi niem|lst-?ng)"
+            ]
+        },
+        {
+            "key": "suspected_malignant_nogpb",
+            "label": "U / Tổn thương nghi hóa ác chưa GPB",
+            "icdGroup": "D37_D48",
+            "malignancy": "uncertain",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "hemorrhoid_all",
+            "label": "Bệnh trĩ (độ III–IV / hỗn hợp / thuyên tắc)",
+            "icdGroup": "K64",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "pilonidal_sinus",
+            "label": "Xoang tổ lông / Rò cùng cụt (Pilonidal)",
+            "icdGroup": "K60_K61_FISTULA",
+            "malignancy": "benign",
+            "patterns": [
+                "(?:xoang.*long|pilonidal|ro cung cut|ro vung cung cut|xoang cung cut)"
+            ]
+        },
+        {
+            "key": "perianal_abscess",
+            "label": "Áp xe cạnh hậu môn",
+            "icdGroup": "K60_K61_FISTULA",
+            "malignancy": "benign",
+            "patterns": [
+                "(?:ap xe|apxe|abcess|abscess|viem mu canh hau mon)"
+            ]
+        },
+        {
+            "key": "anal_fistula",
+            "label": "Rò hậu môn (đơn giản / phức tạp / tái phát)",
+            "icdGroup": "K60_K61_FISTULA",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "colon_cancer_sigmoid",
+            "label": "Ung thư đại tràng sigma",
+            "icdGroup": "C18",
+            "malignancy": "malignant",
+            "patterns": [
+                "sigma"
+            ]
+        },
+        {
+            "key": "colon_cancer_right",
+            "label": "Ung thư đại tràng phải / Manh tràng / Góc gan",
+            "icdGroup": "C18",
+            "malignancy": "malignant",
+            "patterns": [
+                "(?:phai|manh trang|goc gan|dai trang len)"
+            ]
+        },
+        {
+            "key": "colon_cancer_left_other",
+            "label": "Ung thư đại tràng trái / Ngang / Góc lách / Khác",
+            "icdGroup": "C18",
+            "malignancy": "malignant",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "inguinal_hernia",
+            "label": "Thoát vị bẹn (một bên / hai bên / tái phát)",
+            "icdGroup": "K40",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "rectal_cancer",
+            "label": "Ung thư trực tràng & ống hậu môn",
+            "icdGroup": "C19_C21",
+            "malignancy": "malignant",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "gallbladder_biliary",
+            "label": "Sỏi túi mật & Viêm túi mật / Đường mật",
+            "icdGroup": "K80_K83",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "upper_gi_other_cancer",
+            "label": "Ung thư dạ dày, thực quản, GIST & TH khác",
+            "icdGroup": "C15_C26_OTHER",
+            "malignancy": "malignant",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "ventral_umbilical_hernia",
+            "label": "Thoát vị rốn, vết mổ cũ & thành bụng",
+            "icdGroup": "K42_K44",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "condyloma_anal",
+            "label": "Condyloma / Sùi mào gà hậu môn",
+            "icdGroup": "A63_0",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "benign_anorectal_other",
+            "label": "Nứt kẽ, Hẹp hậu môn, Sa trực tràng – sàn chậu",
+            "icdGroup": "K60_K62_OTHER",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "acute_abdomen_appendix",
+            "label": "Viêm ruột thừa, Tắc ruột & Cấp cứu bụng",
+            "icdGroup": "K35_K56_K65",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "benign_upper_gi_polyp_cyst",
+            "label": "Co thắt tâm vị, GERD, Polyp, Béo phì & Nang lành",
+            "icdGroup": "K21_D12_E66_BENIGN",
+            "malignancy": "benign",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "other_surgical",
+            "label": "Bệnh lý ngoại khoa khác",
+            "icdGroup": "OTHER",
+            "malignancy": "other",
+            "patterns": [
+                ".*"
+            ]
+        }
+    ]
+};
+    if (typeof module !== 'undefined' && module.exports) {
+        module.exports = taxonomy;
+    }
+    root.DISEASE_TAXONOMY_2026 = taxonomy;
+})(typeof window !== 'undefined' ? window : globalThis);
