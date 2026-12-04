@@ -94,7 +94,7 @@
         { id: 2, name: 'Vũ Khương An', title: 'BSCKII', fullName: 'BSCKII. Vũ Khương An', shortName: 'BS. An', role: 'BS Phó trưởng khoa' },
         { id: 5, name: 'Bùi Hồng Minh Hậu', title: 'BSCKII', fullName: 'BSCKII. Bùi Hồng Minh Hậu', shortName: 'BS. Hậu', role: 'Bác sĩ chính' }
     ];
-    const CLIENT_BUILD = '2612041245';
+    const CLIENT_BUILD = '2612041315';
     const ADMISSION_SOURCE_LABELS = {
         cap_cuu: 'Cấp cứu',
         phong_kham: 'Phòng khám'
@@ -1597,7 +1597,7 @@
                         <p class="rbt-header__sub">Quy trình 5 bước: BS Khu vực gửi TV → ĐP xếp lịch TV → BS Tư vấn (TS. Hữu / BS. An / BS. Hậu) chốt Robot / Nội soi / Không mổ → BS phòng theo dõi &amp; XV chờ giữ slot.</p>
                     </div>
                     <div class="rbt-header__actions rbt-desktop-only-flex">
-                        <button type="button" id="rbt-tutorial-btn" class="btn rbt-btn-outline-light" data-rbt-action="open_tutorial" title="Xem hướng dẫn 7 bước">❓ Hướng dẫn</button>
+                        <button type="button" id="rbt-tutorial-btn" class="btn rbt-btn-outline-light" data-rbt-action="open_tutorial" title="Xem hướng dẫn 8 bước">❓ Hướng dẫn</button>
                         <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="copy_zalo_consult">📋 Copy lịch TV Zalo</button>
                         <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="open_print_modal">🖨️ In P.CTXH (A5)</button>
                         ${p.canCreateConsult ? `<button type="button" class="btn rbt-btn-light" data-rbt-action="open_create_consult">➕ Gửi ca tư vấn</button>` : ''}

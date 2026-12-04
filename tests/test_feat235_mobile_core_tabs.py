@@ -265,8 +265,9 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
         )
         ctx.route("**/api/emr*", lambda route: route.fulfill(status=200, content_type="application/json", body='{"patients":[]}'))
         dismiss_script = "" if show_icon_guide else "localStorage.setItem('ptdtt_icon_guide_v261121_dismissed', '1');"
-        dismiss_script += "localStorage.setItem('ptdtt_robot_tutorial_v2_dismissed', '1');"
-        dismiss_script += "localStorage.setItem('ptdtt_surgery_tutorial_v261128_dismissed', '1');"
+        dismiss_script += "localStorage.setItem('ptdtt_robot_tutorial_v3_dismissed', '1');"
+        dismiss_script += "localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed', '1');"
+        dismiss_script += "localStorage.setItem('ptdtt_schedule_tutorial_v1_dismissed', '1');"
         ctx.add_init_script(
             f"""
             localStorage.setItem('ptdtt_cache_ver', '2609281105');
@@ -276,6 +277,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
             localStorage.setItem('ptdtt_session', {json.dumps(json.dumps(session_obj, ensure_ascii=False))});
             sessionStorage.setItem('ptdtt_session', {json.dumps(json.dumps(session_obj, ensure_ascii=False))});
             localStorage.setItem('ptdtt_onboarding_done', 'true');
+            localStorage.setItem('ptdtt_schedule_tutorial_v1_dismissed', '1');
             localStorage.setItem('ptdtt_theme', 'light');
             {dismiss_script}
             """

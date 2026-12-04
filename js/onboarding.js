@@ -373,14 +373,14 @@ const IconGuideNotice = {
     }
 };
 
-// ===== WEEKLY SURGERY SCHEDULE TUTORIAL (FEAT-252 · 1-WEEK AUTO-SHOW · ZERO-LOCAL-PHI UI FLAG ONLY) =====
+// ===== WEEKLY SURGERY SCHEDULE TUTORIAL (FEAT-252 / FEAT-264 · 2-WEEK AUTO-SHOW · ZERO-LOCAL-PHI UI FLAG ONLY) =====
 const SurgeryTutorial = {
-    CAMPAIGN_ID: 'v261128',
-    START_AT: '2026-11-28T00:00:00+07:00',
-    EXPIRES_AT: '2026-12-05T23:59:59+07:00',
-    STORAGE_KEY_GLOBAL: 'ptdtt_surgery_tutorial_v261128_dismissed',
-    STORAGE_KEY_PREFIX: 'ptdtt_surgery_tutorial_v261128_dismissed:',
-    SESSION_KEY_PREFIX: 'ptdtt_surgery_tutorial_v261128_session:',
+    CAMPAIGN_ID: 'v261204',
+    START_AT: '2026-12-04T00:00:00+07:00',
+    EXPIRES_AT: '2026-12-18T23:59:59+07:00',
+    STORAGE_KEY_GLOBAL: 'ptdtt_surgery_tutorial_v261204_dismissed',
+    STORAGE_KEY_PREFIX: 'ptdtt_surgery_tutorial_v261204_dismissed:',
+    SESSION_KEY_PREFIX: 'ptdtt_surgery_tutorial_v261204_session:',
     currentStep: 0,
     _isOpen: false,
     _autoTimer: null,
@@ -457,7 +457,10 @@ const SurgeryTutorial = {
             }
             if (document.getElementById('onboarding-overlay')) return false;
             if (document.getElementById('icon-guide-overlay')) return false;
+            if (document.getElementById('surgery-tutorial-overlay')) return false;
+            if (document.getElementById('schedule-tutorial-overlay')) return false;
             if (document.getElementById('robot-tutorial-overlay')) return false;
+            if (document.getElementById('schedule-tutorial-overlay')) return false;
             const modalOverlay = document.getElementById('modal-overlay');
             if (modalOverlay && modalOverlay.classList.contains('active')) return false;
         } catch (_) { /* noop */ }
@@ -483,38 +486,44 @@ const SurgeryTutorial = {
         return [
             {
                 icon: '📝',
-                title: 'Form Nhập Ca Mổ Mới (Mobile & Laptop)',
-                desc: 'Giao diện nhập liệu mới tối ưu riêng: Mobile gồm 4 thẻ chạm 1 lần + thanh Lưu dính đáy; Laptop cửa sổ rộng 2 cột và lưu nhanh bằng Ctrl/Cmd + Enter. Bấm "+ Thêm ca mổ" (hoặc "＋ Thêm ca") để bắt đầu.',
+                title: 'Form Nhập Ca Mổ Mới & Tự IN HOA Tên BN',
+                desc: 'Giao diện tối ưu riêng: Mobile 4 thẻ chạm 1 lần + thanh Lưu dính đáy; Laptop 2 cột + Ctrl/Cmd+Enter. Tên bệnh nhân tự chuyển IN HOA tiếng Việt và kiểm tra trùng 2 tầng.',
                 targets: ['#surgery-page .surg-header-actions .btn-primary', '#surgery-page .surg-mobile-primary-btn', '#surgery-page .page-header']
             },
             {
                 icon: '📅',
-                title: 'Bệnh Nhân, Phân Loại & Ngày Mổ 1 Chạm',
-                desc: 'Nhập Họ tên (tự kiểm tra trùng hồ sơ 2 tầng theo Số NV và Họ tên + Năm sinh), chạm chip chọn Loại phẫu thuật, Đường mổ, Ngày mổ trong tuần và Thời lượng nhanh (30–180 phút).',
+                title: 'Phân Loại, Hệ Thống Robot (Từ 11/12) & Ngày Mổ',
+                desc: 'Chạm chip Loại PT, 4 Đường mổ chuẩn màu, Ngày mổ & Thời lượng (30–180p). Với ca Robot: từ 11/12 Hinotori đạt chuẩn 2 máy × 3 ca = 6 ca/ngày; sau 11/12 tự tắt Da Vinci.',
                 targets: ['#surgery-page .surgery-mobile-day-picker', '#surgery-page .surgery-summary-panel', '#surgery-page .surgery-controls']
             },
             {
                 icon: '🩺',
                 title: 'Chẩn Đoán & Gợi Ý 5 DVKT BVBD Thông Minh',
-                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh (đã bỏ hiển thị số ca). Sau khi nhập Chẩn đoán, chạm vào ô Phương pháp phẫu thuật còn trống — máy tự gợi ý 5 DVKT chuẩn BVBD phù hợp nhất kèm xếp loại PT-ĐB / PT-I / PT-II / PT-III.',
+                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; chạm ô Phương pháp PT còn trống để nhận top 5 DVKT BVBD phù hợp nhất kèm xếp hạng PT-ĐB / PT-I / PT-II / PT-III.',
                 targets: ['#surgery-page .page-header', '#surgery-page']
             },
             {
                 icon: '👨‍⚕️',
-                title: 'Chip Chọn Bác Sĩ & Phân Cột Phẫu Thuật',
-                desc: 'Thay dropdown dài bằng Chip chọn BS (tab Khoa / Ngoài khoa, tìm không dấu tức thì). Ô BS mổ chính chủ động để trống tránh chọn nhầm người đăng nhập; hệ thống tự hiện nhắc phân cột phẫu thuật.',
+                title: 'Chip BS, Thu Gọn Phụ 1 & Cảnh Báo Vượt Cột (!)',
+                desc: 'Chip chọn BS tìm không dấu tức thì; ca thường tự thu gọn ô BS phụ 1 cho gọn form. Hệ thống đối chiếu bảng xếp cột 116/TB-KHTH và gắn nhãn ! đỏ nếu vượt cột.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {
+                icon: '🤖',
+                title: 'Đồng Bộ Ca Robot & Ê-kíp Phụ 1–3 Xuyên 3 Tab',
+                desc: 'Ca Robot liên thông 2 chiều với Điều phối Robot & Phân công tuần, hiện đủ Phụ 1–3. Chỉ BS Minh & BCN được sửa Phụ 1–3 (giữ Đã duyệt mổ); đổi ngày sẽ tự xóa Phụ 1–3.',
+                targets: ['#surgery-page .surgery-week-grid', '#surgery-page .surgery-controls', '#surgery-page .page-header']
+            },
+            {
                 icon: '✅',
-                title: 'Đối Chiếu DVKT Khi Lưu & Nhập Liên Tiếp',
-                desc: 'Nếu tự nhập phương pháp khác danh mục chuẩn BVBD, khi bấm Lưu hệ thống sẽ gợi ý 5 DVKT tương đương để chọn hoặc cho phép "Vẫn lưu phương án tự nhập" (không chặn cứng). Dùng "Lưu & thêm ca tiếp" để nhập nhiều ca cùng ngày.',
+                title: 'Đối Chiếu DVKT Khi Lưu (Server ACK) & Nhập Liên Tiếp',
+                desc: 'Nếu tự nhập ngoài danh mục BVBD, khi Lưu máy gợi ý 5 DVKT tương đương (vẫn cho giữ phương án tự nhập) và chờ Server ACK xác nhận. Dùng "Lưu & thêm ca tiếp" để nhập nhanh.',
                 targets: ['#surgery-page .surg-header-actions .btn-primary', '#surgery-page .surg-mobile-primary-btn', '#surgery-page .page-header']
             },
             {
                 icon: '❓',
                 title: 'Xem Lại Hướng Dẫn Bất Kỳ Lúc Nào',
-                desc: 'Hướng dẫn này tự động hiển thị trong 1 tuần (28/11 – 05/12/2026). Bất kỳ lúc nào cần xem lại, bấm "❓ Hướng dẫn" trên máy tính hoặc chạm "⋮" → "Hướng dẫn nhập lịch mổ" trên điện thoại.',
+                desc: 'Hướng dẫn tự mở trong 2 tuần (04/12 – 18/12/2026) phủ mốc 11/12. Xem lại bất kỳ lúc nào qua nút "❓ Hướng dẫn" (máy tính) hoặc "⋮" → "Hướng dẫn nhập lịch mổ" (điện thoại).',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .page-header']
             }
         ];
@@ -665,7 +674,12 @@ const SurgeryTutorial = {
 
         const targetEl = this._findVisibleTarget(step.targets);
         if (targetEl && typeof targetEl.scrollIntoView === 'function') {
-            try { targetEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+            try {
+                const tr = targetEl.getBoundingClientRect();
+                if (tr.top < 0 || tr.bottom > window.innerHeight) {
+                    targetEl.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+                }
+            } catch (_) {}
         }
 
         const dotsHtml = this._stepsCache.map((_, i) => `
@@ -681,7 +695,7 @@ const SurgeryTutorial = {
             <div class="rbt-tut-spotlight" id="surg-tut-spotlight" aria-hidden="true"></div>
             <div class="rbt-tut-card" id="surg-tut-card">
                 <div class="rbt-tut-card-top">
-                    <span class="rbt-tut-badge">HƯỚNG DẪN LỊCH MỔ · 28/11 – 05/12 · Bước ${this.currentStep + 1}/${total}</span>
+                    <span class="rbt-tut-badge">HƯỚNG DẪN LỊCH MỔ · 04/12 – 18/12 · Bước ${this.currentStep + 1}/${total}</span>
                     <button type="button" class="rbt-tut-close-x" id="surg-tut-close-x" aria-label="Đóng hướng dẫn" onclick="SurgeryTutorial.close()">&times;</button>
                 </div>
                 <div class="rbt-tut-heading">
@@ -720,6 +734,13 @@ const SurgeryTutorial = {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+        if (vh < 480) {
+            card.style.maxHeight = `${Math.max(220, vh - 20)}px`;
+            card.style.overflowY = 'auto';
+        } else {
+            card.style.maxHeight = '';
+            card.style.overflowY = '';
+        }
 
         if (spotlight) {
             if (rect && rect.width > 0 && rect.height > 0) {
@@ -774,19 +795,22 @@ const SurgeryTutorial = {
         let top = rect.bottom + gap;
         if (top + cardH > vh - 16) {
             const aboveTop = rect.top - cardH - gap;
-            top = aboveTop >= 16 ? aboveTop : Math.max(16, vh - cardH - 16);
+            top = (aboveTop >= 16 && aboveTop + cardH <= vh - 16)
+                ? aboveTop
+                : Math.max(16, vh - cardH - 16);
         }
+        top = Math.max(16, Math.min(top, vh - cardH - 16));
         let left = Math.min(Math.max(16, rect.left), Math.max(16, vw - cardW - 16));
         card.style.top = `${Math.round(top)}px`;
         card.style.left = `${Math.round(left)}px`;
     }
 };
 
-// ===== PERMANENT ROBOT SCHEDULE TUTORIAL (FEAT-243 v2 · ZERO-LOCAL-PHI UI FLAG ONLY) =====
+// ===== PERMANENT ROBOT SCHEDULE TUTORIAL (FEAT-243 v3 / FEAT-264 · ZERO-LOCAL-PHI UI FLAG ONLY) =====
 const RobotTutorial = {
-    STORAGE_KEY_GLOBAL: 'ptdtt_robot_tutorial_v2_dismissed',
-    STORAGE_KEY_PREFIX: 'ptdtt_robot_tutorial_v2_dismissed:',
-    SESSION_KEY_PREFIX: 'ptdtt_robot_tutorial_v2_session:',
+    STORAGE_KEY_GLOBAL: 'ptdtt_robot_tutorial_v3_dismissed',
+    STORAGE_KEY_PREFIX: 'ptdtt_robot_tutorial_v3_dismissed:',
+    SESSION_KEY_PREFIX: 'ptdtt_robot_tutorial_v3_session:',
     currentStep: 0,
     _isOpen: false,
     _autoTimer: null,
@@ -843,6 +867,8 @@ const RobotTutorial = {
             }
             if (document.getElementById('onboarding-overlay')) return false;
             if (document.getElementById('icon-guide-overlay')) return false;
+            if (document.getElementById('surgery-tutorial-overlay')) return false;
+            if (document.getElementById('schedule-tutorial-overlay')) return false;
             const modalOverlay = document.getElementById('modal-overlay');
             if (modalOverlay && modalOverlay.classList.contains('active')) return false;
         } catch (_) { /* noop */ }
@@ -866,25 +892,28 @@ const RobotTutorial = {
 
     getSteps(perms) {
         const p = perms || (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.permissions) || {};
+        const sid = Number(typeof Auth !== 'undefined' && typeof Auth.getSession === 'function' ? Auth.getSession()?.staffId : 0);
         const roleSummary = p.isBcn
-            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, lưu trữ ẩn & in A5)'
+            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–3, lưu trữ & in A5)'
             : (p.isConsultant
                 ? 'Bác sĩ tư vấn Robot (TS. Hữu / BS. An / BS. Hậu — Xếp lịch & chốt KQ: Mổ Robot / Chuyển Nội soi / Cân nhắc / Không mổ)'
                 : (p.isCoordinator
                     ? 'Điều phối viên Robot (BS Nguyện / BS Hoan: Xếp lịch TV, theo dõi lịch tuần, điều phối Robot/Nội soi & in A5)'
-                    : (p.canCreateConsult
-                        ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ XN + Phòng, theo dõi KQ sau TV, cho Xuất viện chờ giữ slot & in A5)'
-                        : 'Chỉ xem & In P.CTXH (Theo dõi lịch mổ tuần và in giấy giới thiệu A5; SĐT bệnh nhân tự động ẩn)')));
+                    : (sid === 12
+                        ? 'Bác sĩ phân công Phụ 1–3 Robot (BS. Tuyết Minh — Gán Phụ 1–3 xuyên 3 tab & gửi ca tư vấn)'
+                        : (p.canCreateConsult
+                            ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ XN + Phòng, theo dõi KQ sau TV, cho Xuất viện chờ giữ slot & in A5)'
+                            : 'Chỉ xem & In P.CTXH (Theo dõi lịch mổ tuần và in giấy giới thiệu A5; SĐT bệnh nhân tự động ẩn)'))));
 
         const step4Desc = p.canCreateConsult
-            ? 'Bấm "+ Gửi ca tư vấn" (hoặc "+" trên điện thoại), chọn Nguồn BN (Cấp cứu / Phòng khám — nếu Phòng khám chọn chip BS cho nhập từ BS chính & BS ngoài khoa hoặc nhập tay), chạm chip Phòng bệnh, SĐT không bắt buộc, mở mục bổ sung nếu cần và tick đủ XN. Có thể bấm 🗑️ Xóa ca chờ tư vấn vào Thùng rác.'
+            ? 'Bấm "+ Gửi ca tư vấn" (hoặc "+"), chọn Nguồn BN (Cấp cứu / Phòng khám — chip BS hoặc nhập tay), chạm chip Phòng bệnh, SĐT không bắt buộc, dùng gợi ý 5 DVKT theo Chẩn đoán và tick đủ XN. Có thể bấm 🗑️ Xóa vào Thùng rác.'
             : 'Chỉ Bác sĩ trong khoa mới gửi hồ sơ tư vấn mới; ĐD Trưởng và nhân sự khác theo dõi tiến độ & in giấy giới thiệu P.CTXH theo thời gian thực.';
 
         return [
             {
                 icon: '🤖',
-                title: 'Quy Trình 5 Bước & Phân Quyền Hiện Tại',
-                desc: `Vai trò của bạn: ${roleSummary}. Toàn bộ dữ liệu liên thông 2 chiều với Lịch mổ tuần, tuân thủ Zero-Local-PHI và tối ưu bảng nhập liệu riêng cho Mobile (1 chạm) & Laptop (đa cột, Ctrl/Cmd+Enter).`,
+                title: 'Quy Trình 5 Bước, Phân Quyền & Đồng Bộ 3 Tab',
+                desc: `Vai trò của bạn: ${roleSummary}. Toàn bộ dữ liệu liên thông 2 chiều xuyên 3 tab (Robot ↔ Lịch mổ tuần ↔ Phân công tuần), tuân thủ Zero-Local-PHI và tối ưu Mobile / Laptop.`,
                 targets: ['#robot-schedule-page .rbt-header']
             },
             {
@@ -895,8 +924,8 @@ const RobotTutorial = {
             },
             {
                 icon: '🗂️',
-                title: '5 Phân Mục Theo Đúng 5 Bước Lâm Sàng',
-                desc: `🩺 Lịch tư vấn & Chờ xếp (B1–B3) · 📅 Lịch mổ đã xếp theo 2 hệ thống (Hinotori & Da Vinci) & Nội soi · 🏥 Theo dõi phòng & XV chờ (B4) · ⏸️ Không mổ / Hoãn / Rác · 📊 Đã mổ & Thống kê${(p.canConfigureCoordinators || p.canConfigureDavinciQuota) ? ' · ⚙️ Cấu hình' : ''}. Hỗ trợ tìm nhanh theo BN, hệ thống Hinotori/Da Vinci, phòng, nguồn Cấp cứu/Phòng khám & BS cho nhập.`,
+                title: '5 Phân Mục Lâm Sàng & Mốc Hệ Thống 11/12',
+                desc: `🩺 Lịch TV & Chờ xếp · 📅 Lịch mổ (từ 11/12 Hinotori đạt chuẩn 2 máy × 3 ca = 6 ca/ngày; tự tắt Da Vinci sau 11/12) & Nội soi · 🏥 Phòng & XV chờ · ⏸️ Hoãn/Rác · 📊 Thống kê${(p.canConfigureCoordinators || p.canConfigureDavinciQuota) ? ' · ⚙️ Cấu hình' : ''}.`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap']
             },
             {
@@ -908,19 +937,25 @@ const RobotTutorial = {
             {
                 icon: '🩺',
                 title: 'Bước 2–3 · Xếp Lịch TV & BS Tư Vấn Chốt Kết Quả',
-                desc: 'Bước 2: Chọn BS tư vấn (TS. Hữu / BS. An / BS. Hậu), xem số ca đã xếp theo buổi Sáng/Chiều & bấm "Copy lịch TV Zalo". Bước 3: BS tư vấn chốt 1 chạm Mổ Robot (chọn hệ thống Hinotori — 2 chỗ/Ca · 4→6 ca/ngày, hoặc Da Vinci + Ca 1–3; tự chặn trùng ca PTV) | Chuyển Nội soi | Cân nhắc | Không đồng ý mổ.',
+                desc: 'Bước 2: Chọn BS tư vấn, xem số ca Sáng/Chiều & "Copy lịch TV Zalo". Bước 3: Chốt Hinotori (2×3 = 6 ca/ngày từ 11/12) hoặc Da Vinci (tự tắt sau 11/12), tự chặn trùng PTV | Nội soi | Cân nhắc | Không mổ.',
                 targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="consult"]', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-panel']
+            },
+            {
+                icon: '🤝',
+                title: 'Đồng Bộ Ê-kíp Phụ 1–3 Xuyên 3 Tab (BS Minh & BCN)',
+                desc: 'Tại mục Lịch mổ đã xếp, BS Minh & BCN có thể sửa Phụ 1–3 trực tiếp (tự chặn trùng Trực khoa/BV, giữ nguyên Đã duyệt mổ). Nếu ca bị đổi ngày, Phụ 1–3 tự xóa và báo BS Minh.',
+                targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="scheduled"]', '#robot-schedule-page .rbt-subtabs-wrap']
             },
             {
                 icon: '🏠',
                 title: 'Bước 4 · BS Phòng Theo Dõi & Xuất Viện Chờ Giữ Slot',
-                desc: 'Sau tư vấn, BS phòng xem KQ kèm nguồn BN & BS cho nhập tại tab "Theo dõi phòng & XV chờ". Nếu lịch mổ còn xa, chọn "Cho XV chờ & Hẹn nhập lại" dùng chip ngày & dặn dò nhanh — slot trên Lịch mổ tuần VẪN GIỮ NGUYÊN.',
+                desc: 'BS phòng xem KQ kèm nguồn BN & BS cho nhập tại tab "Theo dõi phòng & XV chờ". Nếu lịch mổ còn xa, chọn "Cho XV chờ & Hẹn nhập lại" — slot trên Lịch mổ tuần VẪN GIỮ NGUYÊN.',
                 targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="ward"]', '#robot-schedule-page .rbt-subtabs-wrap']
             },
             {
                 icon: '🖨️',
                 title: 'Bước 5 · In Giấy Giới Thiệu P.CTXH (A5) & Phím Tắt',
-                desc: 'Bấm "🖨️ In P.CTXH" (in 1 ca hoặc cả tuần/ngày, mẫu Màu & Laser Trắng Đen) hoặc "📋 Copy lịch TV Zalo". Trên Laptop hỗ trợ Ctrl/Cmd+Enter để lưu nhanh form; bấm "❓ Hướng dẫn" bất kỳ lúc nào để xem lại.',
+                desc: 'Bấm "🖨️ In P.CTXH" (1 ca hoặc cả tuần/ngày, Màu & Trắng Đen) hoặc "📋 Copy lịch TV Zalo". Trên Laptop hỗ trợ Ctrl/Cmd+Enter; bấm "❓ Hướng dẫn" bất kỳ lúc nào để xem lại.',
                 targets: ['#robot-schedule-page [data-rbt-action="open_print_modal"]', '#robot-schedule-page [data-rbt-action="open_mobile_menu"]', '#robot-schedule-page .rbt-header']
             }
         ];
@@ -1071,7 +1106,12 @@ const RobotTutorial = {
 
         const targetEl = this._findVisibleTarget(step.targets);
         if (targetEl && typeof targetEl.scrollIntoView === 'function') {
-            try { targetEl.scrollIntoView({ behavior: 'auto', block: 'nearest', inline: 'nearest' }); } catch (_) {}
+            try {
+                const tr = targetEl.getBoundingClientRect();
+                if (tr.top < 0 || tr.bottom > window.innerHeight) {
+                    targetEl.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+                }
+            } catch (_) {}
         }
 
         const dotsHtml = this._stepsCache.map((_, i) => `
@@ -1126,6 +1166,13 @@ const RobotTutorial = {
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+        if (vh < 480) {
+            card.style.maxHeight = `${Math.max(220, vh - 20)}px`;
+            card.style.overflowY = 'auto';
+        } else {
+            card.style.maxHeight = '';
+            card.style.overflowY = '';
+        }
 
         if (spotlight) {
             if (rect && rect.width > 0 && rect.height > 0) {
@@ -1180,8 +1227,438 @@ const RobotTutorial = {
         let top = rect.bottom + gap;
         if (top + cardH > vh - 16) {
             const aboveTop = rect.top - cardH - gap;
-            top = aboveTop >= 16 ? aboveTop : Math.max(16, vh - cardH - 16);
+            top = (aboveTop >= 16 && aboveTop + cardH <= vh - 16)
+                ? aboveTop
+                : Math.max(16, vh - cardH - 16);
         }
+        top = Math.max(16, Math.min(top, vh - cardH - 16));
+        let left = Math.min(Math.max(16, rect.left), Math.max(16, vw - cardW - 16));
+        card.style.top = `${Math.round(top)}px`;
+        card.style.left = `${Math.round(left)}px`;
+    }
+};
+
+// ===== PERMANENT WEEKLY DUTY SCHEDULE TUTORIAL (FEAT-264 · BS MINH & BCN AUTO-SHOW · ZERO-LOCAL-PHI) =====
+const ScheduleTutorial = {
+    STORAGE_KEY_GLOBAL: 'ptdtt_schedule_tutorial_v1_dismissed',
+    STORAGE_KEY_PREFIX: 'ptdtt_schedule_tutorial_v1_dismissed:',
+    SESSION_KEY_PREFIX: 'ptdtt_schedule_tutorial_v1_session:',
+    currentStep: 0,
+    _isOpen: false,
+    _autoTimer: null,
+    _keyHandler: null,
+    _repositionHandler: null,
+    _stepsCache: [],
+
+    _esc(v) {
+        return String(v == null ? '' : v)
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
+    },
+
+    _getUsername() {
+        try {
+            if (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') {
+                return Auth.getSession()?.username || 'guest';
+            }
+        } catch (_) { /* noop */ }
+        return 'guest';
+    },
+
+    isDismissed(username) {
+        const user = username || this._getUsername();
+        try {
+            if (localStorage.getItem(this.STORAGE_KEY_GLOBAL) === '1') return true;
+            if (localStorage.getItem(this.STORAGE_KEY_PREFIX + user) === '1') return true;
+            if (sessionStorage.getItem(this.SESSION_KEY_PREFIX + user) === '1') return true;
+        } catch (_) {
+            return false;
+        }
+        return false;
+    },
+
+    clearSessionDismiss(username) {
+        const user = username || this._getUsername();
+        try {
+            sessionStorage.removeItem(this.SESSION_KEY_PREFIX + user);
+        } catch (_) { /* noop */ }
+    },
+
+    _isAutoTargetUser() {
+        try {
+            return typeof Auth !== 'undefined' && typeof Auth.canEditRobotAssistants === 'function' && Boolean(Auth.canEditRobotAssistants());
+        } catch (_) {
+            return false;
+        }
+    },
+
+    shouldAutoShow(opts = {}) {
+        if (typeof App !== 'undefined' && App.currentPage !== 'schedule') return false;
+        if (!document.getElementById('schedule-page')) return false;
+        if (!opts.ignorePerm && !this._isAutoTargetUser()) return false;
+        if (this.isDismissed(opts.username)) return false;
+        try {
+            if (typeof Auth !== 'undefined' && Auth.getSession()?.mustChangePassword) return false;
+            if (typeof Onboarding !== 'undefined' && typeof Onboarding.shouldShow === 'function' && Onboarding.shouldShow()) {
+                return false;
+            }
+            if (document.getElementById('onboarding-overlay')) return false;
+            if (document.getElementById('icon-guide-overlay')) return false;
+            if (document.getElementById('robot-tutorial-overlay')) return false;
+            if (document.getElementById('surgery-tutorial-overlay')) return false;
+            const modalOverlay = document.getElementById('modal-overlay');
+            if (modalOverlay && modalOverlay.classList.contains('active')) return false;
+        } catch (_) { /* noop */ }
+        return true;
+    },
+
+    maybeAutoStart() {
+        if (this._autoTimer) {
+            clearTimeout(this._autoTimer);
+            this._autoTimer = null;
+        }
+        if (this._isOpen || !this.shouldAutoShow()) return false;
+        this._autoTimer = setTimeout(() => {
+            this._autoTimer = null;
+            if (!this._isOpen && this.shouldAutoShow()) {
+                this.start({ auto: true });
+            }
+        }, 180);
+        return true;
+    },
+
+    getSteps() {
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') ? Auth.getSession() : null;
+        const sid = Number(session?.staffId || 0);
+        const canEditRobot = this._isAutoTargetUser();
+        const roleIntro = sid === 12
+            ? 'Chào BS. Tuyết Minh — Bạn phụ trách phân công bác sĩ hàng tuần và Phụ 1–3 ca mổ Robot.'
+            : (canEditRobot
+                ? 'Ban Chủ nhiệm Khoa — Toàn quyền lập lịch phân công tuần & điều phối Phụ 1–3 Robot.'
+                : (sid === 3
+                    ? 'Điều dưỡng Trưởng — Phụ trách khối Trực Đ.D; lưu lịch an toàn, không ghi đè dữ liệu mổ Robot.'
+                    : 'Chế độ xem lịch tuần — Theo dõi lịch trực khoa, phòng khám, ca Robot và xuất ảnh.'));
+
+        return [
+            {
+                icon: '🗓️',
+                title: 'Khởi Tạo Tuần Mới, Sao Chép & Hoàn Tác',
+                desc: `${roleIntro} Chuyển tuần bằng ◀ / ▶, bấm "📋 Sao chép" để nhân bản tuần trước (vẫn giữ ca Robot chính thức) và "↩️ Hoàn tác" tới 30 bước.`,
+                targets: ['#schedule-page .schedule-nav', '#schedule-page .page-header']
+            },
+            {
+                icon: '📋',
+                title: 'Lưới Mặc Định & Tự Đồng Bộ Siêu Âm',
+                desc: 'Bảng tự điền sẵn lịch cố định (Trực BCN, Kíp Trực khoa, Học viên, Phòng khám, Ca mổ đầu ngày). Ô Siêu âm đồng bộ 2 chiều với Trực khoa #1; trên điện thoại chuyển nhanh Theo ngày / Lịch của tôi / Bảng tuần.',
+                targets: ['#schedule-page .schedule-table-wrap', '#schedule-page .schedule-mobile-day-picker', '#schedule-page .page-header']
+            },
+            {
+                icon: '🛑',
+                title: 'Xung Đột Trực Khoa (Cấm Lưu) & Trực BV (*)',
+                desc: 'Trùng Trực khoa với Lịch mổ sẽ báo đỏ 🛑 và khóa lưu cứng; trùng Trực BV báo vàng * nhưng vẫn cho lưu. Phân công bác sĩ tách riêng, không làm mất lịch trực của Điều dưỡng Trưởng.',
+                targets: ['#schedule-page .schedule-table-wrap', '#schedule-page .schedule-mobile-day-view', '#schedule-page .page-header']
+            },
+            {
+                icon: '🤖',
+                title: 'Bảng Mổ Robot 8 Cột, Chip Tư Vấn & Mốc 11/12',
+                desc: 'Cuối trang tự đồng bộ đủ ca Robot tuần này (Ngày, Hệ thống/Ca, BN, Chẩn đoán/PP, PTV chính, Phụ 1–3) kèm chip "🩺 Tư vấn Robot". Từ 11/12 Hinotori đạt 6 ca/ngày; tự tắt Da Vinci sau 11/12.',
+                targets: ['#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary', '#schedule-page .page-header']
+            },
+            {
+                icon: '✏️',
+                title: 'Phân Công Phụ 1–3 & Chặn Cứng Trùng Trực',
+                desc: 'Bấm "✏️ Phụ 1–3" ngay trên ca Robot để gán ê-kíp; máy tự khóa BS đang PTV chính, Trực khoa hoặc Trực BV và đồng bộ ngay về 2 tab kia. Nếu ca đổi ngày, Phụ 1–3 tự xóa và báo chuông BS Minh.',
+                targets: ['#schedule-page .sched-rbt-assist-btn', '#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary']
+            },
+            {
+                icon: '🔗',
+                title: 'Ca Dự Phòng Cuối Tuần & Gộp Ca 1 Chạm',
+                desc: 'Khi chưa có hồ sơ BN chính thức, BS Minh & BCN bấm "+ Thêm ca dự phòng" để giữ kíp Phụ 1–3 trước. Khi có ca mổ thật trong tuần, bấm "🔗 Gộp ca" để chuyển trọn Phụ 1–3 chỉ bằng 1 chạm.',
+                targets: ['#schedule-page .robot-card-header .btn-primary', '#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary']
+            },
+            {
+                icon: '💾',
+                title: 'Lưu Lịch, Xuất Ảnh 2K & Xem Lại Hướng Dẫn',
+                desc: 'Nhớ bấm "💾 Lưu lịch" cho lưới trên; bấm "🤖 Robot" xuất ảnh 2K 8 cột gửi Zalo (hoặc "📄 Xuất tuần"). Bấm "❓ Hướng dẫn" trên máy tính hoặc "⋮" → "Hướng dẫn phân công tuần" trên điện thoại để xem lại.',
+                targets: ['#sched-tutorial-btn', '#export-robot-btn', '#sched-mobile-more-btn', '#schedule-page .page-header']
+            }
+        ];
+    },
+
+    _findVisibleTarget(selectors) {
+        if (!Array.isArray(selectors)) return null;
+        for (const sel of selectors) {
+            const el = document.querySelector(sel);
+            if (!el) continue;
+            const rect = el.getBoundingClientRect();
+            const cs = typeof getComputedStyle === 'function' ? getComputedStyle(el) : null;
+            if (rect.width > 0 && rect.height > 0 && (!cs || (cs.display !== 'none' && cs.visibility !== 'hidden'))) {
+                return el;
+            }
+        }
+        return null;
+    },
+
+    start(opts = {}) {
+        if (this._autoTimer) {
+            clearTimeout(this._autoTimer);
+            this._autoTimer = null;
+        }
+        if (!opts.force && !this.shouldAutoShow(opts)) return false;
+        if (!document.getElementById('schedule-page')) return false;
+
+        this._stepsCache = this.getSteps();
+        this.currentStep = 0;
+        this._isOpen = true;
+        this._bindGlobalListeners();
+        this._renderStep();
+        return true;
+    },
+
+    goTo(idx) {
+        if (!this._isOpen) return;
+        const max = Math.max(0, this._stepsCache.length - 1);
+        this.currentStep = Math.min(max, Math.max(0, Number(idx) || 0));
+        this._renderStep();
+    },
+
+    next() {
+        if (!this._isOpen) return;
+        if (this.currentStep < this._stepsCache.length - 1) {
+            this.currentStep++;
+            this._renderStep();
+        } else {
+            this.dismissPermanently();
+            if (typeof Toast !== 'undefined' && Toast.success) {
+                Toast.success('🎉 Đã hoàn thành hướng dẫn Phân công tuần! Bấm "❓ Hướng dẫn" để xem lại bất kỳ lúc nào.');
+            }
+        }
+    },
+
+    prev() {
+        if (!this._isOpen) return;
+        if (this.currentStep > 0) {
+            this.currentStep--;
+            this._renderStep();
+        }
+    },
+
+    close(opts = {}) {
+        if (this._autoTimer) {
+            clearTimeout(this._autoTimer);
+            this._autoTimer = null;
+        }
+        if (!opts.silent) {
+            try {
+                sessionStorage.setItem(this.SESSION_KEY_PREFIX + this._getUsername(), '1');
+            } catch (_) { /* noop */ }
+        }
+        this._isOpen = false;
+        this._unbindGlobalListeners();
+        const existing = document.getElementById('schedule-tutorial-overlay');
+        if (existing) existing.remove();
+    },
+
+    dismissPermanently() {
+        const user = this._getUsername();
+        try {
+            localStorage.setItem(this.STORAGE_KEY_PREFIX + user, '1');
+            sessionStorage.setItem(this.SESSION_KEY_PREFIX + user, '1');
+        } catch (_) { /* noop */ }
+        this.close({ silent: true });
+    },
+
+    _bindGlobalListeners() {
+        this._unbindGlobalListeners();
+        this._keyHandler = (e) => {
+            if (!this._isOpen) return;
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                this.close();
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                this.next();
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                this.prev();
+            }
+        };
+        this._repositionHandler = () => {
+            if (this._isOpen) this._positionElements();
+        };
+        document.addEventListener('keydown', this._keyHandler);
+        window.addEventListener('resize', this._repositionHandler);
+        window.addEventListener('scroll', this._repositionHandler, { passive: true });
+    },
+
+    _unbindGlobalListeners() {
+        if (this._keyHandler) {
+            document.removeEventListener('keydown', this._keyHandler);
+            this._keyHandler = null;
+        }
+        if (this._repositionHandler) {
+            window.removeEventListener('resize', this._repositionHandler);
+            window.removeEventListener('scroll', this._repositionHandler);
+            this._repositionHandler = null;
+        }
+    },
+
+    _renderStep() {
+        const step = this._stepsCache[this.currentStep];
+        if (!step) {
+            this.close({ silent: true });
+            return;
+        }
+        const total = this._stepsCache.length;
+        const isLast = this.currentStep === total - 1;
+
+        let overlay = document.getElementById('schedule-tutorial-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.id = 'schedule-tutorial-overlay';
+            overlay.className = 'rbt-tut-overlay sched-tut-overlay';
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.setAttribute('aria-labelledby', 'sched-tut-title');
+            overlay.addEventListener('click', (e) => {
+                if (e.target === overlay || e.target.classList.contains('rbt-tut-backdrop')) {
+                    this.close();
+                }
+            });
+            document.body.appendChild(overlay);
+        }
+
+        const targetEl = this._findVisibleTarget(step.targets);
+        if (targetEl && typeof targetEl.scrollIntoView === 'function') {
+            try {
+                const tr = targetEl.getBoundingClientRect();
+                if (tr.top < 0 || tr.bottom > window.innerHeight) {
+                    targetEl.scrollIntoView({ behavior: 'auto', block: 'center', inline: 'nearest' });
+                }
+            } catch (_) {}
+        }
+
+        const dotsHtml = this._stepsCache.map((_, i) => `
+            <button type="button"
+                class="rbt-tut-dot ${i < this.currentStep ? 'is-done' : ''} ${i === this.currentStep ? 'is-active' : ''}"
+                data-sched-tut-dot="${i}"
+                aria-label="Chuyển tới bước ${i + 1}"
+                onclick="ScheduleTutorial.goTo(${i})"></button>
+        `).join('');
+
+        overlay.innerHTML = `
+            <div class="rbt-tut-backdrop" aria-hidden="true"></div>
+            <div class="rbt-tut-spotlight" id="sched-tut-spotlight" aria-hidden="true"></div>
+            <div class="rbt-tut-card" id="sched-tut-card">
+                <div class="rbt-tut-card-top">
+                    <span class="rbt-tut-badge">HƯỚNG DẪN PHÂN CÔNG TUẦN · Bước ${this.currentStep + 1}/${total}</span>
+                    <button type="button" class="rbt-tut-close-x" id="sched-tut-close-x" aria-label="Đóng hướng dẫn" onclick="ScheduleTutorial.close()">&times;</button>
+                </div>
+                <div class="rbt-tut-heading">
+                    <span class="rbt-tut-icon" aria-hidden="true">${this._esc(step.icon)}</span>
+                    <h3 class="rbt-tut-title" id="sched-tut-title">${this._esc(step.title)}</h3>
+                </div>
+                <p class="rbt-tut-desc">${this._esc(step.desc)}</p>
+                <div class="rbt-tut-dots" role="tablist" aria-label="Tiến độ các bước hướng dẫn">${dotsHtml}</div>
+                <div class="rbt-tut-footer">
+                    <div class="rbt-tut-dismiss-row">
+                        <button type="button" class="rbt-tut-btn rbt-tut-btn--ghost" id="sched-tut-close-btn" onclick="ScheduleTutorial.close()">Đóng</button>
+                        <button type="button" class="rbt-tut-btn rbt-tut-btn--muted" id="sched-tut-dismiss-btn" onclick="ScheduleTutorial.dismissPermanently()">Đã hiểu, không tự mở lại</button>
+                    </div>
+                    <div class="rbt-tut-nav-row">
+                        ${this.currentStep > 0
+                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="sched-tut-prev-btn" onclick="ScheduleTutorial.prev()">← Trước</button>`
+                            : '<span></span>'}
+                        <button type="button" class="rbt-tut-btn rbt-tut-btn--primary" id="sched-tut-next-btn" onclick="ScheduleTutorial.next()">
+                            ${isLast ? '✓ Hoàn tất' : 'Tiếp theo →'}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        this._positionElements(targetEl);
+    },
+
+    _positionElements(explicitTarget) {
+        const step = this._stepsCache[this.currentStep];
+        const spotlight = document.getElementById('sched-tut-spotlight');
+        const card = document.getElementById('sched-tut-card');
+        if (!step || !card) return;
+
+        const targetEl = explicitTarget || this._findVisibleTarget(step.targets);
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const rect = targetEl ? targetEl.getBoundingClientRect() : null;
+        if (vh < 480) {
+            card.style.maxHeight = `${Math.max(220, vh - 20)}px`;
+            card.style.overflowY = 'auto';
+        } else {
+            card.style.maxHeight = '';
+            card.style.overflowY = '';
+        }
+
+        if (spotlight) {
+            if (rect && rect.width > 0 && rect.height > 0) {
+                const top = Math.max(4, rect.top - 4);
+                const left = Math.max(4, rect.left - 4);
+                const width = Math.min(vw - left - 4, rect.width + 8);
+                const height = Math.min(vh - top - 4, rect.height + 8);
+                spotlight.style.display = 'block';
+                spotlight.style.top = `${top}px`;
+                spotlight.style.left = `${left}px`;
+                spotlight.style.width = `${Math.max(24, width)}px`;
+                spotlight.style.height = `${Math.max(24, height)}px`;
+            } else {
+                spotlight.style.display = 'none';
+            }
+        }
+
+        if (vw <= 768) {
+            card.style.left = '12px';
+            card.style.right = '12px';
+            card.style.width = 'auto';
+            card.style.maxWidth = `${Math.max(260, vw - 24)}px`;
+            card.style.transform = 'none';
+            if (rect && rect.bottom > vh - 260 && rect.top > 250) {
+                card.style.top = '12px';
+                card.style.bottom = 'auto';
+            } else {
+                card.style.top = 'auto';
+                card.style.bottom = 'calc(12px + env(safe-area-inset-bottom, 0px))';
+            }
+            return;
+        }
+
+        card.style.right = 'auto';
+        card.style.bottom = 'auto';
+        card.style.width = '420px';
+        card.style.maxWidth = `${Math.max(320, vw - 32)}px`;
+        card.style.transform = 'none';
+
+        if (!rect) {
+            card.style.top = '50%';
+            card.style.left = '50%';
+            card.style.transform = 'translate(-50%, -50%)';
+            return;
+        }
+
+        const cRect = card.getBoundingClientRect();
+        const cardH = cRect.height || 260;
+        const cardW = cRect.width || 420;
+        const gap = 14;
+
+        let top = rect.bottom + gap;
+        if (top + cardH > vh - 16) {
+            const aboveTop = rect.top - cardH - gap;
+            top = (aboveTop >= 16 && aboveTop + cardH <= vh - 16)
+                ? aboveTop
+                : Math.max(16, vh - cardH - 16);
+        }
+        top = Math.max(16, Math.min(top, vh - cardH - 16));
         let left = Math.min(Math.max(16, rect.left), Math.max(16, vw - cardW - 16));
         card.style.top = `${Math.round(top)}px`;
         card.style.left = `${Math.round(left)}px`;
@@ -1191,4 +1668,5 @@ const RobotTutorial = {
 if (typeof window !== 'undefined') {
     window.SurgeryTutorial = SurgeryTutorial;
     window.RobotTutorial = RobotTutorial;
+    window.ScheduleTutorial = ScheduleTutorial;
 }

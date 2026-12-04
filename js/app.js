@@ -131,6 +131,9 @@ const App = {
         if (typeof SurgeryTutorial !== 'undefined') {
             SurgeryTutorial.close({ silent: true });
         }
+        if (typeof ScheduleTutorial !== 'undefined') {
+            ScheduleTutorial.close({ silent: true });
+        }
         document.getElementById('app').style.display = 'none';
         document.getElementById('modal-overlay').style.display = 'none';
 
@@ -162,6 +165,9 @@ const App = {
         }
         if (typeof SurgeryTutorial !== 'undefined') {
             SurgeryTutorial.clearSessionDismiss();
+        }
+        if (typeof ScheduleTutorial !== 'undefined') {
+            ScheduleTutorial.clearSessionDismiss();
         }
         this.showApp();
     },
@@ -750,6 +756,9 @@ const App = {
         }
         if (page !== 'surgery' && typeof SurgeryTutorial !== 'undefined') {
             SurgeryTutorial.close({ silent: true });
+        }
+        if (page !== 'schedule' && typeof ScheduleTutorial !== 'undefined') {
+            ScheduleTutorial.close({ silent: true });
         }
 
         // Update nav active state + aria-current (A4: accessibility)

@@ -618,6 +618,9 @@ const SchedulePage = {
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.exportPDF()" id="export-pdf-btn" aria-label="Xuất lịch phân công tuần">
                         📄 Xuất tuần
                     </button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="sched-tutorial-btn" onclick="if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})" title="Xem hướng dẫn lập Lịch phân công tuần (7 bước)" aria-label="Xem hướng dẫn lập Lịch phân công tuần">
+                        ❓ Hướng dẫn
+                    </button>
                     ${isAdmin ? `
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.copyFromPrevWeek()" aria-label="Sao chép phân công từ tuần trước">
                         📋 Sao chép
@@ -893,11 +896,16 @@ const SchedulePage = {
     },
 
     openMobileToolsSheet() {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         const isAdmin = this.canEditSchedule(weekKey);
         Modal.open('Tiện ích Lịch Phân Công', `
             <div class="sched-sheet-actions">
+                <button type="button" id="sched-mobile-menu-tutorial-btn" class="sched-sheet-btn" onclick="Modal.close();if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})">
+                    <span>❓ Hướng dẫn phân công tuần</span>
+                    <span>7 bước</span>
+                </button>
                 <button type="button" class="sched-sheet-btn" onclick="Modal.close();SchedulePage.exportPDF()">
                     <span>📄 Xuất ảnh Lịch phân công tuần</span>
                     <span>PNG</span>
@@ -920,6 +928,7 @@ const SchedulePage = {
     },
 
     openMobileDutyPicker(posKey, dayIdx) {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         if (!this.canEditSchedule(weekKey)) {
@@ -1820,6 +1829,7 @@ const SchedulePage = {
     },
 
     openRobotAssistModal(surgeryId) {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         if (!this.canEditRobotAssistants(weekKey)) {
@@ -1901,6 +1911,7 @@ const SchedulePage = {
     },
 
     openMergePlaceholderModal(entryId) {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         if (!this.canEditRobotAssistants(weekKey)) return;
@@ -1958,6 +1969,7 @@ const SchedulePage = {
     },
 
     openRobotForm(editIdx = null, defaultDayStr = null) {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         const isLegacy = !weekKey || weekKey < '2026-11-30';
@@ -2286,6 +2298,9 @@ const SchedulePage = {
         document.querySelectorAll('.schedule-select').forEach(sel => {
             if (sel.value) sel.classList.add('has-value');
         });
+        if (typeof ScheduleTutorial !== 'undefined' && typeof ScheduleTutorial.maybeAutoStart === 'function') {
+            ScheduleTutorial.maybeAutoStart();
+        }
     },
 
     // ===== PDF EXPORT =====

@@ -863,6 +863,11 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
                     sessionStorage.setItem('ptdtt_session', JSON.stringify(sess));
                     localStorage.setItem('ptdtt_jwt', tok);
                     localStorage.setItem('ptdtt_session', JSON.stringify(sess));
+                    localStorage.setItem('ptdtt_onboarding_done', 'true');
+                    localStorage.setItem('ptdtt_icon_guide_v261121_dismissed', '1');
+                    localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed', '1');
+                    localStorage.setItem('ptdtt_robot_tutorial_v3_dismissed', '1');
+                    localStorage.setItem('ptdtt_schedule_tutorial_v1_dismissed', '1');
                     localStorage.setItem('ptdtt_theme', dark ? 'dark' : 'light');
                     if (document.documentElement) {{
                         if (dark) document.documentElement.setAttribute('data-theme', 'dark');

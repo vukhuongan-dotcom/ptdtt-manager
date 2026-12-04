@@ -395,7 +395,7 @@ const SurgeryPage = {
                 <button class="btn btn-secondary" onclick="SurgeryPage.exportCustomDateImage()" aria-label="Xuất danh sách ca mổ theo ngày">
                     📅 Xuất theo ngày
                 </button>
-                <button type="button" id="surg-tutorial-btn" class="btn btn-secondary" onclick="if(typeof SurgeryTutorial!=='undefined')SurgeryTutorial.start({force:true})" title="Xem hướng dẫn nhập liệu Lịch mổ tuần (6 bước)" aria-label="Xem hướng dẫn nhập liệu Lịch mổ tuần">
+                <button type="button" id="surg-tutorial-btn" class="btn btn-secondary" onclick="if(typeof SurgeryTutorial!=='undefined')SurgeryTutorial.start({force:true})" title="Xem hướng dẫn nhập liệu Lịch mổ tuần (7 bước)" aria-label="Xem hướng dẫn nhập liệu Lịch mổ tuần">
                     ❓ Hướng dẫn
                 </button>
                 ${canEdit ? `<button class="btn btn-primary" onclick="SurgeryPage.openForm()" aria-label="Thêm ca phẫu thuật mới">

@@ -397,9 +397,10 @@
     color: #FFFFFF;
 }
 
-/* ===== PERMANENT ROBOT & SURGERY TUTORIAL OVERLAY (FEAT-242 / FEAT-252 · LIGHT & DARK #0C1022 ZERO-TEAL) ===== */
+/* ===== PERMANENT ROBOT, SURGERY & SCHEDULE TUTORIAL OVERLAY (FEAT-242 / FEAT-252 / FEAT-264 · LIGHT & DARK #0C1022 ZERO-TEAL) ===== */
 #robot-tutorial-overlay.rbt-tut-overlay,
-#surgery-tutorial-overlay.rbt-tut-overlay {
+#surgery-tutorial-overlay.rbt-tut-overlay,
+#schedule-tutorial-overlay.rbt-tut-overlay {
     position: fixed;
     inset: 0;
     z-index: 10040;
@@ -424,6 +425,11 @@
     transition: top 0.22s ease, left 0.22s ease, width 0.22s ease, height 0.22s ease;
 }
 
+@keyframes rbt-tut-fade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
 .rbt-tut-card {
     position: fixed;
     z-index: 10043;
@@ -437,7 +443,7 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
-    animation: onb-fade 0.2s ease;
+    animation: rbt-tut-fade 0.16s ease;
 }
 
 .rbt-tut-card-top {

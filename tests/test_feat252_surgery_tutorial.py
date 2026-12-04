@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Playwright E2E & Contract Verification Suite for FEAT-252:
-Weekly Surgery Schedule Tutorial (1-Week Auto-Show 28/11–05/12/2026).
+"""Playwright E2E & Contract Verification Suite for FEAT-252 / FEAT-264:
+Weekly Surgery Schedule Tutorial (2-Week Auto-Show 04/12–18/12/2026, 7 Steps).
 """
 
 from __future__ import annotations
@@ -275,35 +275,43 @@ class TestFeat252SurgeryTutorial(unittest.TestCase):
         )
         return ctx, page, console_errs, page_errs
 
-    def test_01_auto_show_on_click_surgery_tab_6_steps_and_dismiss(self):
+    def test_01_auto_show_on_click_surgery_tab_7_steps_and_dismiss(self):
         ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username="vnatuan")
         try:
-            # Click Weekly Surgery tab -> Tutorial auto-opens inside 1-week window (28/11 - 05/12/2026)
+            # Click Weekly Surgery tab -> Tutorial auto-opens inside 2-week window (04/12 - 18/12/2026)
             page.click("#nav-surgery")
             page.wait_for_selector("#surgery-tutorial-overlay #surg-tut-card", timeout=5000)
 
             badge1 = page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text()
-            self.assertIn("28/11 – 05/12", badge1)
-            self.assertIn("Bước 1/6", badge1)
+            self.assertIn("04/12 – 18/12", badge1)
+            self.assertIn("Bước 1/7", badge1)
 
             # Keyboard ArrowRight & ArrowLeft + step dot navigation
             page.keyboard.press("ArrowRight")
-            self.assertIn("Bước 2/6", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 2/7", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
+            s2_desc = page.locator("#surgery-tutorial-overlay .rbt-tut-desc").inner_text()
+            self.assertIn("11/12", s2_desc)
             page.keyboard.press("ArrowLeft")
-            self.assertIn("Bước 1/6", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 1/7", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
 
             page.click('#surgery-tutorial-overlay [data-surg-tut-dot="4"]')
-            self.assertIn("Bước 5/6", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 5/7", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
+            s5_desc = page.locator("#surgery-tutorial-overlay .rbt-tut-desc").inner_text()
+            self.assertIn("Phụ 1–3", s5_desc)
+            self.assertIn("BS Minh", s5_desc)
+
+            page.click('#surgery-tutorial-overlay [data-surg-tut-dot="5"]')
+            self.assertIn("Bước 6/7", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
 
             page.click("#surg-tut-next-btn")
-            self.assertIn("Bước 6/6", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 7/7", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
             self.assertIn("Hoàn tất", page.locator("#surg-tut-next-btn").inner_text())
 
             # Click "✓ Hoàn tất" -> persists per-user dismiss flag & closes overlay
             page.click("#surg-tut-next-btn")
             self.assertEqual(page.locator("#surgery-tutorial-overlay").count(), 0)
             self.assertEqual(
-                page.evaluate("() => localStorage.getItem('ptdtt_surgery_tutorial_v261128_dismissed:vnatuan')"),
+                page.evaluate("() => localStorage.getItem('ptdtt_surgery_tutorial_v261204_dismissed:vnatuan')"),
                 "1",
             )
 
@@ -335,11 +343,11 @@ class TestFeat252SurgeryTutorial(unittest.TestCase):
 
             win_checks = page.evaluate(
                 """() => ({
-                    before: SurgeryTutorial.isWithinWindow(new Date('2026-11-27T23:59:59+07:00')),
-                    start: SurgeryTutorial.isWithinWindow(new Date('2026-11-28T00:00:00+07:00')),
-                    end: SurgeryTutorial.isWithinWindow(new Date('2026-12-05T23:59:59+07:00')),
-                    after: SurgeryTutorial.isWithinWindow(new Date('2026-12-06T00:00:00+07:00')),
-                    autoAfterExpiry: SurgeryTutorial.shouldAutoShow({ now: new Date('2026-12-06T00:00:00+07:00') })
+                    before: SurgeryTutorial.isWithinWindow(new Date('2026-12-03T23:59:59+07:00')),
+                    start: SurgeryTutorial.isWithinWindow(new Date('2026-12-04T00:00:00+07:00')),
+                    end: SurgeryTutorial.isWithinWindow(new Date('2026-12-18T23:59:59+07:00')),
+                    after: SurgeryTutorial.isWithinWindow(new Date('2026-12-19T00:00:00+07:00')),
+                    autoAfterExpiry: SurgeryTutorial.shouldAutoShow({ now: new Date('2026-12-19T00:00:00+07:00') })
                 })"""
             )
             self.assertFalse(win_checks["before"])
@@ -352,11 +360,11 @@ class TestFeat252SurgeryTutorial(unittest.TestCase):
             page.click("#surg-tut-close-btn")
             self.assertEqual(page.locator("#surgery-tutorial-overlay").count(), 0)
             self.assertEqual(
-                page.evaluate("() => sessionStorage.getItem('ptdtt_surgery_tutorial_v261128_session:vkan')"),
+                page.evaluate("() => sessionStorage.getItem('ptdtt_surgery_tutorial_v261204_session:vkan')"),
                 "1",
             )
             self.assertIsNone(
-                page.evaluate("() => localStorage.getItem('ptdtt_surgery_tutorial_v261128_dismissed:vkan')")
+                page.evaluate("() => localStorage.getItem('ptdtt_surgery_tutorial_v261204_dismissed:vkan')")
             )
 
             # Same session re-visit does not auto-open
