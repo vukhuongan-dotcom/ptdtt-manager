@@ -735,28 +735,53 @@
             return this._cases().find(c => (c.robotCaseCode || c.soNV) === code) || null;
         },
 
-        _upsertCaseInMemory(rcase) {
-            if (!this._bootstrap || !rcase) return;
-            const code = rcase.robotCaseCode || rcase.soNV;
-            const list = this._cases();
-            const idx = list.findIndex(c => (c.robotCaseCode || c.soNV) === code);
-            if (idx >= 0) {
-                list[idx] = rcase;
-            } else {
-                list.push(rcase);
+        _upsertCaseInMemory(rcase, davinciSummary) {
+            if (!this._bootstrap) return;
+            if (rcase) {
+                const code = rcase.robotCaseCode || rcase.soNV;
+                const list = this._cases();
+                const idx = list.findIndex(c => (c.robotCaseCode || c.soNV) === code);
+                if (idx >= 0) {
+                    list[idx] = rcase;
+                } else {
+                    list.push(rcase);
+                }
             }
-            if (typeof SurgeryPage !== 'undefined' && typeof Store !== 'undefined' && Store.loadFromServer) {
-                Store.loadFromServer(true).catch(() => {});
+            if (davinciSummary && typeof davinciSummary === 'object') {
+                this._bootstrap.davinciSummary = davinciSummary;
             }
+        },
+
+        _removeCaseInMemory(code, davinciSummary) {
+            if (!this._bootstrap) return;
+            if (Array.isArray(this._bootstrap.cases)) {
+                this._bootstrap.cases = this._bootstrap.cases.filter(c => (c.robotCaseCode || c.soNV) !== code);
+            }
+            if (davinciSummary && typeof davinciSummary === 'object') {
+                this._bootstrap.davinciSummary = davinciSummary;
+            }
+        },
+
+        _refreshBootstrapInBackground() {
+            this.ensureLoaded(true)
+                .then(() => {
+                    this._rerenderPage();
+                })
+                .catch(() => {});
         },
 
         async ensureLoaded(force = false) {
             if (!force && this._bootstrap) return this._bootstrap;
             if (this._loadPromise && !force) return this._loadPromise;
+            this._loadSeq = (this._loadSeq || 0) + 1;
+            const seq = this._loadSeq;
             this._loading = true;
             this._error = null;
-            this._loadPromise = this._apiJson('/api/robot/bootstrap')
+            const reqPromise = this._apiJson('/api/robot/bootstrap')
                 .then(data => {
+                    if (seq !== this._loadSeq) {
+                        return this._bootstrap || data;
+                    }
                     this._bootstrap = data;
                     if (!this._weekStartIso) {
                         this._weekStartIso = getMondayIso(data.todayVn || toIsoDate(new Date()));
@@ -774,14 +799,19 @@
                     return data;
                 })
                 .catch(err => {
-                    this._error = err.message || 'Không tải được dữ liệu Điều phối Robot.';
+                    if (seq === this._loadSeq) {
+                        this._error = err.message || 'Không tải được dữ liệu Điều phối Robot.';
+                    }
                     throw err;
                 })
                 .finally(() => {
-                    this._loading = false;
-                    this._loadPromise = null;
+                    if (this._loadPromise === reqPromise) {
+                        this._loading = false;
+                        this._loadPromise = null;
+                    }
                 });
-            return this._loadPromise;
+            this._loadPromise = reqPromise;
+            return reqPromise;
         },
 
         async openFromWeeklySchedule(robotCaseCode) {
@@ -3181,11 +3211,15 @@
                     body: payload,
                     idempotencyKey: this._inflightIdem
                 });
-                this._upsertCaseInMemory(res.case);
-                await this.ensureLoaded(true).catch(() => {});
+                this._upsertCaseInMemory(res.case, res.davinciSummary);
                 if (typeof Modal !== 'undefined' && Modal.close) Modal.close(true);
                 notifyToast(mode === 'create_case' ? 'Đã tạo & xếp lịch Robot thành công!' : 'Đã gửi hồ sơ tư vấn cho Điều phối!', 'success');
                 this._rerenderPage();
+                if (res.case) {
+                    this._refreshBootstrapInBackground();
+                } else {
+                    this.ensureLoaded(true).then(() => this._rerenderPage()).catch(() => {});
+                }
             } catch (err) {
                 this._handleMutationError(err);
             } finally {
@@ -3857,11 +3891,19 @@
                         phone: document.getElementById('rbt-lk-phone')?.value?.trim() || ''
                     }
                 });
-                this._upsertCaseInMemory(res.case);
-                await this.ensureLoaded(true).catch(() => {});
+                this._upsertCaseInMemory(res.case, res.davinciSummary);
+                if (this._bootstrap && Array.isArray(this._bootstrap.unlinkedFutureRobotSurgeries)) {
+                    const linkedSid = Number(res.linkedSurgeryId || surgeryId || 0);
+                    this._bootstrap.unlinkedFutureRobotSurgeries = this._bootstrap.unlinkedFutureRobotSurgeries.filter(s => Number(s.id) !== linkedSid);
+                }
                 if (typeof Modal !== 'undefined' && Modal.close) Modal.close(true);
                 notifyToast('Đã liên kết ca mổ Robot!', 'success');
                 this._rerenderPage();
+                if (res.case) {
+                    this._refreshBootstrapInBackground();
+                } else {
+                    this.ensureLoaded(true).then(() => this._rerenderPage()).catch(() => {});
+                }
             } catch (err) {
                 this._handleMutationError(err);
             } finally {
@@ -4287,14 +4329,14 @@
                     body,
                     idempotencyKey: this._inflightIdem
                 });
-                this._upsertCaseInMemory(res.case);
-                await this.ensureLoaded(true).catch(() => {});
+                this._upsertCaseInMemory(res.case, res.davinciSummary);
                 if (typeof Store !== 'undefined' && typeof Store._syncFromServer === 'function') {
                     Promise.resolve().then(() => Store._syncFromServer(true)).catch(() => {});
                 }
                 if (typeof Modal !== 'undefined' && Modal.close) Modal.close(true);
                 notifyToast(successMsg, 'success');
                 this._rerenderPage();
+                this._refreshBootstrapInBackground();
                 return true;
             } catch (err) {
                 this._handleMutationError(err);
@@ -4374,11 +4416,13 @@
                 const res = (typeof Store !== 'undefined' && typeof Store.patchRobotAssistants === 'function')
                     ? await Store.patchRobotAssistants(payload)
                     : await this._apiJson('/api/robot-assistants', { method: 'PATCH', body: payload });
-                if (res.case) this._upsertCaseInMemory(res.case);
-                await this.ensureLoaded(true).catch(() => {});
+                if (res && (res.case || res.davinciSummary)) {
+                    this._upsertCaseInMemory(res.case, res.davinciSummary);
+                }
                 if (typeof Modal !== 'undefined' && Modal.close) Modal.close(true);
                 notifyToast('Đã cập nhật Phụ 1–3 đồng bộ 3 tab!', 'success');
                 this._rerenderPage();
+                this._refreshBootstrapInBackground();
             } catch (err) {
                 notifyToast(err?.message || 'Không thể lưu phân công Phụ 1–3.', 'error');
             } finally {
@@ -4400,13 +4444,15 @@
             const rc = this._findCase(code);
             if (!rc) return;
             try {
-                await this._apiJson(`/api/robot/cases/${encodeURIComponent(code)}`, {
+                const res = await this._apiJson(`/api/robot/cases/${encodeURIComponent(code)}`, {
                     method: 'DELETE',
                     body: { expectedRevision: Number(rc.caseRevision || 1) }
                 });
-                await this.ensureLoaded(true).catch(() => {});
+                this._removeCaseInMemory(code, res && res.davinciSummary);
+                if (typeof Modal !== 'undefined' && Modal.close) Modal.close(true);
                 notifyToast('Đã lưu trữ ẩn hồ sơ (Zero-RM).', 'success');
                 this._rerenderPage();
+                this._refreshBootstrapInBackground();
             } catch (err) {
                 this._handleMutationError(err);
             }

@@ -96,11 +96,14 @@ from surgery_approval_engine import (
 )
 
 
-def _atomic_write_json(path: str, payload: dict):
+def _atomic_write_json(path: str, payload: dict, *, compact: bool = False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as wf:
-        json.dump(payload, wf, ensure_ascii=False, indent=2)
+        if compact:
+            json.dump(payload, wf, ensure_ascii=False, separators=(",", ":"))
+        else:
+            json.dump(payload, wf, ensure_ascii=False, indent=2)
         wf.flush()
         os.fsync(wf.fileno())
     os.replace(tmp, path)
@@ -113,7 +116,7 @@ def ensure_approval_bootstrapped(sf_mod) -> dict:
     """
     os.makedirs(sf_mod.DATA_DIR, exist_ok=True)
     if not os.path.exists(sf_mod.DATA_FILE):
-        _atomic_write_json(sf_mod.DATA_FILE, {})
+        _atomic_write_json(sf_mod.DATA_FILE, {}, compact=True)
 
     lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
     try:
@@ -135,7 +138,7 @@ def ensure_approval_bootstrapped(sf_mod) -> dict:
             or not had_cfg
         ):
             db["_lastModified"] = datetime.now().isoformat()
-            _atomic_write_json(sf_mod.DATA_FILE, db)
+            _atomic_write_json(sf_mod.DATA_FILE, db, compact=True)
 
         return {"journal": journal_rep, "migration": mig_rep}
     finally:
@@ -294,7 +297,7 @@ def register_surgery_approval_routes(app, sf_mod):
 
         os.makedirs(sf_mod.DATA_DIR, exist_ok=True)
         if not os.path.exists(sf_mod.DATA_FILE):
-            _atomic_write_json(sf_mod.DATA_FILE, {})
+            _atomic_write_json(sf_mod.DATA_FILE, {}, compact=True)
 
         lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
         db = None
@@ -458,7 +461,7 @@ def register_surgery_approval_routes(app, sf_mod):
             if isinstance(resp_payload, dict) and isinstance(db.get("_revisions"), dict):
                 resp_payload.setdefault("revisions", copy.deepcopy(db["_revisions"]))
             db["_lastModified"] = datetime.now().isoformat()
-            _atomic_write_json(sf_mod.DATA_FILE, db)
+            _atomic_write_json(sf_mod.DATA_FILE, db, compact=True)
             resp_payload["version"] = sf_mod._get_file_version()
             out_resp = response_post_serializer(copy.deepcopy(resp_payload), real_user, db) if callable(response_post_serializer) else resp_payload
             return jsonify(out_resp), http_status

@@ -187,7 +187,7 @@ def save_data(data):
     with _data_lock:
         tmp = DATA_FILE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
+            json.dump(data, f, ensure_ascii=False, separators=(',', ':'))
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, DATA_FILE)
@@ -215,7 +215,7 @@ class atomic_update:
                 self._data['_lastModified'] = datetime.now().isoformat()
                 tmp = DATA_FILE + '.tmp'
                 with open(tmp, 'w', encoding='utf-8') as f:
-                    json.dump(self._data, f, ensure_ascii=False, indent=2)
+                    json.dump(self._data, f, ensure_ascii=False, separators=(',', ':'))
                     f.flush()
                     os.fsync(f.fileno())
                 os.replace(tmp, DATA_FILE)
@@ -2980,7 +2980,7 @@ def _ensure_nckh_bootstrapped():
                 db_data['_lastModified'] = datetime.now().isoformat()
                 tmp = DATA_FILE + '.tmp'
                 with open(tmp, 'w', encoding='utf-8') as f:
-                    json.dump(db_data, f, ensure_ascii=False, indent=2)
+                    json.dump(db_data, f, ensure_ascii=False, separators=(',', ':'))
                     f.flush()
                     os.fsync(f.fileno())
                 os.replace(tmp, DATA_FILE)
@@ -2994,7 +2994,7 @@ def _ensure_nckh_bootstrapped():
         db_data['_lastModified'] = datetime.now().isoformat()
         tmp = DATA_FILE + '.tmp'
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(db_data, f, ensure_ascii=False, indent=2)
+            json.dump(db_data, f, ensure_ascii=False, separators=(',', ':'))
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, DATA_FILE)

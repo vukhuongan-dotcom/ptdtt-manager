@@ -16,6 +16,7 @@ import os
 import random
 import re
 import shutil
+import threading
 import unicodedata
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -2186,6 +2187,24 @@ def read_last_valid_jsonl_record_adaptive(path: str, *, initial_window: int = 65
             win = min(size, win * 2)
 
 
+_WAL_CACHE_LOCK = threading.Lock()
+_WAL_VERIFIED_CACHE: dict[str, tuple] = {}
+_WAL_CACHE_MAX_ENTRIES = 32
+
+
+def invalidate_wal_verify_cache(path: str = None) -> None:
+    with _WAL_CACHE_LOCK:
+        if path is None:
+            _WAL_VERIFIED_CACHE.clear()
+        else:
+            _WAL_VERIFIED_CACHE.pop(os.path.realpath(path), None)
+
+
+def _wal_stat_sig(path: str):
+    st = os.stat(path)
+    return (int(st.st_ino), int(st.st_size), int(st.st_mtime_ns), int(st.st_ctime_ns))
+
+
 def verify_journal_stream_streaming(
     journal_path: str,
     *,
@@ -2193,19 +2212,58 @@ def verify_journal_stream_streaming(
     expected_genesis_hash: str = GENESIS_HASH,
     seq_field: str = "eventSeq",
     collect_entries: bool = True,
+    use_cache: bool = False,
+    tail_seq: int = None,
+    tail_hash: str = None,
 ):
     """
     Streaming SHA-256 hash-chain verifier supporting rotated base sequences & .jsonl.gz files.
     When collect_entries=False, uses O(single_line) RAM even on 500 MB journals!
+    Optional fail-closed verification cache is used ONLY when `use_cache=True`, `collect_entries=False`,
+    `tail_seq` & `tail_hash` are supplied, and `(st_ino, st_size, st_mtime_ns, st_ctime_ns)` matches.
     """
     if not os.path.isfile(journal_path):
         return True, ([] if collect_entries else None), None, 0, expected_genesis_hash
+
+    is_gz = journal_path.endswith(".gz")
+    real_p = os.path.realpath(journal_path)
+    pre_sig = None
+    if not is_gz:
+        try:
+            pre_sig = _wal_stat_sig(real_p)
+        except OSError:
+            pre_sig = None
+
+    if (
+        use_cache
+        and not collect_entries
+        and not is_gz
+        and pre_sig is not None
+        and tail_seq is not None
+        and tail_hash is not None
+    ):
+        exp_start = int(expected_start_seq)
+        exp_gen = str(expected_genesis_hash or GENESIS_HASH)
+        t_seq = int(tail_seq)
+        t_hash = str(tail_hash)
+        with _WAL_CACHE_LOCK:
+            cached = _WAL_VERIFIED_CACHE.get(real_p)
+            if (
+                cached is not None
+                and cached[0:4] == pre_sig
+                and cached[4] == exp_start
+                and cached[5] == exp_gen
+                and cached[6] == seq_field
+                and cached[7] == t_seq
+                and cached[8] == t_hash
+            ):
+                return True, None, None, cached[9], t_hash
 
     entries = [] if collect_entries else None
     expected_seq = int(expected_start_seq)
     expected_prev = str(expected_genesis_hash or GENESIS_HASH)
     count = 0
-    opener = gzip.open if journal_path.endswith(".gz") else open
+    opener = gzip.open if is_gz else open
 
     with opener(journal_path, "rt", encoding="utf-8") as f:
         for line_no, raw in enumerate(f, start=1):
@@ -2240,6 +2298,28 @@ def verify_journal_stream_streaming(
             count += 1
             expected_seq += 1
             expected_prev = entry_h
+
+    if count > 0 and not is_gz:
+        try:
+            post_sig = _wal_stat_sig(real_p)
+        except OSError:
+            post_sig = None
+        if post_sig is not None and (pre_sig is None or post_sig == pre_sig):
+            with _WAL_CACHE_LOCK:
+                if len(_WAL_VERIFIED_CACHE) >= _WAL_CACHE_MAX_ENTRIES and real_p not in _WAL_VERIFIED_CACHE:
+                    _WAL_VERIFIED_CACHE.clear()
+                _WAL_VERIFIED_CACHE[real_p] = (
+                    post_sig[0],
+                    post_sig[1],
+                    post_sig[2],
+                    post_sig[3],
+                    int(expected_start_seq),
+                    str(expected_genesis_hash or GENESIS_HASH),
+                    seq_field,
+                    expected_seq - 1,
+                    expected_prev,
+                    count,
+                )
 
     return True, entries, None, count, expected_prev
 
@@ -2340,6 +2420,7 @@ def _complete_pending_rotation_if_any(data_dir: str, cp: dict) -> bool:
                 os.fsync(fd)
             finally:
                 os.close(fd)
+            invalidate_wal_verify_cache(hot_path)
 
     # Step R4: Remove staging file & clear pendingRotation
     if os.path.isfile(staging_path):
@@ -2441,6 +2522,11 @@ def maybe_rotate_journals_under_lock(data_dir: str, db: dict = None, *, max_byte
 
 
 def _append_jsonl_record_fsync(path: str, entry: dict):
+    real_p = os.path.realpath(path)
+    try:
+        prev_sig = _wal_stat_sig(real_p) if os.path.exists(path) else None
+    except OSError:
+        prev_sig = None
     is_new = not os.path.exists(path)
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
     try:
@@ -2454,6 +2540,57 @@ def _append_jsonl_record_fsync(path: str, entry: dict):
             os.chmod(path, 0o600)
         except OSError:
             pass
+    try:
+        new_sig = _wal_stat_sig(real_p)
+    except OSError:
+        invalidate_wal_verify_cache(path)
+        return
+    seq_field = "eventSeq" if "eventSeq" in entry else ("attributionSeq" if "attributionSeq" in entry else None)
+    entry_hash = entry.get("entryHash")
+    prev_hash = entry.get("prevHash")
+    with _WAL_CACHE_LOCK:
+        if seq_field and entry_hash and prev_hash:
+            seq_val = int(entry[seq_field])
+            cached = _WAL_VERIFIED_CACHE.get(real_p)
+            if (
+                cached is not None
+                and prev_sig is not None
+                and cached[0:4] == prev_sig
+                and cached[6] == seq_field
+                and seq_val == cached[7] + 1
+                and str(prev_hash) == cached[8]
+            ):
+                _WAL_VERIFIED_CACHE[real_p] = (
+                    new_sig[0],
+                    new_sig[1],
+                    new_sig[2],
+                    new_sig[3],
+                    cached[4],
+                    cached[5],
+                    seq_field,
+                    seq_val,
+                    str(entry_hash),
+                    cached[9] + 1,
+                )
+            elif prev_sig is None or prev_sig[1] == 0:
+                if len(_WAL_VERIFIED_CACHE) >= _WAL_CACHE_MAX_ENTRIES and real_p not in _WAL_VERIFIED_CACHE:
+                    _WAL_VERIFIED_CACHE.clear()
+                _WAL_VERIFIED_CACHE[real_p] = (
+                    new_sig[0],
+                    new_sig[1],
+                    new_sig[2],
+                    new_sig[3],
+                    seq_val,
+                    str(prev_hash),
+                    seq_field,
+                    seq_val,
+                    str(entry_hash),
+                    1,
+                )
+            else:
+                _WAL_VERIFIED_CACHE.pop(real_p, None)
+        else:
+            _WAL_VERIFIED_CACHE.pop(real_p, None)
 
 
 def reconcile_dual_journals_and_db(db: dict, data_dir: str) -> dict:
@@ -2475,6 +2612,10 @@ def reconcile_dual_journals_and_db(db: dict, data_dir: str) -> dict:
 
     app_tail, app_torn = read_last_valid_jsonl_record_adaptive(app_path, truncate_torn=True)
     attr_tail, attr_torn = read_last_valid_jsonl_record_adaptive(attr_path, truncate_torn=True)
+    if app_torn:
+        invalidate_wal_verify_cache(app_path)
+    if attr_torn:
+        invalidate_wal_verify_cache(attr_path)
 
     cp_app = cp.get("approval") or {}
     cp_attr = cp.get("attribution") or {}
@@ -2544,6 +2685,9 @@ def reconcile_dual_journals_and_db(db: dict, data_dir: str) -> dict:
             expected_genesis_hash=app_genesis,
             seq_field="eventSeq",
             collect_entries=need_replay,
+            use_cache=(not need_replay and not app_torn and not resumed_rotation),
+            tail_seq=int(app_tail["eventSeq"]),
+            tail_hash=str(app_tail["entryHash"]),
         )
         report["chainValid"] = ok_app
         report["chainError"] = err_app
@@ -2566,6 +2710,9 @@ def reconcile_dual_journals_and_db(db: dict, data_dir: str) -> dict:
             expected_genesis_hash=attr_genesis,
             seq_field="attributionSeq",
             collect_entries=bool(need_replay or app_entries),
+            use_cache=(not (need_replay or app_entries) and not attr_torn and not resumed_rotation),
+            tail_seq=int(attr_tail["attributionSeq"]),
+            tail_hash=str(attr_tail["entryHash"]),
         )
         if not ok_at:
             raise ApprovalEngineError(
@@ -4262,8 +4409,9 @@ def validate_and_assign_episode_identity(
                 rec["episodeId"] = old_rec.get("episodeId") or str(uuid.uuid4())
             return
 
+    resolved_pool = active_pool() if callable(active_pool) else (active_pool or [])
     same_partition = [
-        o for o in (active_pool or [])
+        o for o in resolved_pool
         if isinstance(o, dict)
         and o.get("id") != sid
         and bool(o.get("isTestSandboxCase") is True) == is_sbx
@@ -4738,6 +4886,7 @@ def _reconcile_linked_robot_surgery_edit(
     merged: dict,
     old_r: dict,
     db: dict,
+    r_cfg: dict = None,
 ):
     """
     2-way guard & back-sync when a Robot-linked surgery is updated via PUT /api/data/surgeries.
@@ -4857,7 +5006,7 @@ def _reconcile_linked_robot_surgery_edit(
             {"robotCaseCode": robot_code},
         )
 
-    r_cfg = get_robot_config(db)
+    r_cfg = r_cfg if isinstance(r_cfg, dict) else get_robot_config(db)
     eff_from = str((r_cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
     auto_after = str((r_cfg.get("davinciQuota") or {}).get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER)
     old_sys = normalize_robot_system(old_r.get("robotSystem") or rcase.get("robotSystem"))
@@ -5007,10 +5156,10 @@ def _reconcile_linked_robot_surgery_edit(
     return copy.deepcopy(rcase)
 
 
-def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: dict, user: dict = None) -> None:
+def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: dict, user: dict = None, *, r_cfg: dict = None) -> None:
     if merged.get("robotCaseId") or (old_r and old_r.get("robotCaseId")):
         return
-    r_cfg = get_robot_config(db)
+    r_cfg = r_cfg if isinstance(r_cfg, dict) else get_robot_config(db)
     eff_from = str((r_cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
     auto_after = str((r_cfg.get("davinciQuota") or {}).get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER)
 
@@ -5213,6 +5362,7 @@ def protect_and_reconcile_surgeries_put(
     """
     catalog = load_procedure_catalog(data_dir, base_dir)
     cfg = get_approval_config(db)
+    r_cfg = get_robot_config(db)
     rollout_date = cfg.get("rolloutEffectiveSurgeryDate", "2026-11-09")
 
     trash_ids = {t.get("id") for t in (db.get("surgeriesTrash") or []) if isinstance(t, dict) and is_pos_int(t.get("id"))}
@@ -5239,8 +5389,16 @@ def protect_and_reconcile_surgeries_put(
     pending_wal_events = []
     pending_robot_wal_events = []
     unlinked_robot_conflict_checks = []
-    # Pool of active surgeries for duplicate detection (already-processed `out_items` + remaining `old_items`)
-    processed_ids = set()
+    # Lazy O(N) pool indexed by id (preserved dict references so Tier-1 same_admission_multistage
+    # updates `other["episodeId"]` directly on records inside `out_items`; never duplicates hidden_sandbox_records).
+    pool_by_id = {
+        r.get("id"): r
+        for r in (old_items or [])
+        if isinstance(r, dict) and is_pos_int(r.get("id")) and r.get("id") in candidate_ids
+    }
+
+    def _lazy_active_pool():
+        return list(pool_by_id.values()) + hidden_sandbox_records
 
     for raw_new in candidate_items:
         sid = raw_new.get("id")
@@ -5252,11 +5410,6 @@ def protect_and_reconcile_surgeries_put(
             )
 
         raw_client_override = raw_new.get("duplicateOverride") if isinstance(raw_new, dict) else None
-        remaining_old = [
-            r for r in (old_items or [])
-            if isinstance(r, dict) and r.get("id") not in processed_ids and r.get("id") != sid and r.get("id") in candidate_ids
-        ]
-        active_pool = out_items + remaining_old + hidden_sandbox_records
 
         if sid not in old_map:
             raw_clean = copy.deepcopy(raw_new)
@@ -5271,18 +5424,22 @@ def protect_and_reconcile_surgeries_put(
             else:
                 raw_clean.pop("isTestSandboxCase", None)
             fresh = initialize_new_surgery_record(raw_clean, catalog, db)
-            _normalize_and_guard_unlinked_weekly_robot(fresh, None, db, user=user)
+            _normalize_and_guard_unlinked_weekly_robot(fresh, None, db, user=user, r_cfg=r_cfg)
             if _should_check_unlinked_weekly_robot_conflict(fresh, None):
                 unlinked_robot_conflict_checks.append(fresh)
             validate_and_assign_episode_identity(
                 rec=fresh,
                 raw_client_override=raw_client_override,
-                active_pool=active_pool,
+                active_pool=_lazy_active_pool,
                 user=user,
                 old_rec=None,
             )
             out_items.append(fresh)
-            processed_ids.add(sid)
+            f_id = fresh.get("id")
+            if is_pos_int(f_id):
+                pool_by_id[f_id] = fresh
+            elif sid is not None:
+                pool_by_id[sid] = fresh
             if fresh.get("isTestSandboxCase") is True:
                 pending_wal_events.append((fresh, 0, int(fresh.get("caseRevision", 1) or 1), "sandbox_create_from_schedule", [], None))
             continue
@@ -5316,7 +5473,7 @@ def protect_and_reconcile_surgeries_put(
         validate_and_assign_episode_identity(
             rec=merged,
             raw_client_override=raw_client_override,
-            active_pool=active_pool,
+            active_pool=_lazy_active_pool,
             user=user,
             old_rec=old_r,
         )
@@ -5327,9 +5484,10 @@ def protect_and_reconcile_surgeries_put(
             merged=merged,
             old_r=old_r,
             db=db,
+            r_cfg=r_cfg,
         )
         if synced_rcase is None:
-            _normalize_and_guard_unlinked_weekly_robot(merged, old_r, db, user=user)
+            _normalize_and_guard_unlinked_weekly_robot(merged, old_r, db, user=user, r_cfg=r_cfg)
             if _should_check_unlinked_weekly_robot_conflict(merged, old_r):
                 unlinked_robot_conflict_checks.append(merged)
 
@@ -5337,7 +5495,7 @@ def protect_and_reconcile_surgeries_put(
             for k in APPROVAL_METADATA_FIELDS_TO_STRIP:
                 merged.pop(k, None)
             out_items.append(merged)
-            processed_ids.add(sid)
+            pool_by_id[sid] = merged
             if synced_rcase is not None:
                 pending_robot_wal_events.append((merged, 1, 1, "robot_synced_from_weekly_schedule", [], None, synced_rcase))
             continue
@@ -5375,7 +5533,7 @@ def protect_and_reconcile_surgeries_put(
             ))
 
         out_items.append(merged)
-        processed_ids.add(sid)
+        pool_by_id[sid] = merged
 
     out_items.extend(hidden_sandbox_records)
     _enforce_unlinked_weekly_robot_conflicts(db, out_items, unlinked_robot_conflict_checks)

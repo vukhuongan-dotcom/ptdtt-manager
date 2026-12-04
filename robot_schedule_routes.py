@@ -107,11 +107,14 @@ ROBOT_ADMITTING_DOCTOR_TYPES = ("", "staff", "external", "manual")
 _HHMM_RE = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 
 
-def _atomic_write_json(path: str, payload: dict):
+def _atomic_write_json(path: str, payload: dict, *, compact: bool = False):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + ".tmp"
     with open(tmp, "w", encoding="utf-8") as wf:
-        json.dump(payload, wf, ensure_ascii=False, indent=2)
+        if compact:
+            json.dump(payload, wf, ensure_ascii=False, separators=(",", ":"))
+        else:
+            json.dump(payload, wf, ensure_ascii=False, indent=2)
         wf.flush()
         os.fsync(wf.fileno())
     os.replace(tmp, path)
@@ -1537,7 +1540,7 @@ def ensure_robot_bootstrapped(sf_mod) -> dict:
     """
     os.makedirs(sf_mod.DATA_DIR, exist_ok=True)
     if not os.path.exists(sf_mod.DATA_FILE):
-        _atomic_write_json(sf_mod.DATA_FILE, {})
+        _atomic_write_json(sf_mod.DATA_FILE, {}, compact=True)
 
     lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
     try:
@@ -1574,7 +1577,7 @@ def ensure_robot_bootstrapped(sf_mod) -> dict:
 
         if changed:
             db["_lastModified"] = datetime.now().isoformat()
-            _atomic_write_json(sf_mod.DATA_FILE, db)
+            _atomic_write_json(sf_mod.DATA_FILE, db, compact=True)
 
         return {"bootstrapped": changed, "robotCasesCount": len(db.get("robotCases") or []), "migratedV2": len(mig["changedCases"])}
     finally:
@@ -1598,61 +1601,14 @@ def register_robot_schedule_routes(app, sf_mod):
     def get_robot_bootstrap():
         os.makedirs(sf_mod.DATA_DIR, exist_ok=True)
         if not os.path.exists(sf_mod.DATA_FILE):
-            _atomic_write_json(sf_mod.DATA_FILE, {})
+            _atomic_write_json(sf_mod.DATA_FILE, {}, compact=True)
 
         today_str = _today_vn_iso()
 
-        lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
-        need_rollover = False
-        try:
-            fcntl.flock(lock_fd, fcntl.LOCK_EX)
-            with open(sf_mod.DATA_FILE, "r", encoding="utf-8") as rf:
-                db = json.load(rf)
-            reconcile_dual_journals_and_db(db, sf_mod.DATA_DIR)
-            resolve_live_user_fail_closed(
-                request.headers.get("Authorization", ""),
-                sf_mod._verify_jwt,
-                sf_mod.AUTH_FILE,
-                db,
-                sf_mod._save_auth,
-                http_method=request.method,
-                request_path=request.path,
-            )
-            need_rollover = _needs_lazy_rollover(db, today_str)
-        except ApprovalEngineError as e:
-            return jsonify(e.to_dict()), e.status_code
-        finally:
-            fcntl.flock(lock_fd, fcntl.LOCK_UN)
-            lock_fd.close()
-
-        if need_rollover:
-            _run_wal_tx(
-                action_key="robot_auto_rollover",
-                enforce_canary_gate=False,
-                require_build_header=False,
-                body_override={"todayVn": today_str},
-                handler_fn=lazy_rollover_handler,
-            )
-
-        lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
-        try:
-            fcntl.flock(lock_fd, fcntl.LOCK_EX)
-            with open(sf_mod.DATA_FILE, "r", encoding="utf-8") as rf:
-                db = json.load(rf)
-            reconcile_dual_journals_and_db(db, sf_mod.DATA_DIR)
-            real_user = resolve_live_user_fail_closed(
-                request.headers.get("Authorization", ""),
-                sf_mod._verify_jwt,
-                sf_mod.AUTH_FILE,
-                db,
-                sf_mod._save_auth,
-                http_method=request.method,
-                request_path=request.path,
-            )
-
-            perms = _extended_robot_permissions(real_user, db)
+        def _build_bootstrap_response(db_live, real_user_live):
+            perms = _extended_robot_permissions(real_user_live, db_live)
             allow_sbx = bool(perms.get("canAccessSandbox"))
-            raw_cases = db.get("robotCases") or []
+            raw_cases = db_live.get("robotCases") or []
             visible_cases = []
             linked_sids = set()
             linked_codes = set()
@@ -1670,11 +1626,11 @@ def register_robot_schedule_routes(app, sf_mod):
                     continue
                 if rc.get("isTestSandboxCase") is True and not allow_sbx:
                     continue
-                visible_cases.append(serialize_robot_case_for_user(rc, real_user, db))
+                visible_cases.append(serialize_robot_case_for_user(rc, real_user_live, db_live))
 
             historical_robot = []
             unlinked_future_robot = []
-            for s in (db.get("surgeries") or []):
+            for s in (db_live.get("surgeries") or []):
                 if not _is_robot_surgery(s):
                     continue
                 if s.get("isTestSandboxCase") is True:
@@ -1704,7 +1660,7 @@ def register_robot_schedule_routes(app, sf_mod):
                         or ""
                     ).strip(),
                     "mainSurgeon": s.get("mainSurgeon"),
-                    "mainSurgeonName": resolve_staff_name_by_id(db, s.get("mainSurgeon")),
+                    "mainSurgeonName": resolve_staff_name_by_id(db_live, s.get("mainSurgeon")),
                     "assistSurgeon1": s.get("assistSurgeon1"),
                     "assistSurgeon2": s.get("assistSurgeon2"),
                     "assistSurgeon3": s.get("assistSurgeon3"),
@@ -1726,7 +1682,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "role": st.get("role") or "",
                     "title": st.get("title") or "",
                 }
-                for st in (db.get("staff") or [])
+                for st in (db_live.get("staff") or [])
                 if isinstance(st, dict)
                 and is_pos_int(st.get("id"))
                 and int(st["id"]) not in TRAINEE_STAFF_IDS
@@ -1737,11 +1693,12 @@ def register_robot_schedule_routes(app, sf_mod):
                 )
             ]
 
+            rcfg_now = get_robot_config(db_live)
             staff_accounts = []
             if perms.get("canConfigureCoordinators"):
                 auth_data = sf_mod._load_auth() or {}
                 users_map = auth_data.get("users") or {}
-                coord_set = set(get_robot_config(db).get("coordinators") or [])
+                coord_set = set(rcfg_now.get("coordinators") or [])
                 for uname, uinfo in sorted(users_map.items()):
                     if not isinstance(uinfo, dict) or uinfo.get("disabled") is True:
                         continue
@@ -1774,32 +1731,81 @@ def register_robot_schedule_routes(app, sf_mod):
                 "upcomingReadmit": sum(1 for c in real_vis if c.get("status") in ROBOT_ACTIVE_SCHEDULE_STATUSES and c.get("inpatientState") == "xuat_vien_cho"),
             }
 
-            rcfg_now = get_robot_config(db)
             return jsonify({
                 "ok": True,
                 "todayVn": today_str,
                 "permissions": perms,
                 "robotConfig": rcfg_now,
                 "robotSystems": copy.deepcopy(rcfg_now.get("robotSystems") or ROBOT_SYSTEM_META),
-                "davinciSummary": get_davinci_quota_summary(db, rcfg_now),
+                "davinciSummary": get_davinci_quota_summary(db_live, rcfg_now),
                 "cases": visible_cases,
                 "myActionCounts": my_action_counts,
                 "historicalRobotSurgeries": historical_robot,
                 "unlinkedFutureRobotSurgeries": unlinked_future_robot,
                 "surgeons": surgeons,
-                "consultants": _build_robot_consultants_catalog(db),
-                "admittingDoctors": _build_admitting_doctors_catalog(db, today_str),
+                "consultants": _build_robot_consultants_catalog(db_live),
+                "admittingDoctors": _build_admitting_doctors_catalog(db_live, today_str),
                 "staffAccounts": staff_accounts,
                 "wardRooms": list(ROBOT_WARD_ROOMS),
                 "refusalReasons": ROBOT_REFUSAL_REASONS,
                 "postponeReasons": ROBOT_POSTPONE_REASONS,
                 "validSlots": list(ROBOT_VALID_SLOTS),
                 "validSystems": list(ROBOT_VALID_SYSTEMS),
-                "robotCasesRevision": int((db.get("_revisions") or {}).get("robotCases", 1)),
-                "configRevision": int((db.get("_revisions") or {}).get("robotConfig", 1)),
-                "schedulesRevision": int((db.get("_revisions") or {}).get("schedules", 1)),
+                "robotCasesRevision": int((db_live.get("_revisions") or {}).get("robotCases", 1)),
+                "configRevision": int((db_live.get("_revisions") or {}).get("robotConfig", 1)),
+                "schedulesRevision": int((db_live.get("_revisions") or {}).get("schedules", 1)),
                 "version": sf_mod._get_file_version(),
             }), 200
+
+        lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
+        need_rollover = False
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            with open(sf_mod.DATA_FILE, "r", encoding="utf-8") as rf:
+                db = json.load(rf)
+            reconcile_dual_journals_and_db(db, sf_mod.DATA_DIR)
+            real_user = resolve_live_user_fail_closed(
+                request.headers.get("Authorization", ""),
+                sf_mod._verify_jwt,
+                sf_mod.AUTH_FILE,
+                db,
+                sf_mod._save_auth,
+                http_method=request.method,
+                request_path=request.path,
+            )
+            need_rollover = _needs_lazy_rollover(db, today_str)
+            if not need_rollover:
+                return _build_bootstrap_response(db, real_user)
+        except ApprovalEngineError as e:
+            return jsonify(e.to_dict()), e.status_code
+        finally:
+            fcntl.flock(lock_fd, fcntl.LOCK_UN)
+            lock_fd.close()
+
+        _run_wal_tx(
+            action_key="robot_auto_rollover",
+            enforce_canary_gate=False,
+            require_build_header=False,
+            body_override={"todayVn": today_str},
+            handler_fn=lazy_rollover_handler,
+        )
+
+        lock_fd = open(sf_mod._DB_LOCK_FILE, "a+")
+        try:
+            fcntl.flock(lock_fd, fcntl.LOCK_EX)
+            with open(sf_mod.DATA_FILE, "r", encoding="utf-8") as rf:
+                db = json.load(rf)
+            reconcile_dual_journals_and_db(db, sf_mod.DATA_DIR)
+            real_user = resolve_live_user_fail_closed(
+                request.headers.get("Authorization", ""),
+                sf_mod._verify_jwt,
+                sf_mod.AUTH_FILE,
+                db,
+                sf_mod._save_auth,
+                http_method=request.method,
+                request_path=request.path,
+            )
+            return _build_bootstrap_response(db, real_user)
         except ApprovalEngineError as e:
             return jsonify(e.to_dict()), e.status_code
         finally:
@@ -3080,6 +3086,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "archived": True,
                     "robotCaseCode": _robot_code_of(rcase),
                     "case": copy.deepcopy(rcase),
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                 },
                 "wal": _build_wal_spec(
                     action="robot_archived_deleted",
@@ -3384,6 +3391,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "surgery": copy.deepcopy(surg),
                     "case": copy.deepcopy(rcase) if rcase is not None else None,
                     "scheduleWeek": copy.deepcopy(sched_week),
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                     "surgeriesRevision": revs["surgeries"],
                     "robotCasesRevision": int(revs.get("robotCases", 1)),
                     "schedulesRevision": int(revs.get("schedules", 1)),
