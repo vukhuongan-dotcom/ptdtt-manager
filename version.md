@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612041400`
+> 📌 **Current Build Stamp:** `2612041415`
 
 ---
 
@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
-- Bỏ hoàn toàn cơ chế Ca dự phòng (manual_placeholder) — chỉ hiển thị & phân công Phụ 1–3 trên ca Robot chính thức + rút gọn Tutorial BS Minh còn 6 bước (`[FEAT-265]`, build `v2612041400`).
+- Bỏ hoàn toàn cơ chế Ca dự phòng (manual_placeholder) — chỉ hiển thị & phân công Phụ 1–3 trên ca Robot chính thức + rút gọn Tutorial BS Minh còn 6 bước (`[FEAT-265]`, commit `25213a2`, build `v2612041400`).
 - Cập nhật Tutorial Lịch mổ tuần (7 bước) & Điều phối Robot (8 bước) đồng bộ FEAT-263/11-12 và tạo mới Tutorial Phân công tuần cho BS Minh (7 bước) (`[FEAT-264]`, commit `6c63797`, build `v2612041315`).
 - Đồng bộ 2 chiều Lịch mổ Robot & Ê-kíp Phụ 1–3 xuyên suốt 3 Tab + Quy tắc Robot từ 11/12/2026 (`[FEAT-263]`, commit `6968396`, build `v2612041245`).
 - Mô hình bệnh tật năm 2026 theo ICD-10 x 6 Trục năng lực (Web + DOCX/PDF/XLSX/PPTX) (`[FEAT-261]`, commit `c04eeea`, build `v2612030930`).
@@ -105,6 +105,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - Xác nhận hiệu lực `Quyết định 1073/QĐ-BVBD` (`12/06/2024` — chưa có văn bản thay thế) và bảng xếp cột bác sĩ chính Khoa PTĐTT năm 2026 (`KẾT QUẢ XẾP CỘT BÁC SĨ KHOA PT-ĐTT 2026.xlsx`, thời hạn 01 năm, mỗi năm Bệnh viện xếp cột lại); bổ sung kiểm soát vượt cột theo tính chất mổ: mổ chương trình & mổ yêu cầu không được phép vượt cột (`422 OVER_COLUMN_FORBIDDEN_FOR_ELECTIVE`), mổ bán khẩn do Ban Chủ nhiệm khoa cân nhắc và chỉ được phép vượt tối đa 01 cột khi không có nhân sự phù hợp (`422 OVER_COLUMN_EXCEEDS_MAX_ONE_STEP` nếu vượt từ 02 cột trở lên) (`[FEAT-200]`, build `v2610312158`).
 
 ### Fixed
+- Chuẩn hóa nhóm D37_D48 ('suspected' — Nghi ác – chưa GPB) theo quy ước 04/12/2026 (v2026.3), hỗ trợ ưu tiên kết quả GPB nếu có, bổ sung dòng tỷ trọng ác tính nếu tính cả nghi ác trên Web UI & 4 tệp báo cáo 2026, nâng tương phản WCAG AA (v2612041415) (`[BUG-266]`, build `v2612041415`).
 - Sửa lỗi phân loại Mô hình bệnh tật 2026 (Z43/Z93 nuốt ca K nguyên phát, K64 khớp nhầm điều trị, thiếu ranh giới từ C18/C19-C21, loại K ngoài TH, thêm D37-D48 E1, đồng bộ SSoT JS-JSON) (`[BUG-262]`, commit `02d13a2`, build `v2612041015`).
 - Thu gọn mặc định BS phụ 1 trên mọi màn hình (Desktop & Mobile) khi nhập/sửa Lịch mổ tuần, hiện pill BS phụ 1 trên header và tự thu gọn ngay sau khi chọn (`[BUG-260]`, commit `3480f60`, build `v2612012050`).
 - Hotfix P0 BUG-259: gỡ nghẽn bản ghi Robot liên kết lệch surgeryType (chặn toàn bộ PUT /api/data/surgeries), cô lập guard ROBOT_APPROACH_LOCKED chỉ bắt khi có thay đổi thực sự, và buộc Lịch mổ tuần chờ Server ACK trước khi đóng modal/hiện toast thành công (`[BUG-259]`, commit `4764662`, build `v2612012035`).

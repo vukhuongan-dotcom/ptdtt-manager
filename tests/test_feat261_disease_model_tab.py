@@ -336,11 +336,48 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         mal_total = page.inner_text("#sstats-dm-kpi-total").strip()
                         self.assertEqual(mal_total, "5")
 
-                        # Test uncertain filter toggle -> Nghi ác / Chưa GPB (D37-D48)
-                        page.click('.sstats-dm-pill[data-dm-filter="uncertain"]')
+                        # Test suspected filter toggle -> Nghi ác – chưa GPB (D37-D48)
+                        page.click('.sstats-dm-pill[data-dm-filter="suspected"]')
                         page.wait_for_timeout(120)
-                        unc_total = page.inner_text("#sstats-dm-kpi-total").strip()
-                        self.assertEqual(unc_total, "1")
+                        sus_total = page.inner_text("#sstats-dm-kpi-total").strip()
+                        self.assertEqual(sus_total, "1")
+
+                        # Verify combined malignant + suspected line & WCAG AA contrast on .is-suspected badge
+                        combined_text = page.inner_text("#sstats-dm-mal-incl-suspected")
+                        self.assertIn("Tỷ trọng ác tính nếu tính cả nghi ác", combined_text)
+                        contrast_ratio = page.evaluate("""() => {
+                            const parseRgb = (str) => {
+                                const m = String(str || '').match(/[\\d.]+/g);
+                                return m ? m.slice(0, 4).map(Number) : [0, 0, 0, 1];
+                            };
+                            const srgbToLin = (v) => {
+                                const c = v / 255;
+                                return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+                            };
+                            const relLum = ([r, g, b]) => 0.2126 * srgbToLin(r) + 0.7152 * srgbToLin(g) + 0.0722 * srgbToLin(b);
+                            const badge = document.querySelector('.sstats-dm-badge.is-suspected');
+                            if (!badge) return 0;
+                            const fg = parseRgb(getComputedStyle(badge).color);
+                            const bgRaw = parseRgb(getComputedStyle(badge).backgroundColor);
+                            const alpha = bgRaw.length >= 4 ? bgRaw[3] : 1;
+                            let base = [255, 255, 255];
+                            let cur = badge.parentElement;
+                            while (cur) {
+                                const c = parseRgb(getComputedStyle(cur).backgroundColor);
+                                const a = c.length >= 4 ? c[3] : 1;
+                                if (a > 0.9) { base = c.slice(0, 3); break; }
+                                cur = cur.parentElement;
+                            }
+                            const compBg = [
+                                Math.round(bgRaw[0] * alpha + base[0] * (1 - alpha)),
+                                Math.round(bgRaw[1] * alpha + base[1] * (1 - alpha)),
+                                Math.round(bgRaw[2] * alpha + base[2] * (1 - alpha)),
+                            ];
+                            const l1 = relLum(fg.slice(0, 3));
+                            const l2 = relLum(compBg);
+                            return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                        }""")
+                        self.assertGreaterEqual(contrast_ratio, 4.5, f"WCAG AA contrast too low in {label}: {contrast_ratio:.2f}")
 
                         # Reset filter back to all
                         page.click('.sstats-dm-pill[data-dm-filter="all"]')
@@ -472,9 +509,9 @@ console.log(JSON.stringify(out));
             {"id": 10, "diagnosis": "Rò hậu môn phức tạp", "method": "PT cắt mô xơ đường rò kiểu Saint-Mark", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign"},
             {"id": 11, "diagnosis": "Áp xe ruột thừa", "method": "PTNS cắt ruột thừa + rửa bụng", "exp_icd": "K35_K56_K65", "exp_mal": "benign"},
             {"id": 12, "diagnosis": "Trĩ độ III / K phổi đã điều trị", "method": "PT Longo", "exp_icd": "K64", "exp_mal": "benign"},
-            {"id": 13, "diagnosis": "U dưới niêm đại tràng sigma", "method": "PTNS cắt u dưới niêm", "exp_icd": "D37_D48", "exp_mal": "uncertain"},
-            {"id": 14, "diagnosis": "U trực tràng LST-NG", "method": "Cắt u qua ngả hậu môn", "exp_icd": "D37_D48", "exp_mal": "uncertain"},
-            {"id": 15, "diagnosis": "U hang vị nghi hóa ác", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "D37_D48", "exp_mal": "uncertain"},
+            {"id": 13, "diagnosis": "U dưới niêm đại tràng sigma", "method": "PTNS cắt u dưới niêm", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 14, "diagnosis": "U trực tràng LST-NG", "method": "Cắt u qua ngả hậu môn", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 15, "diagnosis": "U hang vị nghi hóa ác", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "D37_D48", "exp_mal": "suspected"},
             {"id": 16, "diagnosis": "Rò vùng cùng cụt", "method": "Cắt đường rò vùng cùng cụt", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign", "exp_cond": "pilonidal_sinus"},
             {"id": 17, "diagnosis": "Hẹp miệng nối trực tràng / K trực tràng đã mổ", "method": "Nội soi tiêu hóa nong miệng nối", "exp_icd": "K60_K62_OTHER", "exp_mal": "benign"},
             {"id": 18, "diagnosis": "Hẹp môn vị do K hang vị", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant"},
@@ -504,6 +541,58 @@ console.log(JSON.stringify(out));
                 if "exp_cond" in tc:
                     self.assertEqual(p["conditionKey"], tc["exp_cond"])
                     self.assertEqual(j["conditionKey"], tc["exp_cond"])
+
+    def test_07_bug266_suspected_d37_d48_and_gpb_override(self):
+        cases = [
+            {"id": 101, "diagnosis": "U trực tràng LST-G", "method": "Cắt u ESD", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 102, "diagnosis": "U LST đại tràng ngang", "method": "PTNS cắt đại tràng", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 103, "diagnosis": "U đặc sau phúc mạc chưa rõ bản chất", "method": "PTNS cắt u sau phúc mạc", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 104, "diagnosis": "U nang mạc treo ruột non", "method": "PTNS cắt u nang mạc treo", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 105, "diagnosis": "U gan phải", "method": "PTNS sinh thiết u gan", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 106, "diagnosis": "U tụy", "method": "PTNS sinh thiết u", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 107, "diagnosis": "Rò hậu môn", "method": "PT cắt đường rò, xử lý tùy thương tổn", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign"},
+            {"id": 108, "diagnosis": "U tuyến đại tràng", "method": "Nội soi cắt polyp đại tràng", "exp_icd": "K21_D12_E66_BENIGN", "exp_mal": "benign"},
+            {"id": 109, "diagnosis": "U mỡ sau phúc mạc", "method": "Mổ mở cắt u mỡ sau phúc mạc", "exp_icd": "K21_D12_E66_BENIGN", "exp_mal": "benign"},
+            {"id": 110, "diagnosis": "Adenocarcinoma trực tràng", "method": "PT robot cắt trước thấp", "exp_icd": "C19_C21", "exp_mal": "malignant"},
+            {"id": 111, "diagnosis": "U dưới niêm dạ dày - GIST", "method": "PTNS cắt u dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant"},
+            {"id": 112, "diagnosis": "U thần kinh nội tiết (NET) trực tràng", "method": "Cắt u qua ngả hậu môn", "exp_icd": "C19_C21", "exp_mal": "malignant"},
+            {"id": 113, "diagnosis": "U gan di căn từ K đại tràng", "method": "PTNS cắt u gan + đại tràng", "exp_icd": "C18", "exp_mal": "malignant"},
+            {"id": 114, "diagnosis": "U dưới niêm trực tràng", "method": "PTNS cắt u", "pathologyResult": "Adenocarcinoma tuyến trực tràng", "exp_icd": "C19_C21", "exp_mal": "malignant"},
+            {"id": 115, "diagnosis": "U dưới niêm đại tràng sigma", "method": "PTNS cắt u", "pathologyResult": "U cơ trơn lành tính, không thấy tế bào ác tính", "exp_icd": "K21_D12_E66_BENIGN", "exp_mal": "benign"},
+            {"id": 116, "diagnosis": "U dưới niêm đại tràng sigma", "method": "PTNS cắt u", "pathologyResult": "", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+        ]
+        tax = dme.load_taxonomy()
+        compiled_py = dme.CompiledTaxonomy(tax)
+        node_cases = [{**c, "date": "2026-06-01"} for c in cases]
+        node_script = (
+            f"const dm = require({json.dumps(str(REPO_ROOT / 'js' / 'disease-model.js'))});"
+            f"const cases = {json.dumps(node_cases, ensure_ascii=False)};"
+            "const cls = cases.map(s => dm.classifySurgery(s));"
+            "const agg = dm.aggregate(cases);"
+            "console.log(JSON.stringify({ cls, agg }));"
+        )
+        proc = subprocess.run([_node_bin(), "-e", node_script], capture_output=True, text=True, check=True)
+        js_res = json.loads(proc.stdout)
+
+        for tc, j in zip(cases, js_res["cls"]):
+            payload = {**tc, "date": "2026-06-01"}
+            p = dme.classify_surgery_disease(payload, compiled_py)
+            with self.subTest(case_id=tc["id"], diag=tc["diagnosis"]):
+                self.assertEqual(p["icdGroup"], tc["exp_icd"], f"PY failed for {tc}")
+                self.assertEqual(j["icdGroup"], tc["exp_icd"], f"JS failed for {tc}")
+                self.assertEqual(p["malignancy"], tc["exp_mal"])
+                self.assertEqual(j["malignancy"], tc["exp_mal"])
+
+        py_agg = dme.aggregate_disease_model(node_cases, tax, year=2026, cutoff_date="2026-12-31")["current"]
+        js_agg = js_res["agg"]
+        self.assertEqual(py_agg["malignantCount"], js_agg["malignantCount"])
+        self.assertEqual(py_agg["suspectedCount"], js_agg["suspectedCount"])
+        self.assertEqual(
+            py_agg["malignantInclSuspectedCount"],
+            py_agg["malignantCount"] + py_agg["suspectedCount"],
+        )
+        self.assertEqual(py_agg["malignantInclSuspectedCount"], js_agg["malignantInclSuspectedCount"])
+        self.assertEqual(py_agg["malignantInclSuspectedPct"], js_agg["malignantInclSuspectedPct"])
 
 
 if __name__ == "__main__":

@@ -2460,12 +2460,18 @@
 }
 
 .sstats-dm-badge.is-malignant { background: rgba(220, 38, 38, 0.12); color: #B91C1C; }
-.sstats-dm-badge.is-uncertain { background: rgba(217, 119, 6, 0.14); color: #B45309; }
+.sstats-dm-badge.is-suspected,
+.sstats-dm-badge.is-uncertain { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
 .sstats-dm-badge.is-benign { background: rgba(21, 128, 61, 0.12); color: #166534; }
 .sstats-dm-badge.is-other { background: rgba(100, 116, 139, 0.15); color: #475569; }
 
-.sstats-dm-dot.is-uncertain, .sstats-dm-bar-fill.is-uncertain, .sstats-dm-age-seg.is-uncertain {
-    background: #D97706;
+.sstats-dm-dot.is-suspected,
+.sstats-dm-bar-fill.is-suspected,
+.sstats-dm-age-seg.is-suspected,
+.sstats-dm-dot.is-uncertain,
+.sstats-dm-bar-fill.is-uncertain,
+.sstats-dm-age-seg.is-uncertain {
+    background: #B45309;
 }
 
 .sstats-dm-axis-chips {
@@ -2554,9 +2560,11 @@
     color: #FCA5A5;
 }
 
+[data-theme="dark"] .sstats-dm-badge.is-suspected,
 [data-theme="dark"] .sstats-dm-badge.is-uncertain {
     background: rgba(245, 158, 11, 0.22);
-    color: #FCD34D;
+    color: #FDE68A;
+    border-color: rgba(251, 191, 36, 0.45);
 }
 
 [data-theme="dark"] .sstats-dm-badge.is-benign {
@@ -2564,6 +2572,9 @@
     color: #86EFAC;
 }
 
+[data-theme="dark"] .sstats-dm-dot.is-suspected,
+[data-theme="dark"] .sstats-dm-bar-fill.is-suspected,
+[data-theme="dark"] .sstats-dm-age-seg.is-suspected,
 [data-theme="dark"] .sstats-dm-dot.is-uncertain,
 [data-theme="dark"] .sstats-dm-bar-fill.is-uncertain,
 [data-theme="dark"] .sstats-dm-age-seg.is-uncertain {

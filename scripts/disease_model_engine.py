@@ -319,6 +319,7 @@ class CompiledTaxonomy:
                 "_exclude_diag": [re.compile(p) for p in (grp.get("excludeDiagPatterns") or [])],
                 "_exclude_method": [re.compile(p) for p in (grp.get("excludeMethodPatterns") or [])],
             })
+        self.grp_by_key = {g["key"]: g for g in self.icd_groups}
         self.condition_rules = []
         for rule in taxonomy.get("conditionRules") or []:
             self.condition_rules.append({
@@ -334,6 +335,20 @@ def _age_group_for(age: int | None, age_groups: list[dict[str, Any]]) -> str:
         if int(g["min"]) <= age <= int(g["max"]):
             return str(g["key"])
     return "unknown"
+
+
+def resolve_pathology_override(s: dict[str, Any]) -> tuple[str | None, str]:
+    raw_gpb = s.get("pathologyResult") or s.get("gpbResult") or s.get("pathology") or s.get("gpb") or ""
+    gpb_norm = normalize_vi(raw_gpb)
+    if not gpb_norm:
+        return None, ""
+    if re.search(r"(?:khong (?:thay |co )?(?:te bao )?ac tinh|khong phai ung thu|am tinh voi ac tinh)", gpb_norm):
+        return "benign", gpb_norm
+    if re.search(r"(?:\bac tinh\b|ung thu|carcinom[a-z]*|adenocarcinoma|\bgist\b|sarcoma|lymphoma|\bnet\b|u than kinh noi tiet|di can)", gpb_norm):
+        return "malignant", gpb_norm
+    if re.search(r"(?:lanh tinh|polyp tang san|u tuyen|lipoma|u mo|nang lanh|viem man|viem cap|am tinh)", gpb_norm):
+        return "benign", gpb_norm
+    return None, gpb_norm
 
 
 def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, ref_year: int = 2026) -> dict[str, Any]:
@@ -371,6 +386,20 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
         break
     if matched_grp is None:
         matched_grp = compiled.icd_groups[-1]
+
+    if matched_grp["key"] == "D37_D48":
+        gpb_override, gpb_norm = resolve_pathology_override(s)
+        if gpb_override == "malignant":
+            if re.search(r"(?:gist|sarcoma|lymphoma)", gpb_norm):
+                matched_grp = compiled.grp_by_key.get("C15_C26_OTHER", matched_grp)
+            elif re.search(r"(?:truc trang|ong hau mon)", dm_norm):
+                matched_grp = compiled.grp_by_key.get("C19_C21", matched_grp)
+            elif re.search(r"(?:dai trang|manh trang|sigma|goc gan|goc lach)", dm_norm):
+                matched_grp = compiled.grp_by_key.get("C18", matched_grp)
+            else:
+                matched_grp = compiled.grp_by_key.get("C15_C26_OTHER", matched_grp)
+        elif gpb_override == "benign":
+            matched_grp = compiled.grp_by_key.get("K21_D12_E66_BENIGN", matched_grp)
 
     icd_key = matched_grp["key"]
     matched_cond = None
@@ -502,7 +531,8 @@ def aggregate_disease_model(
         total = len(classified)
         malignant_count = sum(1 for c in classified if c["malignancy"] == "malignant")
         benign_count = sum(1 for c in classified if c["malignancy"] == "benign")
-        uncertain_count = sum(1 for c in classified if c["malignancy"] == "uncertain")
+        suspected_count = sum(1 for c in classified if c["malignancy"] == "suspected")
+        malignant_incl_suspected_count = malignant_count + suspected_count
         other_count = sum(1 for c in classified if c["malignancy"] == "other")
         stoma_cancer_hist = sum(1 for c in classified if c["icdGroup"] == "Z43_Z93" and c["hasCancerHistory"])
         gender_filled = sum(1 for s in items if str(s.get("gender") or "").strip())
@@ -545,10 +575,10 @@ def aggregate_disease_model(
 
         cond_map: dict[str, dict[str, Any]] = {}
         age_map: dict[str, dict[str, Any]] = {
-            g["key"]: {"key": g["key"], "label": g["label"], "total": 0, "malignant": 0, "benign": 0, "uncertain": 0, "other": 0}
+            g["key"]: {"key": g["key"], "label": g["label"], "total": 0, "malignant": 0, "benign": 0, "suspected": 0, "other": 0}
             for g in (taxonomy.get("ageGroups") or [])
         }
-        age_map["unknown"] = {"key": "unknown", "label": "Chưa rõ tuổi", "total": 0, "malignant": 0, "benign": 0, "uncertain": 0, "other": 0}
+        age_map["unknown"] = {"key": "unknown", "label": "Chưa rõ tuổi", "total": 0, "malignant": 0, "benign": 0, "suspected": 0, "other": 0}
 
         month_map: dict[str, dict[str, Any]] = {}
         unclassified_samples: dict[str, int] = {}
@@ -611,7 +641,7 @@ def aggregate_disease_model(
                         "total": 0,
                         "malignant": 0,
                         "benign": 0,
-                        "uncertain": 0,
+                        "suspected": 0,
                         "other": 0,
                         "misCount": 0,
                         "robot": 0,
@@ -675,8 +705,10 @@ def aggregate_disease_model(
             "malignantPct": _pct(malignant_count, total),
             "benignCount": benign_count,
             "benignPct": _pct(benign_count, total),
-            "uncertainCount": uncertain_count,
-            "uncertainPct": _pct(uncertain_count, total),
+            "suspectedCount": suspected_count,
+            "suspectedPct": _pct(suspected_count, total),
+            "malignantInclSuspectedCount": malignant_incl_suspected_count,
+            "malignantInclSuspectedPct": _pct(malignant_incl_suspected_count, total),
             "otherCount": other_count,
             "otherPct": _pct(other_count, total),
             "classifiedCount": total - other_count,
@@ -707,7 +739,7 @@ def aggregate_disease_model(
         projected_full_year = round(cur_summary["total"] * 12.0 / completed_months)
 
     return {
-        "taxonomyVersion": taxonomy.get("version", "2026.1"),
+        "taxonomyVersion": taxonomy.get("version", "2026.3"),
         "cutoffInfo": cutoff_info,
         "scheduledFutureCount": len(future_in_year),
         "projectedFullYearTotal": projected_full_year,
@@ -740,8 +772,10 @@ if __name__ == "__main__":
         "malignantPct": cur["malignantPct"],
         "benignCount": cur["benignCount"],
         "benignPct": cur["benignPct"],
-        "uncertainCount": cur["uncertainCount"],
-        "uncertainPct": cur["uncertainPct"],
+        "suspectedCount": cur["suspectedCount"],
+        "suspectedPct": cur["suspectedPct"],
+        "malignantInclSuspectedCount": cur["malignantInclSuspectedCount"],
+        "malignantInclSuspectedPct": cur["malignantInclSuspectedPct"],
         "classifiedPct": cur["classifiedPct"],
         "otherCount": cur["otherCount"],
         "stomaCancerHistoryCount": cur["stomaCancerHistoryCount"],

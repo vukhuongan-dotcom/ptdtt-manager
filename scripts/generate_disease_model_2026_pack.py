@@ -105,17 +105,17 @@ def _render_charts(summary_pack: dict[str, Any], chart_dir: Path) -> dict[str, P
     by_month = cur["byMonth"]
     m_labels = [m["monthLabel"].split("/")[0] for m in by_month]
     m_mal = [m["malignant"] for m in by_month]
-    m_unc = [m.get("uncertain", 0) for m in by_month]
+    m_sus = [m.get("suspected", 0) for m in by_month]
     m_ben = [m["benign"] + m["other"] for m in by_month]
-    m_ben_unc = [b + u for b, u in zip(m_ben, m_unc)]
+    m_ben_sus = [b + u for b, u in zip(m_ben, m_sus)]
     m_mis_pct = [m["misPct"] for m in by_month]
 
     by_age = [a for a in cur["byAgeGroup"] if a["key"] != "unknown"]
     a_labels = [a["label"].replace(" tuổi", "").replace("Từ ", "≥").replace(" trở lên", "").replace("Dưới ", "<") for a in by_age]
     a_mal = [a["malignant"] for a in by_age]
-    a_unc = [a.get("uncertain", 0) for a in by_age]
+    a_sus = [a.get("suspected", 0) for a in by_age]
     a_ben = [a["benign"] + a["other"] for a in by_age]
-    a_ben_unc = [b + u for b, u in zip(a_ben, a_unc)]
+    a_ben_sus = [b + u for b, u in zip(a_ben, a_sus)]
 
     top_icd_mis = [g for g in cur["byIcdGroup"] if g["key"] != "OTHER"][:8]
     icd_rev = list(reversed(top_icd_mis))
@@ -133,20 +133,20 @@ def _render_charts(summary_pack: dict[str, Any], chart_dir: Path) -> dict[str, P
 
         # Chart 1: Top 12 conditions
         fig, ax = plt.subplots(figsize=(8.6, 5.0), dpi=300)
-        colors_top = [mal_c if c["malignancy"] == "malignant" else (unc_c if c["malignancy"] == "uncertain" else (ben_c if c["malignancy"] == "benign" else oth_c)) for c in top_rev]
+        colors_top = [mal_c if c["malignancy"] == "malignant" else (unc_c if c["malignancy"] == "suspected" else (ben_c if c["malignancy"] == "benign" else oth_c)) for c in top_rev]
         bars = ax.barh(labels_top, vals_top, color=colors_top, edgecolor="#000000" if mode == "bw" else "none", linewidth=0.5)
         ax.set_xlim(0, max(vals_top) * 1.24 if vals_top else 10)
         ax.set_xlabel("Số ca phẫu thuật", fontsize=10, fontweight="bold")
-        fig.suptitle("Top 12 Mặt Bệnh Phẫu Thuật Năm 2026 (Ác tính vs Lành tính)", fontsize=11.5, fontweight="bold", x=0.52, y=0.98)
+        fig.suptitle("Top 12 Mặt Bệnh Phẫu Thuật Năm 2026 (3 Lớp: Ác tính / Nghi ác / Lành tính)", fontsize=11.5, fontweight="bold", x=0.52, y=0.98)
         ax.grid(axis="x", linestyle="--", alpha=0.35)
         ax.spines["top"].set_visible(False)
         ax.spines["right"].set_visible(False)
         for bar, v, p in zip(bars, vals_top, pcts_top):
             ax.text(v + max(vals_top) * 0.018, bar.get_y() + bar.get_height() / 2, f"{v} ca ({p:.1f}%)", va="center", fontsize=8.5, fontweight="bold")
         from matplotlib.patches import Patch
-        legend_handles = [Patch(facecolor=mal_c, label="Ác tính (Ung thư)"), Patch(facecolor=ben_c, label="Lành tính")]
-        if any(c["malignancy"] == "uncertain" for c in top_rev):
-            legend_handles.insert(1, Patch(facecolor=unc_c, label="Nghi ác / Chưa GPB"))
+        legend_handles = [Patch(facecolor=mal_c, label="Ác tính xác định"), Patch(facecolor=ben_c, label="Lành tính")]
+        if any(c["malignancy"] == "suspected" for c in top_rev):
+            legend_handles.insert(1, Patch(facecolor=unc_c, label="Nghi ác – chưa GPB (D37–D48)"))
         ax.legend(handles=legend_handles, loc="lower right", frameon=True, fontsize=8.5)
         plt.tight_layout(rect=[0, 0, 1, 0.94])
         p1 = chart_dir / f"chart1_top_conditions_{mode}.png"
@@ -158,16 +158,16 @@ def _render_charts(summary_pack: dict[str, Any], chart_dir: Path) -> dict[str, P
         fig, ax1 = plt.subplots(figsize=(8.6, 4.4), dpi=300)
         x = list(range(len(m_labels)))
         ax1.bar(x, m_ben, label="Lành tính / Khác", color=ben_c, edgecolor="#000000" if mode == "bw" else "none", linewidth=0.4)
-        if any(m_unc):
-            ax1.bar(x, m_unc, bottom=m_ben, label="Nghi ác (D37–D48)", color=unc_c, edgecolor="#000000" if mode == "bw" else "none", linewidth=0.4)
-        ax1.bar(x, m_mal, bottom=m_ben_unc, label="Ác tính (Ung thư)", color=mal_c, edgecolor="#000000" if mode == "bw" else "none", linewidth=0.4)
+        if any(m_sus):
+            ax1.bar(x, m_sus, bottom=m_ben, label="Nghi ác – chưa GPB (D37–D48)", color=unc_c, edgecolor="#000000" if mode == "bw" else "none", linewidth=0.4)
+        ax1.bar(x, m_mal, bottom=m_ben_sus, label="Ác tính xác định", color=mal_c, edgecolor="#000000" if mode == "bw" else "none", linewidth=0.4)
         ax1.set_xticks(x)
         ax1.set_xticklabels(m_labels, fontsize=9.5, fontweight="bold")
         ax1.set_ylabel("Số ca phẫu thuật", fontsize=10, fontweight="bold")
-        ax1.set_ylim(0, max([bu + m for bu, m in zip(m_ben_unc, m_mal)], default=10) * 1.24)
+        ax1.set_ylim(0, max([bu + m for bu, m in zip(m_ben_sus, m_mal)], default=10) * 1.24)
         ax1.grid(axis="y", linestyle="--", alpha=0.3)
         ax1.spines["top"].set_visible(False)
-        for i, (bu, m) in enumerate(zip(m_ben_unc, m_mal)):
+        for i, (bu, m) in enumerate(zip(m_ben_sus, m_mal)):
             ax1.text(i, bu + m + 4, str(bu + m), ha="center", va="bottom", fontsize=8, fontweight="bold")
 
         ax2 = ax1.twinx()
@@ -178,7 +178,7 @@ def _render_charts(summary_pack: dict[str, Any], chart_dir: Path) -> dict[str, P
 
         h1, l1 = ax1.get_legend_handles_labels()
         h2, l2 = ax2.get_legend_handles_labels()
-        ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=4 if any(m_unc) else 3, frameon=True, fontsize=8.0)
+        ax1.legend(h1 + h2, l1 + l2, loc="upper left", ncol=4 if any(m_sus) else 3, frameon=True, fontsize=7.6)
         plt.title("Diễn Biến Ca Phẫu Thuật & Tỷ Lệ Xâm Lấn Tối Thiểu Theo Tháng (2026)", fontsize=11, fontweight="bold", pad=10)
         plt.tight_layout()
         p2 = chart_dir / f"chart2_monthly_{mode}.png"
@@ -190,9 +190,9 @@ def _render_charts(summary_pack: dict[str, Any], chart_dir: Path) -> dict[str, P
         fig, (ax_l, ax_r) = plt.subplots(1, 2, figsize=(9.4, 4.3), dpi=300)
         xa = list(range(len(a_labels)))
         ax_l.bar(xa, a_ben, label="Lành tính", color=ben_c)
-        if any(a_unc):
-            ax_l.bar(xa, a_unc, bottom=a_ben, label="Nghi ác (D37–D48)", color=unc_c)
-        ax_l.bar(xa, a_mal, bottom=a_ben_unc, label="Ác tính (Ung thư)", color=mal_c)
+        if any(a_sus):
+            ax_l.bar(xa, a_sus, bottom=a_ben, label="Nghi ác – chưa GPB (D37–D48)", color=unc_c)
+        ax_l.bar(xa, a_mal, bottom=a_ben_sus, label="Ác tính xác định", color=mal_c)
         ax_l.set_xticks(xa)
         ax_l.set_xticklabels(a_labels, fontsize=8.5, fontweight="bold")
         ax_l.set_title("Phân Bố Theo Nhóm Tuổi", fontsize=10.5, fontweight="bold")
@@ -200,11 +200,11 @@ def _render_charts(summary_pack: dict[str, Any], chart_dir: Path) -> dict[str, P
         ax_l.grid(axis="y", linestyle="--", alpha=0.3)
         ax_l.spines["top"].set_visible(False)
         ax_l.spines["right"].set_visible(False)
-        for i, (bu, m) in enumerate(zip(a_ben_unc, a_mal)):
+        for i, (bu, m) in enumerate(zip(a_ben_sus, a_mal)):
             ax_l.text(i, bu + m + 5, str(bu + m), ha="center", va="bottom", fontsize=8, fontweight="bold")
-        ax_l.legend(loc="upper left", fontsize=7.8)
+        ax_l.legend(loc="upper left", fontsize=7.5)
 
-        bars_mis = ax_r.barh(icd_lbl, icd_mis, color=[mal_c if g["malignancy"] == "malignant" else (unc_c if g["malignancy"] == "uncertain" else ben_c) for g in icd_rev])
+        bars_mis = ax_r.barh(icd_lbl, icd_mis, color=[mal_c if g["malignancy"] == "malignant" else (unc_c if g["malignancy"] == "suspected" else ben_c) for g in icd_rev])
         ax_r.set_xlim(0, 115)
         ax_r.set_title("Tỷ Lệ MIS (%) Theo Nhóm ICD-10", fontsize=10.0, fontweight="bold")
         ax_r.set_xlabel("Tỷ lệ MIS (%)", fontsize=9)
@@ -417,7 +417,7 @@ def _add_data_table(doc: Document, headers: list[str], rows: list[tuple[list[str
                 _set_cell_shading(cell, "F2F2F2")
             _set_cell_margins(cell, top=50, bottom=50, left=65, right=65)
             cell.vertical_alignment = WD_ALIGN_VERTICAL.CENTER
-            _fill_cell(cell, [(str(val), is_hl, False)], size=11.0, align=col_aligns[c_idx])
+            _fill_cell(cell, [(ln, is_hl, False) for ln in str(val).split("\n")], size=11.0, align=col_aligns[c_idx])
 
     _finalize_table_widths(tbl, col_widths, 9360)
     _lock_row_split_and_header(tbl, has_header=True)
@@ -517,8 +517,8 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
     def _mal_label(m: str) -> str:
         if m == "malignant":
             return "Ác tính"
-        if m == "uncertain":
-            return "Nghi ác"
+        if m == "suspected":
+            return "Nghi ác\n(chưa GPB)"
         if m == "benign":
             return "Lành tính"
         return "Khác"
@@ -528,8 +528,9 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
     _add_para(
         doc,
         f"Hệ thống phân loại ICD-10 bao phủ {_fmt_int(cur['classifiedCount'])}/{_fmt_int(cur['total'])} ca ({_fmt_pct(cur['classifiedPct'])}). "
-        f"Trong đó, nhóm bệnh lý Ác tính (ung thư đường tiêu hóa) chiếm {_fmt_int(cur['malignantCount'])} ca ({_fmt_pct(cur['malignantPct'])}); "
-        f"nhóm U dưới niêm / nghi hóa ác chưa xác định GPB (D37–D48) chiếm {_fmt_int(cur.get('uncertainCount', 0))} ca ({_fmt_pct(cur.get('uncertainPct', 0))}); "
+        f"Trong đó, nhóm bệnh lý Ác tính xác định (ung thư đường tiêu hóa) chiếm {_fmt_int(cur['malignantCount'])} ca ({_fmt_pct(cur['malignantPct'])}); "
+        f"nhóm Nghi ác – chưa GPB (D37–D48) chiếm {_fmt_int(cur.get('suspectedCount', 0))} ca ({_fmt_pct(cur.get('suspectedPct', 0))}); "
+        f"tỷ trọng ác tính nếu tính cả nghi ác: {_fmt_pct(cur.get('malignantInclSuspectedPct', 0))} ({_fmt_int(cur.get('malignantInclSuspectedCount', 0))}/{_fmt_int(cur['total'])} ca); "
         f"nhóm bệnh lý Lành tính chiếm {_fmt_int(cur['benignCount'])} ca ({_fmt_pct(cur['benignPct'])}), bao gồm {_fmt_int(cur['stomaCancerHistoryCount'])} ca đóng, tái lập lưu thông hoặc sửa hậu môn nhân tạo ở người bệnh có tiền sử phẫu thuật ung thư đại trực tràng.",
         first_line_cm=0.8,
     )
@@ -555,7 +556,7 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
         doc,
         ["TT", "ICD-10", "Nhóm bệnh lý", "Tính chất", "Tổng ca", "Tỷ trọng", "Nội soi", "Robot", "Mổ mở", "MIS", "Tuổi\nTB"],
         t1_rows,
-        [440, 920, 2020, 760, 680, 820, 700, 700, 680, 840, 800],
+        [440, 920, 1820, 960, 680, 820, 700, 700, 680, 840, 800],
         [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER,
          WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER,
          WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER],
@@ -564,7 +565,7 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
         doc,
         "Ghi chú: Theo quy ước phân loại chuẩn hóa ngày 04/12/2026, mã Z43/Z93 chỉ ghi nhận các ca chẩn đoán chính là HMNT hoặc phẫu thuật đóng, tái lập lưu thông, sửa HMNT; "
         "các ca cắt u nguyên phát kèm mở HMNT bảo vệ hoặc mở HMNT giải áp do ung thư nguyên phát được xếp đúng về nhóm C18, C19–C21 hoặc C15–C26; "
-        "nhóm D37–D48 tách riêng u dưới niêm, LST-NG hoặc tổn thương nghi hóa ác chưa có GPB. Các nhóm Ác tính được in nền xám nhạt để phân biệt.",
+        "nhóm D37–D48 tách riêng u dưới niêm, u LST-G/LST-NG, u nghi hóa ác / chưa rõ bản chất, u nang mạc treo, u sau phúc mạc, u gan/u tụy chưa có từ khóa ác tính xác định (ưu tiên kết quả GPB nếu có). Các nhóm Ác tính được in nền xám nhạt để phân biệt.",
         size=12.0, italic=True, space_before=4.0, space_after=6.0,
     )
 
@@ -588,7 +589,7 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
         doc,
         ["TT", "Mặt bệnh chuẩn hóa", "Mã ICD-10", "Tính chất", "Số ca", "Tỷ trọng", "Nội soi", "Robot", "Mổ mở", "MIS"],
         t2_rows,
-        [420, 2630, 940, 800, 720, 780, 720, 720, 750, 880],
+        [420, 2470, 940, 960, 720, 780, 720, 720, 750, 880],
         [WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.LEFT, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER,
          WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER,
          WD_ALIGN_PARAGRAPH.CENTER, WD_ALIGN_PARAGRAPH.CENTER],
@@ -614,7 +615,7 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
             continue
         t3_rows.append(([
             ag["label"], _fmt_int(ag["total"]), _fmt_pct(ag["pct"]),
-            _fmt_int(ag["malignant"]), _fmt_int(ag.get("uncertain", 0)), _fmt_int(ag["benign"]), _fmt_pct(ag["malignantPct"]),
+            _fmt_int(ag["malignant"]), _fmt_int(ag.get("suspected", 0)), _fmt_int(ag["benign"]), _fmt_pct(ag["malignantPct"]),
         ], False))
     _add_data_table(
         doc,
@@ -770,19 +771,22 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
     ws1.append(["STT", "Chỉ tiêu tổng hợp", f"Năm {ci['year']} ({ci['completedMonths']} tháng)", f"Năm {summary_pack['previousYear']} (từ 05/03/2025)", "Ghi chú"])
     overview_rows = [
         (1, "Tổng số ca phẫu thuật thực tế", cur["total"], (prev or {}).get("total", 0), "Không tính ca giả lập và lịch tương lai"),
-        (2, "Nhóm bệnh Ác tính (Ung thư)", cur["malignantCount"], (prev or {}).get("malignantCount", 0), "C18, C19–C21, C15–C26 (gồm cắt u + mở HMNT bảo vệ)"),
-        (3, "Nhóm U nghi ác / chưa GPB (D37–D48)", cur.get("uncertainCount", 0), (prev or {}).get("uncertainCount", 0), "U dưới niêm, LST-NG, tổn thương nghi hóa ác chưa GPB"),
-        (4, "Nhóm bệnh Lành tính", cur["benignCount"], (prev or {}).get("benignCount", 0), "Bao gồm đóng/sửa hậu môn nhân tạo Z43/Z93"),
-        (5, "Đóng/mở/sửa HMNT tiền sử ung thư ĐTT", cur["stomaCancerHistoryCount"], (prev or {}).get("stomaCancerHistoryCount", 0), "Ghi nhận riêng, không đếm trùng K nguyên phát"),
-        (6, "Chưa phân loại / Ngoài tiêu hóa", cur["otherCount"], (prev or {}).get("otherCount", 0), f"Độ phủ phân loại: {cur['classifiedPct']}%"),
-        (7, "Phẫu thuật xâm lấn tối thiểu (Nội soi + Robot)", cur["misCount"], (prev or {}).get("misCount", 0), f"MIS 2026: {cur['misPct']}% vs 2025: {(prev or {}).get('misPct', 0)}%"),
-        (8, "Phẫu thuật Robot", cur["byApproach"]["robot"], (prev or {}).get("byApproach", {}).get("robot", 0), "Hinotori & Da Vinci"),
-        (9, "Ước thực hiện cả năm 2026 (nếu chưa đủ 12 tháng)", summary_pack.get("projectedFullYearTotal") or cur["total"], "", "Tự động bằng Tổng thực tế khi đủ 12 tháng"),
-        (10, "Tuổi trung vị / Trung bình (năm)", f"{cur['medianAge']} / {cur['meanAge']}", f"{(prev or {}).get('medianAge', '—')} / {(prev or {}).get('meanAge', '—')}", f"Giới tính chỉ có {cur['genderFilledCount']}/{cur['total']} ca"),
+        (2, "Nhóm bệnh Ác tính xác định (Ung thư)", cur["malignantCount"], (prev or {}).get("malignantCount", 0), "C18, C19–C21, C15–C26 (gồm cắt u + mở HMNT bảo vệ)"),
+        (3, "Nhóm Nghi ác – chưa GPB (D37–D48)", cur.get("suspectedCount", 0), (prev or {}).get("suspectedCount", 0), "U dưới niêm, LST, u chưa rõ bản chất, mạc treo/sau PM/gan-tụy chưa GPB"),
+        (4, "Tỷ trọng ác tính nếu tính cả nghi ác", "=IF(C5>0,(C6+C7)/C5,0)", "=IF(D5>0,(D6+D7)/D5,0)", f"Gồm {_fmt_int(cur.get('malignantInclSuspectedCount', 0))}/{_fmt_int(cur['total'])} ca ({_fmt_pct(cur.get('malignantInclSuspectedPct', 0))})"),
+        (5, "Nhóm bệnh Lành tính", cur["benignCount"], (prev or {}).get("benignCount", 0), "Bao gồm đóng/sửa hậu môn nhân tạo Z43/Z93"),
+        (6, "Đóng/mở/sửa HMNT tiền sử ung thư ĐTT", cur["stomaCancerHistoryCount"], (prev or {}).get("stomaCancerHistoryCount", 0), "Ghi nhận riêng, không đếm trùng K nguyên phát"),
+        (7, "Chưa phân loại / Ngoài tiêu hóa", cur["otherCount"], (prev or {}).get("otherCount", 0), f"Độ phủ phân loại: {cur['classifiedPct']}%"),
+        (8, "Phẫu thuật xâm lấn tối thiểu (Nội soi + Robot)", cur["misCount"], (prev or {}).get("misCount", 0), f"MIS 2026: {cur['misPct']}% vs 2025: {(prev or {}).get('misPct', 0)}%"),
+        (9, "Phẫu thuật Robot", cur["byApproach"]["robot"], (prev or {}).get("byApproach", {}).get("robot", 0), "Hinotori & Da Vinci"),
+        (10, "Ước thực hiện cả năm 2026 (nếu chưa đủ 12 tháng)", summary_pack.get("projectedFullYearTotal") or cur["total"], "", "Tự động bằng Tổng thực tế khi đủ 12 tháng"),
+        (11, "Tuổi trung vị / Trung bình (năm)", f"{cur['medianAge']} / {cur['meanAge']}", f"{(prev or {}).get('medianAge', '—')} / {(prev or {}).get('meanAge', '—')}", f"Giới tính chỉ có {cur['genderFilledCount']}/{cur['total']} ca"),
     ]
     for r in overview_rows:
         ws1.append(list(r))
     _style_sheet_table(ws1, 4, 4 + len(overview_rows), 5, int_cols={3, 4})
+    for c_idx in (3, 4):
+        ws1.cell(row=8, column=c_idx).number_format = "0.0%"
     ws1.cell(row=4 + len(overview_rows), column=3).fill = PatternFill(fill_type=None)
     for col, w in zip(range(1, 6), [6, 44, 24, 26, 52]):
         ws1.column_dimensions[get_column_letter(col)].width = w
@@ -795,7 +799,7 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
     tot_r2 = last_data_r2 + 1
     for idx, g in enumerate(cur["byIcdGroup"], start=1):
         rno = first_r2 + idx - 1
-        mal_str = "Ác tính" if g["malignancy"] == "malignant" else ("Nghi ác / Chưa GPB" if g["malignancy"] == "uncertain" else ("Lành tính" if g["malignancy"] == "benign" else "Khác"))
+        mal_str = "Ác tính xác định" if g["malignancy"] == "malignant" else ("Nghi ác – chưa GPB" if g["malignancy"] == "suspected" else ("Lành tính" if g["malignancy"] == "benign" else "Khác"))
         ws2.append([
             idx, g["icdCode"], g["label"], mal_str,
             g["count"], f"=E{rno}/$E${tot_r2}",
@@ -812,10 +816,10 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
     _style_sheet_table(ws2, 1, tot_r2, 13, pct_cols={6, 12}, int_cols={5, 7, 8, 9, 10, 11})
     for rno in range(first_r2, last_data_r2 + 1):
         val4 = ws2.cell(rno, 4).value
-        if val4 == "Ác tính":
+        if val4 == "Ác tính xác định":
             for c in range(1, 14):
                 ws2.cell(rno, c).fill = mal_fill
-        elif val4 == "Nghi ác / Chưa GPB":
+        elif val4 == "Nghi ác – chưa GPB":
             for c in range(1, 14):
                 ws2.cell(rno, c).fill = unc_fill
     for col, w in zip(range(1, 14), [5, 16, 44, 19, 10, 11, 10, 8, 9, 10, 10, 11, 9]):
@@ -841,7 +845,7 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
     tot_r3 = last_r3 + 1
     for idx, c in enumerate(cur["topConditions"], start=1):
         rno = 1 + idx
-        mal_str = "Ác tính" if c["malignancy"] == "malignant" else ("Nghi ác / Chưa GPB" if c["malignancy"] == "uncertain" else ("Lành tính" if c["malignancy"] == "benign" else "Khác"))
+        mal_str = "Ác tính xác định" if c["malignancy"] == "malignant" else ("Nghi ác – chưa GPB" if c["malignancy"] == "suspected" else ("Lành tính" if c["malignancy"] == "benign" else "Khác"))
         ws3.append([
             idx, c["label"], c["icdCode"], mal_str,
             c["count"], f"=E{rno}/$E${tot_r3}", c["noisoi"], c["robot"], c["mo"],
@@ -874,34 +878,34 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
 
     # Sheet 5: Xu_Huong_Thang
     ws5 = wb.create_sheet("Xu_Huong_Thang")
-    ws5.append(["Tháng", "Tổng ca", "Ác tính (K)", "Nghi ác (D37–D48)", "Lành tính", "Khác", "Tỷ lệ Ác tính", "Nội soi", "Robot", "Mổ mở", "TSM/NSTH", "MIS (ca)", "Tỷ lệ MIS"])
+    ws5.append(["Tháng", "Tổng ca", "Ác tính (K)", "Nghi ác – chưa GPB (D37–D48)", "Lành tính", "Khác", "Tỷ lệ Ác tính", "Nội soi", "Robot", "Mổ mở", "TSM/NSTH", "MIS (ca)", "Tỷ lệ MIS"])
     last_r5 = 1 + len(cur["byMonth"])
     tot_r5 = last_r5 + 1
     for idx, m in enumerate(cur["byMonth"], start=1):
         rno = 1 + idx
         ws5.append([
-            m["monthLabel"], f"=C{rno}+D{rno}+E{rno}+F{rno}", m["malignant"], m.get("uncertain", 0), m["benign"], m["other"],
+            m["monthLabel"], f"=C{rno}+D{rno}+E{rno}+F{rno}", m["malignant"], m.get("suspected", 0), m["benign"], m["other"],
             f"=IF(B{rno}>0,C{rno}/B{rno},0)", m["noisoi"], m["robot"], m["mo"], m["nsth"],
             f"=H{rno}+I{rno}", f"=IF(B{rno}>0,L{rno}/B{rno},0)",
         ])
     ws5.append(["TỔNG", f"=SUM(B2:B{last_r5})", f"=SUM(C2:C{last_r5})", f"=SUM(D2:D{last_r5})", f"=SUM(E2:E{last_r5})", f"=SUM(F2:F{last_r5})", f"=IF(B{tot_r5}>0,C{tot_r5}/B{tot_r5},0)",
                 f"=SUM(H2:H{last_r5})", f"=SUM(I2:I{last_r5})", f"=SUM(J2:J{last_r5})", f"=SUM(K2:K{last_r5})", f"=SUM(L2:L{last_r5})", f"=IF(B{tot_r5}>0,L{tot_r5}/B{tot_r5},0)"])
     _style_sheet_table(ws5, 1, tot_r5, 13, pct_cols={7, 13}, int_cols={2, 3, 4, 5, 6, 8, 9, 10, 11, 12})
-    for col, w in zip(range(1, 14), [12, 10, 12, 18, 11, 8, 14, 9, 8, 9, 10, 10, 12]):
+    for col, w in zip(range(1, 14), [12, 10, 12, 26, 11, 8, 14, 9, 8, 9, 10, 10, 12]):
         ws5.column_dimensions[get_column_letter(col)].width = w
     ws5.freeze_panes = "A2"
 
     # Sheet 6: Nhom_Tuoi
     ws6 = wb.create_sheet("Nhom_Tuoi")
-    ws6.append(["STT", "Nhóm tuổi", "Tổng ca", "Tỷ trọng", "Ác tính (K)", "Nghi ác (D37–D48)", "Lành tính", "Khác", "Tỷ lệ Ác tính trong nhóm"])
+    ws6.append(["STT", "Nhóm tuổi", "Tổng ca", "Tỷ trọng", "Ác tính (K)", "Nghi ác – chưa GPB (D37–D48)", "Lành tính", "Khác", "Tỷ lệ Ác tính trong nhóm"])
     last_r6 = 1 + len(cur["byAgeGroup"])
     tot_r6 = last_r6 + 1
     for idx, ag in enumerate(cur["byAgeGroup"], start=1):
         rno = 1 + idx
-        ws6.append([idx, ag["label"], f"=E{rno}+F{rno}+G{rno}+H{rno}", f"=C{rno}/$C${tot_r6}", ag["malignant"], ag.get("uncertain", 0), ag["benign"], ag["other"], f"=IF(C{rno}>0,E{rno}/C{rno},0)"])
+        ws6.append([idx, ag["label"], f"=E{rno}+F{rno}+G{rno}+H{rno}", f"=C{rno}/$C${tot_r6}", ag["malignant"], ag.get("suspected", 0), ag["benign"], ag["other"], f"=IF(C{rno}>0,E{rno}/C{rno},0)"])
     ws6.append(["", "TỔNG", f"=SUM(C2:C{last_r6})", f"=SUM(D2:D{last_r6})", f"=SUM(E2:E{last_r6})", f"=SUM(F2:F{last_r6})", f"=SUM(G2:G{last_r6})", f"=SUM(H2:H{last_r6})", f"=IF(C{tot_r6}>0,E{tot_r6}/C{tot_r6},0)"])
     _style_sheet_table(ws6, 1, tot_r6, 9, pct_cols={4, 9}, int_cols={3, 5, 6, 7, 8})
-    for col, w in zip(range(1, 10), [5, 24, 10, 11, 12, 18, 11, 8, 24]):
+    for col, w in zip(range(1, 10), [5, 24, 10, 11, 12, 26, 11, 8, 24]):
         ws6.column_dimensions[get_column_letter(col)].width = w
     ws6.freeze_panes = "A2"
 
@@ -1006,7 +1010,7 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
     _add_text(s2, 0.6, 1.0, 12.1, 0.35, f"Tổng hợp từ {_fmt_int(cur['total'])} ca phẫu thuật thực tế ({period_desc})", size=14, color=BLUE)
     kpis = [
         ("TỔNG CA PHẪU THUẬT", _fmt_int(cur["total"]), f"MIS: {_fmt_pct(cur['misPct'])} · Robot: {cur['byApproach']['robot']} ca", BLUE),
-        ("NHÓM BỆNH ÁC TÍNH (K)", f"{_fmt_int(cur['malignantCount'])} ({_fmt_pct(cur['malignantPct'])})", "Chủ yếu C18 Đại tràng & C19–C21 Trực tràng", CRIMSON),
+        ("ÁC TÍNH XÁC ĐỊNH (K)", f"{_fmt_int(cur['malignantCount'])} ({_fmt_pct(cur['malignantPct'])})", f"Nghi ác – chưa GPB: {_fmt_int(cur.get('suspectedCount', 0))} ({_fmt_pct(cur.get('suspectedPct', 0))})", CRIMSON),
         ("NHÓM BỆNH LÀNH TÍNH", f"{_fmt_int(cur['benignCount'])} ({_fmt_pct(cur['benignPct'])})", f"Gồm {_fmt_int(cur['stomaCancerHistoryCount'])} ca HMNT tiền sử ung thư ĐTT", GREEN),
         ("ĐỘ PHỦ ICD-10 & TUỔI", f"{_fmt_pct(cur['classifiedPct'])}", f"Tuổi trung vị {cur['medianAge']} (TB {cur['meanAge']})", BLUE),
     ]
@@ -1020,17 +1024,17 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
         _add_text(s2, x0 + 0.18, 2.05, 2.52, 0.4, lbl, size=12, bold=True, color=MUTED_LIGHT)
         _add_text(s2, x0 + 0.18, 2.55, 2.52, 0.8, val, size=23, bold=True, color=WHITE)
         _add_text(s2, x0 + 0.18, 3.55, 2.52, 0.7, sub, size=12, color=col)
-    _add_text(s2, 0.6, 5.0, 12.1, 1.7,
-              f"• Nhóm U nghi ác / chưa GPB (D37–D48): {_fmt_int(cur.get('uncertainCount', 0))} ca ({_fmt_pct(cur.get('uncertainPct', 0))}) tách riêng khỏi ung thư xác định.\n"
+    _add_text(s2, 0.6, 5.0, 12.1, 1.85,
+              f"• Phân tầng 3 lớp: Ác tính xác định {_fmt_int(cur['malignantCount'])} ({_fmt_pct(cur['malignantPct'])}) | Nghi ác – chưa GPB (D37–D48): {_fmt_int(cur.get('suspectedCount', 0))} ({_fmt_pct(cur.get('suspectedPct', 0))}) | Lành tính: {_fmt_int(cur['benignCount'])} ({_fmt_pct(cur['benignPct'])}) — Tỷ trọng ác tính nếu tính cả nghi ác: {_fmt_pct(cur.get('malignantInclSuspectedPct', 0))} ({_fmt_int(cur.get('malignantInclSuspectedCount', 0))}/{_fmt_int(cur['total'])} ca).\n"
               f"• Tách riêng {_fmt_int(cur['stomaCancerHistoryCount'])} ca đóng/sửa HMNT có tiền sử K vào mã Z43/Z93; ca cắt u + HMNT bảo vệ giữ nguyên nhóm K.\n"
               f"• Ước tính quy mô cả năm 2026: ~{_fmt_int(summary_pack.get('projectedFullYearTotal') or cur['total'])} ca (tự động chuyển đủ 12 tháng khi qua 31/12/2026).",
-              size=14.5, color=MUTED_LIGHT)
+              size=13.5, color=MUTED_LIGHT)
 
     # Slide 3: Methodology & Data Quality
     s3 = prs.slides.add_slide(blank)
     _add_header(s3, "Phương Pháp Phân Loại 2 Tầng & Minh Bạch Dữ Liệu", "1 nguồn chân lý dùng chung cho Web Dashboard, Báo cáo DOCX/PDF và Excel", 3)
     bullets_s3 = [
-        ("Tầng 1 — Nhóm bệnh ICD-10 (P0 → P8):", "Mã Z43/Z93 chỉ gán cho ca đóng/sửa HMNT hoặc chẩn đoán chính HMNT (giữ cờ tiền sử K); ca cắt u kèm HMNT bảo vệ/giải áp giữ nguyên C18/C19–C21; nhóm D37–D48 tách riêng u dưới niêm/nghi ác chưa GPB."),
+        ("Tầng 1 — Nhóm bệnh ICD-10 (P0 → P8):", "Mã Z43/Z93 chỉ gán cho ca đóng/sửa HMNT hoặc chẩn đoán chính HMNT (giữ cờ tiền sử K); ca cắt u kèm HMNT bảo vệ/giải áp giữ nguyên C18/C19–C21; nhóm D37–D48 tách riêng Nghi ác – chưa GPB (ưu tiên kết quả GPB nếu có)."),
         ("Tầng 2 — Đối chiếu 6 Trục Năng Lực & Đường Mổ:", "Liên kết trực tiếp với 6 trục phẫu thuật của Khoa (Đại tràng, Trực tràng, Hậu môn – Sàn chậu, HMNT, Thoát vị, Tiêu hóa trên) và 4 đường mổ (Nội soi, Robot, Mổ mở, TSM/NSTH)."),
         ("Độ phủ & Minh bạch dữ liệu:", f"Đạt {_fmt_pct(cur['classifiedPct'])} mã hóa ICD-10 ({_fmt_int(cur['classifiedCount'])}/{_fmt_int(cur['total'])} ca); tuổi ghi nhận {_fmt_pct(cur['ageValidCount']*100/cur['total'])}; trường giới tính chỉ có {_fmt_int(cur['genderFilledCount'])}/{_fmt_int(cur['total'])} ca nên không suy diễn tỷ lệ Nam/Nữ."),
     ]
@@ -1065,19 +1069,19 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
         c.text_frame.paragraphs[0].alignment = PP_ALIGN.CENTER
     for ri_idx, g in enumerate(top10_icd, start=1):
         tbl4.rows[ri_idx].height = PptxInches(0.44)
-        mal_lbl = "Ác tính" if g["malignancy"] == "malignant" else ("Nghi ác" if g["malignancy"] == "uncertain" else ("Lành tính" if g["malignancy"] == "benign" else "Khác"))
+        mal_lbl = "Ác tính xác định" if g["malignancy"] == "malignant" else ("Nghi ác – chưa GPB" if g["malignancy"] == "suspected" else ("Lành tính" if g["malignancy"] == "benign" else "Khác"))
         vals = [g["icdCode"], g["shortLabel"], mal_lbl, _fmt_int(g["count"]), _fmt_pct(g["pct"]), _fmt_pct(g["misPct"]), _fmt_num(g["meanAge"])]
         for ci_idx, val in enumerate(vals):
             c = tbl4.cell(ri_idx, ci_idx)
             c.margin_top = PptxPt(2)
             c.margin_bottom = PptxPt(2)
             c.fill.solid()
-            c.fill.fore_color.rgb = PptxRGB(0xFE, 0xE2, 0xE2) if g["malignancy"] == "malignant" else (PptxRGB(0xFE, 0xF3, 0xC7) if g["malignancy"] == "uncertain" else WHITE)
+            c.fill.fore_color.rgb = PptxRGB(0xFE, 0xE2, 0xE2) if g["malignancy"] == "malignant" else (PptxRGB(0xFE, 0xF3, 0xC7) if g["malignancy"] == "suspected" else WHITE)
             c.text = str(val)
             p = c.text_frame.paragraphs[0]
             p.font.size = PptxPt(10.5)
-            p.font.bold = (ci_idx in (0, 3) or g["malignancy"] in ("malignant", "uncertain"))
-            p.font.color.rgb = CRIMSON if (ci_idx == 2 and g["malignancy"] == "malignant") else (PptxRGB(0xB4, 0x53, 0x09) if (ci_idx == 2 and g["malignancy"] == "uncertain") else SLATE)
+            p.font.bold = (ci_idx in (0, 3) or g["malignancy"] in ("malignant", "suspected"))
+            p.font.color.rgb = CRIMSON if (ci_idx == 2 and g["malignancy"] == "malignant") else (PptxRGB(0x92, 0x40, 0x0E) if (ci_idx == 2 and g["malignancy"] == "suspected") else SLATE)
             p.alignment = PP_ALIGN.LEFT if ci_idx == 1 else PP_ALIGN.CENTER
 
     # Slide 5: Top 12 Chart
@@ -1094,7 +1098,7 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
 
     # Slide 6: Malignant GI Cluster
     s6 = prs.slides.add_slide(blank)
-    _add_header(s6, "Cụm Bệnh Lý Ác Tính Đường Tiêu Hóa", f"Tổng {_fmt_int(cur['malignantCount'])} ca ({_fmt_pct(cur['malignantPct'])}) — Mũi nhọn phẫu thuật triệt căn xâm lấn tối thiểu", 6)
+    _add_header(s6, "Cụm Bệnh Lý Ác Tính Đường Tiêu Hóa", f"Ác tính xác định: {_fmt_int(cur['malignantCount'])} ca ({_fmt_pct(cur['malignantPct'])}) · Tỷ trọng ác tính nếu tính cả nghi ác (D37–D48): {_fmt_pct(cur.get('malignantInclSuspectedPct', 0))} ({_fmt_int(cur.get('malignantInclSuspectedCount', 0))} ca)", 6)
     mal_grps = [g for g in cur["byIcdGroup"] if g["malignancy"] == "malignant"]
     for idx, g in enumerate(mal_grps[:3]):
         x0 = 0.6 + idx * 4.1

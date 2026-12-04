@@ -35,18 +35,21 @@
 
     function compileTaxonomy(taxonomy) {
         const tax = taxonomy || TAXONOMY;
+        const icdGroups = (tax.icdGroups || []).map(grp => ({
+            ...grp,
+            _patterns: (grp.patterns || []).map(p => new RegExp(p)),
+            _diagPatterns: (grp.diagPatterns || []).map(p => new RegExp(p)),
+            _methodPatterns: (grp.methodPatterns || []).map(p => new RegExp(p)),
+            _excludeDiag: (grp.excludeDiagPatterns || []).map(p => new RegExp(p)),
+            _excludeMethod: (grp.excludeMethodPatterns || []).map(p => new RegExp(p))
+        }));
+        const grpByKey = Object.fromEntries(icdGroups.map(g => [g.key, g]));
         return {
             raw: tax,
             ageGroups: tax.ageGroups || [],
             cancerHistRe: new RegExp(tax.cancerHistoryPattern || '(?:\\bk\\b|ung thu)'),
-            icdGroups: (tax.icdGroups || []).map(grp => ({
-                ...grp,
-                _patterns: (grp.patterns || []).map(p => new RegExp(p)),
-                _diagPatterns: (grp.diagPatterns || []).map(p => new RegExp(p)),
-                _methodPatterns: (grp.methodPatterns || []).map(p => new RegExp(p)),
-                _excludeDiag: (grp.excludeDiagPatterns || []).map(p => new RegExp(p)),
-                _excludeMethod: (grp.excludeMethodPatterns || []).map(p => new RegExp(p))
-            })),
+            icdGroups,
+            grpByKey,
             conditionRules: (tax.conditionRules || []).map(rule => ({
                 ...rule,
                 _patterns: (rule.patterns || []).map(p => new RegExp(p))
@@ -86,6 +89,23 @@
         return 'unknown';
     }
 
+    function resolvePathologyOverride(s) {
+        if (!s) return { override: null, norm: '' };
+        const rawGpb = s.pathologyResult || s.gpbResult || s.pathology || s.gpb || '';
+        const gpbNorm = normalizeVi(rawGpb);
+        if (!gpbNorm) return { override: null, norm: '' };
+        if (/(?:khong (?:thay |co )?(?:te bao )?ac tinh|khong phai ung thu|am tinh voi ac tinh)/.test(gpbNorm)) {
+            return { override: 'benign', norm: gpbNorm };
+        }
+        if (/(?:\bac tinh\b|ung thu|carcinom[a-z]*|adenocarcinoma|\bgist\b|sarcoma|lymphoma|\bnet\b|u than kinh noi tiet|di can)/.test(gpbNorm)) {
+            return { override: 'malignant', norm: gpbNorm };
+        }
+        if (/(?:lanh tinh|polyp tang san|u tuyen|lipoma|u mo|nang lanh|viem man|viem cap|am tinh)/.test(gpbNorm)) {
+            return { override: 'benign', norm: gpbNorm };
+        }
+        return { override: null, norm: gpbNorm };
+    }
+
     function classifySurgery(s, opts = {}) {
         const compiled = opts.compiled || _defaultCompiled;
         const axisClassifier = opts.axisClassifier || (typeof SurgeryStatsPage !== 'undefined' && SurgeryStatsPage.classifySurgery ? (rec => SurgeryStatsPage.classifySurgery(rec)) : null);
@@ -123,6 +143,23 @@
         }
         if (!matchedGrp) {
             matchedGrp = compiled.icdGroups[compiled.icdGroups.length - 1];
+        }
+
+        if (matchedGrp.key === 'D37_D48') {
+            const gpbInfo = resolvePathologyOverride(s);
+            if (gpbInfo.override === 'malignant') {
+                if (/(?:gist|sarcoma|lymphoma)/.test(gpbInfo.norm)) {
+                    matchedGrp = (compiled.grpByKey && compiled.grpByKey.C15_C26_OTHER) || matchedGrp;
+                } else if (/(?:truc trang|ong hau mon)/.test(dmNorm)) {
+                    matchedGrp = (compiled.grpByKey && compiled.grpByKey.C19_C21) || matchedGrp;
+                } else if (/(?:dai trang|manh trang|sigma|goc gan|goc lach)/.test(dmNorm)) {
+                    matchedGrp = (compiled.grpByKey && compiled.grpByKey.C18) || matchedGrp;
+                } else {
+                    matchedGrp = (compiled.grpByKey && compiled.grpByKey.C15_C26_OTHER) || matchedGrp;
+                }
+            } else if (gpbInfo.override === 'benign') {
+                matchedGrp = (compiled.grpByKey && compiled.grpByKey.K21_D12_E66_BENIGN) || matchedGrp;
+            }
         }
 
         let matchedCond = null;
@@ -181,7 +218,9 @@
         const totalAll = recordsWithMeta.length;
         const malignantAll = recordsWithMeta.filter(x => x.cls.malignancy === 'malignant').length;
         const benignAll = recordsWithMeta.filter(x => x.cls.malignancy === 'benign').length;
-        const uncertainAll = recordsWithMeta.filter(x => x.cls.malignancy === 'uncertain').length;
+        const suspectedAll = recordsWithMeta.filter(x => x.cls.malignancy === 'suspected').length;
+        const malignantInclSuspectedAll = malignantAll + suspectedAll;
+        const malignantInclSuspectedAllPct = _pct(malignantInclSuspectedAll, totalAll);
         const otherAll = recordsWithMeta.filter(x => x.cls.malignancy === 'other').length;
 
         const filtered = malignancyFilter === 'all'
@@ -191,7 +230,7 @@
         const total = filtered.length;
         let malignantCount = 0;
         let benignCount = 0;
-        let uncertainCount = 0;
+        let suspectedCount = 0;
         let otherCount = 0;
         let stomaCancerHistoryCount = 0;
         let genderFilledCount = 0;
@@ -226,15 +265,15 @@
         const condMap = {};
         const ageMap = {};
         for (const g of compiled.ageGroups) {
-            ageMap[g.key] = { key: g.key, label: g.label, total: 0, malignant: 0, benign: 0, uncertain: 0, other: 0 };
+            ageMap[g.key] = { key: g.key, label: g.label, total: 0, malignant: 0, benign: 0, suspected: 0, other: 0 };
         }
-        ageMap.unknown = { key: 'unknown', label: 'Chưa rõ tuổi', total: 0, malignant: 0, benign: 0, uncertain: 0, other: 0 };
+        ageMap.unknown = { key: 'unknown', label: 'Chưa rõ tuổi', total: 0, malignant: 0, benign: 0, suspected: 0, other: 0 };
         const monthMap = {};
 
         for (const { raw, cls } of filtered) {
             if (cls.malignancy === 'malignant') malignantCount++;
             else if (cls.malignancy === 'benign') benignCount++;
-            else if (cls.malignancy === 'uncertain') uncertainCount++;
+            else if (cls.malignancy === 'suspected') suspectedCount++;
             else otherCount++;
 
             if (cls.icdGroup === 'Z43_Z93' && cls.hasCancerHistory) stomaCancerHistoryCount++;
@@ -298,7 +337,7 @@
                         total: 0,
                         malignant: 0,
                         benign: 0,
-                        uncertain: 0,
+                        suspected: 0,
                         other: 0,
                         misCount: 0,
                         robot: 0,
@@ -378,20 +417,25 @@
                 };
             });
 
+        const malignantInclSuspectedCount = malignantCount + suspectedCount;
         return {
-            taxonomyVersion: compiled.raw.version || '2026.2',
+            taxonomyVersion: compiled.raw.version || '2026.3',
             totalAll,
             malignantAll,
             benignAll,
-            uncertainAll,
+            suspectedAll,
+            malignantInclSuspectedAll,
+            malignantInclSuspectedAllPct,
             otherAll,
             total,
             malignantCount,
             malignantPct: _pct(malignantCount, total),
             benignCount,
             benignPct: _pct(benignCount, total),
-            uncertainCount,
-            uncertainPct: _pct(uncertainCount, total),
+            suspectedCount,
+            suspectedPct: _pct(suspectedCount, total),
+            malignantInclSuspectedCount,
+            malignantInclSuspectedPct: _pct(malignantInclSuspectedCount, total),
             otherCount,
             otherPct: _pct(otherCount, total),
             classifiedCount: total - otherCount,
@@ -423,8 +467,9 @@
             ['BÁO CÁO MÔ HÌNH BỆNH TẬT PHẪU THUẬT — KHOA PT ĐẠI TRỰC TRÀNG'],
             ['Khung thời gian', periodLabel || ''],
             ['Tổng số ca phân tích', summary.total],
-            ['Nhóm bệnh Ác tính (Ung thư)', summary.malignantCount, `${summary.malignantPct}%`],
-            ['Nhóm nghi ác / chưa GPB (D37–D48)', summary.uncertainCount || 0, `${summary.uncertainPct || 0}%`],
+            ['Nhóm bệnh Ác tính xác định (Ung thư)', summary.malignantCount, `${summary.malignantPct}%`],
+            ['Nhóm Nghi ác – chưa GPB (D37–D48)', summary.suspectedCount || 0, `${summary.suspectedPct || 0}%`],
+            ['Tỷ trọng ác tính nếu tính cả nghi ác', summary.malignantInclSuspectedCount || 0, `${summary.malignantInclSuspectedPct || 0}%`],
             ['Nhóm bệnh Lành tính', summary.benignCount, `${summary.benignPct}%`],
             ['Chưa phân loại / Khác', summary.otherCount, `${summary.otherPct}%`],
             ['Độ phủ phân loại ICD-10', `${summary.classifiedPct}%`],
@@ -444,7 +489,7 @@
             'Trục 1: ĐT', 'Trục 2: TT', 'Trục 3: HM', 'Trục 4: HMNT', 'Trục 5: TV', 'Trục 6: TH trên'
         ]];
         (summary.byIcdGroup || []).forEach((g, idx) => {
-            const malLbl = g.malignancy === 'malignant' ? 'Ác tính' : (g.malignancy === 'benign' ? 'Lành tính' : (g.malignancy === 'uncertain' ? 'Nghi ác / Chưa GPB' : 'Khác'));
+            const malLbl = g.malignancy === 'malignant' ? 'Ác tính xác định' : (g.malignancy === 'benign' ? 'Lành tính' : (g.malignancy === 'suspected' ? 'Nghi ác – chưa GPB' : 'Khác'));
             ws2Rows.push([
                 idx + 1, g.icdCode, g.label, malLbl, g.count, g.pct,
                 g.noisoi, g.robot, g.mo, g.nsth, g.misPct, g.meanAge ?? '',
@@ -463,7 +508,7 @@
         // Sheet 3: Top Mat Benh
         const ws3Rows = [['STT', 'Mặt bệnh chuẩn hóa', 'Mã ICD-10', 'Tính chất', 'Số ca', 'Tỷ trọng (%)', 'Nội soi', 'Robot', 'Mổ mở', 'Tỷ lệ MIS (%)', 'Tuổi TB']];
         (summary.topConditions || []).forEach((c, idx) => {
-            const malLbl = c.malignancy === 'malignant' ? 'Ác tính' : (c.malignancy === 'benign' ? 'Lành tính' : (c.malignancy === 'uncertain' ? 'Nghi ác / Chưa GPB' : 'Khác'));
+            const malLbl = c.malignancy === 'malignant' ? 'Ác tính xác định' : (c.malignancy === 'benign' ? 'Lành tính' : (c.malignancy === 'suspected' ? 'Nghi ác – chưa GPB' : 'Khác'));
             ws3Rows.push([idx + 1, c.label, c.icdCode, malLbl, c.count, c.pct, c.noisoi, c.robot, c.mo, c.misPct, c.meanAge ?? '']);
         });
         const ws3 = XLSX.utils.aoa_to_sheet(ws3Rows);
@@ -471,21 +516,21 @@
         XLSX.utils.book_append_sheet(wb, ws3, 'TopMatBenh');
 
         // Sheet 4: Nhom tuoi
-        const ws4Rows = [['Nhóm tuổi', 'Tổng ca', 'Tỷ trọng (%)', 'Ác tính (K)', 'Nghi ác (D37–D48)', 'Lành tính', 'Khác', 'Tỷ lệ Ác tính trong nhóm (%)']];
+        const ws4Rows = [['Nhóm tuổi', 'Tổng ca', 'Tỷ trọng (%)', 'Ác tính (K)', 'Nghi ác – chưa GPB (D37–D48)', 'Lành tính', 'Khác', 'Tỷ lệ Ác tính trong nhóm (%)']];
         (summary.byAgeGroup || []).forEach(a => {
-            ws4Rows.push([a.label, a.total, a.pct, a.malignant, a.uncertain || 0, a.benign, a.other, a.malignantPct]);
+            ws4Rows.push([a.label, a.total, a.pct, a.malignant, a.suspected || 0, a.benign, a.other, a.malignantPct]);
         });
         const ws4 = XLSX.utils.aoa_to_sheet(ws4Rows);
-        ws4['!cols'] = [{ wch: 22 }, { wch: 10 }, { wch: 14 }, { wch: 12 }, { wch: 18 }, { wch: 12 }, { wch: 10 }, { wch: 24 }];
+        ws4['!cols'] = [{ wch: 22 }, { wch: 10 }, { wch: 14 }, { wch: 12 }, { wch: 28 }, { wch: 12 }, { wch: 10 }, { wch: 24 }];
         XLSX.utils.book_append_sheet(wb, ws4, 'NhomTuoi');
 
         // Sheet 5: Xu huong thang
-        const ws5Rows = [['Tháng', 'Tổng ca', 'Ác tính (K)', 'Nghi ác (D37–D48)', 'Lành tính', 'Khác', 'Tỷ lệ Ác tính (%)', 'Nội soi', 'Robot', 'Mổ mở', 'TSM/NSTH', 'Tỷ lệ MIS (%)']];
+        const ws5Rows = [['Tháng', 'Tổng ca', 'Ác tính (K)', 'Nghi ác – chưa GPB (D37–D48)', 'Lành tính', 'Khác', 'Tỷ lệ Ác tính (%)', 'Nội soi', 'Robot', 'Mổ mở', 'TSM/NSTH', 'Tỷ lệ MIS (%)']];
         (summary.byMonth || []).forEach(m => {
-            ws5Rows.push([m.monthLabel, m.total, m.malignant, m.uncertain || 0, m.benign, m.other, m.malignantPct, m.noisoi, m.robot, m.mo, m.nsth, m.misPct]);
+            ws5Rows.push([m.monthLabel, m.total, m.malignant, m.suspected || 0, m.benign, m.other, m.malignantPct, m.noisoi, m.robot, m.mo, m.nsth, m.misPct]);
         });
         const ws5 = XLSX.utils.aoa_to_sheet(ws5Rows);
-        ws5['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 18 }, { wch: 12 }, { wch: 8 }, { wch: 16 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 14 }];
+        ws5['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 28 }, { wch: 12 }, { wch: 8 }, { wch: 16 }, { wch: 9 }, { wch: 8 }, { wch: 8 }, { wch: 10 }, { wch: 14 }];
         XLSX.utils.book_append_sheet(wb, ws5, 'XuHuongThang');
 
         const safeStamp = new Date().toISOString().slice(0, 10);
