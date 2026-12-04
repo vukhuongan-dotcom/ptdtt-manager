@@ -408,11 +408,12 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
             continue
         if rule.get("requireCancerHistory") and not has_cancer_history:
             continue
-        if any(rx.search(dm_norm) for rx in rule["_patterns"]):
+        cond_haystack = diag_norm if rule.get("target") == "diag" else dm_norm
+        if any(rx.search(cond_haystack) for rx in rule["_patterns"]):
             matched_cond = rule
             break
     if matched_cond is None:
-        matched_cond = {"key": icd_key.lower(), "label": matched_grp["label"], "malignancy": matched_grp["malignancy"]}
+        matched_cond = {"key": icd_key.lower(), "label": matched_grp["label"], "icdCode": matched_grp["icdCode"], "malignancy": matched_grp["malignancy"]}
 
     by_raw = s.get("birthYear")
     age = None
@@ -433,6 +434,7 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
         "malignancy": matched_grp["malignancy"],
         "conditionKey": matched_cond["key"],
         "conditionLabel": matched_cond["label"],
+        "conditionIcdCode": matched_cond.get("icdCode") or matched_grp["icdCode"],
         "hasCancerHistory": has_cancer_history,
         "clinicalAxis": classify_clinical_axis(s),
         "approach": resolve_approach(s),
@@ -607,7 +609,7 @@ def aggregate_disease_model(
                     "key": ck,
                     "label": c["conditionLabel"],
                     "icdGroup": c["icdGroup"],
-                    "icdCode": c["icdCode"],
+                    "icdCode": c.get("conditionIcdCode") or c["icdCode"],
                     "malignancy": c["malignancy"],
                     "count": 0,
                     "pct": 0.0,

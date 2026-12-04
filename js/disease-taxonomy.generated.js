@@ -3,7 +3,7 @@
 (function (root) {
     'use strict';
     const taxonomy = {
-    "version": "2026.3",
+    "version": "2026.4",
     "title": "Hệ phân loại Mô hình Bệnh tật 2 tầng Khoa Phẫu thuật Đại trực tràng (ICD-10 x 6 Trục năng lực)",
     "ageGroups": [
         {
@@ -121,8 +121,22 @@
                 "\\b(?:u hang vi|u da day|u tuy|u gan|u duong mat|u thuc quan|u ruot non|u hoi trang|u hong trang|u sau phuc mac|di can|ac tinh|lymphoma)\\b"
             ],
             "excludeDiagPatterns": [
-                "^(?!.*(?:da day|thuc quan|ta trang|ruot non|hoi trang|hong trang|hang vi|than vi|phinh vi|tam vi|gan|duong mat|tui mat|\\btuy\\b|gist|u mo dem|sarcoma|carcinomatosis|carcimatosis|sau phuc mac|lymphoma)).*\\b(?:k|ung thu|u ac|carcinom|u)\\s+(?:phoi|bang quang|co tu cung|tu cung|noi mac tu cung|buong trung|vu|tuyen giap|tien liet|tuyen tien liet|than|am dao|thanh quan|vom|nao)\\b",
+                "^(?!.*(?:\\b(?:k|ung thu|u ac|carcinom[a-z]*|u)\\s+(?:cua\\s+)?(?:da day|thuc quan|ta trang|ruot non|hoi trang|hong trang|hang vi|hang mon vi|mon vi|than vi|phinh vi|tam vi|gan|duong mat|tui mat|tuy)|gist|u mo dem|sarcoma|carcinomatosis|carcimatosis|sau phuc mac|lymphoma)).*\\b(?:k|ung thu|u ac|carcinom[a-z]*|u)\\s+(?:phoi|bang quang|co tu cung|tu cung|noi mac tu cung|buong trung|vu|tuyen giap|tien liet|tuyen tien liet|than|am dao|thanh quan|vom|nao)\\b",
                 "^(?:thoat vi|hep mieng noi|ban hep mieng noi|hep mon vi sau|ro hau mon|ro truc trang.*tia xa|tut hong trang|xuat huyet mieng noi|ap xe vet mo|nhiem trung vet mo).*(?:da mo|da phau thuat|da cat|da xa tri|sau dong)"
+            ]
+        },
+        {
+            "key": "C50_C80_NON_GI_INVASIVE",
+            "icdCode": "C53, C56, C67…",
+            "label": "Ung thư ngoài tiêu hóa xâm lấn / mổ phối hợp",
+            "shortLabel": "K Ngoài TH xâm lấn (C53–C67…)",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:(?=.*(?:xam lan|tai phat|di can))(?=.*\\b(?:k|ung thu|u ac|carcinom[a-z]*|u)\\s+(?:phoi|bang quang|co tu cung|tu cung|noi mac tu cung|buong trung|vu|tuyen giap|tien liet|tuyen tien liet|than|am dao)\\b))"
+            ],
+            "excludeDiagPatterns": [
+                "(?:da mo|xa tri|^(?:thoat vi|hoi trang ra da|hau mon nhan tao|hmnt\\b|ro truc trang.*tia xa))"
             ]
         },
         {
@@ -363,10 +377,89 @@
             ]
         },
         {
-            "key": "upper_gi_other_cancer",
-            "label": "Ung thư dạ dày, thực quản, GIST & TH khác",
+            "key": "peritoneal_carcinomatosis_sarcoma",
+            "label": "Carcinomatosis phúc mạc, Sarcoma & Lymphoma ổ bụng",
             "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C48 / C78 / C85",
             "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:carcinomatosis|carcimatosis|sarcoma|lymphoma|sau phuc mac|di can phuc mac)"
+            ]
+        },
+        {
+            "key": "gist_tumor",
+            "label": "GIST / U mô đệm đường tiêu hóa",
+            "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C49.A / GIST",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:\\bgist\\b|u mo dem)"
+            ]
+        },
+        {
+            "key": "esophageal_cancer",
+            "label": "Ung thư thực quản",
+            "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C15",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "thuc quan"
+            ]
+        },
+        {
+            "key": "gastric_cancer",
+            "label": "Ung thư dạ dày",
+            "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C16",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:da day|hang vi|than vi|phinh vi|tam vi|mon vi|bo cong|mieng noi vi trang)"
+            ]
+        },
+        {
+            "key": "small_bowel_cancer",
+            "label": "Ung thư ruột non & tá tràng",
+            "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C17",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:ruot non|ta trang|hoi trang|hong trang)"
+            ]
+        },
+        {
+            "key": "hpb_cancer",
+            "label": "Ung thư gan, đường mật & tụy",
+            "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C22–C25",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                "(?:\\bgan\\b|duong mat|tui mat|ong mat|klatskin|vater|\\btuy\\b)"
+            ]
+        },
+        {
+            "key": "other_gi_cancer",
+            "label": "Ung thư tiêu hóa & ác tính khác",
+            "icdGroup": "C15_C26_OTHER",
+            "icdCode": "C26",
+            "malignancy": "malignant",
+            "target": "diag",
+            "patterns": [
+                ".*"
+            ]
+        },
+        {
+            "key": "non_gi_invasive_cancer",
+            "label": "Ung thư ngoài tiêu hóa xâm lấn / mổ phối hợp",
+            "icdGroup": "C50_C80_NON_GI_INVASIVE",
+            "icdCode": "C53, C56, C67…",
+            "malignancy": "malignant",
+            "target": "diag",
             "patterns": [
                 ".*"
             ]

@@ -157,6 +157,7 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                 "malignancy": c["malignancy"],
                 "hasCancerHistory": c["hasCancerHistory"],
                 "conditionKey": c["conditionKey"],
+                "conditionIcdCode": c["conditionIcdCode"],
                 "ageGroup": c["ageGroup"],
             }
             for s in SAMPLE_CASES
@@ -168,7 +169,7 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
             f"const cases = {json.dumps(SAMPLE_CASES, ensure_ascii=False)};"
             "const out = cases.map(s => { const c = dm.classifySurgery(s); return {"
             "id: s.id, icdGroup: c.icdGroup, malignancy: c.malignancy, "
-            "hasCancerHistory: c.hasCancerHistory, conditionKey: c.conditionKey, ageGroup: c.ageGroup }; });"
+            "hasCancerHistory: c.hasCancerHistory, conditionKey: c.conditionKey, conditionIcdCode: c.conditionIcdCode, ageGroup: c.ageGroup }; });"
             "console.log(JSON.stringify(out));"
         )
         proc = subprocess.run([_node_bin(), "-e", node_script], capture_output=True, text=True, check=True)
@@ -441,6 +442,7 @@ console.log(JSON.stringify({{ winTax: ctx.window.DISEASE_TAXONOMY_2026, engTax: 
                 "id": r["id"],
                 "icdGroup": d["icdGroup"],
                 "conditionKey": d["conditionKey"],
+                "conditionIcdCode": d["conditionIcdCode"],
                 "malignancy": d["malignancy"],
                 "hasCancerHistory": bool(d["hasCancerHistory"]),
                 "clinicalAxis": d["clinicalAxis"],
@@ -478,6 +480,7 @@ const out = rows.map(s => {{
     id: s.id,
     icdGroup: dm.icdGroup,
     conditionKey: dm.conditionKey,
+    conditionIcdCode: dm.conditionIcdCode,
     malignancy: dm.malignancy,
     hasCancerHistory: Boolean(dm.hasCancerHistory),
     clinicalAxis: axis,
@@ -593,6 +596,52 @@ console.log(JSON.stringify(out));
         )
         self.assertEqual(py_agg["malignantInclSuspectedCount"], js_agg["malignantInclSuspectedCount"])
         self.assertEqual(py_agg["malignantInclSuspectedPct"], js_agg["malignantInclSuspectedPct"])
+
+    def test_08_feat269_granular_non_crc_cancer_and_non_gi_invasive(self):
+        cases = [
+            {"id": 201, "diagnosis": "K hang vị", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gastric_cancer", "exp_cond_icd": "C16"},
+            {"id": 202, "diagnosis": "U ác tâm vị - Lão suy", "method": "Nội soi đặt stent thực quản", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gastric_cancer", "exp_cond_icd": "C16"},
+            {"id": 203, "diagnosis": "K hang vị xâm lấn", "method": "Mổ mở, mở hỗng tràng nuôi ăn", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gastric_cancer", "exp_cond_icd": "C16"},
+            {"id": 204, "diagnosis": "GIST dạ dày vùng phình vị", "method": "PTNS cắt dạ dày không điển hình", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gist_tumor", "exp_cond_icd": "C49.A / GIST"},
+            {"id": 205, "diagnosis": "Theo dõi GIST trực tràng xâm lấn chậu", "method": "PTNS mở HMNT + sinh thiết", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gist_tumor", "exp_cond_icd": "C49.A / GIST"},
+            {"id": 206, "diagnosis": "Theo dõi Carcinomatosis ổ bụng / GIST ruột non đã mổ", "method": "PTNS sinh thiết ổ bụng", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "peritoneal_carcinomatosis_sarcoma", "exp_cond_icd": "C48 / C78 / C85"},
+            {"id": 207, "diagnosis": "Sarcoma mỡ tái phát", "method": "Mổ mở cắt trọn u", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "peritoneal_carcinomatosis_sarcoma", "exp_cond_icd": "C48 / C78 / C85"},
+            {"id": 208, "diagnosis": "K thực quản 1/3 giữa/ U thận PHẢI đã cắt", "method": "PTNS ngực bụng cắt thực quản", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "esophageal_cancer", "exp_cond_icd": "C15"},
+            {"id": 209, "diagnosis": "U ác tá tràng D1-D2 xâm lấn đầu tụy", "method": "PTNS nối vị tràng", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "small_bowel_cancer", "exp_cond_icd": "C17"},
+            {"id": 210, "diagnosis": "K đầu tụy", "method": "PTNS nối mật ruột", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "hpb_cancer", "exp_cond_icd": "C22–C25"},
+            {"id": 211, "diagnosis": "Tắc ruột non do bã thức ăn/K phổi đang hoá trị", "method": "Mở hồi tràng ra da", "exp_icd": "K35_K56_K65", "exp_mal": "benign"},
+            {"id": 212, "diagnosis": "Tắc ruột non do dính , K bàng quang tái phát xâm lấn", "method": "PT thám sát gỡ dính +/- mở HMNT", "exp_icd": "C50_C80_NON_GI_INVASIVE", "exp_mal": "malignant", "exp_cond": "non_gi_invasive_cancer", "exp_cond_icd": "C53, C56, C67…"},
+            {"id": 213, "diagnosis": "Thoát vị vết mổ cũ / K bàng quang đã mổ", "method": "Mổ mở phục hồi thành bụng bằng Mesh", "exp_icd": "K42_K44", "exp_mal": "benign"},
+            {"id": 214, "diagnosis": "Hồi tràng ra da/ K buồng trứng đã mổ", "method": "Mổ mở đóng hồi tràng", "exp_icd": "Z43_Z93", "exp_mal": "benign", "exp_hist": True},
+        ]
+        tax = dme.load_taxonomy()
+        compiled_py = dme.CompiledTaxonomy(tax)
+        node_cases = [{**c, "date": "2026-06-01"} for c in cases]
+        node_script = (
+            f"const dm = require({json.dumps(str(REPO_ROOT / 'js' / 'disease-model.js'))});"
+            f"const cases = {json.dumps(node_cases, ensure_ascii=False)};"
+            "console.log(JSON.stringify(cases.map(s => dm.classifySurgery(s))));"
+        )
+        proc = subprocess.run([_node_bin(), "-e", node_script], capture_output=True, text=True, check=True)
+        js_out = json.loads(proc.stdout)
+
+        for tc, j in zip(cases, js_out):
+            payload = {**tc, "date": "2026-06-01"}
+            p = dme.classify_surgery_disease(payload, compiled_py)
+            with self.subTest(case_id=tc["id"], diag=tc["diagnosis"]):
+                self.assertEqual(p["icdGroup"], tc["exp_icd"], f"PY failed for {tc}")
+                self.assertEqual(j["icdGroup"], tc["exp_icd"], f"JS failed for {tc}")
+                self.assertEqual(p["malignancy"], tc["exp_mal"])
+                self.assertEqual(j["malignancy"], tc["exp_mal"])
+                if "exp_cond" in tc:
+                    self.assertEqual(p["conditionKey"], tc["exp_cond"])
+                    self.assertEqual(j["conditionKey"], tc["exp_cond"])
+                if "exp_cond_icd" in tc:
+                    self.assertEqual(p["conditionIcdCode"], tc["exp_cond_icd"])
+                    self.assertEqual(j["conditionIcdCode"], tc["exp_cond_icd"])
+                if "exp_hist" in tc:
+                    self.assertEqual(bool(p["hasCancerHistory"]), tc["exp_hist"])
+                    self.assertEqual(bool(j["hasCancerHistory"]), tc["exp_hist"])
 
 
 if __name__ == "__main__":

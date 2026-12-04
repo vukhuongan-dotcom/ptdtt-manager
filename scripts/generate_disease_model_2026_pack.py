@@ -966,7 +966,7 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
         fill.solid()
         fill.fore_color.rgb = color
 
-    def _add_text(slide, left, top, width, height, text, *, size=16, bold=False, color=SLATE, align=PP_ALIGN.LEFT):
+    def _add_text(slide, left, top, width, height, text, *, size=16, bold=False, italic=False, color=SLATE, align=PP_ALIGN.LEFT):
         box = slide.shapes.add_textbox(PptxInches(left), PptxInches(top), PptxInches(width), PptxInches(height))
         tf = box.text_frame
         tf.word_wrap = True
@@ -977,6 +977,7 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
         r.font.name = "Arial"
         r.font.size = PptxPt(size)
         r.font.bold = bold
+        r.font.italic = italic
         r.font.color.rgb = color
         return box
 
@@ -1117,6 +1118,12 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
                   f"• Tỷ lệ MIS: {_fmt_pct(g['misPct'])}\n"
                   f"• Tuổi TB: {_fmt_num(g['meanAge'])} tuổi",
                   size=14, color=SLATE)
+    if len(mal_grps) > 3:
+        extra_txt = " · ".join(
+            f"{eg['label']} ({eg['icdCode']}): {_fmt_int(eg['count'])} ca ({_fmt_pct(eg['pct'])})"
+            for eg in mal_grps[3:]
+        )
+        _add_text(s6, 0.6, 6.48, 12.1, 0.42, f"Ghi chú: Ngoài 3 cụm ác tính tiêu hóa chính, Khoa có phối hợp xử trí {extra_txt}.", size=11.5, italic=True, color=SLATE)
 
     # Slide 7: Benign Cluster
     s7 = prs.slides.add_slide(blank)

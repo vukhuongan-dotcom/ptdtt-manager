@@ -166,13 +166,14 @@
         for (const rule of compiled.conditionRules) {
             if (rule.icdGroup !== matchedGrp.key) continue;
             if (rule.requireCancerHistory && !hasCancerHistory) continue;
-            if (rule._patterns.some(rx => rx.test(dmNorm))) {
+            const condHaystack = rule.target === 'diag' ? diagNorm : dmNorm;
+            if (rule._patterns.some(rx => rx.test(condHaystack))) {
                 matchedCond = rule;
                 break;
             }
         }
         if (!matchedCond) {
-            matchedCond = { key: matchedGrp.key.toLowerCase(), label: matchedGrp.label, malignancy: matchedGrp.malignancy };
+            matchedCond = { key: matchedGrp.key.toLowerCase(), label: matchedGrp.label, icdCode: matchedGrp.icdCode, malignancy: matchedGrp.malignancy };
         }
 
         let age = null;
@@ -191,6 +192,7 @@
             malignancy: matchedGrp.malignancy,
             conditionKey: matchedCond.key,
             conditionLabel: matchedCond.label,
+            conditionIcdCode: matchedCond.icdCode || matchedGrp.icdCode,
             hasCancerHistory,
             clinicalAxis: axisClassifier ? axisClassifier(s) : 'unclassified',
             approach: resolveApproachSafe(s),
@@ -303,7 +305,7 @@
                     key: cls.conditionKey,
                     label: cls.conditionLabel,
                     icdGroup: cls.icdGroup,
-                    icdCode: cls.icdCode,
+                    icdCode: cls.conditionIcdCode || cls.icdCode,
                     malignancy: cls.malignancy,
                     count: 0,
                     pct: 0,
@@ -419,7 +421,7 @@
 
         const malignantInclSuspectedCount = malignantCount + suspectedCount;
         return {
-            taxonomyVersion: compiled.raw.version || '2026.3',
+            taxonomyVersion: compiled.raw.version || '2026.4',
             totalAll,
             malignantAll,
             benignAll,
