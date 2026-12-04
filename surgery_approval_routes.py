@@ -88,6 +88,7 @@ from surgery_approval_engine import (
     stamp_badge_fields,
     strip_approval_metadata_from_real_surgeries,
     suggest_urgency_level,
+    sync_robot_surgeries_to_weekly_schedules,
     validate_bcn_approve_gate,
     validate_routine_submit_gate,
     verify_approval_journal_chain,
@@ -2288,6 +2289,7 @@ def register_surgery_approval_routes(app, sf_mod):
                 revs = db.setdefault("_revisions", {})
                 revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
                 revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+                sync_robot_surgeries_to_weekly_schedules(db)
                 return {
                     "httpStatus": 200,
                     "response": {
@@ -2327,6 +2329,7 @@ def register_surgery_approval_routes(app, sf_mod):
             revs = db.setdefault("_revisions", {})
             revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
             revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+            sync_robot_surgeries_to_weekly_schedules(db)
 
             resp = {
                 "ok": True,
@@ -2389,6 +2392,7 @@ def register_surgery_approval_routes(app, sf_mod):
                 revs = db.setdefault("_revisions", {})
                 revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
                 revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+                sync_robot_surgeries_to_weekly_schedules(db)
                 return {
                     "httpStatus": 200,
                     "response": {
@@ -2451,6 +2455,7 @@ def register_surgery_approval_routes(app, sf_mod):
             revs = db.setdefault("_revisions", {})
             revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
             revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+            sync_robot_surgeries_to_weekly_schedules(db)
 
             resp = {
                 "ok": True,

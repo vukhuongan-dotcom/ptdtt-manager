@@ -435,8 +435,12 @@ ROBOT_SYSTEM_META = {
     },
 }
 
+HINOTORI_FULL_6_EFFECTIVE_FROM = "2026-12-11"
+DAVINCI_AUTO_RETIRE_AFTER = "2026-12-11"
+
 DEFAULT_DAVINCI_QUOTA = {
     "effectiveFrom": "2026-12-01",
+    "autoRetireAfter": DAVINCI_AUTO_RETIRE_AFTER,
     "initialHospitalLimit": 17,
     "remainingHospitalSlots": 17,
     "retired": False,
@@ -454,6 +458,7 @@ DEFAULT_ROBOT_CONFIG = {
     "sharedSingleRobotSystem": False,
     "robotSystems": copy.deepcopy(ROBOT_SYSTEM_META),
     "davinciQuota": copy.deepcopy(DEFAULT_DAVINCI_QUOTA),
+    "hinotoriFull6EffectiveFrom": HINOTORI_FULL_6_EFFECTIVE_FROM,
     "defaultDurationMinutes": 180,
     "trashAutoArchiveDays": 14,
     "postponeLookbackDays": 7,
@@ -574,6 +579,9 @@ def get_robot_config(db: dict) -> dict:
         eff = str(raw_dq.get("effectiveFrom") or "").strip()
         if is_valid_iso_date(eff):
             dq["effectiveFrom"] = eff
+        auto_after = str(raw_dq.get("autoRetireAfter") or "").strip()
+        if is_valid_iso_date(auto_after):
+            dq["autoRetireAfter"] = auto_after
         try:
             init_lim = int(raw_dq.get("initialHospitalLimit", 17))
             dq["initialHospitalLimit"] = max(0, min(init_lim, 100))
@@ -587,6 +595,8 @@ def get_robot_config(db: dict) -> dict:
         dq["retired"] = bool(raw_dq.get("retired", False))
         dq["retiredNote"] = str(raw_dq.get("retiredNote") or "").strip()[:200]
     cfg["davinciQuota"] = dq
+    eff_h6 = str(cfg.get("hinotoriFull6EffectiveFrom") or HINOTORI_FULL_6_EFFECTIVE_FROM).strip()
+    cfg["hinotoriFull6EffectiveFrom"] = eff_h6 if is_valid_iso_date(eff_h6) else HINOTORI_FULL_6_EFFECTIVE_FROM
 
     cfg["defaultDurationMinutes"] = int(cfg.get("defaultDurationMinutes") or 180)
     cfg["trashAutoArchiveDays"] = int(cfg.get("trashAutoArchiveDays") or 14)
@@ -594,8 +604,31 @@ def get_robot_config(db: dict) -> dict:
     return cfg
 
 
-def is_davinci_available(cfg: dict) -> bool:
+def effective_hinotori_standard_daily_slots(cfg: dict, target_date: str = None, today_str: str = None) -> int:
+    eff_from = str((cfg or {}).get("hinotoriFull6EffectiveFrom") or HINOTORI_FULL_6_EFFECTIVE_FROM).strip()
+    today_eff = today_str if is_valid_iso_date(today_str) else now_vn().strftime("%Y-%m-%d")
+    if is_valid_iso_date(eff_from):
+        if is_valid_iso_date(target_date) and target_date >= eff_from:
+            return 6
+        if not target_date and today_eff >= eff_from:
+            return 6
+    h_meta = ((cfg or {}).get("robotSystems") or {}).get("H") or ROBOT_SYSTEM_META["H"]
+    try:
+        val = int(h_meta.get("standardDailySlots", 4) or 4)
+        return val if val in (4, 6) else 4
+    except (ValueError, TypeError):
+        return 4
+
+
+def is_davinci_available(cfg: dict, target_date: str = None, today_str: str = None) -> bool:
     dq = ((cfg or {}).get("davinciQuota") if isinstance(cfg, dict) else None) or DEFAULT_DAVINCI_QUOTA
+    auto_after = str(dq.get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER).strip()
+    today_eff = today_str if is_valid_iso_date(today_str) else now_vn().strftime("%Y-%m-%d")
+    if is_valid_iso_date(auto_after):
+        if is_valid_iso_date(target_date) and target_date > auto_after:
+            return False
+        if not target_date and today_eff > auto_after:
+            return False
     try:
         rem = int(dq.get("remainingHospitalSlots", 0) or 0)
     except (ValueError, TypeError):
@@ -603,10 +636,12 @@ def is_davinci_available(cfg: dict) -> bool:
     return (not bool(dq.get("retired"))) and (rem > 0)
 
 
-def get_davinci_quota_summary(db: dict, cfg: dict = None) -> dict:
+def get_davinci_quota_summary(db: dict, cfg: dict = None, today_str: str = None) -> dict:
     cfg = cfg if isinstance(cfg, dict) else get_robot_config(db)
     dq = cfg.get("davinciQuota") or DEFAULT_DAVINCI_QUOTA
     eff_from = str(dq.get("effectiveFrom") or "2026-12-01")
+    auto_after = str(dq.get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER)
+    today_eff = today_str if is_valid_iso_date(today_str) else now_vn().strftime("%Y-%m-%d")
     dept_used = 0
     for rc in (db or {}).get("robotCases") or []:
         if not isinstance(rc, dict):
@@ -635,13 +670,17 @@ def get_davinci_quota_summary(db: dict, cfg: dict = None) -> dict:
         s_date = str(s.get("date") or "").strip()
         if is_valid_iso_date(s_date) and s_date >= eff_from:
             dept_used += 1
+    auto_retired = bool(is_valid_iso_date(auto_after) and today_eff > auto_after)
     return {
         "effectiveFrom": eff_from,
+        "autoRetireAfter": auto_after,
+        "autoRetiredByDate": auto_retired,
+        "hinotoriFull6EffectiveFrom": str(cfg.get("hinotoriFull6EffectiveFrom") or HINOTORI_FULL_6_EFFECTIVE_FROM),
         "initialHospitalLimit": int(dq.get("initialHospitalLimit", 17) or 0),
         "remainingHospitalSlots": int(dq.get("remainingHospitalSlots", 0) or 0),
-        "retired": bool(dq.get("retired")),
-        "retiredNote": str(dq.get("retiredNote") or ""),
-        "isAvailable": is_davinci_available(cfg),
+        "retired": bool(dq.get("retired")) or auto_retired,
+        "retiredNote": str(dq.get("retiredNote") or ("Tự động ngưng Da Vinci sau ngày 11/12/2026" if auto_retired else "")),
+        "isAvailable": is_davinci_available(cfg, today_str=today_eff),
         "deptCasesUsed": dept_used,
     }
 
@@ -695,6 +734,24 @@ def mask_phone_vn(phone_str: str) -> str:
     return "****"
 
 
+def can_edit_robot_assistants(user: dict) -> bool:
+    if not isinstance(user, dict):
+        return False
+    username = str(user.get("username") or user.get("sub") or "").strip().lower()
+    staff_id = user.get("staffId")
+    if bool(user.get("isSuperAdmin")) or username in {"nphuu", "vkan"}:
+        return True
+    if staff_id == 3:
+        return False
+    if staff_id == 12:
+        return True
+    if bool(user.get("isAdmin")):
+        role_lc = str(user.get("role") or "").lower()
+        if "điều dưỡng" not in role_lc:
+            return True
+    return False
+
+
 def resolve_robot_permissions(real_user: dict, db: dict) -> dict:
     username = str((real_user or {}).get("username") or (real_user or {}).get("sub") or "").strip().lower()
     cfg = get_robot_config(db)
@@ -746,6 +803,7 @@ def resolve_robot_permissions(real_user: dict, db: dict) -> dict:
         "canManageInpatientWait": can_create,
         "canPostponeOrDischarge": can_postpone,
         "canManageRobot": can_manage,
+        "canEditRobotAssistants": can_edit_robot_assistants(real_user),
         "isHeadNurse": is_head_nurse,
         "isAttending": is_attending,
         "isTrainee": is_trainee,
@@ -830,7 +888,7 @@ def check_robot_slot_conflicts_in_lock(
         "maxDailySlots": default_max_daily,
     }
     slots_per_case = int(sys_meta.get("slotsPerCaseSlot", default_slots_per_case) or default_slots_per_case)
-    std_daily = int(sys_meta.get("standardDailySlots", default_std_daily) or default_std_daily)
+    std_daily = effective_hinotori_standard_daily_slots(cfg, target_date=s_date) if s_sys == "H" else int(sys_meta.get("standardDailySlots", default_std_daily) or default_std_daily)
     max_daily = int(sys_meta.get("maxDailySlots", default_max_daily) or default_max_daily)
 
     blocking = []
@@ -1033,6 +1091,302 @@ def resolve_staff_name_by_id(db: dict, staff_id) -> str:
     return ""
 
 
+_WEEKLY_DAYS_KEYS = ("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+
+
+def _monday_week_key_of(iso_date: str) -> str:
+    if not is_valid_iso_date(iso_date):
+        return ""
+    dt = date.fromisoformat(str(iso_date).strip()[:10])
+    monday = dt - timedelta(days=dt.weekday())
+    return monday.isoformat()
+
+
+def _day_key_of(iso_date: str) -> str:
+    if not is_valid_iso_date(iso_date):
+        return ""
+    dt = date.fromisoformat(str(iso_date).strip()[:10])
+    return _WEEKLY_DAYS_KEYS[dt.weekday()]
+
+
+def _slot_to_session_int(slot_str: str, is_first: bool = False) -> int:
+    s = str(slot_str or "").strip()
+    if s == "Ca 1":
+        return 1
+    if s == "Ca 2":
+        return 2
+    if s == "Ca 3":
+        return 3
+    return 1 if is_first else 1
+
+
+def _default_truc_khoa_for_day(day_key: str, week_key: str) -> set:
+    if not week_key or week_key < "2026-08-03":
+        return set()
+    res = set()
+    slot0_map = {"T2": 4, "T3": 9, "T4": 6, "T5": 7 if week_key >= "2026-10-26" else 8, "T6": 8 if week_key >= "2026-10-26" else 7}
+    slot2_map = {"T2": 46, "T3": 44, "T4": 16, "T5": 45, "T6": 43}
+    slot3_map = {"T2": 48, "T3": 50, "T4": 47}
+    for mp in (slot0_map, slot2_map, slot3_map):
+        if day_key in mp:
+            res.add(mp[day_key])
+    return res
+
+
+def get_duty_staff_for_date(db: dict, iso_date: str, schedule_override: dict = None) -> dict:
+    week_key = _monday_week_key_of(iso_date)
+    day_key = _day_key_of(iso_date)
+    if not week_key or not day_key:
+        return {"weekKey": week_key, "dayKey": day_key, "trucKhoa": set(), "trucBV": set()}
+
+    sched = schedule_override
+    if sched is None:
+        for item in (db.get("schedules") or []):
+            if isinstance(item, dict) and item.get("weekKey") == week_key:
+                sched = item
+                break
+
+    truc_khoa = set()
+    truc_bv = set()
+    positions = (sched or {}).get("positions") if isinstance(sched, dict) else None
+    tk_map = (positions.get("trucKhoa") if isinstance(positions, dict) and isinstance(positions.get("trucKhoa"), dict) else None)
+    tbv_map = (positions.get("trucBV") if isinstance(positions, dict) and isinstance(positions.get("trucBV"), dict) else None)
+    if tk_map:
+        for slot in range(4):
+            ck = f"{day_key}_{slot}"
+            raw_v = tk_map.get(ck) if ck in tk_map else None
+            if is_pos_int(raw_v):
+                truc_khoa.add(int(raw_v))
+            elif isinstance(raw_v, str) and raw_v.strip().isdigit() and int(raw_v.strip()) > 0:
+                truc_khoa.add(int(raw_v.strip()))
+    else:
+        truc_khoa = _default_truc_khoa_for_day(day_key, week_key)
+
+    if tbv_map:
+        for slot in range(3):
+            ck = f"{day_key}_{slot}"
+            raw_v = tbv_map.get(ck)
+            if is_pos_int(raw_v):
+                truc_bv.add(int(raw_v))
+            elif isinstance(raw_v, str) and raw_v.strip().isdigit() and int(raw_v.strip()) > 0:
+                truc_bv.add(int(raw_v.strip()))
+
+    return {"weekKey": week_key, "dayKey": day_key, "trucKhoa": truc_khoa, "trucBV": truc_bv}
+
+
+def _normalize_opt_staff_id(val) -> int | None:
+    if val in (None, "", False):
+        return None
+    if is_pos_int(val):
+        return int(val)
+    if isinstance(val, str) and val.strip().isdigit():
+        iv = int(val.strip())
+        if iv > 0:
+            return iv
+    raise ApprovalEngineError(422, "INVALID_ASSISTANT_SURGEON", f"ID bác sĩ phụ mổ không hợp lệ: {val!r}.")
+
+
+def validate_robot_assistants_and_conflicts(
+    db: dict,
+    *,
+    surgery_date: str,
+    main_surgeon_id,
+    assist_ids: list,
+    schedule_override: dict = None,
+) -> list:
+    norm_ids = [_normalize_opt_staff_id(assist_ids[i] if i < len(assist_ids) else None) for i in range(3)]
+    valid_staff_ids = {
+        int(st["id"])
+        for st in ((db.get("staff") or []) + (db.get("departedStaff") or []) + (db.get("externalDoctors") or []))
+        if isinstance(st, dict) and is_pos_int(st.get("id"))
+    }
+    for aid in norm_ids:
+        if aid is not None and valid_staff_ids and aid not in valid_staff_ids:
+            raise ApprovalEngineError(422, "INVALID_ASSISTANT_SURGEON", f"Không tìm thấy nhân sự phụ mổ #{aid}.")
+
+    seen = set()
+    main_int = int(main_surgeon_id) if is_pos_int(main_surgeon_id) else None
+    if main_int is not None:
+        seen.add(main_int)
+    for aid in norm_ids:
+        if aid is None:
+            continue
+        if aid in seen:
+            raise ApprovalEngineError(
+                422,
+                "DUPLICATE_SURGEON_IN_CASE",
+                "PTV chính và các BS phụ 1–3 trong cùng một ca mổ không được trùng nhau.",
+            )
+        seen.add(aid)
+
+    if is_valid_iso_date(surgery_date) and any(norm_ids):
+        duty = get_duty_staff_for_date(db, surgery_date, schedule_override=schedule_override)
+        conflicts = []
+        for idx, aid in enumerate(norm_ids, start=1):
+            if aid is None:
+                continue
+            in_tk = aid in duty["trucKhoa"]
+            in_tbv = aid in duty["trucBV"]
+            if in_tk or in_tbv:
+                duty_types = []
+                if in_tk:
+                    duty_types.append("Trực khoa")
+                if in_tbv:
+                    duty_types.append("Trực BV")
+                conflicts.append({
+                    "slot": idx,
+                    "staffId": aid,
+                    "staffName": resolve_staff_name_by_id(db, aid) or f"BS #{aid}",
+                    "dutyType": " & ".join(duty_types),
+                    "date": surgery_date,
+                    "dayKey": duty["dayKey"],
+                })
+        if conflicts:
+            summary_txt = ", ".join(f"Phụ {c['slot']}: {c['staffName']} ({c['dutyType']})" for c in conflicts)
+            raise ApprovalEngineError(
+                422,
+                "ROBOT_ASSIST_DUTY_CONFLICT",
+                f"Xung đột lịch trực ngày {surgery_date}: {summary_txt}. Không thể lưu phân công.",
+                {"conflicts": conflicts, "conflictType": "ROBOT_ASSIST_DUTY_CONFLICT"},
+            )
+
+    return norm_ids
+
+
+def notify_robot_assistants_cleared(db: dict, *, old_date: str, new_date: str, robot_code: str = "", surgery_id: int = None) -> None:
+    notifs = db.setdefault("notifications", [])
+    max_nid = max([int(n["id"]) for n in notifs if isinstance(n, dict) and is_pos_int(n.get("id"))] + [0])
+    next_nid = max(max_nid + 1, int(((db.get("nextIds") or {}).get("notifications")) or 1))
+    old_fmt = f"{old_date[8:10]}/{old_date[5:7]}" if is_valid_iso_date(old_date) else old_date
+    new_fmt = f"{new_date[8:10]}/{new_date[5:7]}" if is_valid_iso_date(new_date) else new_date
+    ref_txt = f" ({robot_code})" if robot_code else (f" (#{surgery_id})" if is_pos_int(surgery_id) else "")
+    notifs.append({
+        "id": next_nid,
+        "toStaffId": 12,
+        "type": "robot_assistants_reset",
+        "title": "Dời lịch ca mổ Robot — cần phân lại Phụ 1–3",
+        "message": f"Ca mổ Robot{ref_txt} đã dời từ {old_fmt} sang {new_fmt}. Ê-kíp Phụ 1–3 cũ đã được xóa trắng để phân công lại phù hợp lịch trực mới.",
+        "surgeryId": surgery_id,
+        "robotCaseCode": robot_code,
+        "read": False,
+        "createdAt": now_vn_iso(),
+    })
+    db.setdefault("nextIds", {})["notifications"] = next_nid + 1
+    revs = db.setdefault("_revisions", {})
+    revs["notifications"] = int(revs.get("notifications", 1) or 1) + 1
+
+
+def sync_robot_surgeries_to_weekly_schedules(db: dict, *, min_week_key: str = "2026-11-30", surgeries_override: list = None, bump_revision: bool = True) -> list:
+    """
+    Mirrors all active non-sandbox Robot surgeries (date weekKey >= min_week_key)
+    into schedules[].robotSurgery[] while preserving manual_placeholder entries
+    and keeping historical weeks (< min_week_key) frozen.
+    """
+    surgeries_src = surgeries_override if isinstance(surgeries_override, list) else (db.get("surgeries") or [])
+    by_week: dict[str, list] = {}
+    for s in surgeries_src:
+        if not isinstance(s, dict):
+            continue
+        if s.get("isTestSandboxCase") is True:
+            continue
+        if s.get("approachType") != "robot" and s.get("surgeryType") != "robot":
+            continue
+        s_date = str(s.get("date") or "").strip()
+        wk = _monday_week_key_of(s_date)
+        if not wk or wk < min_week_key:
+            continue
+        sid = s.get("id")
+        if not is_pos_int(sid):
+            continue
+        meta = s.get("robotSyncMeta") if isinstance(s.get("robotSyncMeta"), dict) else {}
+        r_sys = normalize_robot_system(s.get("robotSystem") or meta.get("robotSystem")) or "H"
+        slot_str = str(s.get("robotCaseSlot") or meta.get("caseSlot") or "").strip()
+        sess = _slot_to_session_int(slot_str, bool(s.get("isFirstCase")))
+        docs = [
+            int(s["assistSurgeon1"]) if is_pos_int(s.get("assistSurgeon1")) else None,
+            int(s["assistSurgeon2"]) if is_pos_int(s.get("assistSurgeon2")) else None,
+            int(s["assistSurgeon3"]) if is_pos_int(s.get("assistSurgeon3")) else None,
+        ]
+        by_week.setdefault(wk, []).append({
+            "entryId": f"surg-{int(sid)}",
+            "source": "linked",
+            "surgeryId": int(sid),
+            "robotCaseId": str(s.get("robotCaseId") or "").strip(),
+            "day": s_date,
+            "robotSystem": r_sys,
+            "session": sess,
+            "doctors": docs,
+        })
+
+    schedules = db.setdefault("schedules", [])
+    existing_weeks = {item.get("weekKey"): item for item in schedules if isinstance(item, dict) and item.get("weekKey")}
+    max_sched_id = max([int(it["id"]) for it in schedules if isinstance(it, dict) and is_pos_int(it.get("id"))] + [0])
+    next_sched_id = max(max_sched_id + 1, int(((db.get("nextIds") or {}).get("schedules")) or 1))
+    changed_weeks = []
+
+    for wk in sorted(by_week.keys()):
+        if wk not in existing_weeks:
+            shell = {
+                "id": next_sched_id,
+                "weekKey": wk,
+                "positions": {},
+                "notes": "",
+                "robotSurgery": [],
+            }
+            next_sched_id += 1
+            schedules.append(shell)
+            existing_weeks[wk] = shell
+            changed_weeks.append(wk)
+    db.setdefault("nextIds", {})["schedules"] = next_sched_id
+
+    for wk, sched in list(existing_weeks.items()):
+        if not wk or wk < min_week_key:
+            continue
+        old_entries = sched.get("robotSurgery") if isinstance(sched.get("robotSurgery"), list) else []
+        placeholders = []
+        for idx_e, entry in enumerate(old_entries):
+            if not isinstance(entry, dict):
+                continue
+            src = str(entry.get("source") or "").strip()
+            if src == "linked":
+                continue
+            # Keep manual_placeholder or legacy unlinked entries from >= min_week_key as placeholders
+            p_day = str(entry.get("day") or "").strip()
+            if not is_valid_iso_date(p_day):
+                continue
+            raw_docs = entry.get("doctors") if isinstance(entry.get("doctors"), list) else [None, None, None]
+            clean_docs = [int(raw_docs[i]) if (i < len(raw_docs) and is_pos_int(raw_docs[i])) else None for i in range(3)]
+            p_sys = normalize_robot_system(entry.get("robotSystem")) or "H"
+            p_sess = int(entry.get("session") or 1)
+            if p_sess not in (1, 2, 3):
+                p_sess = 1
+            eid = str(entry.get("entryId") or "").strip() or f"manual-{wk}-{p_day}-{p_sys}-{p_sess}-{idx_e + 1}"
+            placeholders.append({
+                "entryId": eid,
+                "source": "manual_placeholder",
+                "day": p_day,
+                "robotSystem": p_sys,
+                "session": p_sess,
+                **({"note": str(entry.get("note") or "").strip()} if entry.get("note") else {}),
+                "doctors": clean_docs,
+            })
+
+        linked_rows = sorted(
+            by_week.get(wk, []),
+            key=lambda e: (e["day"], e["session"], e["robotSystem"], e["surgeryId"]),
+        )
+        new_entries = linked_rows + sorted(placeholders, key=lambda e: (e["day"], e["session"], e["robotSystem"], e["entryId"]))
+        if old_entries != new_entries:
+            sched["robotSurgery"] = new_entries
+            if wk not in changed_weeks:
+                changed_weeks.append(wk)
+
+    if changed_weeks and bump_revision:
+        revs = db.setdefault("_revisions", {})
+        revs["schedules"] = int(revs.get("schedules", 1) or 1) + 1
+    return changed_weeks
+
+
 def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> dict:
     """Strict allowlist mapping Robot -> surgeries[]. NEVER copies phone or clinical/consult notes."""
     base = copy.deepcopy(existing_surgery) if isinstance(existing_surgery, dict) else {}
@@ -1069,6 +1423,12 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
     base["date"] = str(rcase.get("surgeryDate") or "").strip()
     base["mainSurgeon"] = rcase.get("mainSurgeonId")
     base["assistSurgeon1"] = rcase.get("assistSurgeon1") if is_pos_int(rcase.get("assistSurgeon1")) else None
+    if sched_approach == "noisoi":
+        base["assistSurgeon2"] = None
+        base["assistSurgeon3"] = None
+    else:
+        base["assistSurgeon2"] = rcase.get("assistSurgeon2") if is_pos_int(rcase.get("assistSurgeon2")) else None
+        base["assistSurgeon3"] = rcase.get("assistSurgeon3") if is_pos_int(rcase.get("assistSurgeon3")) else None
     base["duration"] = int(rcase.get("durationMinutes") or (120 if sched_approach == "noisoi" else 180))
     if rcase.get("surgeryTime"):
         base["surgeryTime"] = rcase.get("surgeryTime")
@@ -4208,6 +4568,18 @@ def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
             r["robotSystem"] = old_rec.get("robotSystem")
         if "robotCaseSlot" not in r and "robotCaseSlot" in old_rec:
             r["robotCaseSlot"] = old_rec.get("robotCaseSlot")
+        if "assistSurgeon2" not in r and "assistSurgeon2" in old_rec:
+            r["assistSurgeon2"] = old_rec.get("assistSurgeon2")
+        if "assistSurgeon3" not in r and "assistSurgeon3" in old_rec:
+            r["assistSurgeon3"] = old_rec.get("assistSurgeon3")
+
+    for ak in ("assistSurgeon2", "assistSurgeon3"):
+        if ak in r:
+            av = r[ak]
+            if av in ("", False, None):
+                r[ak] = None
+            elif isinstance(av, str) and av.strip().isdigit():
+                r[ak] = int(av.strip()) or None
 
     if is_pos_int(r.get("mainSurgeon")):
         r["mainSurgeonStaffId"] = int(r["mainSurgeon"])
@@ -4251,8 +4623,10 @@ def apply_tier_a_and_schedule_invalidation(
 
     assist1_changed = ((old_r or {}).get("assistSurgeon1") or None) != (merged.get("assistSurgeon1") or None)
     approval_cur = merged.get("approval") or {}
+    is_robot_case = merged.get("approachType") == "robot" or merged.get("surgeryType") == "robot"
     proxy_assist1_active = (
-        assist1_changed
+        (not is_robot_case)
+        and assist1_changed
         and approval_cur.get("status") in ("submitted", "preapproved")
         and ((approval_cur.get("submittedSnapshot") or {}).get("proxySubmitterSource")) == "assist_surgeon_1"
     )
@@ -4453,7 +4827,12 @@ def _reconcile_linked_robot_surgery_edit(
         ("surgeryTime", "surgeryTime"),
     ]
     if expected_approach == "robot":
-        synced_pairs.extend([("robotSystem", "robotSystem"), ("robotCaseSlot", "caseSlot")])
+        synced_pairs.extend([
+            ("robotSystem", "robotSystem"),
+            ("robotCaseSlot", "caseSlot"),
+            ("assistSurgeon2", "assistSurgeon2"),
+            ("assistSurgeon3", "assistSurgeon3"),
+        ])
     else:
         synced_pairs.append(("surgeryType", "scheduledSurgeryType"))
     changed_keys = [sk for sk, _ in synced_pairs if (old_r.get(sk) or None) != (merged.get(sk) or None)]
@@ -4508,6 +4887,7 @@ def _reconcile_linked_robot_surgery_edit(
 
     r_cfg = get_robot_config(db)
     eff_from = str((r_cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+    auto_after = str((r_cfg.get("davinciQuota") or {}).get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER)
     old_sys = normalize_robot_system(old_r.get("robotSystem") or rcase.get("robotSystem"))
     old_date = str(old_r.get("date") or rcase.get("surgeryDate") or "").strip()
     new_date = str(merged.get("date") or "").strip()
@@ -4544,12 +4924,30 @@ def _reconcile_linked_robot_surgery_edit(
         and is_valid_iso_date(new_date)
         and new_date >= eff_from
     )
-    if now_d_in_quota and not was_d_in_quota and not is_davinci_available(r_cfg):
+    moved_past_retire = bool(eff_sys == "D" and is_valid_iso_date(new_date) and is_valid_iso_date(auto_after) and new_date > auto_after and new_date != old_date)
+    if (now_d_in_quota and not was_d_in_quota and not is_davinci_available(r_cfg, target_date=new_date)) or moved_past_retire or (eff_sys == "D" and "robotSystem" in changed_keys and not is_davinci_available(r_cfg, target_date=new_date)):
         raise ApprovalEngineError(
             422,
             "DAVINCI_RETIRED_OR_EXHAUSTED",
-            "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
+            "Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).",
         )
+
+    assist_keys_changed = any(k in changed_keys for k in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+    date_changed_on_robot = expected_approach == "robot" and is_valid_iso_date(old_date) and is_valid_iso_date(new_date) and old_date != new_date
+    if expected_approach == "robot" and assist_keys_changed and not date_changed_on_robot:
+        if not can_edit_robot_assistants(user):
+            raise ApprovalEngineError(
+                403,
+                "ROBOT_ASSIST_EDITOR_REQUIRED",
+                "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.",
+            )
+        a1, a2, a3 = validate_robot_assistants_and_conflicts(
+            db,
+            surgery_date=new_date,
+            main_surgeon_id=merged.get("mainSurgeon"),
+            assist_ids=[merged.get("assistSurgeon1"), merged.get("assistSurgeon2"), merged.get("assistSurgeon3")],
+        )
+        merged["assistSurgeon1"], merged["assistSurgeon2"], merged["assistSurgeon3"] = a1, a2, a3
 
     if expected_approach == "robot" and any(k in changed_keys for k in ("date", "mainSurgeon", "surgeryTime", "robotSystem", "robotCaseSlot")):
         cand_slot = {
@@ -4590,9 +4988,20 @@ def _reconcile_linked_robot_surgery_edit(
                 },
             )
 
+    rcase_prev_assists = [rcase.get("assistSurgeon1"), rcase.get("assistSurgeon2"), rcase.get("assistSurgeon3")]
     for sk, rk in synced_pairs:
         if sk in changed_keys:
             rcase[rk] = str(merged.get(sk) or "").strip() if rk == "admissionId" else copy.deepcopy(merged.get(sk))
+    if date_changed_on_robot:
+        had_prev_assist = any([
+            old_r.get("assistSurgeon1"), old_r.get("assistSurgeon2"), old_r.get("assistSurgeon3"),
+            *rcase_prev_assists,
+        ])
+        for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+            merged[ak] = None
+            rcase[ak] = None
+        if had_prev_assist:
+            notify_robot_assistants_cleared(db, old_date=old_date, new_date=new_date, robot_code=robot_code, surgery_id=merged.get("id"))
     if expected_approach == "robot":
         rcase["robotSystem"] = eff_sys
         if eff_slot:
@@ -4626,11 +5035,12 @@ def _reconcile_linked_robot_surgery_edit(
     return copy.deepcopy(rcase)
 
 
-def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: dict) -> None:
+def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: dict, user: dict = None) -> None:
     if merged.get("robotCaseId") or (old_r and old_r.get("robotCaseId")):
         return
     r_cfg = get_robot_config(db)
     eff_from = str((r_cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+    auto_after = str((r_cfg.get("davinciQuota") or {}).get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER)
 
     was_robot = bool(old_r and (old_r.get("approachType") == "robot" or old_r.get("surgeryType") == "robot"))
     old_sys = normalize_robot_system((old_r or {}).get("robotSystem")) if was_robot else ""
@@ -4641,6 +5051,8 @@ def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: di
     if not is_robot:
         merged["robotSystem"] = ""
         merged["robotCaseSlot"] = ""
+        merged["assistSurgeon2"] = None
+        merged["assistSurgeon3"] = None
         now_d_in_quota = False
     else:
         raw_sys = str(merged.get("robotSystem") or "").strip()
@@ -4656,12 +5068,45 @@ def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: di
             merged["isFirstCase"] = (raw_slot == "Ca 1")
         new_date = str(merged.get("date") or "").strip()
         now_d_in_quota = (new_sys == "D") and is_valid_iso_date(new_date) and new_date >= eff_from
-        if now_d_in_quota and not was_d_in_quota and not is_davinci_available(r_cfg):
+        moved_past_retire = bool(new_sys == "D" and is_valid_iso_date(new_date) and is_valid_iso_date(auto_after) and new_date > auto_after and new_date != old_date)
+        if (now_d_in_quota and not was_d_in_quota and not is_davinci_available(r_cfg, target_date=new_date)) or moved_past_retire or (new_sys == "D" and new_sys != old_sys and not is_davinci_available(r_cfg, target_date=new_date)):
             raise ApprovalEngineError(
                 422,
                 "DAVINCI_RETIRED_OR_EXHAUSTED",
-                "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
+                "Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).",
             )
+
+        for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+            av = merged.get(ak)
+            merged[ak] = int(av) if is_pos_int(av) else (int(av.strip()) if isinstance(av, str) and av.strip().isdigit() and int(av.strip()) > 0 else None)
+
+        date_changed = bool(old_r is not None and was_robot and is_valid_iso_date(old_date) and is_valid_iso_date(new_date) and old_date != new_date)
+        if date_changed:
+            had_prev_assist = any(is_pos_int((old_r or {}).get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+            merged["assistSurgeon1"] = None
+            merged["assistSurgeon2"] = None
+            merged["assistSurgeon3"] = None
+            if had_prev_assist:
+                notify_robot_assistants_cleared(db, old_date=old_date, new_date=new_date, robot_code="", surgery_id=merged.get("id"))
+        else:
+            if old_r is None:
+                assist_changed = any(merged.get(ak) is not None for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+            else:
+                assist_changed = any((merged.get(ak) or None) != ((int(old_r.get(ak)) if is_pos_int(old_r.get(ak)) else None)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+            if assist_changed:
+                if not can_edit_robot_assistants(user):
+                    raise ApprovalEngineError(
+                        403,
+                        "ROBOT_ASSIST_EDITOR_REQUIRED",
+                        "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.",
+                    )
+                a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                    db,
+                    surgery_date=new_date,
+                    main_surgeon_id=merged.get("mainSurgeon"),
+                    assist_ids=[merged.get("assistSurgeon1"), merged.get("assistSurgeon2"), merged.get("assistSurgeon3")],
+                )
+                merged["assistSurgeon1"], merged["assistSurgeon2"], merged["assistSurgeon3"] = a1, a2, a3
 
     if merged.get("isTestSandboxCase") is not True and was_d_in_quota != now_d_in_quota:
         adjust_davinci_remaining_in_lock(db, -1 if now_d_in_quota else 1)
@@ -4854,7 +5299,7 @@ def protect_and_reconcile_surgeries_put(
             else:
                 raw_clean.pop("isTestSandboxCase", None)
             fresh = initialize_new_surgery_record(raw_clean, catalog, db)
-            _normalize_and_guard_unlinked_weekly_robot(fresh, None, db)
+            _normalize_and_guard_unlinked_weekly_robot(fresh, None, db, user=user)
             if _should_check_unlinked_weekly_robot_conflict(fresh, None):
                 unlinked_robot_conflict_checks.append(fresh)
             validate_and_assign_episode_identity(
@@ -4912,7 +5357,7 @@ def protect_and_reconcile_surgeries_put(
             db=db,
         )
         if synced_rcase is None:
-            _normalize_and_guard_unlinked_weekly_robot(merged, old_r, db)
+            _normalize_and_guard_unlinked_weekly_robot(merged, old_r, db, user=user)
             if _should_check_unlinked_weekly_robot_conflict(merged, old_r):
                 unlinked_robot_conflict_checks.append(merged)
 
@@ -5017,6 +5462,7 @@ def protect_and_reconcile_surgeries_put(
                 rc_live["lastJournalSeq"] = entry["eventSeq"]
                 break
 
+    sync_robot_surgeries_to_weekly_schedules(db, surgeries_override=out_items)
     return out_items
 
 

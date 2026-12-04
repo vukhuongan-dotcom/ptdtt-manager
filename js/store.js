@@ -4,7 +4,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612041015;
+const CLIENT_BUILD = 2612041245;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -622,7 +622,7 @@ const Store = {
             opts.headers['Authorization'] = 'Bearer ' + token;
         }
         // Inject X-User header for audit logging
-        if (opts.method === 'PUT' || opts.method === 'DELETE' || opts.method === 'POST') {
+        if (opts.method === 'PUT' || opts.method === 'DELETE' || opts.method === 'POST' || opts.method === 'PATCH') {
             const session = (typeof Auth !== 'undefined') ? Auth.getSession() : null;
             opts.headers['X-User'] = session ? session.username : 'anonymous';
         }
@@ -849,6 +849,9 @@ const Store = {
                     }
 
                     console.log(`[Store] ✅ Saved collection ${collection}`);
+                    if (collection === 'surgeries' && !this._dirtyCollections.has('schedules') && typeof this._syncFromServer === 'function') {
+                        Promise.resolve().then(() => this._syncFromServer(true)).catch(() => {});
+                    }
                 } catch (e) {
                     if (e.message === 'Unauthorized' || e.message === 'StaleClient' || e.message === 'AbortedByAuthEpoch') {
                         errors.push({ collection, error: e, message: e.message || 'Phiên làm việc đã thay đổi' });
@@ -1153,6 +1156,62 @@ const Store = {
         if (idx == null || idx === -1) return null;
         this._data[collection][idx] = { ...this._data[collection][idx], ...updates };
         return this._data[collection][idx];
+    },
+
+    applyRobotAssistSyncResult(res) {
+        if (!res || typeof res !== 'object' || !this._data) return;
+        if (!this._serverRevisions) this._serverRevisions = {};
+        if (!this._serverSyncedData) this._serverSyncedData = {};
+        if (res.surgeriesRevision != null) this._serverRevisions.surgeries = res.surgeriesRevision;
+        if (res.schedulesRevision != null) this._serverRevisions.schedules = res.schedulesRevision;
+
+        const upsertInList = (list, rec, matchKey = 'id') => {
+            if (!Array.isArray(list) || !rec) return;
+            const idx = list.findIndex(x => x && String(x[matchKey]) === String(rec[matchKey]));
+            if (idx >= 0) list[idx] = this._clone(rec);
+            else list.push(this._clone(rec));
+        };
+
+        if (res.surgery && res.surgery.id) {
+            if (!Array.isArray(this._data.surgeries)) this._data.surgeries = [];
+            upsertInList(this._data.surgeries, res.surgery, 'id');
+            if (Array.isArray(this._serverSyncedData.surgeries)) {
+                upsertInList(this._serverSyncedData.surgeries, res.surgery, 'id');
+            }
+        }
+        if (res.scheduleWeek && res.scheduleWeek.weekKey) {
+            if (!Array.isArray(this._data.schedules)) this._data.schedules = [];
+            upsertInList(this._data.schedules, res.scheduleWeek, 'weekKey');
+            if (Array.isArray(this._serverSyncedData.schedules)) {
+                upsertInList(this._serverSyncedData.schedules, res.scheduleWeek, 'weekKey');
+            }
+        }
+        this._saveLocal();
+        if (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap && typeof RobotSchedulePage.refresh === 'function') {
+            Promise.resolve().then(() => RobotSchedulePage.refresh(true)).catch(() => {});
+        }
+    },
+
+    async patchRobotAssistants(payload) {
+        const resp = await this._api('/api/robot-assistants', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload || {})
+        });
+        const res = await resp.json();
+        this.applyRobotAssistSyncResult(res);
+        return res;
+    },
+
+    async mergeRobotPlaceholder(payload) {
+        const resp = await this._api('/api/robot-assistants/merge-placeholder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload || {})
+        });
+        const res = await resp.json();
+        this.applyRobotAssistSyncResult(res);
+        return res;
     },
 
     _buildStaffStatusSummary(staffId, dateStr) {

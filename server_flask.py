@@ -91,16 +91,24 @@ def add_no_cache_headers(response):
     return response
 
 from surgery_approval_engine import (
+    DAVINCI_AUTO_RETIRE_AFTER,
     PROTECTED_APPROVAL_COLLECTIONS,
     ApprovalEngineError,
+    can_edit_robot_assistants,
     can_user_access_sandbox,
     filter_db_payload_for_user,
     get_journal_path,
+    get_robot_config,
+    is_davinci_available,
+    is_valid_iso_date,
+    normalize_robot_system,
     protect_and_reconcile_surgeries_put,
     reconcile_journal_and_db,
     resolve_live_user_fail_closed,
     resolve_robot_permissions,
     serialize_robot_case_for_user,
+    sync_robot_surgeries_to_weekly_schedules,
+    validate_robot_assistants_and_conflicts,
 )
 from surgery_approval_routes import ensure_approval_bootstrapped, register_surgery_approval_routes
 from robot_schedule_routes import ensure_robot_bootstrapped, register_robot_schedule_routes
@@ -956,6 +964,117 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
             for old_r, new_r, _ckeys in auth_diff['modified']:
                 if old_r.get('weekKey', '') < current_wk or new_r.get('weekKey', '') < current_wk:
                     raise CollectionAuthError(403, f'Tuần quá khứ ({old_r.get("weekKey")}) đã khóa. Chỉ Super Admin mới có quyền chỉnh sửa.')
+
+        old_by_wk = {
+            r.get('weekKey'): r
+            for r in (old_items or [])
+            if isinstance(r, dict) and r.get('weekKey')
+        }
+        can_edit_ra = can_edit_robot_assistants(user)
+        if not can_edit_ra:
+            if any(isinstance(r, dict) and r.get('robotAssistIntent') is True for r in candidate_items):
+                raise CollectionAuthError(403, 'Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.')
+            for new_r in candidate_items:
+                if not isinstance(new_r, dict):
+                    continue
+                new_r.pop('robotAssistIntent', None)
+                wk = new_r.get('weekKey', '')
+                old_r = old_by_wk.get(wk)
+                if old_r is not None:
+                    new_r['robotSurgery'] = copy.deepcopy(old_r.get('robotSurgery', []))
+                elif wk >= '2026-11-30':
+                    new_r['robotSurgery'] = []
+        else:
+            rcfg = get_robot_config(full_data)
+            auto_after = str((rcfg.get('davinciQuota') or {}).get('autoRetireAfter') or DAVINCI_AUTO_RETIRE_AFTER).strip()
+            surg_by_id = {
+                s.get('id'): s
+                for s in (full_data.get('surgeries') or [])
+                if isinstance(s, dict) and _is_pos_int(s.get('id'))
+            }
+            rcase_by_code = {
+                str(rc.get('robotCaseCode') or rc.get('soNV') or '').strip(): rc
+                for rc in (full_data.get('robotCases') or [])
+                if isinstance(rc, dict) and str(rc.get('robotCaseCode') or rc.get('soNV') or '').strip()
+            }
+            revs_full = full_data.setdefault('_revisions', {})
+            uname_now = user.get('username') or user.get('sub') or 'unknown'
+            for new_r in candidate_items:
+                if not isinstance(new_r, dict):
+                    continue
+                new_r.pop('robotAssistIntent', None)
+                wk = new_r.get('weekKey', '')
+                if wk < '2026-11-30':
+                    continue
+                old_r = old_by_wk.get(wk)
+                old_entries_list = (old_r.get('robotSurgery') if isinstance((old_r or {}).get('robotSurgery'), list) else [])
+                old_by_eid = {str(e.get('entryId') or '').strip(): e for e in old_entries_list if isinstance(e, dict) and e.get('entryId')}
+                old_by_sid = {int(e['surgeryId']): e for e in old_entries_list if isinstance(e, dict) and _is_pos_int(e.get('surgeryId'))}
+                r_entries = new_r.get('robotSurgery') if isinstance(new_r.get('robotSurgery'), list) else []
+                for entry in r_entries:
+                    if not isinstance(entry, dict):
+                        continue
+                    e_day = str(entry.get('day') or '').strip()
+                    e_sys = normalize_robot_system(entry.get('robotSystem')) or 'H'
+                    old_e = None
+                    if entry.get('entryId') and str(entry.get('entryId')).strip() in old_by_eid:
+                        old_e = old_by_eid[str(entry.get('entryId')).strip()]
+                    elif _is_pos_int(entry.get('surgeryId')) and int(entry['surgeryId']) in old_by_sid:
+                        old_e = old_by_sid[int(entry['surgeryId'])]
+                    if e_sys == 'D' and is_valid_iso_date(e_day):
+                        was_old_d = bool(
+                            old_e
+                            and normalize_robot_system(old_e.get('robotSystem')) == 'D'
+                            and str(old_e.get('day') or '').strip() == e_day
+                        )
+                        if (is_valid_iso_date(auto_after) and e_day > auto_after and not was_old_d) or (not was_old_d and not is_davinci_available(rcfg, target_date=e_day)):
+                            raise ApprovalEngineError(
+                                422,
+                                'DAVINCI_RETIRED_OR_EXHAUSTED',
+                                'Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).',
+                            )
+                    raw_docs = entry.get('doctors') if isinstance(entry.get('doctors'), list) else [None, None, None]
+                    if entry.get('source') == 'linked' and _is_pos_int(entry.get('surgeryId')) and int(entry['surgeryId']) in surg_by_id:
+                        surg = surg_by_id[int(entry['surgeryId'])]
+                        cur_docs = [
+                            int(surg['assistSurgeon1']) if _is_pos_int(surg.get('assistSurgeon1')) else None,
+                            int(surg['assistSurgeon2']) if _is_pos_int(surg.get('assistSurgeon2')) else None,
+                            int(surg['assistSurgeon3']) if _is_pos_int(surg.get('assistSurgeon3')) else None,
+                        ]
+                        req_docs = [int(raw_docs[i]) if (i < len(raw_docs) and _is_pos_int(raw_docs[i])) else None for i in range(3)]
+                        if req_docs != cur_docs:
+                            a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                                full_data,
+                                surgery_date=str(surg.get('date') or e_day).strip(),
+                                main_surgeon_id=surg.get('mainSurgeon'),
+                                assist_ids=req_docs,
+                                schedule_override=new_r,
+                            )
+                            surg['assistSurgeon1'], surg['assistSurgeon2'], surg['assistSurgeon3'] = a1, a2, a3
+                            surg['caseRevision'] = int(surg.get('caseRevision', 1) or 1) + 1
+                            revs_full['surgeries'] = int(revs_full.get('surgeries', 1) or 1) + 1
+                            rc_code = str(surg.get('robotCaseId') or '').strip()
+                            if rc_code and rc_code in rcase_by_code:
+                                rcase = rcase_by_code[rc_code]
+                                rcase['assistSurgeon1'], rcase['assistSurgeon2'], rcase['assistSurgeon3'] = a1, a2, a3
+                                rcase['caseRevision'] = int(rcase.get('caseRevision', 1) or 1) + 1
+                                rcase['updatedAt'] = datetime.now(VN_TZ).isoformat()
+                                rcase['updatedBy'] = uname_now
+                                if isinstance(surg.get('robotSyncMeta'), dict):
+                                    surg['robotSyncMeta']['robotCaseRevision'] = rcase['caseRevision']
+                                revs_full['robotCases'] = int(revs_full.get('robotCases', 1) or 1) + 1
+                            entry['doctors'] = [a1, a2, a3]
+                    else:
+                        if is_valid_iso_date(e_day) and any(_is_pos_int(x) for x in raw_docs[:3]):
+                            a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                                full_data,
+                                surgery_date=e_day,
+                                main_surgeon_id=None,
+                                assist_ids=raw_docs,
+                                schedule_override=new_r,
+                            )
+                            entry['doctors'] = [a1, a2, a3]
+
         return _stamp_audit_fields(user, old_items, candidate_items, collection)
 
     # 8. surgeries
@@ -1589,6 +1708,11 @@ def put_collection(collection):
             final_auth_diff = _compute_auth_diff(old_items, effective_items, collection)
             safe_next_id = _derive_safe_next_id(collection, effective_items, data)
             data[collection] = effective_items
+            if collection == 'schedules':
+                sync_robot_surgeries_to_weekly_schedules(data, bump_revision=False)
+                effective_items = data.get('schedules', effective_items)
+                final_auth_diff = _compute_auth_diff(old_items, effective_items, collection)
+                safe_next_id = _derive_safe_next_id(collection, effective_items, data)
             data.setdefault('nextIds', {})[collection] = safe_next_id
 
             if final_auth_diff['has_changes']:

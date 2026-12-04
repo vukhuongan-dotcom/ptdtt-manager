@@ -25,6 +25,7 @@ from flask import jsonify, request
 from surgery_approval_engine import (
     APPROVAL_METADATA_FIELDS_TO_STRIP,
     CHIEF_STAFF_ID,
+    DAVINCI_AUTO_RETIRE_AFTER,
     DEFAULT_ROBOT_CONFIG,
     DEFAULT_ROBOT_CONSULTANT_STAFF_IDS,
     ROBOT_POSTPONE_REASONS,
@@ -41,8 +42,10 @@ from surgery_approval_engine import (
     apply_tier_a_and_schedule_invalidation,
     build_robot_handoff_notifications,
     build_robot_surgery_payload,
+    can_edit_robot_assistants,
     can_user_access_sandbox,
     check_robot_slot_conflicts_in_lock,
+    effective_hinotori_standard_daily_slots,
     format_doctor_full_name,
     get_approval_config,
     get_davinci_quota_summary,
@@ -57,6 +60,7 @@ from surgery_approval_engine import (
     normalize_patient_name_upper,
     normalize_phone_vn,
     normalize_robot_system,
+    notify_robot_assistants_cleared,
     now_vn,
     now_vn_iso,
     parse_iso_dt,
@@ -66,6 +70,8 @@ from surgery_approval_engine import (
     resolve_staff_name_by_id,
     serialize_robot_case_for_user,
     stamp_badge_fields,
+    sync_robot_surgeries_to_weekly_schedules,
+    validate_robot_assistants_and_conflicts,
 )
 
 ROBOT_ALL_STATUSES = {
@@ -659,6 +665,7 @@ def _validate_schedule_fields(
 ) -> dict:
     cfg = get_robot_config(db)
     eff_from = str((cfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+    auto_after = str((cfg.get("davinciQuota") or {}).get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER).strip()
     s_date = str(body["surgeryDate"] if "surgeryDate" in body else (existing_case or {}).get("surgeryDate") or "").strip()
     s_slot = str(body["caseSlot"] if "caseSlot" in body else (existing_case or {}).get("caseSlot") or "").strip()
     raw_sys_in = body["robotSystem"] if "robotSystem" in body else (existing_case or {}).get("robotSystem")
@@ -680,9 +687,9 @@ def _validate_schedule_fields(
             raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", "Hệ thống Robot phải là Hinotori (H) hoặc Da Vinci (D).")
         if not s_sys:
             existing_sys = normalize_robot_system((existing_case or {}).get("robotSystem"))
-            if existing_sys:
+            if existing_sys and not (existing_sys == "D" and is_valid_iso_date(s_date) and is_valid_iso_date(auto_after) and s_date > auto_after):
                 s_sys = existing_sys
-            elif s_date and s_date < eff_from and is_davinci_available(cfg):
+            elif s_date and s_date < eff_from and is_davinci_available(cfg, target_date=s_date):
                 s_sys = "D"
             else:
                 s_sys = "H"
@@ -722,11 +729,22 @@ def _validate_schedule_fields(
             and is_valid_iso_date(str(existing_case.get("surgeryDate") or "").strip())
             and str(existing_case.get("surgeryDate") or "").strip() >= eff_from
         )
-        if s_sys == "D" and s_date >= eff_from and not was_already_d and not is_davinci_available(cfg):
+        old_date_ex = str((existing_case or {}).get("surgeryDate") or "").strip()
+        moved_past_retire = bool(
+            s_sys == "D"
+            and is_valid_iso_date(s_date)
+            and is_valid_iso_date(auto_after)
+            and s_date > auto_after
+            and (not was_already_d or s_date != old_date_ex)
+        )
+        if s_sys == "D" and (
+            moved_past_retire
+            or (s_date >= eff_from and not was_already_d and not is_davinci_available(cfg, target_date=s_date))
+        ):
             raise ApprovalEngineError(
                 422,
                 "DAVINCI_RETIRED_OR_EXHAUSTED",
-                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
+                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).",
             )
 
     return {
@@ -973,6 +991,7 @@ def _upsert_active_linked_surgery(
     revs = db.setdefault("_revisions", {})
     revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
     revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+    sync_robot_surgeries_to_weekly_schedules(db)
     return merged, {"op": "upsert_active", "record": copy.deepcopy(merged)}
 
 
@@ -1030,6 +1049,7 @@ def _move_active_surgery_to_trash(
     revs = db.setdefault("_revisions", {})
     revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
     revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+    sync_robot_surgeries_to_weekly_schedules(db)
     return {"op": "move_to_trash", "record": copy.deepcopy(target)}
 
 
@@ -1095,6 +1115,7 @@ def _archive_linked_surgery_inactive(
     revs = db.setdefault("_revisions", {})
     revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
     revs["surgeriesTrash"] = int(revs.get("surgeriesTrash", 1)) + 1
+    sync_robot_surgeries_to_weekly_schedules(db)
     return {"op": "archive_inactive", "record": copy.deepcopy(found)}
 
 
@@ -1109,9 +1130,10 @@ def _build_wal_spec(
     summary_extra: dict = None,
     record_ref: dict = None,
     committed_notifications: list = None,
+    surgery_id: int = None,
 ) -> dict:
     code = _robot_code_of(rcase) if isinstance(rcase, dict) else None
-    is_sbx = bool(rcase.get("isTestSandboxCase") is True) if isinstance(rcase, dict) else False
+    is_sbx = bool(rcase.get("isTestSandboxCase") is True) if isinstance(rcase, dict) else (bool(record_ref.get("isTestSandboxCase") is True) if isinstance(record_ref, dict) else False)
     patch = {"patchKind": "robot_tx"}
     if isinstance(rcase, dict):
         patch["robotCaseRecords"] = [copy.deepcopy(rcase)]
@@ -1127,7 +1149,7 @@ def _build_wal_spec(
     }
     out = {
         "action": action,
-        "surgeryId": rcase.get("canonicalSurgeryId") if isinstance(rcase, dict) else None,
+        "surgeryId": rcase.get("canonicalSurgeryId") if isinstance(rcase, dict) else surgery_id,
         "caseRevBefore": rev_before,
         "caseRevAfter": rev_after,
         "summary": summary,
@@ -1684,6 +1706,8 @@ def register_robot_schedule_routes(app, sf_mod):
                     "mainSurgeon": s.get("mainSurgeon"),
                     "mainSurgeonName": resolve_staff_name_by_id(db, s.get("mainSurgeon")),
                     "assistSurgeon1": s.get("assistSurgeon1"),
+                    "assistSurgeon2": s.get("assistSurgeon2"),
+                    "assistSurgeon3": s.get("assistSurgeon3"),
                     "date": s_date,
                     "surgeryTime": s.get("surgeryTime") or "",
                     "duration": s.get("duration") or 180,
@@ -1773,6 +1797,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 "validSystems": list(ROBOT_VALID_SYSTEMS),
                 "robotCasesRevision": int((db.get("_revisions") or {}).get("robotCases", 1)),
                 "configRevision": int((db.get("_revisions") or {}).get("robotConfig", 1)),
+                "schedulesRevision": int((db.get("_revisions") or {}).get("schedules", 1)),
                 "version": sf_mod._get_file_version(),
             }), 200
         except ApprovalEngineError as e:
@@ -1807,6 +1832,8 @@ def register_robot_schedule_routes(app, sf_mod):
                 "robotProcedure",
                 "mainSurgeonId",
                 "assistSurgeon1",
+                "assistSurgeon2",
+                "assistSurgeon3",
                 "wardRoom",
                 "labsReadyConfirmed",
                 "indicationType",
@@ -1870,6 +1897,10 @@ def register_robot_schedule_routes(app, sf_mod):
                 raw_sid = CHIEF_STAFF_ID
             surgeon_id, surgeon_name = _validate_surgeon_id(db, raw_sid, required=True)
             assist1 = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
+            assist2 = _validate_assist_surgeon(db, body.get("assistSurgeon2"))
+            assist3 = _validate_assist_surgeon(db, body.get("assistSurgeon3"))
+            if any(x is not None for x in (assist1, assist2, assist3)) and not can_edit_robot_assistants(real_user):
+                raise ApprovalEngineError(403, "ROBOT_ASSIST_EDITOR_REQUIRED", "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.")
 
             code = _next_robot_code(db, is_sandbox=is_sbx)
             now_iso = now_vn_iso()
@@ -1899,6 +1930,8 @@ def register_robot_schedule_routes(app, sf_mod):
                 "mainSurgeonId": surgeon_id,
                 "mainSurgeonName": surgeon_name,
                 "assistSurgeon1": assist1,
+                "assistSurgeon2": assist2,
+                "assistSurgeon3": assist3,
                 "expectedTimeframe": _validate_expected_timeframe(body.get("expectedTimeframe")),
                 "consultDate": "",
                 "consultSession": "",
@@ -1964,6 +1997,14 @@ def register_robot_schedule_routes(app, sf_mod):
                     db.setdefault("_revisions", {})["notifications"] = int(db.get("_revisions", {}).get("notifications", 1)) + 1
             else:
                 sched = _validate_schedule_fields(body, db, require_date_slot=True, allow_past_date=False, approach="robot")
+                if any(x is not None for x in (assist1, assist2, assist3)):
+                    a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                        db,
+                        surgery_date=sched["surgeryDate"],
+                        main_surgeon_id=surgeon_id,
+                        assist_ids=[assist1, assist2, assist3],
+                    )
+                    rcase["assistSurgeon1"], rcase["assistSurgeon2"], rcase["assistSurgeon3"] = a1, a2, a3
                 rcase.update(sched)
                 override_audit = _check_conflict_or_override(
                     db,
@@ -2010,6 +2051,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "overrideAudit": override_audit,
                     "warnings": sched_warnings,
                     "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
+                    "schedulesRevision": int((revs or {}).get("schedules", 1)),
                 },
                 "wal": _build_wal_spec(
                     action="robot_case_created",
@@ -2075,6 +2117,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 raise ApprovalEngineError(422, "INVALID_CASE_SLOT", "Ca mổ không hợp lệ (Ca 1–Ca 3, tối đa 3 ca/ngày).")
             rcfg = get_robot_config(db)
             eff_from = str((rcfg.get("davinciQuota") or {}).get("effectiveFrom") or "2026-12-01")
+            auto_after = str((rcfg.get("davinciQuota") or {}).get("autoRetireAfter") or DAVINCI_AUTO_RETIRE_AFTER).strip()
             s_date = str(surg.get("date") or "").strip()
             raw_sys_in = body["robotSystem"] if "robotSystem" in body else (surg.get("robotSystem") or ((surg.get("robotSyncMeta") or {}).get("robotSystem") if isinstance(surg.get("robotSyncMeta"), dict) else ""))
             raw_sys_str = str(raw_sys_in or "").strip()
@@ -2082,15 +2125,16 @@ def register_robot_schedule_routes(app, sf_mod):
             if raw_sys_str and not r_sys:
                 raise ApprovalEngineError(422, "INVALID_ROBOT_SYSTEM", "Hệ thống Robot phải là Hinotori (H) hoặc Da Vinci (D).")
             if not r_sys:
-                r_sys = "D" if (s_date and s_date < eff_from and is_davinci_available(rcfg)) else "H"
+                r_sys = "D" if (s_date and s_date < eff_from and is_davinci_available(rcfg, target_date=s_date)) else "H"
             was_surg_dq = (
                 not bool(surg.get("isTestSandboxCase") is True)
                 and normalize_robot_system(surg.get("robotSystem")) == "D"
                 and is_valid_iso_date(s_date)
                 and s_date >= eff_from
             )
-            if r_sys == "D" and is_valid_iso_date(s_date) and s_date >= eff_from and not was_surg_dq and not is_davinci_available(rcfg):
-                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).")
+            past_retire = bool(r_sys == "D" and is_valid_iso_date(s_date) and is_valid_iso_date(auto_after) and s_date > auto_after)
+            if r_sys == "D" and (past_retire or (is_valid_iso_date(s_date) and s_date >= eff_from and not was_surg_dq and not is_davinci_available(rcfg, target_date=s_date))):
+                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).")
 
             room = str(body.get("operatingRoom") or rcfg.get("defaultOperatingRoom") or "PM Robot").strip()
             ward_room = _normalize_ward_room(body.get("wardRoom"), required=False)
@@ -2122,6 +2166,8 @@ def register_robot_schedule_routes(app, sf_mod):
                 "mainSurgeonId": surg.get("mainSurgeon"),
                 "mainSurgeonName": resolve_staff_name_by_id(db, surg.get("mainSurgeon")),
                 "assistSurgeon1": surg.get("assistSurgeon1") if is_pos_int(surg.get("assistSurgeon1")) else None,
+                "assistSurgeon2": surg.get("assistSurgeon2") if is_pos_int(surg.get("assistSurgeon2")) else None,
+                "assistSurgeon3": surg.get("assistSurgeon3") if is_pos_int(surg.get("assistSurgeon3")) else None,
                 "consultOutcome": "robot",
                 "consultedByStaffId": CHIEF_STAFF_ID,
                 "consultedByName": _staff_display_name(db, CHIEF_STAFF_ID, "TS. BSCKII. Nguyễn Phú Hữu"),
@@ -2186,6 +2232,7 @@ def register_robot_schedule_routes(app, sf_mod):
             revs = db.setdefault("_revisions", {})
             revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
             revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+            sync_robot_surgeries_to_weekly_schedules(db)
 
             return {
                 "httpStatus": 201,
@@ -2194,6 +2241,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "case": copy.deepcopy(rcase),
                     "linkedSurgeryId": sid,
                     "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
+                    "schedulesRevision": int(revs.get("schedules", 1)),
                 },
                 "wal": _build_wal_spec(
                     action="robot_linked_existing_surgery",
@@ -2309,6 +2357,8 @@ def register_robot_schedule_routes(app, sf_mod):
                         "durationMinutes",
                         "mainSurgeonId",
                         "assistSurgeon1",
+                        "assistSurgeon2",
+                        "assistSurgeon3",
                         "scheduledSurgeryType",
                         "robotProcedure",
                         "refusalReason",
@@ -2361,10 +2411,26 @@ def register_robot_schedule_routes(app, sf_mod):
                     sid, sname = _validate_surgeon_id(db, raw_sid, required=True)
                     rcase["mainSurgeonId"] = sid
                     rcase["mainSurgeonName"] = sname
-                    if "assistSurgeon1" in body:
-                        rcase["assistSurgeon1"] = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
+                    assist_changed = False
+                    for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+                        if ak in body:
+                            new_av = _validate_assist_surgeon(db, body.get(ak))
+                            old_av = rcase.get(ak) if is_pos_int(rcase.get(ak)) else None
+                            if new_av != old_av:
+                                assist_changed = True
+                            rcase[ak] = new_av
+                    if assist_changed and not can_edit_robot_assistants(real_user):
+                        raise ApprovalEngineError(403, "ROBOT_ASSIST_EDITOR_REQUIRED", "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.")
 
                     sched = _validate_schedule_fields(body, db, existing_case=rcase, require_date_slot=True, allow_past_date=False, approach="robot")
+                    if any(is_pos_int(rcase.get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3")):
+                        a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                            db,
+                            surgery_date=sched["surgeryDate"],
+                            main_surgeon_id=rcase.get("mainSurgeonId"),
+                            assist_ids=[rcase.get("assistSurgeon1"), rcase.get("assistSurgeon2"), rcase.get("assistSurgeon3")],
+                        )
+                        rcase["assistSurgeon1"], rcase["assistSurgeon2"], rcase["assistSurgeon3"] = a1, a2, a3
                     override_audit = _check_conflict_or_override(
                         db,
                         candidate={**rcase, **sched},
@@ -2403,6 +2469,8 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["mainSurgeonName"] = sname
                     if "assistSurgeon1" in body:
                         rcase["assistSurgeon1"] = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
+                    rcase["assistSurgeon2"] = None
+                    rcase["assistSurgeon3"] = None
                     s_type = str(body.get("scheduledSurgeryType") or "chuongtrinh").strip()
                     if s_type not in ("chuongtrinh", "yeucau", "bankhan"):
                         raise ApprovalEngineError(422, "INVALID_SURGERY_TYPE", "Loại phẫu thuật Nội soi phải là chuongtrinh, yeucau hoặc bankhan.")
@@ -2485,7 +2553,7 @@ def register_robot_schedule_routes(app, sf_mod):
             elif action == "edit_info":
                 _validate_allowed_fields(
                     body,
-                    {"action", "expectedRevision", "patientName", "birthYear", "gender", "phone", "admissionId", "wardRoom", "admissionSource", "admittingDoctorType", "admittingDoctorId", "admittingDoctorName", "indicationType", "labsReadyConfirmed", "diagnosis", "robotProcedure", "mainSurgeonId", "assistSurgeon1", "consultedByStaffId", "note", "expectedTimeframe", "consultNote"},
+                    {"action", "expectedRevision", "patientName", "birthYear", "gender", "phone", "admissionId", "wardRoom", "admissionSource", "admittingDoctorType", "admittingDoctorId", "admittingDoctorName", "indicationType", "labsReadyConfirmed", "diagnosis", "robotProcedure", "mainSurgeonId", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "consultedByStaffId", "note", "expectedTimeframe", "consultNote"},
                 )
                 is_owner = (
                     (rcase.get("createdByUsername") == uname and uname)
@@ -2535,8 +2603,29 @@ def register_robot_schedule_routes(app, sf_mod):
                     sid, sname = _validate_surgeon_id(db, body.get("mainSurgeonId"), required=True)
                     rcase["mainSurgeonId"] = sid
                     rcase["mainSurgeonName"] = sname
-                if "assistSurgeon1" in body:
-                    rcase["assistSurgeon1"] = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
+                is_robot_case_ctx = (cur_status != "da_xep_noisoi" and rcase.get("scheduledApproach") != "noisoi")
+                assist_changed = False
+                for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+                    if ak in body:
+                        new_av = _validate_assist_surgeon(db, body.get(ak))
+                        old_av = rcase.get(ak) if is_pos_int(rcase.get(ak)) else None
+                        if new_av != old_av:
+                            assist_changed = True
+                        rcase[ak] = new_av if (is_robot_case_ctx or ak == "assistSurgeon1") else None
+                if not is_robot_case_ctx:
+                    rcase["assistSurgeon2"] = None
+                    rcase["assistSurgeon3"] = None
+                elif assist_changed and not can_edit_robot_assistants(real_user):
+                    raise ApprovalEngineError(403, "ROBOT_ASSIST_EDITOR_REQUIRED", "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.")
+                elif is_valid_iso_date(str(rcase.get("surgeryDate") or "").strip()) and (assist_changed or "mainSurgeonId" in body):
+                    if any(is_pos_int(rcase.get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3")):
+                        a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                            db,
+                            surgery_date=str(rcase.get("surgeryDate") or "").strip(),
+                            main_surgeon_id=rcase.get("mainSurgeonId"),
+                            assist_ids=[rcase.get("assistSurgeon1"), rcase.get("assistSurgeon2"), rcase.get("assistSurgeon3")],
+                        )
+                        rcase["assistSurgeon1"], rcase["assistSurgeon2"], rcase["assistSurgeon3"] = a1, a2, a3
                 if "consultedByStaffId" in body and body.get("consultedByStaffId") not in ("", None):
                     cons_sid, cons_full, _ = _resolve_consultant_staff(db, body.get("consultedByStaffId"), default_staff_id=CHIEF_STAFF_ID)
                     rcase["consultedByStaffId"] = cons_sid
@@ -2567,7 +2656,7 @@ def register_robot_schedule_routes(app, sf_mod):
             elif action == "edit_schedule":
                 _validate_allowed_fields(
                     body,
-                    {"action", "expectedRevision", "surgeryDate", "robotSystem", "caseSlot", "operatingRoom", "surgeryTime", "durationMinutes", "mainSurgeonId", "assistSurgeon1", "scheduledSurgeryType", "note", "confirmConflict", "conflictOverrideReason", "expectedConflictFingerprint"},
+                    {"action", "expectedRevision", "surgeryDate", "robotSystem", "caseSlot", "operatingRoom", "surgeryTime", "durationMinutes", "mainSurgeonId", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "scheduledSurgeryType", "note", "confirmConflict", "conflictOverrideReason", "expectedConflictFingerprint"},
                 )
                 if not perms["canEditSchedule"]:
                     raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Ban Chủ nhiệm hoặc Điều phối viên mới có quyền điều chỉnh lịch mổ.")
@@ -2575,12 +2664,11 @@ def register_robot_schedule_routes(app, sf_mod):
                     raise ApprovalEngineError(409, "INVALID_STATE_TRANSITION", f"Chỉ chỉnh lịch cho ca đã xếp lịch mổ (hiện tại: {cur_status}).")
 
                 approach = "noisoi" if cur_status == "da_xep_noisoi" else "robot"
+                old_s_date = str(rcase.get("surgeryDate") or "").strip()
                 if "mainSurgeonId" in body:
                     sid, sname = _validate_surgeon_id(db, body.get("mainSurgeonId"), required=True)
                     rcase["mainSurgeonId"] = sid
                     rcase["mainSurgeonName"] = sname
-                if "assistSurgeon1" in body:
-                    rcase["assistSurgeon1"] = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
                 if approach == "noisoi" and "scheduledSurgeryType" in body:
                     st_val = str(body.get("scheduledSurgeryType") or "").strip()
                     if st_val not in ("chuongtrinh", "yeucau", "bankhan"):
@@ -2588,6 +2676,49 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["scheduledSurgeryType"] = st_val
 
                 sched = _validate_schedule_fields(body, db, existing_case=rcase, require_date_slot=(approach == "robot"), allow_past_date=False, approach=approach)
+                date_changed_on_robot = (
+                    approach == "robot"
+                    and is_valid_iso_date(old_s_date)
+                    and is_valid_iso_date(sched["surgeryDate"])
+                    and old_s_date != sched["surgeryDate"]
+                )
+                if date_changed_on_robot:
+                    had_prev_assist = any(is_pos_int(rcase.get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+                    rcase["assistSurgeon1"] = None
+                    rcase["assistSurgeon2"] = None
+                    rcase["assistSurgeon3"] = None
+                    if had_prev_assist:
+                        notify_robot_assistants_cleared(
+                            db,
+                            old_date=old_s_date,
+                            new_date=sched["surgeryDate"],
+                            robot_code=code,
+                            surgery_id=rcase.get("canonicalSurgeryId"),
+                        )
+                elif approach == "robot":
+                    assist_changed = False
+                    for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+                        if ak in body:
+                            new_av = _validate_assist_surgeon(db, body.get(ak))
+                            old_av = rcase.get(ak) if is_pos_int(rcase.get(ak)) else None
+                            if new_av != old_av:
+                                assist_changed = True
+                            rcase[ak] = new_av
+                    if assist_changed and not can_edit_robot_assistants(real_user):
+                        raise ApprovalEngineError(403, "ROBOT_ASSIST_EDITOR_REQUIRED", "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.")
+                    if (assist_changed or "mainSurgeonId" in body) and any(is_pos_int(rcase.get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3")):
+                        a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                            db,
+                            surgery_date=sched["surgeryDate"],
+                            main_surgeon_id=rcase.get("mainSurgeonId"),
+                            assist_ids=[rcase.get("assistSurgeon1"), rcase.get("assistSurgeon2"), rcase.get("assistSurgeon3")],
+                        )
+                        rcase["assistSurgeon1"], rcase["assistSurgeon2"], rcase["assistSurgeon3"] = a1, a2, a3
+                else:
+                    if "assistSurgeon1" in body:
+                        rcase["assistSurgeon1"] = _validate_assist_surgeon(db, body.get("assistSurgeon1"))
+                    rcase["assistSurgeon2"] = None
+                    rcase["assistSurgeon3"] = None
                 if approach == "robot":
                     override_audit = _check_conflict_or_override(
                         db,
@@ -2874,6 +3005,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     "overrideAudit": override_audit,
                     "warnings": sched_warnings,
                     "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
+                    "schedulesRevision": int((revs or {}).get("schedules", 1)),
                 },
                 "wal": _build_wal_spec(
                     action=wal_action,
@@ -3151,6 +3283,223 @@ def register_robot_schedule_routes(app, sf_mod):
 
         return _run_wal_tx(
             action_key="robot_config_update",
+            response_post_serializer=_mask_robot_response_payload,
+            handler_fn=_tx,
+        )
+
+    # ───────────────────────── FEAT-263: 3-Tab Robot Assistants Sync ─────────────────────────
+
+    @app.route("/api/robot-assistants", methods=["PATCH"])
+    def patch_robot_assistants():
+        def _tx(*, db, body, real_user, actor, catalog, cfg):
+            if not can_edit_robot_assistants(real_user):
+                raise ApprovalEngineError(
+                    403,
+                    "ROBOT_ASSIST_EDITOR_REQUIRED",
+                    "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.",
+                )
+            _validate_allowed_fields(
+                body,
+                {"surgeryId", "robotCaseCode", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "expectedCaseRevision"},
+            )
+
+            raw_sid = body.get("surgeryId")
+            raw_code = str(body.get("robotCaseCode") or "").strip()
+            rcase = _find_robot_case(db, raw_code) if raw_code else None
+            surg = None
+            surgeries = db.get("surgeries") or []
+            if is_pos_int(raw_sid):
+                sid_int = int(raw_sid)
+                surg = next((s for s in surgeries if isinstance(s, dict) and s.get("id") == sid_int), None)
+            elif rcase is not None and is_pos_int(rcase.get("activeLinkedSurgeryId") or rcase.get("canonicalSurgeryId")):
+                sid_int = int(rcase.get("activeLinkedSurgeryId") or rcase.get("canonicalSurgeryId"))
+                surg = next((s for s in surgeries if isinstance(s, dict) and s.get("id") == sid_int), None)
+
+            if surg is None:
+                raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", "Không tìm thấy ca mổ Robot đang hoạt động trên Lịch mổ tuần.")
+            perms = _extended_robot_permissions(real_user, db)
+            if surg.get("isTestSandboxCase") is True and not perms.get("canAccessSandbox"):
+                raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", "Không tìm thấy ca mổ Robot đang hoạt động.")
+            if surg.get("approachType") != "robot" and surg.get("surgeryType") != "robot":
+                raise ApprovalEngineError(422, "NOT_A_ROBOT_SURGERY", "API này chỉ dùng để phân công Phụ 1–3 cho ca mổ Robot.")
+
+            if rcase is None and str(surg.get("robotCaseId") or "").strip():
+                rcase = _find_robot_case(db, str(surg.get("robotCaseId")).strip())
+
+            exp_rev = body.get("expectedCaseRevision")
+            rev_before = int(surg.get("caseRevision", 1) or 1)
+            if exp_rev is not None:
+                if not is_strict_int(exp_rev) or int(exp_rev) != rev_before:
+                    raise ApprovalEngineError(
+                        409,
+                        "CASE_REVISION_MISMATCH",
+                        "Dữ liệu ca mổ vừa thay đổi trên hệ thống. Vui lòng tải lại trước khi lưu Phụ mổ.",
+                        {"currentCaseRevision": rev_before, "expectedCaseRevision": exp_rev},
+                    )
+
+            a1 = _validate_assist_surgeon(db, body.get("assistSurgeon1")) if "assistSurgeon1" in body else (int(surg["assistSurgeon1"]) if is_pos_int(surg.get("assistSurgeon1")) else None)
+            a2 = _validate_assist_surgeon(db, body.get("assistSurgeon2")) if "assistSurgeon2" in body else (int(surg["assistSurgeon2"]) if is_pos_int(surg.get("assistSurgeon2")) else None)
+            a3 = _validate_assist_surgeon(db, body.get("assistSurgeon3")) if "assistSurgeon3" in body else (int(surg["assistSurgeon3"]) if is_pos_int(surg.get("assistSurgeon3")) else None)
+
+            s_date = str(surg.get("date") or "").strip()
+            a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                db,
+                surgery_date=s_date,
+                main_surgeon_id=surg.get("mainSurgeon"),
+                assist_ids=[a1, a2, a3],
+            )
+
+            surg["assistSurgeon1"] = a1
+            surg["assistSurgeon2"] = a2
+            surg["assistSurgeon3"] = a3
+            rev_after = rev_before + 1
+            surg["caseRevision"] = rev_after
+
+            now_iso = now_vn_iso()
+            uname = perms["username"]
+            revs = db.setdefault("_revisions", {})
+            revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+
+            if rcase is not None:
+                rcase["assistSurgeon1"] = a1
+                rcase["assistSurgeon2"] = a2
+                rcase["assistSurgeon3"] = a3
+                rcase["caseRevision"] = int(rcase.get("caseRevision", 1) or 1) + 1
+                rcase["updatedAt"] = now_iso
+                rcase["updatedBy"] = uname
+                if isinstance(surg.get("robotSyncMeta"), dict):
+                    surg["robotSyncMeta"]["robotCaseRevision"] = rcase["caseRevision"]
+                    surg["robotSyncMeta"]["syncedAt"] = now_iso
+                revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
+
+            sync_robot_surgeries_to_weekly_schedules(db)
+            from surgery_approval_engine import _monday_week_key_of
+            wk = _monday_week_key_of(s_date)
+            sched_week = next((it for it in (db.get("schedules") or []) if isinstance(it, dict) and it.get("weekKey") == wk), None)
+
+            return {
+                "httpStatus": 200,
+                "response": {
+                    "ok": True,
+                    "surgery": copy.deepcopy(surg),
+                    "case": copy.deepcopy(rcase) if rcase is not None else None,
+                    "scheduleWeek": copy.deepcopy(sched_week),
+                    "surgeriesRevision": revs["surgeries"],
+                    "robotCasesRevision": int(revs.get("robotCases", 1)),
+                    "schedulesRevision": int(revs.get("schedules", 1)),
+                },
+                "wal": _build_wal_spec(
+                    action="robot_assistants_updated",
+                    rcase=rcase,
+                    rev_before=rev_before,
+                    rev_after=rev_after,
+                    linked_ops=[{"op": "upsert_active", "record": copy.deepcopy(surg)}],
+                    record_ref=surg,
+                    surgery_id=surg.get("id"),
+                    summary_extra={"surgeryId": surg.get("id"), "assistants": [a1, a2, a3]},
+                ),
+            }
+
+        return _run_wal_tx(
+            action_key="robot_assistants_patch",
+            response_post_serializer=_mask_robot_response_payload,
+            handler_fn=_tx,
+        )
+
+    @app.route("/api/robot-assistants/merge-placeholder", methods=["POST"])
+    def merge_robot_placeholder():
+        def _tx(*, db, body, real_user, actor, catalog, cfg):
+            if not can_edit_robot_assistants(real_user):
+                raise ApprovalEngineError(
+                    403,
+                    "ROBOT_ASSIST_EDITOR_REQUIRED",
+                    "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền gộp ca dự phòng vào ca mổ Robot chính thức.",
+                )
+            _validate_allowed_fields(body, {"weekKey", "placeholderEntryId", "targetSurgeryId"})
+            wk = str(body.get("weekKey") or "").strip()
+            ph_id = str(body.get("placeholderEntryId") or "").strip()
+            raw_sid = body.get("targetSurgeryId")
+            if not wk or not ph_id or not is_pos_int(raw_sid):
+                raise ApprovalEngineError(422, "INVALID_MERGE_PAYLOAD", "Thiếu thông tin weekKey, placeholderEntryId hoặc targetSurgeryId.")
+
+            sched_week = next((it for it in (db.get("schedules") or []) if isinstance(it, dict) and it.get("weekKey") == wk), None)
+            if sched_week is None:
+                raise ApprovalEngineError(404, "SCHEDULE_WEEK_NOT_FOUND", f"Không tìm thấy lịch công tác tuần {wk}.")
+            robot_entries = sched_week.get("robotSurgery") if isinstance(sched_week.get("robotSurgery"), list) else []
+            ph_entry = next((e for e in robot_entries if isinstance(e, dict) and str(e.get("entryId") or "").strip() == ph_id and e.get("source") != "linked"), None)
+            if ph_entry is None:
+                raise ApprovalEngineError(404, "PLACEHOLDER_NOT_FOUND", "Không tìm thấy ca dự phòng cần gộp.")
+
+            sid_int = int(raw_sid)
+            surg = next((s for s in (db.get("surgeries") or []) if isinstance(s, dict) and s.get("id") == sid_int), None)
+            if surg is None or (surg.get("approachType") != "robot" and surg.get("surgeryType") != "robot"):
+                raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", "Không tìm thấy ca mổ Robot đích trên Lịch mổ tuần.")
+
+            raw_docs = ph_entry.get("doctors") if isinstance(ph_entry.get("doctors"), list) else [None, None, None]
+            s_date = str(surg.get("date") or "").strip()
+            a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                db,
+                surgery_date=s_date,
+                main_surgeon_id=surg.get("mainSurgeon"),
+                assist_ids=raw_docs,
+            )
+
+            rev_before = int(surg.get("caseRevision", 1) or 1)
+            rev_after = rev_before + 1
+            surg["assistSurgeon1"] = a1
+            surg["assistSurgeon2"] = a2
+            surg["assistSurgeon3"] = a3
+            surg["caseRevision"] = rev_after
+
+            perms = _extended_robot_permissions(real_user, db)
+            now_iso = now_vn_iso()
+            uname = perms["username"]
+            revs = db.setdefault("_revisions", {})
+            revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+
+            rcase = _find_robot_case(db, str(surg.get("robotCaseId")).strip()) if str(surg.get("robotCaseId") or "").strip() else None
+            if rcase is not None:
+                rcase["assistSurgeon1"] = a1
+                rcase["assistSurgeon2"] = a2
+                rcase["assistSurgeon3"] = a3
+                rcase["caseRevision"] = int(rcase.get("caseRevision", 1) or 1) + 1
+                rcase["updatedAt"] = now_iso
+                rcase["updatedBy"] = uname
+                if isinstance(surg.get("robotSyncMeta"), dict):
+                    surg["robotSyncMeta"]["robotCaseRevision"] = rcase["caseRevision"]
+                    surg["robotSyncMeta"]["syncedAt"] = now_iso
+                revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
+
+            sched_week["robotSurgery"] = [e for e in robot_entries if not (isinstance(e, dict) and str(e.get("entryId") or "").strip() == ph_id)]
+            sync_robot_surgeries_to_weekly_schedules(db, bump_revision=False)
+            revs["schedules"] = int(revs.get("schedules", 1)) + 1
+
+            return {
+                "httpStatus": 200,
+                "response": {
+                    "ok": True,
+                    "mergedEntryId": ph_id,
+                    "surgery": copy.deepcopy(surg),
+                    "case": copy.deepcopy(rcase) if rcase is not None else None,
+                    "scheduleWeek": copy.deepcopy(sched_week),
+                    "surgeriesRevision": revs["surgeries"],
+                    "robotCasesRevision": int(revs.get("robotCases", 1)),
+                    "schedulesRevision": int(revs.get("schedules", 1)),
+                },
+                "wal": _build_wal_spec(
+                    action="robot_placeholder_merged",
+                    rcase=rcase,
+                    rev_before=rev_before,
+                    rev_after=rev_after,
+                    linked_ops=[{"op": "upsert_active", "record": copy.deepcopy(surg)}],
+                    record_ref=surg,
+                    surgery_id=surg.get("id"),
+                    summary_extra={"mergedEntryId": ph_id, "surgeryId": surg.get("id"), "assistants": [a1, a2, a3]},
+                ),
+            }
+
+        return _run_wal_tx(
+            action_key="robot_placeholder_merge",
             response_post_serializer=_mask_robot_response_payload,
             handler_fn=_tx,
         )

@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612041015`
+> 📌 **Current Build Stamp:** `2612041245`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
+- Đồng bộ 2 chiều Lịch mổ Robot & Ê-kíp Phụ 1–3 xuyên suốt 3 Tab + Quy tắc Robot từ 11/12/2026 (`[FEAT-263]`, build `v2612041245`).
 - Mô hình bệnh tật năm 2026 theo ICD-10 x 6 Trục năng lực (Web + DOCX/PDF/XLSX/PPTX) (`[FEAT-261]`, commit `c04eeea`, build `v2612030930`).
 - Tinh gọn hệ thống Robot còn Hinotori (H, 2 chỗ song song/Ca, chuẩn 4->6 ca/ngày) và Da Vinci (D, 17 ca toàn viện), cảnh báo live & chặn cứng trùng ca PTV xuyên hệ thống (H<->D và H<->H) (`[FEAT-258]`, commit `aa1f5d8`, build `v2612011745`).
 - Nâng cấp Điều phối Robot đa hệ thống H1/H2/D, hạn mức & khóa Da Vinci 17 ca từ 01/12/2026, hiển thị Hệ thống + Ca mổ trên Lịch mổ tuần, Chi tiết ca mổ, Ảnh JPEG & Phiếu P.CTXH A5 (v2612011430) (`[FEAT-257]`, commit `61d24f7`, build `v2612011430`).

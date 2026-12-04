@@ -715,7 +715,7 @@ const SurgeryStatsPage = {
                 const dId = this.normId(d.id);
                 const assistOnly = allSurgeries.filter(s =>
                     this.normId(s.mainSurgeon) !== dId &&
-                    (this.normId(s.assistSurgeon1) === dId || this.normId(s.assistSurgeon2) === dId)
+                    (this.normId(s.assistSurgeon1) === dId || this.normId(s.assistSurgeon2) === dId || this.normId(s.assistSurgeon3) === dId)
                 ).length;
                 totalBenchAssistOnly += assistOnly;
             });
@@ -751,12 +751,13 @@ const SurgeryStatsPage = {
             const myMainCases = allSurgeries.filter(s => this.normId(s.mainSurgeon) === dId);
             const myAssistOnlyCases = allSurgeries.filter(s =>
                 this.normId(s.mainSurgeon) !== dId &&
-                (this.normId(s.assistSurgeon1) === dId || this.normId(s.assistSurgeon2) === dId)
+                (this.normId(s.assistSurgeon1) === dId || this.normId(s.assistSurgeon2) === dId || this.normId(s.assistSurgeon3) === dId)
             );
             const myParticipatedCases = allSurgeries.filter(s =>
                 this.normId(s.mainSurgeon) === dId ||
                 this.normId(s.assistSurgeon1) === dId ||
-                this.normId(s.assistSurgeon2) === dId
+                this.normId(s.assistSurgeon2) === dId ||
+                this.normId(s.assistSurgeon3) === dId
             );
 
             mainCount = myMainCases.length;
@@ -995,7 +996,7 @@ const SurgeryStatsPage = {
             const mainCases = surgeries.filter(s => this.normId(s.mainSurgeon) === dId);
             const assistCases = surgeries.filter(s =>
                 this.normId(s.mainSurgeon) !== dId &&
-                (this.normId(s.assistSurgeon1) === dId || this.normId(s.assistSurgeon2) === dId)
+                (this.normId(s.assistSurgeon1) === dId || this.normId(s.assistSurgeon2) === dId || this.normId(s.assistSurgeon3) === dId)
             );
             const participatedCount = mainCases.length + assistCases.length;
 
@@ -2739,10 +2740,16 @@ const SurgeryStatsPage = {
             XLSX.utils.book_append_sheet(wb, ws1, 'Tong hop');
 
             // Sheet 2: Detail all surgeries
-            const detailHeaders = ['STT', 'Ngày mổ', 'Họ tên BN', 'Năm sinh', 'Chẩn đoán', 'PP phẫu thuật', 'Nhóm Radar', 'Phân nhóm con', 'Loại PT', 'Đường mổ', 'BS mổ chính', 'Thời lượng (phút)'];
+            const detailHeaders = ['STT', 'Ngày mổ', 'Họ tên BN', 'Năm sinh', 'Chẩn đoán', 'PP phẫu thuật', 'Nhóm Radar', 'Phân nhóm con', 'Loại PT', 'Đường mổ', 'BS mổ chính', 'BS phụ 1', 'BS phụ 2', 'BS phụ 3', 'Thời lượng (phút)'];
             const detailData = [detailHeaders];
             const allDocs = this.getEligibleDoctors();
             const approachMap = { mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'NSTH', robot: 'Robot', unknown: 'Chưa rõ' };
+            const resolveDocName = (rawId) => {
+                if (!rawId) return '';
+                const d = allDocs.find(x => this.normId(x.id) === this.normId(rawId));
+                if (d) return d.name;
+                return (typeof Utils !== 'undefined' && Utils.getStaffName) ? (Utils.getStaffName(rawId) || `BS #${rawId}`) : `BS #${rawId}`;
+            };
             surgeries.sort((a,b) => a.date.localeCompare(b.date)).forEach((s, i) => {
                 const doc = allDocs.find(d => this.normId(d.id) === this.normId(s.mainSurgeon));
                 const axisKey = this.classifySurgery(s);
@@ -2753,10 +2760,10 @@ const SurgeryStatsPage = {
                 const typeInfo = SURGERY_TYPES[resolvedType] || (resolvedType === 'robot' ? { label: 'Robot' } : { label: resolvedType });
                 const resolvedApproach = SurgeryMetrics.resolveApproach(s);
                 const dateStr = Utils.formatDate(s.date);
-                detailData.push([i+1, dateStr, Utils.normalizePatientName(s.patientName || ''), s.birthYear||'', s.diagnosis||'', s.method||'', axisInfo.label, subAxisName, typeInfo.label, approachMap[resolvedApproach]||resolvedApproach, doc ? doc.name : (s.mainSurgeon ? `BS #${s.mainSurgeon}` : ''), s.duration || '']);
+                detailData.push([i+1, dateStr, Utils.normalizePatientName(s.patientName || ''), s.birthYear||'', s.diagnosis||'', s.method||'', axisInfo.label, subAxisName, typeInfo.label, approachMap[resolvedApproach]||resolvedApproach, doc ? doc.name : (s.mainSurgeon ? `BS #${s.mainSurgeon}` : ''), resolveDocName(s.assistSurgeon1), resolveDocName(s.assistSurgeon2), resolveDocName(s.assistSurgeon3), s.duration || '']);
             });
             const ws2 = XLSX.utils.aoa_to_sheet(detailData);
-            ws2['!cols'] = [{wch:5},{wch:12},{wch:30},{wch:10},{wch:30},{wch:35},{wch:24},{wch:26},{wch:14},{wch:14},{wch:22},{wch:16}];
+            ws2['!cols'] = [{wch:5},{wch:12},{wch:30},{wch:10},{wch:30},{wch:35},{wch:24},{wch:26},{wch:14},{wch:14},{wch:22},{wch:20},{wch:20},{wch:20},{wch:16}];
             XLSX.utils.book_append_sheet(wb, ws2, 'Chi tiet');
 
             // Sheet 3: Cơ cấu 6 trục lâm sàng

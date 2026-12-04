@@ -53,6 +53,15 @@ const SchedulePage = {
         App.renderCurrentPage();
     },
 
+    // Permission check for editing Robot Surgery assistants (Phụ 1–3) & placeholders
+    // ONLY BS Minh (staffId: 12) and BCN Khoa (never ĐD Trưởng staffId: 3)
+    canEditRobotAssistants(targetWeekKey) {
+        if (typeof Auth === 'undefined' || !Auth.canEditRobotAssistants()) return false;
+        const session = Auth.getSession();
+        if (session?.isSuperAdmin) return true;
+        return !this.isWeekLocked(targetWeekKey);
+    },
+
     canEditSchedule(targetWeekKey) {
         const session = Auth.getSession();
         if (!session) return false;
@@ -1363,7 +1372,10 @@ const SchedulePage = {
             };
         }
 
-        const saved = await this._upsertSchedule(weekKey, dates, { positions: clearedPositions, notes: '', robotSurgery: [] });
+        const keepRobot = weekKey >= '2026-11-30'
+            ? (this.getScheduleData(weekKey)?.robotSurgery || [])
+            : [];
+        const saved = await this._upsertSchedule(weekKey, dates, { positions: clearedPositions, notes: '', robotSurgery: keepRobot });
         if (!saved?.ok) {
             return Toast.error(saved?.errors?.[0]?.message || 'Chưa xoá được lịch phân công. Vui lòng thử lại.');
         }
@@ -1379,10 +1391,146 @@ const SchedulePage = {
     thisWeek() { this.weekOffset = 0; App.renderCurrentPage(); },
 
     // ===== ROBOT SURGERY SECTION =====
-    renderRobotSection(schedule, dates, isAdmin) {
-        const allRobotEntries = schedule?.robotSurgery || [];
+    _getDutyConflictsForDate(dateIso) {
+        const res = { trucKhoa: new Set(), trucBV: new Set() };
+        if (!dateIso || !/^\d{4}-\d{2}-\d{2}$/.test(dateIso)) return res;
+        const dObj = new Date(dateIso + 'T00:00:00');
+        const dow = dObj.getDay();
+        const diff = dow === 0 ? 6 : dow - 1;
+        const mon = new Date(dObj);
+        mon.setDate(dObj.getDate() - diff);
+        const wk = this._localDateStr(mon);
+        const dayKey = DAYS[diff] || 'T2';
+        const sched = this.getScheduleData(wk);
+        const posTK = sched?.positions?.trucKhoa || {};
+        const posBV = sched?.positions?.trucBV || {};
+        const hasTkData = Object.keys(posTK).length > 0;
+        for (let slot = 0; slot < 4; slot++) {
+            const ck = `${dayKey}_${slot}`;
+            const raw = (ck in posTK) ? posTK[ck] : ((!sched || !hasTkData) ? this.getDefaultCellVal('trucKhoa', ck, wk) : '');
+            const sid = parseInt(raw, 10);
+            if (sid > 0) res.trucKhoa.add(sid);
+        }
+        for (let slot = 0; slot < 3; slot++) {
+            const ck = `${dayKey}_${slot}`;
+            const sid = parseInt(posBV[ck], 10);
+            if (sid > 0) res.trucBV.add(sid);
+        }
+        return res;
+    },
+
+    _isDavinciAvailableOnDate(dateIso) {
+        const dIso = String(dateIso || '').trim();
+        if (dIso && dIso > '2026-12-11') return false;
+        const dq = (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.davinciSummary)
+            || (typeof SurgeryPage !== 'undefined' && SurgeryPage._procedureCatalogCache?.davinciSummary);
+        if (dq && dq.isAvailable === false) return false;
+        return true;
+    },
+
+    _fetchRobotConsultSummary(force = false) {
+        const now = Date.now();
+        if (!force && this._robotConsultCache && (now - this._robotConsultCache.ts < 30000)) {
+            return;
+        }
+        if (this._robotConsultFetching) return;
+        const token = (typeof Auth !== 'undefined') ? Auth.getToken() : null;
+        if (!token) return;
+        this._robotConsultFetching = true;
+        Store._api('/api/robot/bootstrap').then(r => r.json()).then(data => {
+            const realCases = (data?.cases || []).filter(c => c && !c.isTestSandboxCase);
+            const needCount = realCases.filter(c => ['cho_xep_tu_van', 'can_nhac'].includes(c.status)).length;
+            const schedCount = realCases.filter(c => c.status === 'da_xep_tu_van').length;
+            this._robotConsultCache = { ts: Date.now(), needCount, schedCount, total: needCount + schedCount };
+            const el = document.getElementById('sched-robot-consult-chip');
+            if (el) {
+                el.textContent = `🩺 Tư vấn Robot: ${needCount + schedCount} ca`;
+                el.hidden = false;
+            }
+        }).catch(() => {}).finally(() => {
+            this._robotConsultFetching = false;
+        });
+    },
+
+    _resolveWeekRobotRows(schedule, weekKey, dates) {
+        const isLegacy = !weekKey || weekKey < '2026-11-30';
+        const rawEntries = Array.isArray(schedule?.robotSurgery) ? schedule.robotSurgery : [];
+        if (isLegacy) {
+            return {
+                isLegacy: true,
+                rows: rawEntries.map((e, idx) => ({ ...e, _origIdx: idx, source: 'legacy' })),
+                linkedSurgeries: []
+            };
+        }
+
+        const weekDaySet = new Set((dates || []).map(d => this._localDateStr(d)));
+        const allSurgeries = (Store.getAll('surgeries') || []).filter(s =>
+            s && !s.isTestSandboxCase && (s.approachType === 'robot' || s.surgeryType === 'robot') && weekDaySet.has(String(s.date || '').trim())
+        );
+        const linkedRows = allSurgeries.map(s => {
+            const meta = (s.robotSyncMeta && typeof s.robotSyncMeta === 'object') ? s.robotSyncMeta : {};
+            const rSys = String(s.robotSystem || meta.robotSystem || 'H').toUpperCase() === 'D' ? 'D' : 'H';
+            const slotStr = String(s.robotCaseSlot || meta.caseSlot || (s.isFirstCase ? 'Ca 1' : 'Ca 1')).trim();
+            const m = slotStr.match(/(\d+)/);
+            const sess = m ? Math.min(3, Math.max(1, parseInt(m[1], 10))) : 1;
+            return {
+                entryId: `surg-${s.id}`,
+                source: 'linked',
+                surgeryId: s.id,
+                robotCaseId: s.robotCaseId || '',
+                day: String(s.date || '').trim(),
+                robotSystem: rSys,
+                caseSlot: slotStr || `Ca ${sess}`,
+                session: sess,
+                patientName: s.patientName || '',
+                birthYear: s.birthYear || '',
+                diagnosis: s.diagnosis || '',
+                method: s.method || '',
+                mainSurgeon: s.mainSurgeon || null,
+                caseRevision: Number(s.caseRevision || 1),
+                doctors: [
+                    s.assistSurgeon1 ? parseInt(s.assistSurgeon1, 10) : null,
+                    s.assistSurgeon2 ? parseInt(s.assistSurgeon2, 10) : null,
+                    s.assistSurgeon3 ? parseInt(s.assistSurgeon3, 10) : null
+                ]
+            };
+        });
+
+        const placeholders = [];
+        rawEntries.forEach((e, idx) => {
+            if (!e || e.source === 'linked') return;
+            placeholders.push({
+                ...e,
+                entryId: String(e.entryId || `manual-${weekKey}-${idx}`),
+                source: 'manual_placeholder',
+                robotSystem: String(e.robotSystem || 'H').toUpperCase() === 'D' ? 'D' : 'H',
+                _origIdx: idx
+            });
+        });
+
+        const rows = [...linkedRows, ...placeholders].sort((a, b) => {
+            const dc = String(a.day || '').localeCompare(String(b.day || ''));
+            if (dc !== 0) return dc;
+            if ((a.session || 1) !== (b.session || 1)) return (a.session || 1) - (b.session || 1);
+            const sc = String(a.robotSystem || '').localeCompare(String(b.robotSystem || ''));
+            if (sc !== 0) return sc;
+            return String(a.entryId || '').localeCompare(String(b.entryId || ''));
+        });
+
+        return { isLegacy: false, rows, linkedSurgeries: linkedRows };
+    },
+
+    renderRobotSection(schedule, dates, _isScheduleAdmin) {
+        const weekKey = this.getWeekKey(dates);
+        const resolved = this._resolveWeekRobotRows(schedule, weekKey, dates);
+        const allRobotEntries = resolved.rows;
+        const canEditRobot = resolved.isLegacy ? this.canEditSchedule(weekKey) : this.canEditRobotAssistants(weekKey);
         const isDayView = this._mobileViewMode === 'day';
         const today = this._localDateStr(new Date());
+
+        if (!resolved.isLegacy) {
+            this._fetchRobotConsultSummary();
+        }
 
         let selectedIdx = this._selectedMobileDayIdx;
         if (selectedIdx === null || selectedIdx < 0 || selectedIdx > 6) {
@@ -1396,7 +1544,6 @@ const SchedulePage = {
         const dayNum = String(selectedDate.getDate()).padStart(2, '0');
         const dayMonth = String(selectedDate.getMonth() + 1).padStart(2, '0');
 
-        // Determine displayed entries based on view mode
         const displayedEntries = isDayView
             ? allRobotEntries.filter(e => e.day === selectedDateStr)
             : allRobotEntries;
@@ -1406,6 +1553,36 @@ const SchedulePage = {
             : `Tuần: ${allRobotEntries.length} ca`;
 
         const badgeClass = displayedEntries.length ? 'robot-badge-active' : 'badge-subtle';
+        const consultChipHtml = !resolved.isLegacy
+            ? `<button type="button" id="sched-robot-consult-chip" class="btn btn-secondary btn-sm sched-robot-consult-chip" onclick="App.navigate('robot-schedule')" ${this._robotConsultCache ? '' : 'hidden'}>🩺 Tư vấn Robot: ${this._robotConsultCache ? this._robotConsultCache.total : 0} ca</button>`
+            : '';
+
+        const fmtSysCaBadge = (entry) => {
+            if (resolved.isLegacy) return `<span class="badge badge-info">Ca ${entry.session}</span>`;
+            const sys = entry.robotSystem === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
+            const cls = entry.robotSystem === 'D' ? 'sched-rbt-sys--d' : 'sched-rbt-sys--h';
+            const tag = entry.source === 'manual_placeholder' ? ' <span class="sched-rbt-ph-tag">Dự phòng</span>' : '';
+            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(sys)} · Ca ${entry.session || 1}</span>${tag}`;
+        };
+
+        const renderEntryActions = (entry) => {
+            if (!canEditRobot) return '';
+            if (resolved.isLegacy) {
+                return `<div class="flex items-center justify-center gap-4">
+                    <button class="btn-icon" onclick="SchedulePage.openRobotForm(${entry._origIdx})" title="Chỉnh sửa ca mổ">${Utils.editIcon()}</button>
+                    <button class="btn-icon text-danger" onclick="SchedulePage.removeRobotEntry(${entry._origIdx})" title="Xoá ca mổ">${Utils.deleteIcon()}</button>
+                </div>`;
+            }
+            if (entry.source === 'linked') {
+                return `<button type="button" class="btn btn-secondary btn-sm sched-rbt-assist-btn" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Phân công BS phụ 1–3">${Utils.editIcon()} Phụ 1–3</button>`;
+            }
+            const hasMergeTargets = resolved.linkedSurgeries.some(ls => ls.day === entry.day || !ls.doctors.some(Boolean)) || resolved.linkedSurgeries.length > 0;
+            return `<div class="flex items-center justify-center gap-4 flex-wrap">
+                ${hasMergeTargets ? `<button type="button" class="btn btn-primary btn-sm sched-rbt-merge-btn" onclick="SchedulePage.openMergePlaceholderModal('${Utils.escapeHtml(entry.entryId)}')" title="Gộp kíp phụ dự phòng vào ca mổ chính thức">🔗 Gộp ca</button>` : ''}
+                <button type="button" class="btn-icon" onclick="SchedulePage.openRobotForm(${entry._origIdx})" title="Sửa ca dự phòng">${Utils.editIcon()}</button>
+                <button type="button" class="btn-icon text-danger" onclick="SchedulePage.removeRobotEntry(${entry._origIdx})" title="Xoá ca dự phòng">${Utils.deleteIcon()}</button>
+            </div>`;
+        };
 
         const renderCardsHtml = () => {
             if (!displayedEntries.length) {
@@ -1414,13 +1591,13 @@ const SchedulePage = {
                     <div class="robot-empty-icon">🏖️</div>
                     <div class="robot-empty-text">
                         ${isDayView
-                            ? `Không có ca phụ mổ Robot vào <strong>${selectedDayLabel} (${dayNum}/${dayMonth})</strong>`
-                            : 'Chưa có lịch phụ mổ Robot tuần này'
+                            ? `Không có ca mổ Robot vào <strong>${selectedDayLabel} (${dayNum}/${dayMonth})</strong>`
+                            : 'Chưa có lịch mổ Robot tuần này'
                         }
                     </div>
-                    ${isAdmin ? `
+                    ${canEditRobot ? `
                     <button class="btn btn-outline btn-sm mt-8" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
-                        ${Utils.plusIcon()} Thêm ca mổ Robot ${isDayView ? `cho ${selectedDayLabel}` : ''}
+                        ${Utils.plusIcon()} ${resolved.isLegacy ? 'Thêm ca mổ Robot' : 'Thêm ca dự phòng'} ${isDayView ? `cho ${selectedDayLabel}` : ''}
                     </button>` : ''}
                 </div>`;
             }
@@ -1428,7 +1605,6 @@ const SchedulePage = {
             return `
             <div class="robot-mobile-cards">
                 ${displayedEntries.map((entry) => {
-                    const origIdx = allRobotEntries.indexOf(entry);
                     const dayDate = new Date(entry.day + 'T00:00:00');
                     const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
                     const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
@@ -1439,35 +1615,35 @@ const SchedulePage = {
                     const doc0Name = entry.doctors?.[0] ? this.getShortName(entry.doctors[0]) : '—';
                     const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
                     const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
+                    const clinicalInfo = entry.source === 'linked'
+                        ? `<div class="sched-rbt-mobile-clinical">
+                            <div><strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${entry.birthYear})` : ''}</div>
+                            <div class="sched-rbt-mobile-sub">${Utils.escapeHtml([entry.diagnosis, entry.method].filter(Boolean).join(' · ') || '—')}</div>
+                            <div class="sched-rbt-mobile-sub">PTV: <strong>${entry.mainSurgeon ? Utils.escapeHtml(this.getShortName(entry.mainSurgeon)) : '—'}</strong></div>
+                        </div>`
+                        : (entry.note ? `<div class="sched-rbt-mobile-clinical"><div class="sched-rbt-mobile-sub">📝 ${Utils.escapeHtml(entry.note)}</div></div>` : '');
 
                     return `
                     <div class="robot-card-item">
                         <div class="robot-card-top">
                             <div class="flex items-center gap-8 flex-wrap">
-                                <span class="badge badge-info robot-card-session">Ca ${entry.session}</span>
+                                ${fmtSysCaBadge(entry)}
                                 <span class="robot-card-date">📅 <strong>${dateFormatted}</strong></span>
                             </div>
-                            ${isAdmin ? `
-                            <div class="robot-card-actions">
-                                <button class="btn-icon robot-card-action-btn" onclick="SchedulePage.openRobotForm(${origIdx})" title="Chỉnh sửa ca mổ">
-                                    ${Utils.editIcon()}
-                                </button>
-                                <button class="btn-icon text-danger robot-card-action-btn" onclick="SchedulePage.removeRobotEntry(${origIdx})" title="Xoá ca mổ">
-                                    ${Utils.deleteIcon()}
-                                </button>
-                            </div>` : ''}
+                            ${canEditRobot ? `<div class="robot-card-actions">${renderEntryActions(entry)}</div>` : ''}
                         </div>
+                        ${clinicalInfo}
                         <div class="robot-team-grid">
                             <div class="robot-team-slot">
-                                <span class="robot-slot-role">BS Phụ 1</span>
+                                <span class="robot-slot-role">Phụ 1</span>
                                 <span class="robot-slot-name">${doc0Name}</span>
                             </div>
                             <div class="robot-team-slot">
-                                <span class="robot-slot-role">BS Phụ 2</span>
+                                <span class="robot-slot-role">Phụ 2</span>
                                 <span class="robot-slot-name">${doc1Name}</span>
                             </div>
                             <div class="robot-team-slot">
-                                <span class="robot-slot-role">BS Phụ 3</span>
+                                <span class="robot-slot-role">Phụ 3</span>
                                 <span class="robot-slot-name">${doc2Name}</span>
                             </div>
                         </div>
@@ -1477,47 +1653,92 @@ const SchedulePage = {
         };
 
         const renderTableHtml = () => {
+            if (resolved.isLegacy) {
+                return `
+                <div class="robot-table-wrap">
+                    <table class="schedule-table robot-table">
+                        <thead>
+                            <tr>
+                                <th class="robot-th-day">Ngày mổ</th>
+                                <th class="robot-th-session" style="text-align:center;width:80px">Ca</th>
+                                <th>BS phụ 1</th>
+                                <th>BS phụ 2</th>
+                                <th>BS phụ 3</th>
+                                ${canEditRobot ? '<th class="robot-th-action" style="text-align:center;width:110px">Thao tác</th>' : ''}
+                            </tr>
+                        </thead>
+                        <tbody id="robot-tbody">
+                            ${displayedEntries.length ? displayedEntries.map((entry) => {
+                                const dayDate = new Date(entry.day + 'T00:00:00');
+                                const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
+                                const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
+                                const dNum = String(dayDate.getDate()).padStart(2, '0');
+                                const dMonth = String(dayDate.getMonth() + 1).padStart(2, '0');
+                                const dateFormatted = `${dayLabel}, ${dNum}.${dMonth}.${dayDate.getFullYear()}`;
+                                const doc0Name = entry.doctors?.[0] ? this.getShortName(entry.doctors[0]) : '—';
+                                const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
+                                const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
+                                return `<tr>
+                                    <td><strong>${dateFormatted}</strong></td>
+                                    <td style="text-align:center"><span class="badge badge-info">Ca ${entry.session}</span></td>
+                                    <td>${doc0Name}</td>
+                                    <td>${doc1Name}</td>
+                                    <td>${doc2Name}</td>
+                                    ${canEditRobot ? `<td style="text-align:center">${renderEntryActions(entry)}</td>` : ''}
+                                </tr>`;
+                            }).join('') : `<tr><td colspan="${canEditRobot ? 6 : 5}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có lịch mổ Robot tuần này'}</td></tr>`}
+                        </tbody>
+                    </table>
+                </div>`;
+            }
+
+            const emptyColspan = canEditRobot ? 9 : 8;
             return `
             <div class="robot-table-wrap">
-                <table class="schedule-table robot-table">
+                <table class="schedule-table robot-table robot-table--synced">
                     <thead>
                         <tr>
                             <th class="robot-th-day">Ngày mổ</th>
-                            <th class="robot-th-session" style="text-align:center;width:80px">Ca</th>
-                            <th>BS phụ 1</th>
-                            <th>BS phụ 2</th>
-                            <th>BS phụ 3</th>
-                            ${isAdmin ? '<th class="robot-th-action" style="text-align:center;width:110px">Thao tác</th>' : ''}
+                            <th>Hệ thống &amp; Ca</th>
+                            <th>Bệnh nhân (NS)</th>
+                            <th>Chẩn đoán / PP mổ</th>
+                            <th>PTV chính</th>
+                            <th>Phụ 1</th>
+                            <th>Phụ 2</th>
+                            <th>Phụ 3</th>
+                            ${canEditRobot ? '<th class="robot-th-action" style="text-align:center;width:125px">Thao tác</th>' : ''}
                         </tr>
                     </thead>
                     <tbody id="robot-tbody">
                         ${displayedEntries.length ? displayedEntries.map((entry) => {
-                            const origIdx = allRobotEntries.indexOf(entry);
                             const dayDate = new Date(entry.day + 'T00:00:00');
                             const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
                             const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
                             const dNum = String(dayDate.getDate()).padStart(2, '0');
                             const dMonth = String(dayDate.getMonth() + 1).padStart(2, '0');
                             const dateFormatted = `${dayLabel}, ${dNum}.${dMonth}.${dayDate.getFullYear()}`;
-
                             const doc0Name = entry.doctors?.[0] ? this.getShortName(entry.doctors[0]) : '—';
                             const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
                             const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
-
-                            return `<tr>
+                            const patCell = entry.source === 'linked'
+                                ? `<strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` <span class="text-muted">(${entry.birthYear})</span>` : ''}`
+                                : `<span class="text-muted">Ca dự phòng${entry.note ? ` · ${Utils.escapeHtml(entry.note)}` : ''}</span>`;
+                            const clinCell = entry.source === 'linked'
+                                ? `${entry.diagnosis ? `<div>${Utils.escapeHtml(entry.diagnosis)}</div>` : ''}${entry.method ? `<div class="text-muted" style="font-size:0.78rem">${Utils.escapeHtml(entry.method)}</div>` : (!entry.diagnosis ? '—' : '')}`
+                                : '—';
+                            const mainCell = entry.mainSurgeon ? `<strong>${Utils.escapeHtml(this.getShortName(entry.mainSurgeon))}</strong>` : '—';
+                            return `<tr class="${entry.source === 'manual_placeholder' ? 'sched-rbt-row--placeholder' : 'sched-rbt-row--linked'}" data-robot-entry-id="${Utils.escapeHtml(entry.entryId)}">
                                 <td><strong>${dateFormatted}</strong></td>
-                                <td style="text-align:center"><span class="badge badge-info">Ca ${entry.session}</span></td>
+                                <td>${fmtSysCaBadge(entry)}</td>
+                                <td>${patCell}</td>
+                                <td>${clinCell}</td>
+                                <td>${mainCell}</td>
                                 <td>${doc0Name}</td>
                                 <td>${doc1Name}</td>
                                 <td>${doc2Name}</td>
-                                ${isAdmin ? `<td style="text-align:center">
-                                    <div class="flex items-center justify-center gap-4">
-                                        <button class="btn-icon" onclick="SchedulePage.openRobotForm(${origIdx})" title="Chỉnh sửa ca mổ">${Utils.editIcon()}</button>
-                                        <button class="btn-icon text-danger" onclick="SchedulePage.removeRobotEntry(${origIdx})" title="Xoá ca mổ">${Utils.deleteIcon()}</button>
-                                    </div>
-                                </td>` : ''}
+                                ${canEditRobot ? `<td style="text-align:center">${renderEntryActions(entry)}</td>` : ''}
                             </tr>`;
-                        }).join('') : `<tr><td colspan="${isAdmin ? 6 : 5}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có lịch mổ Robot tuần này'}</td></tr>`}
+                        }).join('') : `<tr><td colspan="${emptyColspan}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có lịch mổ Robot tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)'}</td></tr>`}
                     </tbody>
                 </table>
             </div>`;
@@ -1528,7 +1749,7 @@ const SchedulePage = {
         return `
         <div class="sched-robot-mobile-summary">
             <div class="sched-robot-sum-left">
-                <span class="sched-robot-sum-title">🤖 Phụ mổ Robot tuần này: <strong>${allRobotEntries.length} ca</strong></span>
+                <span class="sched-robot-sum-title">🤖 Mổ Robot tuần này: <strong>${allRobotEntries.length} ca</strong></span>
                 <span class="sched-robot-sum-sub">${displayedEntries.length ? `${countBadgeText}` : 'Bấm Xem nhanh hoặc sang Điều phối Robot'}</span>
             </div>
             <div class="sched-robot-sum-actions">
@@ -1543,11 +1764,12 @@ const SchedulePage = {
         <div class="card robot-surgery-card robot-surgery-card--mt ${robotCardCls}">
             <div class="flex justify-between items-center robot-card-header mb-12 flex-wrap gap-8">
                 <div class="flex items-center gap-8 flex-wrap">
-                    <h3 class="robot-card-title">🤖 Lịch phụ mổ Robot</h3>
+                    <h3 class="robot-card-title">🤖 ${resolved.isLegacy ? 'Lịch phụ mổ Robot' : 'Lịch mổ Robot &amp; Ê-kíp phụ'}</h3>
                     <span class="badge robot-card-header-badge ${badgeClass}">${countBadgeText}</span>
+                    ${consultChipHtml}
                 </div>
-                ${isAdmin ? `<button class="btn btn-primary btn-sm" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
-                    ${Utils.plusIcon()} Thêm ca mổ Robot
+                ${canEditRobot ? `<button class="btn btn-primary btn-sm" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
+                    ${Utils.plusIcon()} ${resolved.isLegacy ? 'Thêm ca mổ Robot' : '+ Thêm ca dự phòng'}
                 </button>` : ''}
             </div>
             ${renderCardsHtml()}
@@ -1555,10 +1777,191 @@ const SchedulePage = {
         </div>`;
     },
 
-    openRobotForm(editIdx = null, defaultDayStr = null) {
-        if (!this.canEditSchedule()) return;
+    _buildRobotDoctorOptionsHtml(dateIso, mainSurgeonId, selectedVal) {
+        const bsOptions = this.getStaffOptions('bs');
+        const conflicts = this._getDutyConflictsForDate(dateIso);
+        const mainInt = mainSurgeonId ? parseInt(mainSurgeonId, 10) : 0;
+        return `<option value="">— Chọn bác sĩ phụ mổ —</option>` + bsOptions.map(s => {
+            const sid = parseInt(s.id, 10);
+            const reasons = [];
+            if (mainInt && sid === mainInt) reasons.push('PTV chính');
+            if (conflicts.trucKhoa.has(sid)) reasons.push('Đang trực khoa');
+            if (conflicts.trucBV.has(sid)) reasons.push('Đang trực BV');
+            const isSelected = String(selectedVal || '') === String(s.id);
+            const disabledAttr = (reasons.length && !isSelected) ? 'disabled' : '';
+            const suffix = reasons.length ? ` (${reasons.join(' · ')})` : '';
+            return `<option value="${s.id}" ${isSelected ? 'selected' : ''} ${disabledAttr}>${this.getShortName(s.id)} — ${s.name}${suffix}</option>`;
+        }).join('');
+    },
+
+    _refreshRobotAssistSelectsForDay(dayIso, mainSurgeonId = null) {
+        [0, 1, 2].forEach(slotIdx => {
+            const sel = document.getElementById(`robot-doc-${slotIdx}`);
+            if (!sel) return;
+            const cur = sel.value;
+            sel.innerHTML = this._buildRobotDoctorOptionsHtml(dayIso, mainSurgeonId, cur);
+        });
+        const sysSel = document.getElementById('robot-sys-select');
+        const hintEl = document.getElementById('robot-davinci-cutoff-hint');
+        if (sysSel) {
+            const dOpt = sysSel.querySelector('option[value="D"]');
+            const dAvail = this._isDavinciAvailableOnDate(dayIso);
+            if (dOpt) {
+                dOpt.disabled = !dAvail;
+                dOpt.textContent = dAvail ? 'Da Vinci (D)' : 'Da Vinci (D) — Ngưng sau 11/12/2026';
+            }
+            if (!dAvail && sysSel.value === 'D') {
+                sysSel.value = 'H';
+            }
+            if (hintEl) {
+                hintEl.hidden = dAvail;
+            }
+        }
+    },
+
+    openRobotAssistModal(surgeryId) {
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
+        if (!this.canEditRobotAssistants(weekKey)) {
+            Toast.warning('Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.');
+            return;
+        }
+        const s = Store.getById('surgeries', surgeryId);
+        if (!s) {
+            Toast.error('Không tìm thấy ca mổ Robot.');
+            return;
+        }
+        const rSys = (s.robotSystem || s.robotSyncMeta?.robotSystem || 'H') === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
+        const slotStr = s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : 'Ca 1');
+        const mainName = s.mainSurgeon ? Utils.getStaffName(s.mainSurgeon) : '—';
+        const clinicalLine = [s.diagnosis, s.method].filter(Boolean).join(' · ') || '—';
+
+        const renderSelect = (slotIdx, fieldKey, label) => {
+            const curVal = s[fieldKey] || '';
+            return `<div class="form-group mb-12">
+                <label class="form-label" style="font-weight:600;font-size:0.85rem">${label}</label>
+                <select class="form-select" id="robot-doc-${slotIdx}">
+                    ${this._buildRobotDoctorOptionsHtml(s.date, s.mainSurgeon, curVal)}
+                </select>
+            </div>`;
+        };
+
+        const html = `
+            <form id="robot-assist-form" onsubmit="SchedulePage.saveRobotAssistModal(event, ${s.id})">
+                <div class="card p-12 mb-12" style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px">
+                    <div style="font-weight:700;font-size:0.95rem">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}${s.birthYear ? ` (${s.birthYear})` : ''}</div>
+                    <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px">${Utils.escapeHtml(clinicalLine)}</div>
+                    <div style="font-size:0.84rem;margin-top:6px">📅 ${Utils.formatDate(s.date)} · <strong>${rSys} · ${Utils.escapeHtml(slotStr)}</strong> · PTV: <strong>${Utils.escapeHtml(mainName)}</strong></div>
+                </div>
+                <div class="card p-12 bg-subtle mb-16" style="border:1px solid var(--border);border-radius:10px">
+                    <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">👨‍⚕️ Phân công Ê-kíp Phụ 1–3 (tự chặn trùng Trực khoa / Trực BV)</div>
+                    ${renderSelect(0, 'assistSurgeon1', 'Bác sĩ phụ 1')}
+                    ${renderSelect(1, 'assistSurgeon2', 'Bác sĩ phụ 2')}
+                    ${renderSelect(2, 'assistSurgeon3', 'Bác sĩ phụ 3')}
+                </div>
+                <div class="modal-footer flex justify-end gap-8">
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
+                    <button type="submit" class="btn btn-primary" id="robot-assist-save-btn">💾 Lưu Phụ 1–3</button>
+                </div>
+            </form>`;
+        Modal.open('🤖 Phân công BS Phụ mổ Robot', html);
+    },
+
+    async saveRobotAssistModal(e, surgeryId) {
+        e.preventDefault();
+        const s = Store.getById('surgeries', surgeryId);
+        if (!s) return;
+        const d0 = document.getElementById('robot-doc-0')?.value ? parseInt(document.getElementById('robot-doc-0').value, 10) : null;
+        const d1 = document.getElementById('robot-doc-1')?.value ? parseInt(document.getElementById('robot-doc-1').value, 10) : null;
+        const d2 = document.getElementById('robot-doc-2')?.value ? parseInt(document.getElementById('robot-doc-2').value, 10) : null;
+        const chosen = [d0, d1, d2].filter(Boolean);
+        if (new Set(chosen).size !== chosen.length || (s.mainSurgeon && chosen.includes(parseInt(s.mainSurgeon, 10)))) {
+            Toast.error('PTV chính và các BS phụ 1–3 trong cùng ca mổ không được trùng nhau.');
+            return;
+        }
+        const btn = document.getElementById('robot-assist-save-btn');
+        if (btn) btn.disabled = true;
+        try {
+            await Store.patchRobotAssistants({
+                surgeryId: s.id,
+                robotCaseCode: s.robotCaseId || '',
+                assistSurgeon1: d0,
+                assistSurgeon2: d1,
+                assistSurgeon3: d2,
+                expectedCaseRevision: Number(s.caseRevision || 1)
+            });
+            Modal.close();
+            Toast.success('Đã cập nhật Phụ 1–3 đồng bộ cả 3 tab!', 'Lịch Robot');
+            App.renderCurrentPage();
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể lưu phân công Phụ 1–3.');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    openMergePlaceholderModal(entryId) {
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        if (!this.canEditRobotAssistants(weekKey)) return;
+        const schedule = this.getScheduleData(weekKey);
+        const resolved = this._resolveWeekRobotRows(schedule, weekKey, dates);
+        const ph = resolved.rows.find(r => r.entryId === entryId && r.source === 'manual_placeholder');
+        if (!ph) return;
+        const targets = resolved.linkedSurgeries.slice().sort((a, b) => {
+            const aSame = a.day === ph.day ? 0 : 1;
+            const bSame = b.day === ph.day ? 0 : 1;
+            if (aSame !== bSame) return aSame - bSame;
+            return String(a.day).localeCompare(String(b.day));
+        });
+        if (!targets.length) {
+            Toast.warning('Tuần này chưa có ca mổ Robot chính thức để gộp.');
+            return;
+        }
+        const docsLabel = [0, 1, 2].map(i => ph.doctors?.[i] ? this.getShortName(ph.doctors[i]) : '—').join(' · ');
+        const html = `
+            <form id="robot-merge-form" onsubmit="SchedulePage.submitMergePlaceholder(event, '${Utils.escapeHtml(weekKey)}', '${Utils.escapeHtml(entryId)}')">
+                <div class="card p-12 mb-12" style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px">
+                    <div style="font-weight:700">Ca dự phòng (${Utils.formatDate(ph.day)} · Ca ${ph.session || 1})</div>
+                    <div style="font-size:0.85rem;margin-top:4px">Ê-kíp dự kiến: <strong>${Utils.escapeHtml(docsLabel)}</strong></div>
+                </div>
+                <div class="form-group mb-16">
+                    <label class="form-label" style="font-weight:600">Chọn ca mổ Robot chính thức để gộp vào:</label>
+                    <select class="form-select" id="robot-merge-target" required>
+                        ${targets.map(t => `<option value="${t.surgeryId}">${Utils.formatDate(t.day)} · ${t.robotSystem === 'D' ? 'Da Vinci' : 'Hinotori'} ${t.caseSlot} — ${Utils.escapeHtml(Utils.normalizePatientName(t.patientName))} (PTV: ${t.mainSurgeon ? Utils.escapeHtml(this.getShortName(t.mainSurgeon)) : '—'})</option>`).join('')}
+                    </select>
+                </div>
+                <div class="modal-footer flex justify-end gap-8">
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
+                    <button type="submit" class="btn btn-primary" id="robot-merge-submit-btn">🔗 Gộp vào ca này</button>
+                </div>
+            </form>`;
+        Modal.open('🔗 Gộp ca dự phòng vào Lịch mổ chính thức', html);
+    },
+
+    async submitMergePlaceholder(e, weekKey, entryId) {
+        e.preventDefault();
+        const targetId = parseInt(document.getElementById('robot-merge-target')?.value || '0', 10);
+        if (!targetId) return;
+        const btn = document.getElementById('robot-merge-submit-btn');
+        if (btn) btn.disabled = true;
+        try {
+            await Store.mergeRobotPlaceholder({ weekKey, placeholderEntryId: entryId, targetSurgeryId: targetId });
+            Modal.close();
+            Toast.success('Đã gộp ê-kíp dự phòng vào ca mổ chính thức!', 'Lịch Robot');
+            App.renderCurrentPage();
+        } catch (err) {
+            Toast.error(err?.message || 'Không thể gộp ca dự phòng.');
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    openRobotForm(editIdx = null, defaultDayStr = null) {
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        const isLegacy = !weekKey || weekKey < '2026-11-30';
+        if (isLegacy ? !this.canEditSchedule(weekKey) : !this.canEditRobotAssistants(weekKey)) return;
         const schedule = this.getScheduleData(weekKey);
         const robotEntries = schedule?.robotSurgery ? [...schedule.robotSurgery] : [];
 
@@ -1572,11 +1975,13 @@ const SchedulePage = {
 
         const entry = isEdit ? robotEntries[editIdx] : {
             day: initialDay,
+            robotSystem: this._isDavinciAvailableOnDate(initialDay) ? 'H' : 'H',
             session: 1,
+            note: '',
             doctors: [null, null, null]
         };
-
-        const bsOptions = this.getStaffOptions('bs');
+        const curSys = String(entry.robotSystem || 'H').toUpperCase() === 'D' ? 'D' : 'H';
+        const dAvailInit = this._isDavinciAvailableOnDate(entry.day);
 
         const dayOptionsHtml = dates.map((d, i) => {
             const dStr = this._localDateStr(d);
@@ -1594,8 +1999,7 @@ const SchedulePage = {
             <div class="form-group mb-12">
                 <label class="form-label" style="font-weight:600;font-size:0.85rem">${labelText}</label>
                 <select class="form-select" id="robot-doc-${slotIndex}">
-                    <option value="">— Chọn bác sĩ phụ mổ —</option>
-                    ${bsOptions.map(s => `<option value="${s.id}" ${currentDocId == s.id ? 'selected' : ''}>${this.getShortName(s.id)} — ${s.name}</option>`).join('')}
+                    ${this._buildRobotDoctorOptionsHtml(entry.day, null, currentDocId)}
                 </select>
             </div>`;
         };
@@ -1605,7 +2009,7 @@ const SchedulePage = {
                 <div class="grid grid-2 gap-12 mb-12">
                     <div class="form-group">
                         <label class="form-label" style="font-weight:600">📅 Ngày mổ</label>
-                        <select class="form-select" id="robot-day-select" required>
+                        <select class="form-select" id="robot-day-select" required onchange="SchedulePage._refreshRobotAssistSelectsForDay(this.value)">
                             ${dayOptionsHtml}
                         </select>
                     </div>
@@ -1616,6 +2020,19 @@ const SchedulePage = {
                         </select>
                     </div>
                 </div>
+                ${!isLegacy ? `
+                <div class="form-group mb-12">
+                    <label class="form-label" style="font-weight:600">🤖 Hệ thống Robot</label>
+                    <select class="form-select" id="robot-sys-select">
+                        <option value="H" ${curSys === 'H' || !dAvailInit ? 'selected' : ''}>Hinotori (H)</option>
+                        <option value="D" ${curSys === 'D' && dAvailInit ? 'selected' : ''} ${dAvailInit ? '' : 'disabled'}>${dAvailInit ? 'Da Vinci (D)' : 'Da Vinci (D) — Ngưng sau 11/12/2026'}</option>
+                    </select>
+                    <div id="robot-davinci-cutoff-hint" class="text-muted" style="font-size:0.78rem;margin-top:4px" ${dAvailInit ? 'hidden' : ''}>ℹ️ Sau ngày 11/12/2026 hệ thống tự động tắt Da Vinci, chỉ chọn Hinotori (H).</div>
+                </div>
+                <div class="form-group mb-12">
+                    <label class="form-label" style="font-weight:600">📝 Ghi chú ca dự phòng (tùy chọn)</label>
+                    <input type="text" class="form-input" id="robot-note-input" value="${Utils.escapeHtml(entry.note || '')}" placeholder="VD: Dự kiến ca 2 chiều thứ Tư...">
+                </div>` : ''}
 
                 <div class="card p-12 bg-subtle mb-16" style="border:1px solid var(--border);border-radius:10px">
                     <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">👨‍⚕️ Ê-kíp Bác sĩ Phụ mổ Robot</div>
@@ -1627,33 +2044,48 @@ const SchedulePage = {
                 <div class="modal-footer flex justify-end gap-8">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
                     <button type="submit" class="btn btn-primary">
-                        💾 ${isEdit ? 'Cập nhật ca mổ Robot' : 'Lưu ca mổ Robot'}
+                        💾 ${isEdit ? 'Cập nhật ca dự phòng' : (isLegacy ? 'Lưu ca mổ Robot' : 'Lưu ca dự phòng')}
                     </button>
                 </div>
             </form>
         `;
 
-        Modal.open(isEdit ? '🤖 Chỉnh sửa ca mổ Robot' : '🤖 Thêm ca mổ Robot mới', formHtml);
+        Modal.open(isEdit ? '🤖 Chỉnh sửa ca dự phòng Robot' : (isLegacy ? '🤖 Thêm ca mổ Robot mới' : '🤖 Thêm ca dự phòng Robot'), formHtml);
     },
 
     async saveRobotForm(e, editIdx = null) {
         e.preventDefault();
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
+        const isLegacy = !weekKey || weekKey < '2026-11-30';
         const schedule = this.getScheduleData(weekKey);
         const robotEntries = schedule?.robotSurgery ? [...schedule.robotSurgery] : [];
 
         const day = document.getElementById('robot-day-select')?.value;
-        const session = parseInt(document.getElementById('robot-session-select')?.value || '1');
-        const doc0 = document.getElementById('robot-doc-0')?.value ? parseInt(document.getElementById('robot-doc-0').value) : null;
-        const doc1 = document.getElementById('robot-doc-1')?.value ? parseInt(document.getElementById('robot-doc-1').value) : null;
-        const doc2 = document.getElementById('robot-doc-2')?.value ? parseInt(document.getElementById('robot-doc-2').value) : null;
+        const session = parseInt(document.getElementById('robot-session-select')?.value || '1', 10);
+        const sysVal = isLegacy ? undefined : (document.getElementById('robot-sys-select')?.value || 'H');
+        const noteVal = isLegacy ? undefined : (document.getElementById('robot-note-input')?.value?.trim() || '');
+        const doc0 = document.getElementById('robot-doc-0')?.value ? parseInt(document.getElementById('robot-doc-0').value, 10) : null;
+        const doc1 = document.getElementById('robot-doc-1')?.value ? parseInt(document.getElementById('robot-doc-1').value, 10) : null;
+        const doc2 = document.getElementById('robot-doc-2')?.value ? parseInt(document.getElementById('robot-doc-2').value, 10) : null;
 
-        const newEntry = {
-            day,
-            session,
-            doctors: [doc0, doc1, doc2]
-        };
+        const chosen = [doc0, doc1, doc2].filter(Boolean);
+        if (new Set(chosen).size !== chosen.length) {
+            return Toast.error('Các BS phụ 1–3 trong cùng ca mổ không được trùng nhau.');
+        }
+
+        const existingEntry = (editIdx !== null && editIdx >= 0 && editIdx < robotEntries.length) ? robotEntries[editIdx] : null;
+        const newEntry = isLegacy
+            ? { day, session, doctors: [doc0, doc1, doc2] }
+            : {
+                entryId: existingEntry?.entryId || `manual-${weekKey}-${Date.now()}`,
+                source: 'manual_placeholder',
+                day,
+                robotSystem: sysVal || 'H',
+                session,
+                ...(noteVal ? { note: noteVal } : {}),
+                doctors: [doc0, doc1, doc2]
+            };
 
         if (editIdx !== null && editIdx >= 0 && editIdx < robotEntries.length) {
             robotEntries[editIdx] = newEntry;
@@ -1661,21 +2093,24 @@ const SchedulePage = {
             robotEntries.push(newEntry);
         }
 
-        const saved = await this._saveRobotToSchedule(weekKey, dates, robotEntries);
+        const saved = await this._upsertSchedule(weekKey, dates, { robotSurgery: robotEntries, robotAssistIntent: true });
         if (!saved?.ok) {
             return Toast.error(saved?.errors?.[0]?.message || 'Lỗi khi lưu ca mổ Robot.');
         }
 
         Modal.close();
-        Toast.success(editIdx !== null ? 'Đã cập nhật ca mổ Robot!' : 'Đã thêm ca mổ Robot mới!', 'Lịch Robot');
+        Toast.success(editIdx !== null ? 'Đã cập nhật ca mổ Robot!' : 'Đã thêm ca dự phòng Robot!', 'Lịch Robot');
         App.renderCurrentPage();
     },
 
     async removeRobotEntry(idx) {
-        if (!this.canEditSchedule()) return;
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        const isLegacy = !weekKey || weekKey < '2026-11-30';
+        if (isLegacy ? !this.canEditSchedule(weekKey) : !this.canEditRobotAssistants(weekKey)) return;
         const confirmed = await Confirm.show({
             title: 'Xoá ca mổ Robot',
-            message: 'Bạn có chắc chắn muốn xoá ca mổ Robot này?',
+            message: 'Bạn có chắc chắn muốn xoá ca dự phòng Robot này?',
             icon: '⚠️',
             type: 'warning',
             confirmText: 'Xoá ca mổ',
@@ -1683,17 +2118,15 @@ const SchedulePage = {
         });
         if (!confirmed) return;
 
-        const dates = this.getWeekDates(this.weekOffset);
-        const weekKey = this.getWeekKey(dates);
         const schedule = this.getScheduleData(weekKey);
         if (!schedule?.robotSurgery) return;
 
         const robotSurgery = [...schedule.robotSurgery];
         robotSurgery.splice(idx, 1);
 
-        const saved = await this._saveRobotToSchedule(weekKey, dates, robotSurgery);
+        const saved = await this._upsertSchedule(weekKey, dates, { robotSurgery, robotAssistIntent: true });
         if (!saved?.ok) return Toast.error(saved?.errors?.[0]?.message || 'Chưa lưu được lịch Robot.');
-        Toast.info('Đã xoá ca mổ Robot.', 'Lịch Robot');
+        Toast.info('Đã xoá ca dự phòng Robot.', 'Lịch Robot');
         App.renderCurrentPage();
     },
 
@@ -1743,7 +2176,9 @@ const SchedulePage = {
         // Copy data directly in store
         const copiedPositions = JSON.parse(JSON.stringify(prevSchedule.positions));
         const copiedNotes = prevSchedule.notes || '';
-        const copiedRobot = prevSchedule.robotSurgery ? JSON.parse(JSON.stringify(prevSchedule.robotSurgery)) : [];
+        const copiedRobot = weekKey >= '2026-11-30'
+            ? (this.getScheduleData(weekKey)?.robotSurgery || [])
+            : (prevSchedule.robotSurgery ? JSON.parse(JSON.stringify(prevSchedule.robotSurgery)) : []);
 
         // Không sao chép lịch trực Điều dưỡng & Hộ lý từ tuần 2026-08-10
         if (weekKey >= '2026-08-10') {
@@ -2020,8 +2455,8 @@ const SchedulePage = {
             const dates = this.getWeekDates(this.weekOffset);
             const weekKey = this.getWeekKey(dates);
             const schedule = this.getScheduleData(weekKey);
-            const staff = Store.getAll('staff');
-            const robotEntries = schedule?.robotSurgery || [];
+            const resolved = this._resolveWeekRobotRows(schedule, weekKey, dates);
+            const robotEntries = resolved.rows;
 
             if (robotEntries.length === 0) {
                 Toast.warning('Chưa có lịch mổ Robot tuần này để xuất.');
@@ -2029,62 +2464,113 @@ const SchedulePage = {
             }
 
             const dateRange = `${dates[0].toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} – ${dates[6].toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
+            const escH = (v) => Utils.escapeHtml(v == null ? '' : String(v));
+            const capWidth = resolved.isLegacy ? 800 : 1160;
+            const ROBOT_SCALE = resolved.isLegacy ? Math.max(Math.ceil(2560 / 800), 4) : 2;
 
-            const robotRows = robotEntries.map(entry => {
-                const dayDate = new Date(entry.day);
-                const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
-                const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
-                const dayNum = dayDate.getDate();
-                const dayMonth = dayDate.getMonth() + 1;
-                const docs = [0, 1, 2].map(slot => {
-                    if (entry.doctors?.[slot]) {
-                        const member = staff.find(s => s.id === parseInt(entry.doctors[slot]));
-                        return member ? (this.getShortName(member.id) || member.name.split(' ').pop()) : '—';
-                    }
-                    return '—';
-                });
-                return `<tr>
-                    <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155">${dayLabel}, ${dayNum}/${dayMonth}</td>
-                    <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">Ca ${entry.session}</td>
-                    <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">${docs[0]}</td>
-                    <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">${docs[1]}</td>
-                    <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">${docs[2]}</td>
-                </tr>`;
-            }).join('');
-
-            const robotHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">
-            <style>*{margin:0;padding:0;box-sizing:border-box}body{background:#fff;font-family:Arial,Helvetica,sans-serif}</style>
-            </head><body>
-            <div id="capture" style="padding:28px;width:800px;background:#fff">
-                <div style="text-align:center;margin-bottom:18px">
-                    <h2 style="font-size:20px;color:#1e293b">🤖 LỊCH PHỤ MỔ ROBOT</h2>
-                    <p style="margin:6px 0 0;font-size:14px;color:#64748b">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
-                    <p style="margin:3px 0 0;font-size:14px;color:#334155;font-weight:600">${dateRange}</p>
-                </div>
-                <table style="width:100%;border-collapse:collapse;font-size:12px">
-                    <thead><tr>
-                        <th style="border:1.5px solid #94a3b8;background:#1e293b;color:#fff;padding:10px 12px;text-align:left">Ngày mổ</th>
-                        <th style="border:1.5px solid #94a3b8;background:#1e293b;color:#fff;padding:10px 8px;text-align:center;width:70px">Ca</th>
-                        <th style="border:1.5px solid #94a3b8;background:#e2e8f0;padding:10px 8px;text-align:center">BS phụ 1</th>
-                        <th style="border:1.5px solid #94a3b8;background:#e2e8f0;padding:10px 8px;text-align:center">BS phụ 2</th>
-                        <th style="border:1.5px solid #94a3b8;background:#e2e8f0;padding:10px 8px;text-align:center">BS phụ 3</th>
-                    </tr></thead>
-                    <tbody>${robotRows}</tbody>
-                </table>
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:10px;color:#94a3b8">
-                    <span>Xuất bởi: ${Auth.getSession()?.name || Auth.getSession()?.username || 'Hệ thống'}</span>
-                    <span>Xuất lúc ${new Date().toLocaleTimeString('vi-VN')} — ${new Date().toLocaleDateString('vi-VN')}</span>
-                </div>
-            </div></body></html>`;
+            let robotHtml;
+            if (resolved.isLegacy) {
+                const robotRows = robotEntries.map(entry => {
+                    const dayDate = new Date(entry.day + 'T00:00:00');
+                    const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
+                    const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
+                    const docs = [0, 1, 2].map(slot => entry.doctors?.[slot] ? (this.getShortName(entry.doctors[slot]) || '—') : '—');
+                    return `<tr>
+                        <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155">${dayLabel}, ${dayDate.getDate()}/${dayDate.getMonth() + 1}</td>
+                        <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">Ca ${entry.session}</td>
+                        <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">${escH(docs[0])}</td>
+                        <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">${escH(docs[1])}</td>
+                        <td style="border:1px solid #cbd5e1;padding:8px 12px;font-size:12px;color:#334155;text-align:center">${escH(docs[2])}</td>
+                    </tr>`;
+                }).join('');
+                robotHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#fff;font-family:Arial,Helvetica,sans-serif}</style></head><body>
+                <div id="capture" style="padding:28px;width:800px;background:#fff">
+                    <div style="text-align:center;margin-bottom:18px">
+                        <h2 style="font-size:20px;color:#1e293b">🤖 LỊCH PHỤ MỔ ROBOT</h2>
+                        <p style="margin:6px 0 0;font-size:14px;color:#64748b">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
+                        <p style="margin:3px 0 0;font-size:14px;color:#334155;font-weight:600">${escH(dateRange)}</p>
+                    </div>
+                    <table style="width:100%;border-collapse:collapse;font-size:12px">
+                        <thead><tr>
+                            <th style="border:1.5px solid #94a3b8;background:#1e293b;color:#fff;padding:10px 12px;text-align:left">Ngày mổ</th>
+                            <th style="border:1.5px solid #94a3b8;background:#1e293b;color:#fff;padding:10px 8px;text-align:center;width:70px">Ca</th>
+                            <th style="border:1.5px solid #94a3b8;background:#e2e8f0;padding:10px 8px;text-align:center">BS phụ 1</th>
+                            <th style="border:1.5px solid #94a3b8;background:#e2e8f0;padding:10px 8px;text-align:center">BS phụ 2</th>
+                            <th style="border:1.5px solid #94a3b8;background:#e2e8f0;padding:10px 8px;text-align:center">BS phụ 3</th>
+                        </tr></thead>
+                        <tbody>${robotRows}</tbody>
+                    </table>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:10px;color:#94a3b8">
+                        <span>Xuất bởi: ${escH(Auth.getSession()?.name || Auth.getSession()?.username || 'Hệ thống')}</span>
+                        <span>Xuất lúc ${new Date().toLocaleTimeString('vi-VN')} — ${new Date().toLocaleDateString('vi-VN')}</span>
+                    </div>
+                </div></body></html>`;
+            } else {
+                const robotRows = robotEntries.map((entry, idx) => {
+                    const dayDate = new Date(entry.day + 'T00:00:00');
+                    const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
+                    const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
+                    const docs = [0, 1, 2].map(slot => entry.doctors?.[slot] ? (this.getShortName(entry.doctors[slot]) || '—') : '—');
+                    const sysLabel = entry.robotSystem === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
+                    const sysBg = entry.robotSystem === 'D' ? '#FEF3C7' : '#DBEAFE';
+                    const sysColor = entry.robotSystem === 'D' ? '#92400E' : '#1E40AF';
+                    const patHtml = entry.source === 'linked'
+                        ? `<strong>${escH(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${escH(entry.birthYear)})` : ''}`
+                        : `<span style="color:#64748b">Ca dự phòng${entry.note ? ` · ${escH(entry.note)}` : ''}</span>`;
+                    const clinHtml = entry.source === 'linked'
+                        ? `${entry.diagnosis ? `<div style="font-weight:600;color:#0f172a">${escH(entry.diagnosis)}</div>` : ''}${entry.method ? `<div style="color:#475569;margin-top:2px">${escH(entry.method)}</div>` : ''}`
+                        : '—';
+                    const mainDoc = entry.mainSurgeon ? (this.getShortName(entry.mainSurgeon) || '—') : '—';
+                    const rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
+                    return `<tr style="background:${rowBg}">
+                        <td style="border:1px solid #cbd5e1;padding:9px 10px;font-size:12px;color:#0f172a;font-weight:700;white-space:nowrap">${escH(dayLabel)}, ${String(dayDate.getDate()).padStart(2,'0')}/${String(dayDate.getMonth() + 1).padStart(2,'0')}</td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:11.5px;text-align:center;white-space:nowrap"><span style="display:inline-block;padding:3px 8px;border-radius:999px;background:${sysBg};color:${sysColor};font-weight:700">${escH(sysLabel)} · Ca ${entry.session || 1}</span></td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 10px;font-size:12px;color:#0f172a">${patHtml}</td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 10px;font-size:11.5px;line-height:1.4">${clinHtml}</td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:12px;font-weight:700;color:#1D2357;text-align:center">${escH(mainDoc)}</td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:12px;font-weight:600;color:#0f172a;text-align:center">${escH(docs[0])}</td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:12px;font-weight:600;color:#0f172a;text-align:center">${escH(docs[1])}</td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:12px;font-weight:600;color:#0f172a;text-align:center">${escH(docs[2])}</td>
+                    </tr>`;
+                }).join('');
+                robotHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#fff;font-family:Arial,Helvetica,sans-serif}</style></head><body>
+                <div id="capture" style="padding:28px;width:1160px;background:#ffffff">
+                    <div style="background:linear-gradient(135deg,#0C1022 0%,#1D2357 100%);color:#ffffff;padding:18px 22px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
+                        <div>
+                            <h2 style="font-size:20px;font-weight:800;letter-spacing:0.3px">🤖 LỊCH MỔ ROBOT &amp; Ê-KÍP PHẪU THUẬT</h2>
+                            <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
+                        </div>
+                        <div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700">
+                            Tuần: ${escH(dateRange)} · ${robotEntries.length} ca
+                        </div>
+                    </div>
+                    <table style="width:100%;border-collapse:collapse;font-size:12px">
+                        <thead><tr>
+                            <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px;text-align:left;width:105px">Ngày mổ</th>
+                            <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px 8px;text-align:center;width:135px">Hệ thống &amp; Ca</th>
+                            <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px;text-align:left;width:175px">Bệnh nhân (NS)</th>
+                            <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px;text-align:left">Chẩn đoán / PP mổ</th>
+                            <th style="border:1.5px solid #94a3b8;background:#1D2357;color:#fff;padding:10px 8px;text-align:center;width:90px">PTV chính</th>
+                            <th style="border:1.5px solid #94a3b8;background:#e2e8f0;color:#0f172a;padding:10px 8px;text-align:center;width:85px">Phụ 1</th>
+                            <th style="border:1.5px solid #94a3b8;background:#e2e8f0;color:#0f172a;padding:10px 8px;text-align:center;width:85px">Phụ 2</th>
+                            <th style="border:1.5px solid #94a3b8;background:#e2e8f0;color:#0f172a;padding:10px 8px;text-align:center;width:85px">Phụ 3</th>
+                        </tr></thead>
+                        <tbody>${robotRows}</tbody>
+                    </table>
+                    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:11px;color:#64748b">
+                        <span>Xuất bởi: ${escH(Auth.getSession()?.name || Auth.getSession()?.username || 'Hệ thống')}</span>
+                        <span>Lưu hành nội bộ Khoa PTĐTT · Xuất lúc ${new Date().toLocaleTimeString('vi-VN')} — ${new Date().toLocaleDateString('vi-VN')}</span>
+                    </div>
+                </div></body></html>`;
+            }
 
             const iframe = document.createElement('iframe');
-            iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:900px;height:1500px;border:none;opacity:0;pointer-events:none';
+            iframe.style.cssText = `position:fixed;top:-9999px;left:-9999px;width:${capWidth + 100}px;height:1500px;border:none;opacity:0;pointer-events:none`;
             document.body.appendChild(iframe);
             await new Promise(resolve => { iframe.onload = resolve; iframe.srcdoc = robotHtml; });
             await new Promise(r => setTimeout(r, 500));
 
             await Utils.loadScript('html2canvas');
-            const ROBOT_SCALE = Math.max(Math.ceil(2560 / 800), 4);
             const robotCanvas = await html2canvas(iframe.contentDocument.getElementById('capture'), {
                 scale: ROBOT_SCALE,
                 useCORS: true,
@@ -2093,6 +2579,7 @@ const SchedulePage = {
                 letterRendering: true,
                 allowTaint: false,
                 imageTimeout: 15000,
+                windowWidth: capWidth + 40,
                 windowHeight: iframe.contentDocument.getElementById('capture').scrollHeight + 100
             });
             document.body.removeChild(iframe);

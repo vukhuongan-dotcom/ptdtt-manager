@@ -544,7 +544,11 @@ const SurgeryPage = {
                             const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
                             const showCaseApproval = showApproval && SurgeryApprovalPage.isCaseApprovalEnabled(s);
                             const mainDocName = Utils.getStaffName(s.mainSurgeon);
-                            const assistName = s.assistSurgeon1 ? Utils.getStaffName(s.assistSurgeon1) : '';
+                            const assistNames = [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]
+                                .filter(Boolean)
+                                .map(aid => Utils.getStaffName(aid))
+                                .filter(Boolean);
+                            const assistText = assistNames.length ? assistNames.join(', ') : '';
                             const clinicalText = [s.diagnosis, s.method].filter(Boolean).join(' · ');
                             const robotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
                             return `
@@ -563,7 +567,7 @@ const SurgeryPage = {
                                     ${clinicalText ? `<div class="surg-mc-clinical">${Utils.escapeHtml(clinicalText)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-bottom">
-                                    <div class="surg-mc-surgeon">🔪 <strong>${mainDocName}</strong>${assistName ? ` · Phụ: ${assistName}` : ''}${s.duration ? ` · ⏱ ${s.duration}p` : ''}</div>
+                                    <div class="surg-mc-surgeon">🔪 <strong>${mainDocName}</strong>${assistText ? ` · Phụ: ${Utils.escapeHtml(assistText)}` : ''}${s.duration ? ` · ⏱ ${s.duration}p` : ''}</div>
                                     <button type="button" class="surg-card-more-btn" data-surg-more="${s.id}" onclick="event.stopPropagation();SurgeryPage.openMobileCardSheet(${s.id})" aria-label="Thao tác ca mổ ${Utils.escapeHtml(s.patientName || '')}">⋮</button>
                                 </div>
                             </div>`;
@@ -622,7 +626,7 @@ const SurgeryPage = {
                                     ${s.diagnosis ? `<div class="surgery-card-diagnosis">📋 ${Utils.escapeHtml(s.diagnosis)}</div>` : ''}
                                     ${s.method ? `<div class="surgery-card-method">🔬 ${Utils.escapeHtml(s.method)}</div>` : ''}
                                     <div class="surgery-card-footer">
-                                        <span class="surgery-card-surgeons">🔪 ${Utils.getStaffName(s.mainSurgeon)}${s.assistSurgeon1 ? ' / ' + Utils.getStaffName(s.assistSurgeon1) : ''}</span>
+                                        <span class="surgery-card-surgeons">🔪 ${Utils.getStaffName(s.mainSurgeon)}${[s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3].filter(Boolean).length ? ' / Phụ: ' + [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3].filter(Boolean).map(aid => Utils.getStaffName(aid)).join(', ') : ''}</span>
                                     </div>
                                     ${canEdit ? `<div class="surg-card-actions">
                                         <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Sửa ca mổ của bệnh nhân ${Utils.normalizePatientName(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.openForm(${s.id})">✏ Sửa</button>
@@ -798,6 +802,15 @@ const SurgeryPage = {
                     <div class="surgery-detail-label">BS phụ 1</div>
                     <div class="surgery-detail-value">${s.assistSurgeon1 ? Utils.getStaffName(s.assistSurgeon1) : '—'}</div>
                 </div>
+                ${(s.approachType === 'robot' || s.surgeryType === 'robot') ? `
+                <div class="surgery-detail-row">
+                    <div class="surgery-detail-label">BS phụ 2</div>
+                    <div class="surgery-detail-value">${s.assistSurgeon2 ? Utils.getStaffName(s.assistSurgeon2) : '—'}</div>
+                </div>
+                <div class="surgery-detail-row">
+                    <div class="surgery-detail-label">BS phụ 3</div>
+                    <div class="surgery-detail-value">${s.assistSurgeon3 ? Utils.getStaffName(s.assistSurgeon3) : '—'}</div>
+                </div>` : ''}
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Loại phẫu thuật</div>
                     <div class="surgery-detail-value"><span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span></div>
@@ -1431,25 +1444,81 @@ const SurgeryPage = {
         return { effectiveFrom: '2026-12-01', initialHospitalLimit: 17, remainingHospitalSlots: 17, retired: false, isAvailable: true, deptCasesUsed: 0 };
     },
 
-    _renderFormRobotSystemSlotHtml(existingRec, initSys = '', initSlot = '') {
-        const dq = this._getDavinciSummaryFromCache();
-        const rSysMap = this._getRobotSystemsFromCache();
-        const hMeta = rSysMap.H || { label: 'Hinotori', standardDailySlots: 4, maxDailySlots: 6 };
-        const hStd = Number(hMeta.standardDailySlots || 4) === 6 ? 6 : 4;
-        const hMax = Number(hMeta.maxDailySlots || 6);
-        const effFrom = dq.effectiveFrom || '2026-12-01';
-        const wasExistingD = Boolean(
+    _isDavinciAvailableForDate(dq, existingRec = null, targetDate = '') {
+        const dIso = String(targetDate || '').trim();
+        const autoAfter = (dq && dq.autoRetireAfter) || '2026-12-11';
+        const effFrom = (dq && dq.effectiveFrom) || '2026-12-01';
+        const wasSameDateExistingD = Boolean(
+            existingRec
+            && this._normalizeRobotSystemCode(existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '') === 'D'
+            && dIso
+            && String(existingRec.date || '') === dIso
+        );
+        if (dIso && autoAfter && dIso > autoAfter) {
+            return wasSameDateExistingD;
+        }
+        if (dq && dq.isAvailable) return true;
+        return Boolean(
             existingRec
             && this._normalizeRobotSystemCode(existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '') === 'D'
             && String(existingRec.date || '') >= effFrom
+            && (!dIso || dIso <= autoAfter)
         );
-        const dAvail = Boolean(dq.isAvailable) || wasExistingD;
-        const curSys = this._normalizeRobotSystemCode(initSys);
+    },
+
+    _effectiveHinotoriStandardSlots(rSysMap, targetDate = '') {
+        const dIso = String(targetDate || '').trim();
+        if (dIso && dIso >= '2026-12-11') return 6;
+        const todayIso = (typeof Utils !== 'undefined' && Utils.localDateStr) ? Utils.localDateStr() : new Date().toISOString().slice(0, 10);
+        if (!dIso && todayIso >= '2026-12-11') return 6;
+        const hMeta = (rSysMap && rSysMap.H) || { standardDailySlots: 4 };
+        return Number(hMeta.standardDailySlots || 4) === 6 ? 6 : 4;
+    },
+
+    _refreshRobotExtraAssistOptions() {
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        if (!form) return;
+        const dateIso = String(form.querySelector('input[name="date"]')?.value || '').trim();
+        const mainId = parseInt(form.querySelector('select[name="mainSurgeon"]')?.value || '0', 10);
+        const conflicts = (typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
+            ? SchedulePage._getDutyConflictsForDate(dateIso)
+            : { trucKhoa: new Set(), trucBV: new Set() };
+        ['assistSurgeon2', 'assistSurgeon3'].forEach(fname => {
+            const sel = form.querySelector(`select[name="${fname}"]`);
+            if (!sel) return;
+            Array.from(sel.options).forEach(opt => {
+                if (!opt.value) return;
+                const oid = parseInt(opt.value, 10);
+                if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
+                const reasons = [];
+                if (mainId && oid === mainId) reasons.push('PTV chính');
+                if (conflicts.trucKhoa.has(oid)) reasons.push('Đang trực khoa');
+                if (conflicts.trucBV.has(oid)) reasons.push('Đang trực BV');
+                opt.disabled = reasons.length > 0 && !opt.selected;
+                opt.textContent = reasons.length ? `${opt.dataset.baseLabel} (${reasons.join(' · ')})` : opt.dataset.baseLabel;
+            });
+        });
+    },
+
+    _renderFormRobotSystemSlotHtml(existingRec, initSys = '', initSlot = '', targetDate = '') {
+        const dq = this._getDavinciSummaryFromCache();
+        const rSysMap = this._getRobotSystemsFromCache();
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const dateIso = String(targetDate || form?.querySelector('input[name="date"]')?.value || existingRec?.date || '').trim();
+        const hMeta = rSysMap.H || { label: 'Hinotori', standardDailySlots: 4, maxDailySlots: 6 };
+        const hStd = this._effectiveHinotoriStandardSlots(rSysMap, dateIso);
+        const hMax = Number(hMeta.maxDailySlots || 6);
+        const dAvail = this._isDavinciAvailableForDate(dq, existingRec, dateIso);
+        let curSys = this._normalizeRobotSystemCode(initSys);
+        if (!dAvail && curSys === 'D') {
+            curSys = 'H';
+        }
         const curSlot = ['Ca 1', 'Ca 2', 'Ca 3'].includes(String(initSlot || '')) ? String(initSlot) : '';
-        const hSub = hStd < hMax ? `Chuẩn ${hStd} ca/ngày (tối đa ${hMax} · 2 chỗ/ca)` : `Tối đa ${hMax} ca/ngày (2 chỗ/ca)`;
+        const hSub = hStd < hMax ? `Chuẩn ${hStd} ca/ngày (tối đa ${hMax} · 2 chỗ/ca)` : `2 máy × 3 ca/ngày (${hMax} ca/ngày)`;
+        const afterCutoff = Boolean(dateIso && dateIso > ((dq && dq.autoRetireAfter) || '2026-12-11'));
         const systems = [
             { code: 'H', label: 'Hinotori', sub: hSub },
-            { code: 'D', label: 'Da Vinci', sub: dAvail ? `Còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca` : 'Đã ngưng · Hết dụng cụ', disabled: !dAvail }
+            { code: 'D', label: 'Da Vinci', sub: dAvail ? `Còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca` : (afterCutoff ? 'Tự động ngưng sau 11/12' : 'Đã ngưng · Hết dụng cụ'), disabled: !dAvail }
         ];
         const showHinotoriWarn = curSys === 'H' && hStd < hMax && curSlot === 'Ca 3';
 
@@ -1458,7 +1527,7 @@ const SurgeryPage = {
             <div class="surg-robot-slot-card">
                 <div class="surg-robot-slot-head">
                     <span class="surg-robot-slot-title">🤖 Hệ thống &amp; Ca mổ Robot</span>
-                    <span class="surg-robot-dq-note ${dq.isAvailable ? '' : 'is-retired'}">${dq.isAvailable ? `Da Vinci còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca từ 01/12` : '⛔ Da Vinci đã ngưng — chỉ chọn Hinotori'}</span>
+                    <span class="surg-robot-dq-note ${dAvail ? '' : 'is-retired'}">${dAvail ? `Da Vinci còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca (từ 11/12: Hinotori 6 ca/ngày)` : (afterCutoff ? '⛔ Sau 11/12/2026 tự động tắt Da Vinci — chỉ chọn Hinotori' : '⛔ Da Vinci đã ngưng — chỉ chọn Hinotori')}</span>
                 </div>
                 <div class="surg-robot-row">
                     <div>
@@ -1490,11 +1559,30 @@ const SurgeryPage = {
         const ap = document.getElementById('surgery-approach')?.value || '';
         const isRobot = (stype === 'robot' || ap === 'robot');
         group.hidden = !isRobot;
-        if (isRobot && !group.querySelector('#surg-inp-robot-system')) {
-            const curSys = existingRec ? (existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '') : '';
-            const curSlot = existingRec ? (existingRec.robotCaseSlot || existingRec.robotSyncMeta?.caseSlot || '') : '';
-            group.innerHTML = this._renderFormRobotSystemSlotHtml(existingRec, curSys, curSlot);
+        if (isRobot) {
+            const curSys = document.getElementById('surg-inp-robot-system')?.value || existingRec?.robotSystem || existingRec?.robotSyncMeta?.robotSystem || '';
+            const curSlot = document.getElementById('surg-inp-robot-slot')?.value || existingRec?.robotCaseSlot || existingRec?.robotSyncMeta?.caseSlot || '';
+            const curDate = form.querySelector('input[name="date"]')?.value || '';
+            group.innerHTML = this._renderFormRobotSystemSlotHtml(existingRec, curSys, curSlot, curDate);
         }
+        const extraWrap = document.getElementById('surg-robot-extra-assists');
+        const lockNote = document.getElementById('surg-assist-robot-lock-note');
+        const assistBody = document.getElementById('surg-assist-picker-body');
+        const assistToggleBtn = document.getElementById('surg-assist-toggle-btn');
+        const canEditRA = (typeof Auth !== 'undefined' && Auth.canEditRobotAssistants());
+        if (extraWrap) {
+            extraWrap.hidden = !isRobot || !canEditRA;
+        }
+        if (lockNote) {
+            lockNote.hidden = !isRobot || canEditRA;
+        }
+        if (assistToggleBtn) {
+            assistToggleBtn.hidden = isRobot && !canEditRA;
+        }
+        if (assistBody && isRobot && !canEditRA) {
+            assistBody.classList.add('is-collapsed-mobile');
+        }
+        this._refreshRobotExtraAssistOptions();
         this._updateRobotLiveAlerts();
     },
 
@@ -1547,7 +1635,7 @@ const SurgeryPage = {
 
         const rSysMap = this._getRobotSystemsFromCache();
         const hMeta = rSysMap.H || { label: 'Hinotori', slotsPerCaseSlot: 2, standardDailySlots: 4, maxDailySlots: 6 };
-        const hStd = Number(hMeta.standardDailySlots || 4) === 6 ? 6 : 4;
+        const hStd = this._effectiveHinotoriStandardSlots(rSysMap, dateIso);
         const hMax = Number(hMeta.maxDailySlots || 6);
 
         const all = (typeof this.getAllSurgeries === 'function')
@@ -1706,7 +1794,12 @@ const SurgeryPage = {
             btn.classList.toggle('active', active);
             btn.setAttribute('aria-pressed', active ? 'true' : 'false');
         });
-        this._updateRobotLiveAlerts();
+        const keyAttr = form.getAttribute('data-autosave-key') || '';
+        const editingId = keyAttr.startsWith('surgery-') && !keyAttr.startsWith('surgery-new')
+            ? Number(keyAttr.replace('surgery-', '')) || 0
+            : 0;
+        const existingRec = editingId ? (this.getAllSurgeries() || []).find(x => Number(x.id) === editingId) : null;
+        this._syncFormRobotSystemSlotVisibility(existingRec);
     },
 
     _selectSurgeryDateChip(isoDate) {
@@ -2956,6 +3049,27 @@ const SurgeryPage = {
                                 <input type="search" class="surg-doc-search" placeholder="Tìm nhanh BS phụ 1..." aria-label="Tìm nhanh bác sĩ phụ 1" oninput="SurgeryPage._filterDocChips('assistSurgeon1', this.value)">
                                 <div id="surg-doc-chips-assistSurgeon1" class="surg-doc-chips"></div>
                             </div>
+                            <div id="surg-assist-robot-lock-note" class="surg-col-hint is-info" style="margin-top:6px" ${initApproach === 'robot' && !(typeof Auth !== 'undefined' && Auth.canEditRobotAssistants()) ? '' : 'hidden'}>
+                                🔒 Phân công Phụ 1–3 ca mổ Robot do BS Minh / BCN phụ trách (tại Lịch phân công tuần / Điều phối Robot).
+                            </div>
+                            <div id="surg-robot-extra-assists" class="surg-robot-extra-assists" ${initApproach === 'robot' && (typeof Auth !== 'undefined' && Auth.canEditRobotAssistants()) ? '' : 'hidden'}>
+                                <div class="grid grid-2 gap-12" style="margin-top:10px">
+                                    <div class="form-group" style="margin-bottom:0">
+                                        <label class="form-label" style="font-size:0.84rem">BS phụ 2 (Robot)</label>
+                                        <select class="form-select" name="assistSurgeon2">
+                                            <option value="">— Chọn —</option>
+                                            ${staff.map(st => `<option value="${st.id}" ${(s?.assistSurgeon2 || '') == st.id ? 'selected' : ''}>${Utils.escapeHtml([st.title, st.name].filter(Boolean).join(' '))}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                    <div class="form-group" style="margin-bottom:0">
+                                        <label class="form-label" style="font-size:0.84rem">BS phụ 3 (Robot)</label>
+                                        <select class="form-select" name="assistSurgeon3">
+                                            <option value="">— Chọn —</option>
+                                            ${staff.map(st => `<option value="${st.id}" ${(s?.assistSurgeon3 || '') == st.id ? 'selected' : ''}>${Utils.escapeHtml([st.title, st.name].filter(Boolean).join(' '))}</option>`).join('')}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
                     </div>
                     <div id="surg-column-hint" class="surg-col-hint" aria-live="polite" style="display:none;"></div>
@@ -3592,6 +3706,7 @@ const SurgeryPage = {
         }
 
         const oldDate = existing.date;
+        const isRobotResched = (existing.approachType === 'robot' || existing.surgeryType === 'robot') && oldDate && targetDate && oldDate !== targetDate;
         all[idx] = {
             ...existing,
             ...(formObj.patientName ? { patientName: formObj.patientName } : {}),
@@ -3600,6 +3715,7 @@ const SurgeryPage = {
             ...(formObj.duration ? { duration: formObj.duration } : {}),
             ...(formObj.mainSurgeon ? { mainSurgeon: formObj.mainSurgeon } : {}),
             ...(formObj.assistSurgeon1 ? { assistSurgeon1: formObj.assistSurgeon1 } : {}),
+            ...(isRobotResched ? { assistSurgeon1: null, assistSurgeon2: null, assistSurgeon3: null } : {}),
             ...(formObj.diagnosis ? { diagnosis: formObj.diagnosis } : {}),
             ...(formObj.method ? { method: formObj.method } : {}),
             ...(formObj.notes ? { notes: formObj.notes } : {}),
@@ -3757,14 +3873,8 @@ const SurgeryPage = {
                     return;
                 }
                 const dq = this._getDavinciSummaryFromCache();
-                const effFrom = dq.effectiveFrom || '2026-12-01';
-                const wasExistingD = Boolean(
-                    existingRec
-                    && this._normalizeRobotSystemCode(existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '') === 'D'
-                    && String(existingRec.date || '') >= effFrom
-                );
-                if (robotSystemVal === 'D' && surgeryDate >= effFrom && !wasExistingD && dq && dq.isAvailable === false) {
-                    Toast.error('Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động. Vui lòng chọn hệ thống Hinotori.');
+                if (robotSystemVal === 'D' && !this._isDavinciAvailableForDate(dq, existingRec, surgeryDate)) {
+                    Toast.error('Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori.');
                     restoreBtn();
                     return;
                 }
@@ -3812,6 +3922,44 @@ const SurgeryPage = {
                 ? (/\[test\]/i.test(rawProperName) ? rawProperName : `[TEST] ${rawProperName}`)
                 : rawProperName.replace(/^\[test\]\s*/i, '');
 
+            const canEditRA = (typeof Auth !== 'undefined' && Auth.canEditRobotAssistants());
+            const mainSurgVal = f.get('mainSurgeon') ? parseInt(f.get('mainSurgeon'), 10) : null;
+            let assist1Val = f.get('assistSurgeon1') ? parseInt(f.get('assistSurgeon1'), 10) : null;
+            let assist2Val = null;
+            let assist3Val = null;
+            if (approachType === 'robot') {
+                if (canEditRA) {
+                    assist2Val = f.get('assistSurgeon2') ? parseInt(f.get('assistSurgeon2'), 10) : null;
+                    assist3Val = f.get('assistSurgeon3') ? parseInt(f.get('assistSurgeon3'), 10) : null;
+                } else {
+                    assist1Val = existingRec?.assistSurgeon1 ? parseInt(existingRec.assistSurgeon1, 10) : null;
+                    assist2Val = existingRec?.assistSurgeon2 ? parseInt(existingRec.assistSurgeon2, 10) : null;
+                    assist3Val = existingRec?.assistSurgeon3 ? parseInt(existingRec.assistSurgeon3, 10) : null;
+                }
+                if (existingRec && existingRec.date && surgeryDate && existingRec.date !== surgeryDate) {
+                    assist1Val = null;
+                    assist2Val = null;
+                    assist3Val = null;
+                } else if (canEditRA && [assist1Val, assist2Val, assist3Val].some(Boolean)) {
+                    const chosenAssists = [assist1Val, assist2Val, assist3Val].filter(Boolean);
+                    if (new Set(chosenAssists).size !== chosenAssists.length || (mainSurgVal && chosenAssists.includes(mainSurgVal))) {
+                        Toast.error('PTV chính và các BS phụ 1–3 trong cùng ca mổ không được trùng nhau.');
+                        restoreBtn();
+                        return;
+                    }
+                    const dutyConflicts = (typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
+                        ? SchedulePage._getDutyConflictsForDate(surgeryDate)
+                        : { trucKhoa: new Set(), trucBV: new Set() };
+                    const hit = chosenAssists.find(aid => dutyConflicts.trucKhoa.has(aid) || dutyConflicts.trucBV.has(aid));
+                    if (hit) {
+                        const dutyLbl = dutyConflicts.trucKhoa.has(hit) ? 'Trực khoa' : 'Trực BV';
+                        Toast.error(`${Utils.getStaffName(hit)} đang có lịch ${dutyLbl} ngày ${Utils.formatDate(surgeryDate)} — không thể xếp Phụ mổ Robot.`);
+                        restoreBtn();
+                        return;
+                    }
+                }
+            }
+
             const candidateData = {
                 patientName: normalizedPatientName,
                 birthYear: f.get('birthYear') ? parseInt(f.get('birthYear'), 10) : '',
@@ -3822,8 +3970,9 @@ const SurgeryPage = {
                 robotCaseSlot: robotCaseSlotVal,
                 date: surgeryDate,
                 duration: durationVal,
-                mainSurgeon: f.get('mainSurgeon') ? parseInt(f.get('mainSurgeon'), 10) : null,
-                assistSurgeon1: f.get('assistSurgeon1') ? parseInt(f.get('assistSurgeon1'), 10) : null,
+                mainSurgeon: mainSurgVal,
+                assistSurgeon1: assist1Val,
+                ...(approachType === 'robot' ? { assistSurgeon2: assist2Val, assistSurgeon3: assist3Val } : {}),
                 diagnosis: f.get('diagnosis') || '',
                 method: f.get('method') || '',
                 notes: f.get('notes') || '',

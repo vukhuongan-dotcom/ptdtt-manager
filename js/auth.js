@@ -381,6 +381,19 @@ const Auth = {
         return Boolean(s.isSuperAdmin || s.isRobotCoordinator || uname === 'vkan' || uname === 'nphuu');
     },
 
+    // Check if current session can assign/edit Robot assistants (Phụ 1–3)
+    // Strictly ONLY BS Minh (staffId 12) and BCN Khoa (excluding ĐD Trưởng staffId 3 even if isAdmin=true)
+    canEditRobotAssistants() {
+        const s = this.getSession();
+        if (!s) return false;
+        const uname = String(s.username || '').toLowerCase();
+        if (s.isSuperAdmin || uname === 'vkan' || uname === 'nphuu') return true;
+        if (Number(s.staffId) === 3) return false;
+        if (Number(s.staffId) === 12) return true;
+        if (s.isAdmin && !String(s.role || '').toLowerCase().includes('điều dưỡng')) return true;
+        return false;
+    },
+
     // Check if logged in
     isLoggedIn() {
         return this.getSession() !== null;
