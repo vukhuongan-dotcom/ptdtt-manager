@@ -436,6 +436,7 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
             localStorage.setItem('ptdtt_onboarding_done', 'true');
             localStorage.setItem('ptdtt_theme', {json.dumps(theme)});
             localStorage.setItem('ptdtt_icon_guide_v261121_dismissed', '1');
+            localStorage.setItem('ptdtt_schedule_tutorial_v2_dismissed', '1');
             """
         )
         page = ctx.new_page()

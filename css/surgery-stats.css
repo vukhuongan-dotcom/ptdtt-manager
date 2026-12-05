@@ -1628,7 +1628,11 @@
     .sstats-mobile-compare-toggle,
     .sstats-mobile-logbook-filter-btn,
     .sstats-mobile-ranking-list,
-    .sstats-mobile-logbook-cards {
+    .sstats-mobile-logbook-cards,
+    .sstats-tab-label-mobile,
+    .sstats-dm-mobile-only,
+    .sstats-dm-mobile-chevron,
+    .sstats-dm-mobile-age-detail {
         display: none !important;
     }
 }
@@ -1714,21 +1718,34 @@
 
     .sstats-view-tabs {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 6px;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
         width: 100%;
     }
 
     .sstats-view-tab {
         min-height: 44px;
-        padding: 8px 10px;
-        font-size: 0.78rem;
+        padding: 6px 6px;
+        font-size: 0.76rem;
         line-height: 1.2;
         justify-content: center;
         text-align: center;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    .sstats-tab-label-desktop,
+    .sstats-dm-desktop-only,
+    .sstats-dm-desktop-only-inline {
+        display: none !important;
     }
 
     .sstats-controls {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
         margin-bottom: 0;
         overflow-x: auto;
         scrollbar-width: none;
@@ -1753,9 +1770,28 @@
         font-size: 0.82rem;
     }
 
+    .sstats-nav {
+        margin-bottom: 0;
+        padding: 6px 10px;
+        gap: 8px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+        justify-content: space-between;
+    }
+
+    .sstats-nav-label {
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 0.84rem;
+        overflow-wrap: break-word;
+    }
+
     .sstats-nav .btn-icon {
         min-width: 44px;
         min-height: 44px;
+        flex-shrink: 0;
     }
 
     .sstats-selector-row {
@@ -2361,6 +2397,13 @@
     min-width: 0;
 }
 
+.sstats-dm-bar-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
 .sstats-dm-bar-num {
     color: var(--text-secondary);
     font-weight: 700;
@@ -2429,7 +2472,7 @@
 .sstats-dm-app-seg.is-lap, .sstats-dm-dot.is-lap { background: #2563EB; }
 .sstats-dm-app-seg.is-robot, .sstats-dm-dot.is-robot { background: #7C3AED; }
 .sstats-dm-app-seg.is-open, .sstats-dm-dot.is-open { background: #D97706; }
-.sstats-dm-app-seg.is-nsth, .sstats-dm-dot.is-nsth { background: #0F766E; }
+.sstats-dm-app-seg.is-nsth, .sstats-dm-dot.is-nsth { background: #475569; }
 
 .sstats-dm-approach-legend {
     display: flex;
@@ -2526,16 +2569,669 @@
 }
 
 @media (max-width: 768px) {
+    .sstats-dm-root {
+        gap: 10px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .sstats-dm-toolbar {
+        padding: 10px 12px;
+        gap: 8px;
+        flex-direction: column;
+        align-items: stretch;
+        min-width: 0;
+    }
+
+    .sstats-dm-toolbar-title {
+        font-size: 0.88rem;
+        line-height: 1.3;
+    }
+
+    .sstats-dm-toolbar-sub {
+        font-size: 0.72rem;
+    }
+
+    .sstats-dm-filter-pills {
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        width: 100%;
+        max-width: 100%;
+        scrollbar-width: none;
+        -webkit-overflow-scrolling: touch;
+        gap: 6px;
+        padding-bottom: 2px;
+    }
+
+    .sstats-dm-filter-pills::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sstats-dm-pill {
+        min-height: 44px;
+        white-space: nowrap;
+        flex-shrink: 0;
+        padding: 8px 12px;
+        font-size: 0.78rem;
+        touch-action: manipulation;
+    }
+
+    .sstats-dm-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .sstats-dm-kpi-card {
+        padding: 10px 11px;
+        min-width: 0;
+        overflow-wrap: break-word;
+    }
+
+    .sstats-dm-kpi-label {
+        font-size: 0.68rem;
+        line-height: 1.25;
+    }
+
+    .sstats-dm-kpi-value {
+        font-size: 1.16rem;
+        line-height: 1.2;
+        margin: 3px 0;
+    }
+
+    .sstats-dm-kpi-pct {
+        font-size: 0.76rem;
+    }
+
+    .sstats-dm-kpi-sub {
+        font-size: 0.7rem;
+        line-height: 1.35;
+    }
+
+    .sstats-dm-mobile-approach-card {
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .sstats-dm-mobile-approach-hdr {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        color: var(--text-primary);
+    }
+
+    .sstats-dm-mobile-mis-pill {
+        padding: 2px 8px;
+        border-radius: 999px;
+        font-size: 0.72rem;
+        font-weight: 800;
+        background: rgba(30, 58, 138, 0.12);
+        color: #1E3A8A;
+        white-space: nowrap;
+    }
+
+    .sstats-dm-mobile-approach-card .sstats-dm-approach-strip {
+        margin-bottom: 0;
+        height: 10px;
+    }
+
+    .sstats-dm-mobile-approach-legend {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 8px;
+        font-size: 0.73rem;
+        color: var(--text-secondary);
+    }
+
+    .sstats-dm-mobile-segbar {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 5px;
+        padding: 4px;
+        border-radius: 12px;
+        background: var(--bg-secondary, #f8fafc);
+        border: 1px solid var(--border);
+    }
+
+    .sstats-dm-mobile-segbar.is-2col {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sstats-dm-mobile-segbtn {
+        min-height: 44px;
+        padding: 6px 6px;
+        border: none;
+        border-radius: 9px;
+        background: transparent;
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 0.75rem;
+        font-weight: 700;
+        cursor: pointer;
+        touch-action: manipulation;
+        line-height: 1.2;
+        text-align: center;
+    }
+
+    .sstats-dm-mobile-segbtn.active {
+        background: #1D2357;
+        color: #FFFFFF;
+        box-shadow: 0 2px 6px rgba(29, 35, 87, 0.22);
+    }
+
+    #sstats-disease-model-root[data-mobile-section="icd"] [data-dm-mobile-sec]:not([data-dm-mobile-sec="icd"]),
+    #sstats-disease-model-root[data-mobile-section="charts"] [data-dm-mobile-sec]:not([data-dm-mobile-sec="charts"]),
+    #sstats-disease-model-root[data-mobile-section="monthly"] [data-dm-mobile-sec]:not([data-dm-mobile-sec="monthly"]) {
+        display: none !important;
+    }
+
+    .sstats-dm-panel {
+        padding: 12px;
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .sstats-dm-panel-hdr {
+        margin-bottom: 10px;
+        gap: 6px;
+    }
+
+    .sstats-dm-panel-hdr h3 {
+        font-size: 0.9rem;
+        line-height: 1.3;
+    }
+
+    .sstats-dm-mobile-icd-wrap,
+    .sstats-dm-mobile-controls {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .sstats-dm-mobile-controls {
+        margin-bottom: 10px;
+    }
+
+    .sstats-dm-mobile-search-box {
+        position: relative;
+        display: flex;
+        align-items: center;
+        width: 100%;
+    }
+
+    #sstats-dm-mobile-search,
+    #sstats-dm-sheet-search {
+        -webkit-appearance: none;
+        appearance: none;
+        font-size: 16px !important;
+        min-height: 44px;
+        height: 44px;
+        width: 100%;
+        box-sizing: border-box;
+        padding: 10px 44px 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-primary, #FFFFFF);
+        color: var(--text-primary);
+        outline: none;
+    }
+
+    #sstats-dm-mobile-search:focus,
+    #sstats-dm-sheet-search:focus {
+        border-color: #1D2357;
+        box-shadow: 0 0 0 3px rgba(29, 35, 87, 0.14);
+    }
+
+    #sstats-dm-sheet-search {
+        padding-right: 12px;
+    }
+
+    .sstats-dm-mobile-search-clear {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 44px;
+        height: 44px;
+        min-width: 44px;
+        min-height: 44px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        align-items: center;
+        justify-content: center;
+        touch-action: manipulation;
+    }
+
+    .sstats-dm-sort-bar {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 6px;
+        overflow-x: auto;
+        scrollbar-width: none;
+    }
+
+    .sstats-dm-sort-bar::-webkit-scrollbar {
+        display: none;
+    }
+
+    .sstats-dm-sort-chip {
+        min-height: 44px;
+        padding: 6px 12px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg-secondary, #f8fafc);
+        color: var(--text-secondary);
+        font-family: inherit;
+        font-size: 0.76rem;
+        font-weight: 700;
+        white-space: nowrap;
+        flex-shrink: 0;
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+
+    .sstats-dm-sort-chip.active {
+        background: #1D2357;
+        border-color: #1D2357;
+        color: #FFFFFF;
+    }
+
+    .sstats-dm-mobile-icd-list,
+    .sstats-dm-mobile-monthly-list,
+    .sstats-dm-sheet-cards {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .sstats-dm-icd-card {
+        background: var(--bg-primary, #FFFFFF);
+        border: 1px solid var(--border);
+        border-left: 4px solid #64748B;
+        border-radius: 12px;
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        cursor: pointer;
+        touch-action: manipulation;
+        min-width: 0;
+    }
+
+    .sstats-dm-icd-card.is-malignant { border-left-color: #DC2626; }
+    .sstats-dm-icd-card.is-suspected { border-left-color: #D97706; }
+    .sstats-dm-icd-card.is-benign { border-left-color: #15803D; }
+
+    .sstats-dm-icd-card-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+
+    .sstats-dm-icd-card-id {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        min-width: 0;
+    }
+
+    .sstats-dm-icd-rank {
+        font-size: 0.74rem;
+        font-weight: 800;
+        color: var(--text-muted);
+    }
+
+    .sstats-dm-icd-card-count {
+        font-size: 0.84rem;
+        color: var(--text-primary);
+        white-space: nowrap;
+    }
+
+    .sstats-dm-icd-card-count span {
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        font-weight: 600;
+    }
+
+    .sstats-dm-icd-card-title {
+        font-size: 0.9rem;
+        font-weight: 700;
+        line-height: 1.35;
+        color: var(--text-primary);
+        overflow-wrap: break-word;
+    }
+
+    .sstats-dm-icd-metrics {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .sstats-dm-icd-metric {
+        padding: 6px 6px;
+        border-radius: 8px;
+        background: var(--bg-secondary, #f8fafc);
+        border: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 1px;
+        min-width: 0;
+    }
+
+    .sstats-dm-icd-metric span {
+        font-size: 0.66rem;
+        color: var(--text-muted);
+        font-weight: 600;
+        white-space: nowrap;
+    }
+
+    .sstats-dm-icd-metric strong {
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .sstats-dm-icd-metric.is-mis strong {
+        color: #1E3A8A;
+    }
+
+    .sstats-dm-mis-track {
+        height: 4px;
+        border-radius: 999px;
+        background: var(--bg-tertiary, rgba(15, 23, 42, 0.08));
+        overflow: hidden;
+    }
+
+    .sstats-dm-mis-fill {
+        height: 100%;
+        border-radius: 999px;
+        background: #2563EB;
+    }
+
+    .sstats-dm-icd-card-foot {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 0.74rem;
+        color: var(--text-muted);
+        padding-top: 2px;
+    }
+
+    .sstats-dm-icd-card-cta {
+        font-weight: 700;
+        color: #1D2357;
+    }
+
+    .sstats-dm-bar-row {
+        min-height: 48px;
+        padding: 9px 10px;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg-secondary, #f8fafc);
+        cursor: pointer;
+        touch-action: manipulation;
+    }
+
+    .sstats-dm-bar-meta {
+        align-items: flex-start;
+        font-size: 0.78rem;
+    }
+
+    .sstats-dm-bar-name {
+        flex: 1 1 auto;
+        overflow-wrap: break-word;
+    }
+
+    .sstats-dm-mobile-chevron {
+        font-size: 1rem;
+        font-weight: 800;
+        color: var(--text-muted);
+        line-height: 1;
+    }
+
+    .sstats-dm-age-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 4px 8px;
+        padding: 8px 10px;
+        border-radius: 10px;
+        background: var(--bg-secondary, #f8fafc);
+        border: 1px solid var(--border);
+    }
+
+    .sstats-dm-age-track {
+        grid-column: 1 / -1;
+        height: 12px;
+    }
+
+    .sstats-dm-mobile-age-detail {
+        grid-column: 1 / -1;
+        font-size: 0.71rem;
+        color: var(--text-muted);
+    }
+
+    .sstats-dm-month-card {
+        padding: 11px 12px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--bg-primary, #FFFFFF);
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+    }
+
+    .sstats-dm-month-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .sstats-dm-month-title {
+        font-size: 0.88rem;
+        color: var(--text-primary);
+    }
+
+    .sstats-dm-month-right {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .sstats-dm-month-total {
+        font-size: 0.84rem;
+        font-weight: 800;
+        color: var(--text-primary);
+    }
+
+    .sstats-dm-month-mis {
+        padding: 2px 7px;
+        border-radius: 999px;
+        font-size: 0.7rem;
+        font-weight: 700;
+        background: rgba(30, 58, 138, 0.12);
+        color: #1E3A8A;
+    }
+
+    .sstats-dm-month-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 5px;
+    }
+
+    .sstats-dm-mchip {
+        padding: 3px 7px;
+        border-radius: 6px;
+        font-size: 0.72rem;
+        background: var(--bg-secondary, #f1f5f9);
+        color: var(--text-secondary);
+    }
+
+    .sstats-dm-mchip.is-mal {
+        background: rgba(220, 38, 38, 0.12);
+        color: #B91C1C;
+    }
+
+    .sstats-dm-mchip.is-sus {
+        background: #FEF3C7;
+        color: #92400E;
+    }
+
+    .sstats-dm-mobile-empty {
+        padding: 20px 12px;
+        text-align: center;
+        font-size: 0.84rem;
+        color: var(--text-muted);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 10px;
+    }
+
+    .sstats-dm-mobile-reset-btn {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 350px) {
+    .sstats-view-tab {
+        flex-direction: column;
+        gap: 2px;
+        font-size: 0.7rem;
+        padding: 6px 4px;
+    }
+
     .sstats-dm-kpi-grid {
         grid-template-columns: 1fr;
     }
-    .sstats-dm-pill {
-        min-height: 44px;
+}
+
+@media (max-width: 340px) {
+    .sstats-dm-icd-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .sstats-dm-age-row {
-        grid-template-columns: 96px minmax(0, 1fr) 74px;
-        gap: 6px;
-    }
+}
+
+/* Bottom Sheet Danh sách ca (dùng cả Mobile & khi mở từ nút tương tác) */
+.sstats-dm-cases-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.sstats-dm-sheet-summary {
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: var(--bg-secondary, #f8fafc);
+    border: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sstats-dm-sheet-sum-top {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--text-primary);
+}
+
+.sstats-dm-sheet-age {
+    margin-left: auto;
+    font-size: 0.76rem;
+    color: var(--text-secondary);
+}
+
+.sstats-dm-sheet-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    font-size: 0.74rem;
+    color: var(--text-secondary);
+}
+
+.sstats-dm-sheet-count {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.sstats-dm-case-card {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary, #FFFFFF);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    cursor: pointer;
+    touch-action: manipulation;
+    min-width: 0;
+}
+
+.sstats-dm-case-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.sstats-dm-case-date {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--text-muted);
+}
+
+.sstats-dm-case-patient {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--text-primary);
+    overflow-wrap: break-word;
+}
+
+.sstats-dm-case-byear {
+    font-weight: 500;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.sstats-dm-case-diag {
+    font-size: 0.79rem;
+    color: var(--text-secondary);
+    line-height: 1.35;
+    overflow-wrap: break-word;
+}
+
+.sstats-dm-case-method {
+    font-size: 0.79rem;
+    font-weight: 600;
+    color: var(--text-primary);
+    line-height: 1.35;
+    overflow-wrap: break-word;
+}
+
+.sstats-dm-load-more-btn {
+    width: 100%;
+    min-height: 44px;
+    margin-top: 8px;
 }
 
 [data-theme="dark"] .sstats-dm-pill {
@@ -2570,6 +3266,89 @@
 [data-theme="dark"] .sstats-dm-badge.is-benign {
     background: rgba(74, 222, 128, 0.18);
     color: #86EFAC;
+}
+
+[data-theme="dark"] .sstats-dm-badge.is-other {
+    background: rgba(148, 163, 184, 0.22);
+    color: #E2E8F0;
+}
+
+[data-theme="dark"] .sstats-dm-app-seg.is-nsth,
+[data-theme="dark"] .sstats-dm-dot.is-nsth {
+    background: #94A3B8;
+}
+
+[data-theme="dark"] .sstats-dm-mobile-segbar {
+    background: #0C1022;
+    border-color: rgba(178, 193, 253, 0.18);
+}
+
+[data-theme="dark"] .sstats-dm-mobile-segbtn {
+    color: #CBD5E1;
+}
+
+[data-theme="dark"] .sstats-dm-mobile-segbtn.active,
+[data-theme="dark"] .sstats-dm-sort-chip.active {
+    background: #3B82F6;
+    border-color: #3B82F6;
+    color: #FFFFFF;
+}
+
+[data-theme="dark"] .sstats-dm-sort-chip,
+[data-theme="dark"] .sstats-dm-icd-metric,
+[data-theme="dark"] .sstats-dm-bar-row,
+[data-theme="dark"] .sstats-dm-age-row,
+[data-theme="dark"] .sstats-dm-sheet-summary {
+    background: #0C1022;
+    border-color: rgba(178, 193, 253, 0.16);
+    color: #E2E8F0;
+}
+
+[data-theme="dark"] .sstats-dm-icd-card,
+[data-theme="dark"] .sstats-dm-month-card,
+[data-theme="dark"] .sstats-dm-case-card {
+    background: #131A35;
+    border-color: rgba(178, 193, 253, 0.16);
+    color: #E2E8F0;
+}
+
+[data-theme="dark"] .sstats-dm-mobile-mis-pill,
+[data-theme="dark"] .sstats-dm-month-mis {
+    background: rgba(59, 130, 246, 0.22);
+    color: #93C5FD;
+}
+
+[data-theme="dark"] .sstats-dm-icd-metric.is-mis strong,
+[data-theme="dark"] .sstats-dm-icd-card-cta {
+    color: #60A5FA;
+}
+
+[data-theme="dark"] .sstats-dm-mchip {
+    background: #0C1022;
+    color: #CBD5E1;
+}
+
+[data-theme="dark"] .sstats-dm-mchip.is-mal {
+    background: rgba(248, 113, 113, 0.18);
+    color: #FCA5A5;
+}
+
+[data-theme="dark"] .sstats-dm-mchip.is-sus {
+    background: rgba(245, 158, 11, 0.22);
+    color: #FDE68A;
+}
+
+[data-theme="dark"] #sstats-dm-mobile-search,
+[data-theme="dark"] #sstats-dm-sheet-search {
+    background-color: #0C1022;
+    border-color: rgba(178, 193, 253, 0.2);
+    color: #F8FAFC;
+}
+
+[data-theme="dark"] #sstats-dm-mobile-search:focus,
+[data-theme="dark"] #sstats-dm-sheet-search:focus {
+    border-color: #3B82F6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
 }
 
 [data-theme="dark"] .sstats-dm-dot.is-suspected,

@@ -5,6 +5,11 @@ const SurgeryStatsPage = {
     activeTab: 'radar', // 'radar' (Dashboard BS & Radar) | 'summary' (Tổng hợp toàn khoa) | 'disease_model' (Mô hình bệnh tật)
     dmMalignancyFilter: 'all', // 'all' | 'malignant' | 'suspected' | 'benign'
     dmSelectedIcd: null,
+    dmMobileSection: 'icd', // 'icd' | 'charts' | 'monthly'
+    dmSearch: '',
+    dmSort: 'count', // 'count' | 'mis' | 'robot'
+    _dmSheetState: null,
+    _dmLastSummary: null,
     expandedDoctor: null, // id of the doctor whose detail is shown in summary table
     primaryDoctorId: 'dept_total', // Default: Toàn khoa (Tổng số ca tuyệt đối)
     compareDoctorId: 'none', // Default: Luôn để trống (Không so sánh)
@@ -1113,13 +1118,13 @@ const SurgeryStatsPage = {
         <div class="sstats-view-tabs-container">
             <div class="sstats-view-tabs">
                 <button class="sstats-view-tab ${this.activeTab === 'radar' ? 'active' : ''}" onclick="SurgeryStatsPage.setActiveTab('radar')">
-                    <span class="sstats-tab-icon">🎯</span> Hồ sơ & So sánh Bác sĩ (Radar 6 Trục)
+                    <span class="sstats-tab-icon">🎯</span><span class="sstats-tab-label-desktop"> Hồ sơ &amp; So sánh Bác sĩ (Radar 6 Trục)</span><span class="sstats-tab-label-mobile">Radar BS</span>
                 </button>
                 <button class="sstats-view-tab ${this.activeTab === 'summary' ? 'active' : ''}" onclick="SurgeryStatsPage.setActiveTab('summary')">
-                    <span class="sstats-tab-icon">📋</span> Bảng Tổng Hợp Toàn Khoa
+                    <span class="sstats-tab-icon">📋</span><span class="sstats-tab-label-desktop"> Bảng Tổng Hợp Toàn Khoa</span><span class="sstats-tab-label-mobile">Tổng hợp</span>
                 </button>
                 <button id="sstats-tab-disease-model" class="sstats-view-tab ${this.activeTab === 'disease_model' ? 'active' : ''}" onclick="SurgeryStatsPage.setActiveTab('disease_model')">
-                    <span class="sstats-tab-icon">🏥</span> Mô hình bệnh tật
+                    <span class="sstats-tab-icon">🏥</span><span class="sstats-tab-label-desktop"> Mô hình bệnh tật</span><span class="sstats-tab-label-mobile">Bệnh tật</span>
                 </button>
             </div>
         </div>
@@ -2342,6 +2347,9 @@ const SurgeryStatsPage = {
     },
 
     setActiveTab(tab) {
+        if (this.activeTab !== tab && tab !== 'disease_model') {
+            this.dmSearch = '';
+        }
         this.activeTab = tab;
         App.renderCurrentPage();
     },
@@ -2355,6 +2363,300 @@ const SurgeryStatsPage = {
     toggleDiseaseIcdDrilldown(icdKey) {
         this.dmSelectedIcd = (this.dmSelectedIcd === icdKey) ? null : icdKey;
         App.renderCurrentPage();
+    },
+
+    _normalizeVnText(str) {
+        return String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[đĐ]/g, 'd')
+            .toLowerCase()
+            .trim();
+    },
+
+    _dmMalClass(m) {
+        return m === 'malignant' ? 'is-malignant' : (m === 'benign' ? 'is-benign' : (m === 'suspected' ? 'is-suspected' : 'is-other'));
+    },
+
+    _dmMalShortText(m) {
+        return m === 'malignant' ? 'Ác tính' : (m === 'benign' ? 'Lành tính' : (m === 'suspected' ? 'Nghi ác' : 'Khác'));
+    },
+
+    _dmRenderAxisChipsHtml(axes) {
+        if (!axes) return '';
+        return `
+            ${axes.colon ? `<span>ĐT:${axes.colon}</span>` : ''}
+            ${axes.rectal ? `<span>TT:${axes.rectal}</span>` : ''}
+            ${axes.proctology ? `<span>HM:${axes.proctology}</span>` : ''}
+            ${axes.stoma ? `<span>HMNT:${axes.stoma}</span>` : ''}
+            ${axes.hernia_wall ? `<span>TV:${axes.hernia_wall}</span>` : ''}
+            ${axes.upper_gi_combined ? `<span>TH trên:${axes.upper_gi_combined}</span>` : ''}
+        `;
+    },
+
+    setDiseaseMobileSection(sec) {
+        this.dmMobileSection = sec || 'icd';
+        App.renderCurrentPage();
+    },
+
+    setDiseaseMobileSort(sort) {
+        this.dmSort = sort || 'count';
+        const listEl = document.getElementById('sstats-dm-mobile-icd-list');
+        if (!listEl || !this._dmLastSummary) {
+            App.renderCurrentPage();
+            return;
+        }
+        document.querySelectorAll('.sstats-dm-sort-chip[data-dm-sort]').forEach(btn => {
+            const isAct = btn.getAttribute('data-dm-sort') === this.dmSort;
+            btn.classList.toggle('active', isAct);
+            btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+        });
+        listEl.innerHTML = this._renderDiseaseMobileIcdListHtml(this._dmLastSummary.byIcdGroup || []);
+    },
+
+    onDiseaseMobileSearchInput(val) {
+        this.dmSearch = String(val || '');
+        const clearBtn = document.getElementById('sstats-dm-mobile-search-clear');
+        if (clearBtn) clearBtn.style.display = this.dmSearch.trim() ? 'inline-flex' : 'none';
+        const listEl = document.getElementById('sstats-dm-mobile-icd-list');
+        if (listEl && this._dmLastSummary) {
+            listEl.innerHTML = this._renderDiseaseMobileIcdListHtml(this._dmLastSummary.byIcdGroup || []);
+        }
+    },
+
+    clearDiseaseMobileSearch() {
+        this.dmSearch = '';
+        const inp = document.getElementById('sstats-dm-mobile-search');
+        if (inp) {
+            inp.value = '';
+            try { inp.focus(); } catch (_) {}
+        }
+        const clearBtn = document.getElementById('sstats-dm-mobile-search-clear');
+        if (clearBtn) clearBtn.style.display = 'none';
+        const listEl = document.getElementById('sstats-dm-mobile-icd-list');
+        if (listEl && this._dmLastSummary) {
+            listEl.innerHTML = this._renderDiseaseMobileIcdListHtml(this._dmLastSummary.byIcdGroup || []);
+        }
+    },
+
+    _getFilteredSortedMobileIcdGroups(groups) {
+        const list = Array.isArray(groups) ? [...groups] : [];
+        const q = this._normalizeVnText(this.dmSearch);
+        const filtered = q
+            ? list.filter(g => this._normalizeVnText(`${g.icdCode || ''} ${g.label || ''} ${g.key || ''}`).includes(q))
+            : list;
+        if (this.dmSort === 'mis') {
+            filtered.sort((a, b) => (b.misPct - a.misPct) || (b.count - a.count));
+        } else if (this.dmSort === 'robot') {
+            filtered.sort((a, b) => (b.robot - a.robot) || (b.count - a.count));
+        }
+        return filtered;
+    },
+
+    _renderDiseaseMobileIcdListHtml(groups) {
+        const items = this._getFilteredSortedMobileIcdGroups(groups);
+        if (items.length === 0) {
+            return `
+            <div class="sstats-dm-mobile-empty">
+                <div>Không tìm thấy nhóm bệnh phù hợp.</div>
+                ${this.dmSearch ? `<button type="button" class="btn btn-secondary btn-sm sstats-dm-mobile-reset-btn" onclick="SurgeryStatsPage.clearDiseaseMobileSearch()">✕ Xóa tìm kiếm</button>` : ''}
+            </div>`;
+        }
+        return items.map((g, idx) => {
+            const safeKey = Utils.escapeHtml(String(g.key || '')).replace(/'/g, '&#39;');
+            const mCls = this._dmMalClass(g.malignancy);
+            const mShort = this._dmMalShortText(g.malignancy);
+            const misBarW = Math.max(0, Math.min(100, Number(g.misPct) || 0));
+            return `
+            <div class="sstats-dm-icd-card ${mCls}" role="button" tabindex="0" data-icd-key="${Utils.escapeHtml(g.key)}" onclick="SurgeryStatsPage.openDiseaseCasesSheet('icd', '${safeKey}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SurgeryStatsPage.openDiseaseCasesSheet('icd', '${safeKey}');}">
+                <div class="sstats-dm-icd-card-top">
+                    <div class="sstats-dm-icd-card-id">
+                        <span class="sstats-dm-icd-rank">#${idx + 1}</span>
+                        <span class="sstats-dm-code">${Utils.escapeHtml(g.icdCode)}</span>
+                        <span class="sstats-dm-badge ${mCls}">${mShort}</span>
+                    </div>
+                    <div class="sstats-dm-icd-card-count">
+                        <strong>${g.count} ca</strong> <span>(${g.pct}%)</span>
+                    </div>
+                </div>
+                <div class="sstats-dm-icd-card-title">${Utils.escapeHtml(g.label)}</div>
+                <div class="sstats-dm-axis-chips">
+                    ${this._dmRenderAxisChipsHtml(g.axes)}
+                </div>
+                <div class="sstats-dm-icd-metrics">
+                    <div class="sstats-dm-icd-metric"><span>Nội soi</span><strong>${g.noisoi}</strong></div>
+                    <div class="sstats-dm-icd-metric"><span>Robot</span><strong>${g.robot}</strong></div>
+                    <div class="sstats-dm-icd-metric"><span>Mổ mở</span><strong>${g.mo}</strong></div>
+                    <div class="sstats-dm-icd-metric is-mis"><span>MIS %</span><strong>${g.misPct}%</strong></div>
+                </div>
+                <div class="sstats-dm-mis-track" aria-hidden="true">
+                    <div class="sstats-dm-mis-fill" style="width:${misBarW}%"></div>
+                </div>
+                <div class="sstats-dm-icd-card-foot">
+                    <span>Tuổi TB: <strong>${g.meanAge ?? '—'}</strong></span>
+                    <span class="sstats-dm-icd-card-cta">Xem danh sách ca ›</span>
+                </div>
+            </div>`;
+        }).join('');
+    },
+
+    _renderDiseaseMobileMonthCards(byMonth) {
+        return `
+        <div class="sstats-dm-mobile-monthly-list">
+            ${(byMonth || []).map(m => {
+                const tot = Math.max(m.total || 0, 1);
+                const malW = Math.round(((m.malignant || 0) * 100) / tot);
+                const susW = Math.round(((m.suspected || 0) * 100) / tot);
+                const benW = Math.round(((m.benign || 0) * 100) / tot);
+                const othW = Math.max(0, 100 - malW - susW - benW);
+                return `
+                <div class="sstats-dm-month-card">
+                    <div class="sstats-dm-month-top">
+                        <strong class="sstats-dm-month-title">${Utils.escapeHtml(m.monthLabel)}</strong>
+                        <div class="sstats-dm-month-right">
+                            <span class="sstats-dm-month-total">${m.total} ca</span>
+                            <span class="sstats-dm-month-mis">MIS ${m.misPct}%</span>
+                        </div>
+                    </div>
+                    <div class="sstats-dm-age-track">
+                        ${malW > 0 ? `<div class="sstats-dm-age-seg is-malignant" style="width:${malW}%"></div>` : ''}
+                        ${susW > 0 ? `<div class="sstats-dm-age-seg is-suspected" style="width:${susW}%"></div>` : ''}
+                        ${benW > 0 ? `<div class="sstats-dm-age-seg is-benign" style="width:${benW}%"></div>` : ''}
+                        ${othW > 0 ? `<div class="sstats-dm-age-seg is-other" style="width:${othW}%"></div>` : ''}
+                    </div>
+                    <div class="sstats-dm-month-chips">
+                        <span class="sstats-dm-mchip is-mal">Ác tính: <strong>${m.malignant}</strong> (${m.malignantPct}%)</span>
+                        ${m.suspected > 0 ? `<span class="sstats-dm-mchip is-sus">Nghi ác: <strong>${m.suspected}</strong></span>` : ''}
+                        <span class="sstats-dm-mchip">Lành: <strong>${m.benign}</strong></span>
+                        <span class="sstats-dm-mchip">Nội soi: <strong>${m.noisoi}</strong></span>
+                        <span class="sstats-dm-mchip">Robot: <strong>${m.robot}</strong></span>
+                        <span class="sstats-dm-mchip">Mổ mở: <strong>${m.mo}</strong></span>
+                    </div>
+                </div>`;
+            }).join('')}
+        </div>`;
+    },
+
+    openDiseaseCasesSheet(mode, key) {
+        if (typeof DiseaseModelEngine === 'undefined' || typeof Modal === 'undefined') return;
+        let summary = this._dmLastSummary;
+        if (!summary) {
+            const surgeries = this.getSurgeriesInRange();
+            summary = DiseaseModelEngine.aggregate(surgeries, {
+                malignancyFilter: this.dmMalignancyFilter,
+                axisClassifier: rec => this.classifySurgery(rec)
+            });
+            this._dmLastSummary = summary;
+        }
+        const item = mode === 'condition'
+            ? (summary.topConditions || []).find(c => c.key === key)
+            : (summary.byIcdGroup || []).find(g => g.key === key);
+        if (!item) return;
+
+        const cases = [...(item.cases || [])].sort((a, b) =>
+            String((b.cls && b.cls.date) || '').localeCompare(String((a.cls && a.cls.date) || ''))
+        );
+        this._dmSheetState = {
+            mode,
+            key,
+            item,
+            cases,
+            search: '',
+            limit: 30
+        };
+        const title = `${item.icdCode ? item.icdCode + ' — ' : ''}${item.label}`;
+        Modal.open(title, this._renderDiseaseSheetHtml());
+    },
+
+    onDiseaseSheetSearch(val) {
+        if (!this._dmSheetState) return;
+        this._dmSheetState.search = String(val || '');
+        this._dmSheetState.limit = 30;
+        const listEl = document.getElementById('sstats-dm-sheet-list');
+        if (listEl) listEl.innerHTML = this._renderDiseaseSheetListHtml();
+    },
+
+    loadMoreDiseaseSheetCases() {
+        if (!this._dmSheetState) return;
+        this._dmSheetState.limit = (this._dmSheetState.limit || 30) + 30;
+        const listEl = document.getElementById('sstats-dm-sheet-list');
+        if (listEl) listEl.innerHTML = this._renderDiseaseSheetListHtml();
+    },
+
+    _renderDiseaseSheetHtml() {
+        const st = this._dmSheetState;
+        if (!st || !st.item) return '';
+        const item = st.item;
+        const mCls = this._dmMalClass(item.malignancy);
+        const mShort = this._dmMalShortText(item.malignancy);
+        return `
+        <div id="sstats-dm-cases-sheet" class="sstats-dm-cases-sheet">
+            <div class="sstats-dm-sheet-summary">
+                <div class="sstats-dm-sheet-sum-top">
+                    <span class="sstats-dm-badge ${mCls}">${mShort}</span>
+                    <strong>${item.count} ca (${item.pct}%)</strong>
+                    <span class="sstats-dm-sheet-age">Tuổi TB: <strong>${item.meanAge ?? '—'}</strong></span>
+                </div>
+                <div class="sstats-dm-sheet-chips">
+                    <span>Nội soi: <strong>${item.noisoi || 0}</strong></span>
+                    <span>Robot: <strong>${item.robot || 0}</strong></span>
+                    <span>Mổ mở: <strong>${item.mo || 0}</strong></span>
+                    <span>MIS: <strong>${item.misPct || 0}%</strong></span>
+                </div>
+                ${item.axes ? `<div class="sstats-dm-axis-chips">${this._dmRenderAxisChipsHtml(item.axes)}</div>` : ''}
+            </div>
+            <div class="sstats-dm-sheet-search-wrap">
+                <input id="sstats-dm-sheet-search" type="search" class="form-control sstats-dm-sheet-search" placeholder="Tìm họ tên BN, chẩn đoán, phương pháp..." value="${Utils.escapeHtml(st.search || '')}" oninput="SurgeryStatsPage.onDiseaseSheetSearch(this.value)" aria-label="Tìm ca bệnh trong nhóm">
+            </div>
+            <div id="sstats-dm-sheet-list" class="sstats-dm-sheet-list">
+                ${this._renderDiseaseSheetListHtml()}
+            </div>
+            <div class="modal-footer sstats-mfilter-footer">
+                <button type="button" class="btn btn-secondary" onclick="Modal.close()">← Đóng</button>
+            </div>
+        </div>`;
+    },
+
+    _renderDiseaseSheetListHtml() {
+        const st = this._dmSheetState;
+        if (!st) return '';
+        const approachMap = { noisoi: 'Nội soi', robot: 'Robot', mo: 'Mổ mở', nsth: 'TSM/NSTH', unknown: '—' };
+        const q = this._normalizeVnText(st.search);
+        const matched = q
+            ? st.cases.filter(({ raw, cls }) => {
+                const appLabel = approachMap[cls && cls.approach] || '';
+                const text = `${raw && raw.patientName ? raw.patientName : ''} ${raw && raw.diagnosis ? raw.diagnosis : ''} ${raw && raw.method ? raw.method : ''} ${raw && raw.date ? raw.date : ''} ${appLabel}`;
+                return this._normalizeVnText(text).includes(q);
+            })
+            : st.cases;
+
+        if (matched.length === 0) {
+            return `<div class="sstats-dm-mobile-empty">Không có ca bệnh khớp từ khóa tìm kiếm.</div>`;
+        }
+        const shown = matched.slice(0, st.limit || 30);
+        const rem = matched.length - shown.length;
+        return `
+        <div class="sstats-dm-sheet-count">Hiển thị ${shown.length}/${matched.length} ca${q ? ` (khớp từ khóa)` : ''}</div>
+        <div class="sstats-dm-sheet-cards">
+            ${shown.map(({ raw, cls }) => {
+                const appKey = (cls && cls.approach) || 'unknown';
+                const appLabel = approachMap[appKey] || '—';
+                const ptName = raw && raw.patientName
+                    ? Utils.escapeHtml(Utils.normalizePatientName(raw.patientName))
+                    : ('BN #' + (raw ? raw.id : ''));
+                return `
+                <div class="sstats-dm-case-card" role="button" tabindex="0" onclick="SurgeryPage.viewDetail(${raw.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();SurgeryPage.viewDetail(${raw.id});}">
+                    <div class="sstats-dm-case-top">
+                        <span class="sstats-dm-case-date">${Utils.formatDate(raw.date)}</span>
+                        <span class="approach-tag approach-${appKey}">${appLabel}</span>
+                    </div>
+                    <div class="sstats-dm-case-patient">${ptName} ${raw.birthYear ? `<span class="sstats-dm-case-byear">(${raw.birthYear})</span>` : ''}</div>
+                    <div class="sstats-dm-case-diag">${Utils.escapeHtml(raw.diagnosis || '—')}</div>
+                    <div class="sstats-dm-case-method">${Utils.escapeHtml(raw.method || '—')}</div>
+                </div>`;
+            }).join('')}
+        </div>
+        ${rem > 0 ? `<button type="button" class="btn btn-secondary sstats-dm-load-more-btn" onclick="SurgeryStatsPage.loadMoreDiseaseSheetCases()">Xem thêm ${Math.min(30, rem)} ca (còn ${rem} ca)</button>` : ''}`;
     },
 
     exportDiseaseModelExcel() {
@@ -2393,12 +2695,13 @@ const SurgeryStatsPage = {
             malignancyFilter: this.dmMalignancyFilter,
             axisClassifier: rec => this.classifySurgery(rec)
         });
+        this._dmLastSummary = summary;
         const futureCount = this.getScheduledFutureCount();
         const top12 = (summary.topConditions || []).slice(0, 12);
         const maxCondCount = top12.length ? Math.max(...top12.map(c => c.count), 1) : 1;
         const maxAgeCount = (summary.byAgeGroup || []).length ? Math.max(...summary.byAgeGroup.map(a => a.total), 1) : 1;
 
-        const malClass = (m) => m === 'malignant' ? 'is-malignant' : (m === 'benign' ? 'is-benign' : (m === 'suspected' ? 'is-suspected' : 'is-other'));
+        const malClass = (m) => this._dmMalClass(m);
         const malText = (m) => m === 'malignant' ? 'Ác tính xác định' : (m === 'benign' ? 'Lành tính' : (m === 'suspected' ? 'Nghi ác – chưa GPB' : 'Khác'));
 
         const appTotal = Math.max(summary.total, 1);
@@ -2409,6 +2712,9 @@ const SurgeryStatsPage = {
             { key: 'nsth', label: 'TSM / NSTH', count: summary.byApproach.nsth || 0, cls: 'is-nsth' }
         ];
 
+        const hasMonthly = (summary.byMonth || []).length >= 2;
+        const effMobileSec = (this.dmMobileSection === 'monthly' && !hasMonthly) ? 'icd' : (this.dmMobileSection || 'icd');
+
         const selectedGrp = this.dmSelectedIcd
             ? (summary.byIcdGroup || []).find(g => g.key === this.dmSelectedIcd)
             : null;
@@ -2417,7 +2723,7 @@ const SurgeryStatsPage = {
             : [];
 
         return `
-        <div id="sstats-disease-model-root" class="sstats-dm-root">
+        <div id="sstats-disease-model-root" class="sstats-dm-root" data-mobile-section="${effMobileSec}">
             <!-- Bar thông tin khung thời gian + lọc Ác tính / Lành tính -->
             <div class="card sstats-dm-toolbar">
                 <div class="sstats-dm-toolbar-meta">
@@ -2425,8 +2731,7 @@ const SurgeryStatsPage = {
                         🏥 Phân tích Mô hình Bệnh tật 2 Tầng (ICD-10 × 6 Trục) — <strong>${Utils.escapeHtml(this.getPeriodLabel())}</strong>
                     </div>
                     <div class="sstats-dm-toolbar-sub">
-                        Dựa trên ${summary.totalAll} ca đã thực hiện${futureCount > 0 ? ` · Không tính ${futureCount} ca lịch dự kiến sau hôm nay` : ''}
-                        · Trường giới tính chỉ có ${summary.genderFilledCount}/${summary.total} ca (thống kê nhân khẩu theo nhóm tuổi)
+                        Dựa trên ${summary.totalAll} ca đã thực hiện${futureCount > 0 ? ` · Không tính ${futureCount} ca lịch dự kiến sau hôm nay` : ''}<span class="sstats-dm-desktop-only-inline"> · Trường giới tính chỉ có ${summary.genderFilledCount}/${summary.total} ca (thống kê nhân khẩu theo nhóm tuổi)</span>
                     </div>
                 </div>
                 <div class="sstats-dm-filter-pills" role="group" aria-label="Lọc theo tính chất bệnh">
@@ -2461,11 +2766,38 @@ const SurgeryStatsPage = {
                 </div>
             </div>
 
+            <!-- Mobile-only: Đường tiếp cận phẫu thuật gọn (2x2) + Thanh 3 Phân đoạn 1 hàng -->
+            <div class="card sstats-dm-mobile-only sstats-dm-mobile-approach-card">
+                <div class="sstats-dm-mobile-approach-hdr">
+                    <span>Đường tiếp cận phẫu thuật (${summary.total} ca)</span>
+                    <span class="sstats-dm-mobile-mis-pill">MIS ${summary.misPct}%</span>
+                </div>
+                <div class="sstats-dm-approach-strip">
+                    ${appItems.map(it => {
+                        const w = ((it.count * 100) / appTotal).toFixed(1);
+                        return it.count > 0 ? `<div class="sstats-dm-app-seg ${it.cls}" style="width:${w}%" title="${it.label}: ${it.count} ca (${w}%)"></div>` : '';
+                    }).join('')}
+                </div>
+                <div class="sstats-dm-mobile-approach-legend">
+                    ${appItems.map(it => {
+                        const w = ((it.count * 100) / appTotal).toFixed(1);
+                        return `<span><i class="sstats-dm-dot ${it.cls}"></i>${it.label}: <strong>${it.count}</strong> (${w}%)</span>`;
+                    }).join('')}
+                </div>
+            </div>
+
+            <div class="sstats-dm-mobile-only sstats-dm-mobile-segbar ${hasMonthly ? '' : 'is-2col'}" role="tablist" aria-label="Phân đoạn Mô hình Bệnh tật">
+                <button type="button" role="tab" aria-selected="${effMobileSec === 'icd' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'icd' ? 'active' : ''}" data-dm-section="icd" onclick="SurgeryStatsPage.setDiseaseMobileSection('icd')">Nhóm ICD-10 (${(summary.byIcdGroup || []).length})</button>
+                <button type="button" role="tab" aria-selected="${effMobileSec === 'charts' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'charts' ? 'active' : ''}" data-dm-section="charts" onclick="SurgeryStatsPage.setDiseaseMobileSection('charts')">Top bệnh &amp; Tuổi</button>
+                ${hasMonthly ? `<button type="button" role="tab" aria-selected="${effMobileSec === 'monthly' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'monthly' ? 'active' : ''}" data-dm-section="monthly" onclick="SurgeryStatsPage.setDiseaseMobileSection('monthly')">Theo tháng</button>` : ''}
+            </div>
+
             <!-- Charts Grid: Top 12 Mat benh + Nhom tuoi & Duong mo -->
-            <div class="sstats-dm-charts-grid">
+            <div class="sstats-dm-charts-grid" data-dm-mobile-sec="charts">
                 <div class="card sstats-dm-panel">
                     <div class="sstats-dm-panel-hdr">
                         <h3>Top 12 Mặt Bệnh Phẫu Thuật Chuẩn Hóa</h3>
+                        <span class="sstats-dm-panel-hint sstats-dm-mobile-only">Chạm mặt bệnh để xem danh sách ca</span>
                         <div class="sstats-dm-legend">
                             <span><i class="sstats-dm-dot is-malignant"></i>Ác tính xác định</span>
                             ${summary.suspectedCount > 0 ? '<span><i class="sstats-dm-dot is-suspected"></i>Nghi ác – chưa GPB</span>' : ''}
@@ -2475,11 +2807,12 @@ const SurgeryStatsPage = {
                     <div class="sstats-dm-bars">
                         ${top12.map((c, idx) => {
                             const wPct = Math.max(Math.round((c.count * 100) / maxCondCount), 3);
+                            const safeCondKey = Utils.escapeHtml(String(c.key || '')).replace(/'/g, '&#39;');
                             return `
-                            <div class="sstats-dm-bar-row">
+                            <div class="sstats-dm-bar-row" data-condition-key="${Utils.escapeHtml(c.key)}" onclick="if(window.innerWidth<=768)SurgeryStatsPage.openDiseaseCasesSheet('condition','${safeCondKey}')">
                                 <div class="sstats-dm-bar-meta">
                                     <span class="sstats-dm-bar-name">${idx + 1}. ${Utils.escapeHtml(c.label)} <span class="sstats-dm-code">${Utils.escapeHtml(c.icdCode)}</span></span>
-                                    <span class="sstats-dm-bar-num">${c.count} ca (${c.pct}%)</span>
+                                    <span class="sstats-dm-bar-right"><span class="sstats-dm-bar-num">${c.count} ca (${c.pct}%)</span><span class="sstats-dm-mobile-chevron" aria-hidden="true">›</span></span>
                                 </div>
                                 <div class="sstats-dm-bar-track">
                                     <div class="sstats-dm-bar-fill ${malClass(c.malignancy)}" style="width:${wPct}%"></div>
@@ -2514,11 +2847,12 @@ const SurgeryStatsPage = {
                                     ${othW > 0 ? `<div class="sstats-dm-age-seg is-other" style="width:${othW}%"></div>` : ''}
                                 </div>
                                 <div class="sstats-dm-age-val">${ag.total} (${ag.pct}%)</div>
+                                <div class="sstats-dm-mobile-age-detail">Ác: ${ag.malignant}${ag.suspected ? ` · Nghi: ${ag.suspected}` : ''} · Lành: ${ag.benign}</div>
                             </div>`;
                         }).join('')}
                     </div>
 
-                    <div class="sstats-dm-approach-box">
+                    <div class="sstats-dm-approach-box sstats-dm-desktop-only">
                         <div class="sstats-dm-approach-title">Cơ cấu đường tiếp cận phẫu thuật (${summary.total} ca)</div>
                         <div class="sstats-dm-approach-strip">
                             ${appItems.map(it => {
@@ -2537,12 +2871,29 @@ const SurgeryStatsPage = {
             </div>
 
             <!-- 2-Tier Matrix Table: ICD-10 x 6 Clinical Axes & MIS -->
-            <div class="card sstats-dm-panel">
+            <div class="card sstats-dm-panel" data-dm-mobile-sec="icd">
                 <div class="sstats-dm-panel-hdr">
                     <h3>Ma Trận 2 Tầng: Nhóm Bệnh ICD-10 × Đường Mổ &amp; 6 Trục Năng Lực</h3>
-                    <span class="sstats-dm-panel-hint">Bấm vào từng dòng nhóm bệnh để xem danh sách ca</span>
+                    <span class="sstats-dm-panel-hint sstats-dm-desktop-only">Bấm vào từng dòng nhóm bệnh để xem danh sách ca</span>
+                    <span class="sstats-dm-panel-hint sstats-dm-mobile-only">Chạm vào thẻ nhóm bệnh để xem danh sách ca</span>
                 </div>
-                <div class="sstats-table-responsive">
+                <div class="sstats-dm-mobile-only sstats-dm-mobile-icd-wrap">
+                    <div class="sstats-dm-mobile-controls">
+                        <div class="sstats-dm-mobile-search-box">
+                            <input id="sstats-dm-mobile-search" type="search" class="form-control sstats-dm-mobile-search" placeholder="Tìm mã ICD hoặc tên nhóm bệnh..." value="${Utils.escapeHtml(this.dmSearch)}" oninput="SurgeryStatsPage.onDiseaseMobileSearchInput(this.value)" aria-label="Tìm nhóm bệnh ICD-10">
+                            <button type="button" id="sstats-dm-mobile-search-clear" class="sstats-dm-mobile-search-clear" style="${this.dmSearch ? '' : 'display:none;'}" onclick="SurgeryStatsPage.clearDiseaseMobileSearch()" aria-label="Xóa tìm kiếm">✕</button>
+                        </div>
+                        <div class="sstats-dm-sort-bar" role="group" aria-label="Sắp xếp nhóm bệnh">
+                            <button type="button" class="sstats-dm-sort-chip ${this.dmSort === 'count' ? 'active' : ''}" data-dm-sort="count" aria-pressed="${this.dmSort === 'count' ? 'true' : 'false'}" onclick="SurgeryStatsPage.setDiseaseMobileSort('count')">Số ca ↓</button>
+                            <button type="button" class="sstats-dm-sort-chip ${this.dmSort === 'mis' ? 'active' : ''}" data-dm-sort="mis" aria-pressed="${this.dmSort === 'mis' ? 'true' : 'false'}" onclick="SurgeryStatsPage.setDiseaseMobileSort('mis')">MIS % ↓</button>
+                            <button type="button" class="sstats-dm-sort-chip ${this.dmSort === 'robot' ? 'active' : ''}" data-dm-sort="robot" aria-pressed="${this.dmSort === 'robot' ? 'true' : 'false'}" onclick="SurgeryStatsPage.setDiseaseMobileSort('robot')">Robot ↓</button>
+                        </div>
+                    </div>
+                    <div id="sstats-dm-mobile-icd-list" class="sstats-dm-mobile-icd-list">
+                        ${this._renderDiseaseMobileIcdListHtml(summary.byIcdGroup || [])}
+                    </div>
+                </div>
+                <div class="sstats-table-responsive sstats-dm-desktop-only">
                     <table class="sstats-table sstats-dm-table">
                         <thead>
                             <tr>
@@ -2628,13 +2979,16 @@ const SurgeryStatsPage = {
                 </div>
             </div>
 
-            ${(summary.byMonth || []).length >= 2 ? `
+            ${hasMonthly ? `
             <!-- Monthly Trend Table -->
-            <div class="card sstats-dm-panel">
+            <div class="card sstats-dm-panel" data-dm-mobile-sec="monthly">
                 <div class="sstats-dm-panel-hdr">
                     <h3>Xu Hướng Mô Hình Bệnh Tật Theo Tháng</h3>
                 </div>
-                <div class="sstats-table-responsive">
+                <div class="sstats-dm-mobile-only">
+                    ${this._renderDiseaseMobileMonthCards(summary.byMonth)}
+                </div>
+                <div class="sstats-table-responsive sstats-dm-desktop-only">
                     <table class="sstats-table sstats-dm-table">
                         <thead>
                             <tr>
@@ -3594,6 +3948,9 @@ const SurgeryStatsPage = {
                 ${this.activeTab === 'disease_model' ? `
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportDiseaseModelExcel()">
                     <span>📊 Xuất Excel Mô hình bệnh tật</span><span>Tải về</span>
+                </button>
+                <button type="button" class="sstats-sheet-btn" onclick="Modal.close();setTimeout(() => window.print(), 180)">
+                    <span>🖨️ In / Xuất PDF Mô hình bệnh tật</span><span>In</span>
                 </button>` : ''}
                 ${isAdmin ? `
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportExcel()">

@@ -315,7 +315,8 @@
                     nsth: 0,
                     misCount: 0,
                     misPct: 0,
-                    ages: []
+                    ages: [],
+                    cases: []
                 };
             }
             const cm = condMap[cls.conditionKey];
@@ -325,6 +326,7 @@
             }
             if (cls.approach === 'noisoi' || cls.approach === 'robot') cm.misCount++;
             if (cls.age !== null) cm.ages.push(cls.age);
+            cm.cases.push({ raw, cls });
 
             const ag = ageMap[cls.ageGroup] || ageMap.unknown;
             ag.total++;

@@ -356,7 +356,7 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                                 return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
                             };
                             const relLum = ([r, g, b]) => 0.2126 * srgbToLin(r) + 0.7152 * srgbToLin(g) + 0.0722 * srgbToLin(b);
-                            const badge = document.querySelector('.sstats-dm-badge.is-suspected');
+                            const badge = [...document.querySelectorAll('.sstats-dm-badge.is-suspected')].find(el => el.offsetParent !== null) || document.querySelector('.sstats-dm-badge.is-suspected');
                             if (!badge) return 0;
                             const fg = parseRgb(getComputedStyle(badge).color);
                             const bgRaw = parseRgb(getComputedStyle(badge).backgroundColor);
@@ -384,10 +384,18 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         page.click('.sstats-dm-pill[data-dm-filter="all"]')
                         page.wait_for_timeout(120)
 
-                        # Click first ICD-10 group row -> drilldown opens
-                        first_row = page.locator(".sstats-dm-icd-row").first
-                        first_row.click()
-                        page.wait_for_selector("#sstats-dm-drilldown-row", timeout=3000)
+                        # Drilldown interaction differs between Desktop (inline table row) and Mobile (Bottom Sheet)
+                        if vp["width"] <= 768:
+                            first_card = page.locator(".sstats-dm-icd-card").first
+                            first_card.click()
+                            page.wait_for_selector("#modal #sstats-dm-cases-sheet", timeout=3000)
+                            self.assertGreaterEqual(page.locator("#modal .sstats-dm-case-card").count(), 1)
+                            page.evaluate("() => Modal.close()")
+                            page.wait_for_timeout(100)
+                        else:
+                            first_row = page.locator(".sstats-dm-icd-row").first
+                            first_row.click()
+                            page.wait_for_selector("#sstats-dm-drilldown-row", timeout=3000)
 
                         # Check zero horizontal overflow on page
                         ov = page.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")
