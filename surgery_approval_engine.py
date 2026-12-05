@@ -4976,6 +4976,7 @@ def _reconcile_linked_robot_surgery_edit(
                     "expectedCaseRevision": cli_rev,
                     "robotCaseCode": robot_code,
                     "serverCase": serialize_robot_case_for_user(rcase, user, db),
+                    "serverSurgery": copy.deepcopy(old_r),
                 },
             )
 
@@ -4983,8 +4984,13 @@ def _reconcile_linked_robot_surgery_edit(
     if isinstance(old_meta, dict) and is_strict_int(old_meta.get("robotCaseRevision")):
         cli_meta = raw_new.get("robotSyncMeta") if isinstance(raw_new, dict) else None
         cli_rc_rev = cli_meta.get("robotCaseRevision") if isinstance(cli_meta, dict) else None
+        old_meta_rev = int(old_meta.get("robotCaseRevision"))
         cur_rc_rev = int(rcase.get("caseRevision", 1) or 1)
-        if not is_strict_int(cli_rc_rev) or int(cli_rc_rev) != cur_rc_rev:
+        is_fresh_cli = is_strict_int(cli_rc_rev) and (
+            int(cli_rc_rev) == cur_rc_rev
+            or (old_meta_rev != cur_rc_rev and int(cli_rc_rev) == old_meta_rev)
+        )
+        if not is_fresh_cli:
             raise ApprovalEngineError(
                 409,
                 "CASE_REVISION_MISMATCH",
@@ -4994,6 +5000,7 @@ def _reconcile_linked_robot_surgery_edit(
                     "expectedCaseRevision": cli_rc_rev,
                     "robotCaseCode": robot_code,
                     "serverCase": serialize_robot_case_for_user(rcase, user, db),
+                    "serverSurgery": copy.deepcopy(old_r),
                 },
             )
 

@@ -998,6 +998,56 @@ def _upsert_active_linked_surgery(
     return merged, {"op": "upsert_active", "record": copy.deepcopy(merged)}
 
 
+def _append_or_replace_linked_op(linked_ops: list, op_item: dict | None) -> None:
+    if not isinstance(op_item, dict):
+        return
+    rec = op_item.get("record") if isinstance(op_item.get("record"), dict) else None
+    rid = rec.get("id") if isinstance(rec, dict) else None
+    if is_pos_int(rid) and op_item.get("op") == "upsert_active":
+        for idx, existing in enumerate(linked_ops):
+            if (
+                isinstance(existing, dict)
+                and existing.get("op") == "upsert_active"
+                and isinstance(existing.get("record"), dict)
+                and existing["record"].get("id") == rid
+            ):
+                linked_ops[idx] = op_item
+                return
+    linked_ops.append(op_item)
+
+
+def _sync_linked_surgery_revision_meta(db: dict, rcase: dict, *, now_iso: str = None):
+    """Keeps active surgeries[].robotSyncMeta.robotCaseRevision synchronized with rcase['caseRevision']."""
+    if not isinstance(rcase, dict):
+        return None
+    code = _robot_code_of(rcase)
+    cand_id = rcase.get("activeLinkedSurgeryId") or rcase.get("canonicalSurgeryId")
+    surg = None
+    for s in (db.get("surgeries") or []):
+        if not isinstance(s, dict):
+            continue
+        if is_pos_int(cand_id) and s.get("id") == int(cand_id):
+            surg = s
+            break
+        if code and str(s.get("robotCaseId") or "").strip() == code:
+            surg = s
+            break
+    if not isinstance(surg, dict):
+        return None
+    target_rev = int(rcase.get("caseRevision", 1) or 1)
+    meta = surg.get("robotSyncMeta")
+    if not isinstance(meta, dict):
+        meta = {}
+        surg["robotSyncMeta"] = meta
+    if meta.get("robotCaseRevision") == target_rev:
+        return None
+    meta["robotCaseRevision"] = target_rev
+    meta["syncedAt"] = now_iso or now_vn_iso()
+    revs = db.setdefault("_revisions", {})
+    revs["surgeries"] = int(revs.get("surgeries", 1) or 1) + 1
+    return {"op": "upsert_active", "record": copy.deepcopy(surg)}
+
+
 def _move_active_surgery_to_trash(
     db: dict,
     rcase: dict,
@@ -1278,6 +1328,9 @@ def migrate_robot_cases_v2(db: dict, catalog: dict = None, cfg: dict = None, sf_
         rc["migratedV2At"] = now_iso
         rc["caseRevision"] = int(rc.get("caseRevision", 1) or 1) + 1
         rc["updatedAt"] = now_iso
+        if rc.get("status") in (ROBOT_ACTIVE_SCHEDULE_STATUSES | {"da_mo"}):
+            sync_op = _sync_linked_surgery_revision_meta(db, rc, now_iso=now_iso)
+            _append_or_replace_linked_op(linked_ops, sync_op)
         changed_cases.append(copy.deepcopy(rc))
 
     revs = db.setdefault("_revisions", {})
@@ -1369,6 +1422,8 @@ def _build_lazy_rollover_tx(sf_mod):
                 rc["caseRevision"] = int(rc.get("caseRevision", 1) or 1) + 1
                 rc["updatedAt"] = now_iso
                 rc["updatedBy"] = "system:auto_date_rollover"
+                sync_op = _sync_linked_surgery_revision_meta(db, rc, now_iso=now_iso)
+                _append_or_replace_linked_op(linked_ops, sync_op)
                 rolled_cases.append(_robot_code_of(rc))
                 changed_records.append(copy.deepcopy(rc))
 
@@ -2647,7 +2702,7 @@ def register_robot_schedule_routes(app, sf_mod):
                 rcase["updatedAt"] = now_iso
                 rcase["updatedBy"] = uname
 
-                if rcase.get("status") in ROBOT_ACTIVE_SCHEDULE_STATUSES and is_pos_int(rcase.get("activeLinkedSurgeryId")):
+                if rcase.get("status") in (ROBOT_ACTIVE_SCHEDULE_STATUSES | {"da_mo"}) and is_pos_int(rcase.get("activeLinkedSurgeryId")):
                     rec_ref, s_op = _upsert_active_linked_surgery(
                         db,
                         rcase,
@@ -3000,6 +3055,9 @@ def register_robot_schedule_routes(app, sf_mod):
             rcase["caseRevision"] = rev_before + 1
             rcase["updatedAt"] = now_iso
             rcase["updatedBy"] = uname
+            if rcase.get("status") in (ROBOT_ACTIVE_SCHEDULE_STATUSES | {"da_mo"}):
+                sync_op = _sync_linked_surgery_revision_meta(db, rcase, now_iso=now_iso)
+                _append_or_replace_linked_op(linked_ops, sync_op)
             revs = db.setdefault("_revisions", {})
             revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
 
@@ -3076,6 +3134,9 @@ def register_robot_schedule_routes(app, sf_mod):
             rcase["caseRevision"] = rev_before + 1
             rcase["updatedAt"] = now_iso
             rcase["updatedBy"] = uname
+            if rcase.get("status") in (ROBOT_ACTIVE_SCHEDULE_STATUSES | {"da_mo"}):
+                sync_op = _sync_linked_surgery_revision_meta(db, rcase, now_iso=now_iso)
+                _append_or_replace_linked_op(linked_ops, sync_op)
             revs = db.setdefault("_revisions", {})
             revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
 
