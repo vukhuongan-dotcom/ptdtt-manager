@@ -219,6 +219,10 @@ class PullBackupContractTests(unittest.TestCase):
         self.assertFalse((self.drive_dir / "backup_2026-10-30.tar.gz").exists())
         self.assertEqual(sha256_file(lkg_local), before_local_sha)
         self.assertEqual(sha256_file(lkg_drive), before_drive_sha)
+        rcpt = json.loads(self.receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(rcpt["status"], "FAIL")
+        self.assertEqual(rcpt["failure_stage"], "pre_publish_verify")
+        self.assertIn("SHA-256 mismatch", rcpt["error"])
 
     def test_04_tar_path_traversal_and_symlink_rejected(self) -> None:
         # Case A: ../escape.json
@@ -327,11 +331,56 @@ class PullBackupContractTests(unittest.TestCase):
                 "PTDTT_SSH_TARGET": "root@127.0.0.1",
                 "PTDTT_SSH_PORT": "1",
                 "PTDTT_SSH_KNOWN_HOSTS": str(empty_known_hosts),
+                "PTDTT_SSH_RETRY_COUNT": "0",
             }
         )
         self.assertEqual(res.returncode, 1)
         self.assertEqual(sha256_file(lkg), before_sha)
         self.assertFalse((self.local_dir / "backup_2026-10-30.tar.gz").exists())
+        rcpt = json.loads(self.receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(rcpt["status"], "FAIL")
+        self.assertEqual(rcpt["failure_stage"], "ssh_transport")
+        self.assertTrue(rcpt["error"])
+        self.assertTrue(rcpt["timestamp"])
+
+    def test_10_missing_artifact_writes_fail_receipt_and_triggers_watchdog_immediately(self) -> None:
+        # 1) Seed an earlier PASS receipt (as happened on 05/12)
+        _, _ = self._stage_plain_archive()
+        res_ok = self._run_pull()
+        self.assertEqual(res_ok.returncode, 0, msg=res_ok.stderr + "\n" + res_ok.stdout)
+        pass_rcpt = json.loads(self.receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(pass_rcpt["status"], "PASS")
+
+        # 2) Remove remote artifact & simulate pull failure 1 hour later
+        for p in self.source_dir.iterdir():
+            p.unlink()
+        res_fail = self._run_pull({"PTDTT_NOW_EPOCH_OVERRIDE": str(self.FIXED_NOW + 3600)})
+        self.assertEqual(res_fail.returncode, 1)
+
+        fail_rcpt = json.loads(self.receipt_path.read_text(encoding="utf-8"))
+        self.assertEqual(fail_rcpt["status"], "FAIL")
+        self.assertEqual(fail_rcpt["failure_stage"], "remote_artifact_missing")
+        self.assertIn("missing", fail_rcpt["error"])
+        self.assertTrue(fail_rcpt["timestamp"])
+        self.assertEqual(fail_rcpt.get("last_pass_timestamp"), pass_rcpt["timestamp"])
+        self.assertEqual(fail_rcpt.get("last_pass_archive"), "backup_2026-10-30.tar.gz")
+
+        # 3) Watchdog must immediately report FAIL (even though last PASS was only 1h ago)
+        watchdog_scripts = pathlib.Path.home() / "Projects" / "_agents" / "scripts"
+        if not (watchdog_scripts / "system_watchdog.py").exists():
+            self.skipTest("system_watchdog.py not present")
+        import datetime as dt
+        sys.path.insert(0, str(watchdog_scripts))
+        from system_watchdog import WatchdogChecker  # type: ignore
+
+        checker = WatchdogChecker(
+            logs_dir=self.receipt_path.parent,
+            ptdtt_pull_receipt=self.receipt_path,
+            now=dt.datetime.fromtimestamp(self.FIXED_NOW + 3600).astimezone(),
+        )
+        wd_res = checker.check_ptdtt_backup_pull()
+        self.assertEqual(wd_res["status"], "FAIL")
+        self.assertIn("FAIL", wd_res["details"])
 
 
 if __name__ == "__main__":

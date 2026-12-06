@@ -37,15 +37,31 @@ touch "$LOCK_FILE" 2>/dev/null || true
 
 # Acquire shared lock (flock -s) when available so db.json and surgery_approval_logs.jsonl
 # are snapshotted at an exact transactionally consistent boundary (CORE-TC-12).
+is_excluded_runtime_file() {
+    case "$1" in
+        backups|snapshots|journal_archive|.rotation_staging|ptdtt.db|*.bak|*.bak_*|db.before-*|db_backup_*) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 copy_runtime_data() {
     shopt -s nullglob
     for path in "$APP_DIR"/data/*; do
         base="${path##*/}"
-        [ "$base" = "backups" ] && continue
-        [ "$base" = "snapshots" ] && continue
-        [ "$base" = "journal_archive" ] && continue
-        [ "$base" = ".rotation_staging" ] && continue
+        is_excluded_runtime_file "$base" && continue
         cp -R "$path" "$STAGING_DIR/data/" 2>/dev/null || true
+    done
+    shopt -u nullglob
+}
+
+copy_audit_logs() {
+    shopt -s nullglob
+    for lf in "$APP_DIR"/logs/audit_*.jsonl; do
+        [ -L "$lf" ] && continue
+        [ -f "$lf" ] || continue
+        mkdir -p "$STAGING_DIR/logs"
+        cp -p "$lf" "$STAGING_DIR/logs/" 2>/dev/null || true
+        chmod 0600 "$STAGING_DIR/logs/${lf##*/}" 2>/dev/null || true
     done
     shopt -u nullglob
 }
@@ -73,18 +89,26 @@ if command -v flock >/dev/null 2>&1; then
     (
         flock -s -w 15 9 || log "  ⚠️ Không lấy được shared lock sau 15s, tiếp tục snapshot best-effort"
         copy_runtime_data
+        copy_audit_logs
         sync_closed_journal_segments "$BACKUP_DIR/journal_archive"
     ) 9>"$LOCK_FILE"
 else
     python3 -c '
 import fcntl, os, shutil, sys
 app_dir, stage_dir, lock_path = sys.argv[1], sys.argv[2], sys.argv[3]
+def is_excluded(name: str) -> bool:
+    return (
+        name in ("backups", "snapshots", "journal_archive", ".rotation_staging", "ptdtt.db")
+        or name.startswith((".", "db.before-", "db_backup_"))
+        or name.endswith(".bak")
+        or ".bak_" in name
+    )
 os.makedirs(os.path.dirname(lock_path), exist_ok=True)
 with open(lock_path, "a+") as lf:
     fcntl.flock(lf, fcntl.LOCK_SH)
     try:
         for name in os.listdir(os.path.join(app_dir, "data")):
-            if name in ("backups", "snapshots", "journal_archive", ".rotation_staging") or name.startswith("."):
+            if is_excluded(name):
                 continue
             src = os.path.join(app_dir, "data", name)
             dst = os.path.join(stage_dir, "data", name)
@@ -95,6 +119,7 @@ with open(lock_path, "a+") as lf:
     finally:
         fcntl.flock(lf, fcntl.LOCK_UN)
 ' "$APP_DIR" "$STAGING_DIR" "$LOCK_FILE"
+    copy_audit_logs
     sync_closed_journal_segments "$BACKUP_DIR/journal_archive"
 fi
 
@@ -106,7 +131,12 @@ if [ "${#STAGED_ITEMS[@]}" -eq 0 ]; then
     exit 1
 fi
 
-if tar -czf "$BACKUP_FILE" -C "$STAGING_DIR" data 2>/dev/null; then
+TAR_SOURCES=(data)
+if [ -d "$STAGING_DIR/logs" ]; then
+    TAR_SOURCES+=(logs)
+fi
+
+if tar -czf "$BACKUP_FILE" -C "$STAGING_DIR" "${TAR_SOURCES[@]}" 2>/dev/null; then
     BACKUP_SIZE=$(du -h "$BACKUP_FILE" 2>/dev/null | cut -f1)
     log "  ✅ Local: $BACKUP_FILE ($BACKUP_SIZE)"
 else

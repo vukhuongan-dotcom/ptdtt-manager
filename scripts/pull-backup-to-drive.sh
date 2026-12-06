@@ -11,12 +11,87 @@
 # ================================================================
 set -euo pipefail
 
-CONFIG_FILE="${PTDTT_OPS_ENV:-$HOME/.config/ptdtt-manager/ops.env}"
-[ -f "$CONFIG_FILE" ] || { echo "Missing config: $CONFIG_FILE" >&2; exit 1; }
-. "$CONFIG_FILE"
-
 PYTHON_BIN="${PTDTT_PYTHON_BIN:-$HOME/.ag-venv/bin/python3}"
 [ -x "$PYTHON_BIN" ] || PYTHON_BIN="$(command -v python3)"
+
+RECEIPT_PATH="${PTDTT_PULL_RECEIPT_PATH:-$HOME/.gemini/antigravity/logs/ptdtt_backup_pull_receipt.json}"
+NOW_EPOCH_OVERRIDE="${PTDTT_NOW_EPOCH_OVERRIDE:-}"
+RECEIPT_WRITTEN=0
+FAIL_STAGE="config"
+FAIL_REASON=""
+
+write_fail_receipt() {
+    local rc="$1"
+    local stage="$2"
+    local reason="$3"
+    "$PYTHON_BIN" -B - "$RECEIPT_PATH" "$rc" "$stage" "$reason" "$NOW_EPOCH_OVERRIDE" <<'PYEOF' 2>/dev/null || true
+import datetime, json, os, pathlib, sys, time
+
+receipt_path, rc_s, stage, reason, now_override_s = sys.argv[1:6]
+rcpt_file = pathlib.Path(os.path.expanduser(receipt_path))
+rcpt_file.parent.mkdir(parents=True, exist_ok=True)
+
+now_epoch = int(now_override_s) if now_override_s else int(time.time())
+tz_local = datetime.datetime.now().astimezone().tzinfo
+ts_iso = datetime.datetime.fromtimestamp(now_epoch, tz=tz_local).isoformat()
+
+last_pass_ts = None
+last_pass_arch = None
+if rcpt_file.exists():
+    try:
+        prev = json.loads(rcpt_file.read_text(encoding="utf-8"))
+        if isinstance(prev, dict):
+            if prev.get("status") == "PASS":
+                last_pass_ts = prev.get("timestamp")
+                last_pass_arch = prev.get("archive_name")
+            else:
+                last_pass_ts = prev.get("last_pass_timestamp")
+                last_pass_arch = prev.get("last_pass_archive")
+    except Exception:
+        pass
+
+payload = {
+    "schema": "ptdtt.backup-pull-receipt.v1",
+    "status": "FAIL",
+    "timestamp": ts_iso,
+    "failure_stage": stage or "unknown",
+    "error": (reason or f"Exited with code {rc_s}").strip(),
+    "exit_code": int(rc_s) if str(rc_s).lstrip("-").isdigit() else 1,
+    "local_verified": False,
+    "drive_mirrored": False,
+    "drive_error": None,
+}
+if last_pass_ts:
+    payload["last_pass_timestamp"] = last_pass_ts
+if last_pass_arch:
+    payload["last_pass_archive"] = last_pass_arch
+
+tmp_rcpt = rcpt_file.parent / f".{rcpt_file.name}.tmp.{os.getpid()}"
+tmp_rcpt.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+os.chmod(tmp_rcpt, 0o600)
+os.replace(tmp_rcpt, rcpt_file)
+PYEOF
+}
+
+cleanup() {
+    local ec=$?
+    if [ -n "${STAGE_DIR:-}" ]; then
+        rm -rf "$STAGE_DIR" 2>/dev/null || true
+    fi
+    if [ "$ec" -ne 0 ] && [ "${RECEIPT_WRITTEN:-0}" -ne 1 ]; then
+        write_fail_receipt "$ec" "${FAIL_STAGE:-unexpected_exit}" "${FAIL_REASON:-Script exited with code $ec}"
+    fi
+}
+trap cleanup EXIT
+
+CONFIG_FILE="${PTDTT_OPS_ENV:-$HOME/.config/ptdtt-manager/ops.env}"
+if [ ! -f "$CONFIG_FILE" ]; then
+    FAIL_STAGE="config_missing"
+    FAIL_REASON="Missing config: $CONFIG_FILE"
+    echo "$FAIL_REASON" >&2
+    exit 1
+fi
+. "$CONFIG_FILE"
 
 LOCAL_BACKUP_DIR="${PTDTT_LOCAL_BACKUP_DIR:-$HOME/Projects/ptdtt-backups}"
 CANONICAL_DRIVE_PARENT="$HOME/Library/CloudStorage/GoogleDrive-vukhuongan@gmail.com/Drive của tôi/AN/01. CÔNG VIỆC/KHOA PTDTT/99. BACKUP/ptdtt-manager"
@@ -36,6 +111,8 @@ RECEIPT_PATH="${PTDTT_PULL_RECEIPT_PATH:-$HOME/.gemini/antigravity/logs/ptdtt_ba
 REMOTE_PULL_DIR="${PTDTT_REMOTE_PULL_DIR:-/var/backups/ptdtt/pull_ready}"
 LOCAL_SOURCE_DIR="${PTDTT_LOCAL_SOURCE_DIR:-}"
 DECRYPT_KEY_FILE="${PTDTT_BACKUP_DECRYPT_KEY_FILE:-}"
+SSH_RETRY_COUNT="${PTDTT_SSH_RETRY_COUNT:-3}"
+SSH_RETRY_DELAY_SEC="${PTDTT_SSH_RETRY_DELAY_SEC:-15}"
 
 RAW_HOST="${PTDTT_SSH_TARGET:-${PTDTT_VPS_HOST:-root@180.93.138.83}}"
 if [[ "$RAW_HOST" == *"@"* ]]; then
@@ -73,8 +150,6 @@ LOG="$LOCAL_BACKUP_DIR/pull.log"
 
 STAGE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/ptdtt_pull_stage.XXXXXX")"
 chmod 0700 "$STAGE_DIR"
-cleanup() { rm -rf "$STAGE_DIR" 2>/dev/null || true; }
-trap cleanup EXIT
 
 log() {
     printf '[%s] %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" | tee -a "$LOG"
@@ -85,6 +160,7 @@ ARTIFACT_NAME=""
 SOURCE_MTIME_EPOCH=""
 
 if [ -n "$LOCAL_SOURCE_DIR" ]; then
+    FAIL_STAGE="local_source_discovery"
     log "Pulling latest backup from isolated local source..."
     for cand in "latest_backup.tar.gz.enc" "latest_backup.tar.gz"; do
         if [ -f "$LOCAL_SOURCE_DIR/$cand" ] && [ -f "$LOCAL_SOURCE_DIR/${cand}.sha256" ]; then
@@ -95,36 +171,78 @@ if [ -n "$LOCAL_SOURCE_DIR" ]; then
             break
         fi
     done
-else
-    log "Pulling latest backup over authenticated SSH ($SSH_TARGET)..."
-    REMOTE_META="$(ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
-        set -e
-        for cand in latest_backup.tar.gz.enc latest_backup.tar.gz; do
-            p=\"${REMOTE_PULL_DIR}/\${cand}\"
-            if [ -f \"\$p\" ] && [ -f \"\${p}.sha256\" ]; then
-                mt=\$(stat -c %Y \"\$p\" 2>/dev/null || stat -f %m \"\$p\")
-                printf '%s|%s\n' \"\$cand\" \"\$mt\"
-                exit 0
-            fi
-        done
-        exit 44
-    ")" || {
-        log "❌ Remote backup artifact or .sha256 missing in $REMOTE_PULL_DIR"
+    if [ -z "$ARTIFACT_NAME" ]; then
+        FAIL_STAGE="remote_artifact_missing"
+        FAIL_REASON="Backup artifact or .sha256 missing in local source $LOCAL_SOURCE_DIR"
+        log "❌ $FAIL_REASON"
         exit 1
-    }
+    fi
+else
+    FAIL_STAGE="ssh_discovery"
+    log "Pulling latest backup over authenticated SSH ($SSH_TARGET)..."
+    MAX_ATTEMPTS=$((SSH_RETRY_COUNT + 1))
+    [ "$MAX_ATTEMPTS" -lt 1 ] && MAX_ATTEMPTS=1
+    ATTEMPT=1
+    REMOTE_META=""
+    SSH_ERR_FILE="$STAGE_DIR/ssh.err"
+    while :; do
+        set +e
+        REMOTE_META="$(ssh "${SSH_OPTS[@]}" "$SSH_TARGET" "
+            set -e
+            for cand in latest_backup.tar.gz.enc latest_backup.tar.gz; do
+                p=\"${REMOTE_PULL_DIR}/\${cand}\"
+                if [ -f \"\$p\" ] && [ -f \"\${p}.sha256\" ]; then
+                    mt=\$(stat -c %Y \"\$p\" 2>/dev/null || stat -f %m \"\$p\")
+                    printf '%s|%s\n' \"\$cand\" \"\$mt\"
+                    exit 0
+                fi
+            done
+            exit 44
+        " 2>"$SSH_ERR_FILE")"
+        SSH_RC=$?
+        set -e
+
+        if [ "$SSH_RC" -eq 0 ]; then
+            break
+        elif [ "$SSH_RC" -eq 44 ]; then
+            FAIL_STAGE="remote_artifact_missing"
+            FAIL_REASON="Remote backup artifact or .sha256 missing in $REMOTE_PULL_DIR"
+            log "❌ $FAIL_REASON"
+            exit 1
+        else
+            SSH_ERR_MSG="$(head -n 1 "$SSH_ERR_FILE" 2>/dev/null | tr -d '\r' || true)"
+            if [ "$ATTEMPT" -lt "$MAX_ATTEMPTS" ]; then
+                log "⚠️ SSH attempt $ATTEMPT/$MAX_ATTEMPTS failed (rc=$SSH_RC${SSH_ERR_MSG:+: $SSH_ERR_MSG}); retrying in ${SSH_RETRY_DELAY_SEC}s..."
+                sleep "$SSH_RETRY_DELAY_SEC"
+                ATTEMPT=$((ATTEMPT + 1))
+            else
+                FAIL_STAGE="ssh_transport"
+                FAIL_REASON="SSH transport failed after $MAX_ATTEMPTS attempt(s) (rc=$SSH_RC${SSH_ERR_MSG:+: $SSH_ERR_MSG})"
+                log "❌ $FAIL_REASON"
+                exit 1
+            fi
+        fi
+    done
+
     ARTIFACT_NAME="${REMOTE_META%%|*}"
     SOURCE_MTIME_EPOCH="${REMOTE_META##*|}"
-    scp -q "${SCP_OPTS[@]}" \
+    FAIL_STAGE="scp_download"
+    SCP_ERR_FILE="$STAGE_DIR/scp.err"
+    if ! scp -q "${SCP_OPTS[@]}" \
         "${SSH_TARGET}:${REMOTE_PULL_DIR}/${ARTIFACT_NAME}" \
         "${SSH_TARGET}:${REMOTE_PULL_DIR}/${ARTIFACT_NAME}.sha256" \
-        "$STAGE_DIR/" || {
-        log "❌ SCP download failed from $SSH_TARGET"
+        "$STAGE_DIR/" 2>"$SCP_ERR_FILE"; then
+        SCP_ERR_MSG="$(head -n 1 "$SCP_ERR_FILE" 2>/dev/null | tr -d '\r' || true)"
+        FAIL_REASON="SCP download failed from $SSH_TARGET${SCP_ERR_MSG:+ ($SCP_ERR_MSG)}"
+        log "❌ $FAIL_REASON"
         exit 1
-    }
+    fi
 fi
 
 if [ -z "$ARTIFACT_NAME" ] || [ ! -s "$STAGE_DIR/$ARTIFACT_NAME" ] || [ ! -s "$STAGE_DIR/${ARTIFACT_NAME}.sha256" ]; then
-    log "❌ Staged backup or .sha256 file missing/empty"
+    FAIL_STAGE="staged_artifact_missing"
+    FAIL_REASON="Staged backup or .sha256 file missing/empty"
+    log "❌ $FAIL_REASON"
     exit 1
 fi
 
@@ -132,7 +250,9 @@ if [[ "$ARTIFACT_NAME" == *.tar.gz.enc ]]; then
     EXT="tar.gz.enc"
     TAR_FOR_VERIFY="$STAGE_DIR/decrypted_verify.tar.gz"
     if [ -z "$DECRYPT_KEY_FILE" ] || [ ! -s "$DECRYPT_KEY_FILE" ]; then
-        log "❌ Encrypted backup received ($ARTIFACT_NAME) but PTDTT_BACKUP_DECRYPT_KEY_FILE is missing"
+        FAIL_STAGE="decrypt_key_missing"
+        FAIL_REASON="Encrypted backup received ($ARTIFACT_NAME) but PTDTT_BACKUP_DECRYPT_KEY_FILE is missing"
+        log "❌ $FAIL_REASON"
         exit 1
     fi
 else
@@ -141,7 +261,10 @@ else
 fi
 
 # ── Gate 2 & 3: Freshness, SHA-256 & Isolated Sandbox Restore Verification ───
-VERIFY_JSON="$("$PYTHON_BIN" -B - "$STAGE_DIR/$ARTIFACT_NAME" "$STAGE_DIR/${ARTIFACT_NAME}.sha256" "$SOURCE_MTIME_EPOCH" "$MAX_AGE_SECONDS" "$NOW_EPOCH_OVERRIDE" "$EXT" "$DECRYPT_KEY_FILE" "$TAR_FOR_VERIFY" "$STAGE_DIR/sandbox_restore" <<'PYEOF'
+FAIL_STAGE="pre_publish_verify"
+VERIFY_ERR_FILE="$STAGE_DIR/verify.err"
+set +e
+VERIFY_JSON="$("$PYTHON_BIN" -B - "$STAGE_DIR/$ARTIFACT_NAME" "$STAGE_DIR/${ARTIFACT_NAME}.sha256" "$SOURCE_MTIME_EPOCH" "$MAX_AGE_SECONDS" "$NOW_EPOCH_OVERRIDE" "$EXT" "$DECRYPT_KEY_FILE" "$TAR_FOR_VERIFY" "$STAGE_DIR/sandbox_restore" 2>"$VERIFY_ERR_FILE" <<'PYEOF'
 import hashlib, json, os, pathlib, shutil, stat, subprocess, sys, tarfile, time
 
 (
@@ -241,12 +364,18 @@ print(json.dumps({
     "db_top_keys_count": db_keys_count,
 }))
 PYEOF
-)" || {
-    log "❌ Pre-publish verification failed; existing backups untouched"
+)"
+VERIFY_RC=$?
+set -e
+if [ "$VERIFY_RC" -ne 0 ] || [ -z "$VERIFY_JSON" ]; then
+    VERIFY_ERR_MSG="$(head -n 1 "$VERIFY_ERR_FILE" 2>/dev/null | tr -d '\r' || true)"
+    FAIL_REASON="Pre-publish verification failed${VERIFY_ERR_MSG:+: $VERIFY_ERR_MSG}"
+    log "❌ Pre-publish verification failed; existing backups untouched${VERIFY_ERR_MSG:+ ($VERIFY_ERR_MSG)}"
     exit 1
-}
+fi
 
 # ── Gate 4 & 5: Atomic Local Publish, Safe Retention, Drive Mirror & Receipt ─
+FAIL_STAGE="publish_or_receipt"
 rc=0
 "$PYTHON_BIN" -B - "$STAGE_DIR/$ARTIFACT_NAME" "$LOCAL_BACKUP_DIR" "$DRIVE_BACKUP_DIR" "$DATE_TAG" "$EXT" "$LOCAL_KEEP_DAYS" "$LOCAL_MIN_KEEP" "$DRIVE_KEEP_COUNT" "$NOW_EPOCH_OVERRIDE" "$RECEIPT_PATH" "$VERIFY_JSON" <<'PYEOF' || rc=$?
 import datetime, hashlib, json, os, pathlib, re, shutil, stat, sys, time
@@ -375,11 +504,14 @@ if not drive_mirrored:
 print(f"OK: Local={local_final} | Drive={drive_final} | SHA256={expected_sha[:16]}...")
 PYEOF
 if [ "$rc" -eq 2 ]; then
+    RECEIPT_WRITTEN=1
     log "⚠️ Saved verified local backup ($DATE_TAG), but Drive mirror failed — exiting 2"
     exit 2
 elif [ "$rc" -ne 0 ]; then
-    log "❌ Atomic publish or receipt write failed (rc=$rc)"
+    FAIL_REASON="Atomic publish or receipt write failed (rc=$rc)"
+    log "❌ $FAIL_REASON"
     exit "$rc"
 fi
+RECEIPT_WRITTEN=1
 
 log "✅ Backup verified (SHA-256 + sandbox db.json restore) and mirrored to Local & Google Drive ($DATE_TAG)"

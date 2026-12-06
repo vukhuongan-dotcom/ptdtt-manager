@@ -100,6 +100,27 @@ class BackupGithubIsolationTest(unittest.TestCase):
         self.assert_pull_ready_fresh(result)
         self.assertIn("GitHub backup failed", result.stdout)
 
+    def test_archive_includes_audit_logs_and_excludes_bak_and_empty_sqlite(self) -> None:
+        import tarfile
+
+        (self.app / "logs").mkdir(parents=True, exist_ok=True)
+        (self.app / "logs" / "audit_2026-12-06.jsonl").write_text('{"event":"ok"}\n', encoding="utf-8")
+        (self.app / "data" / "db.json.bak_old").write_text('{"legacy":1}', encoding="utf-8")
+        (self.app / "data" / "db.before-schedule-restore.json").write_text('{"legacy":2}', encoding="utf-8")
+        (self.app / "data" / "ptdtt.db").write_bytes(b"")
+
+        result = self.run_backup()
+        self.assert_pull_ready_fresh(result)
+
+        artifact = self.backups / "pull_ready" / "latest_backup.tar.gz"
+        with tarfile.open(artifact, "r:gz") as tf:
+            names = [m.name.lstrip("./") for m in tf.getmembers()]
+        self.assertIn("data/db.json", names)
+        self.assertIn("logs/audit_2026-12-06.jsonl", names)
+        self.assertNotIn("data/db.json.bak_old", names)
+        self.assertNotIn("data/db.before-schedule-restore.json", names)
+        self.assertNotIn("data/ptdtt.db", names)
+
 
 if __name__ == "__main__":
     unittest.main()
