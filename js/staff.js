@@ -630,7 +630,7 @@ const StaffPage = {
                 const colEntry = this._getStaffColumnEntry(s.id, activeYear);
                 const posNote = String(s.positionNote || colEntry?.positionNote || '').trim();
                 return `
-                <div class="staff-card-item stf-dir-card" data-stf-card="${s.id}" onclick="StaffPage.openMobileStaffSheet(${s.id}, 'internal')">
+                <div class="staff-card-item stf-dir-card" role="button" tabindex="0" data-stf-card="${s.id}" onclick="StaffPage.openMobileStaffSheet(${s.id}, 'internal')">
                     <div class="stf-dir-avatar">${Utils.renderAvatar(s, 'md')}</div>
                     <div class="stf-dir-main">
                         <div class="stf-dir-line1">
@@ -728,7 +728,7 @@ const StaffPage = {
                 const dial = this._cleanDialPhone(d.phone);
                 const subText = [d.title, d.department || d.position].filter(Boolean).join(' · ') || 'Bác sĩ ngoài khoa';
                 return `
-            <div class="staff-card-item stf-dir-card" data-stf-ext="${d.id}" onclick="StaffPage.openMobileStaffSheet(${d.id}, 'external')">
+            <div class="staff-card-item stf-dir-card" role="button" tabindex="0" data-stf-ext="${d.id}" onclick="StaffPage.openMobileStaffSheet(${d.id}, 'external')">
                 <div class="stf-dir-avatar">${Utils.renderAvatar(d, 'md', { departed: true })}</div>
                 <div class="stf-dir-main">
                     <div class="stf-dir-line1">
@@ -1247,7 +1247,7 @@ const StaffPage = {
             ${departed.length ? departed.map((s, idx) => {
                 const subText = [s.title, s.role, s.departedDate ? `Rời: ${s.departedDate}` : ''].filter(Boolean).join(' · ');
                 return `
-            <div class="staff-card-item stf-dir-card departed-card" data-stf-dep="${idx}" onclick="StaffPage.openMobileStaffSheet(${idx}, 'departed')">
+            <div class="staff-card-item stf-dir-card departed-card" role="button" tabindex="0" data-stf-dep="${idx}" onclick="StaffPage.openMobileStaffSheet(${idx}, 'departed')">
                 <div class="stf-dir-avatar">${Utils.renderAvatar(s, 'md', { departed: true })}</div>
                 <div class="stf-dir-main">
                     <div class="stf-dir-line1">
@@ -1497,7 +1497,7 @@ const StaffPage = {
             const namesLine = members.length ? members.map(m => m.name).join(', ') : 'Chưa có thành viên';
             const leadPhone = members.map(m => this._cleanDialPhone(m.phone)).find(Boolean);
             return `
-            <div class="staff-card-item stf-dir-card" data-stf-team="${t.id}" onclick="StaffPage.openMobileStaffSheet(${t.id}, 'team')">
+            <div class="staff-card-item stf-dir-card" role="button" tabindex="0" data-stf-team="${t.id}" onclick="StaffPage.openMobileStaffSheet(${t.id}, 'team')">
                 <div class="stf-dir-team-icon">${t.icon || '🏷️'}</div>
                 <div class="stf-dir-main">
                     <div class="stf-dir-line1">

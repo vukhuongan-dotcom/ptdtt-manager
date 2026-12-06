@@ -149,7 +149,7 @@ const PlansPage = {
                         const hasPlans = dayPlans.length > 0;
 
                         return `
-                        <div class="cal-mini-day-cell ${isToday?'today':''} ${isSelected?'selected':''} ${hasPlans?'has-plans':''}" onclick="PlansPage.selectDate('${dateStr}')">
+                        <div class="cal-mini-day-cell ${isToday?'today':''} ${isSelected?'selected':''} ${hasPlans?'has-plans':''}" role="button" tabindex="0" onclick="PlansPage.selectDate('${dateStr}')">
                             <span class="cal-mini-day-name">${dayName}</span>
                             <span class="cal-mini-day-num">${d}</span>
                             <div class="cal-mini-dots">
@@ -195,7 +195,7 @@ const PlansPage = {
                                 const isSHCM = p.source === 'shcm';
                                 const typeLabel = isSHCM ? 'Sinh hoạt chuyên môn' : Utils.planTypeLabel(p.type);
                                 return `
-                                <div class="cal-agenda-card cal-card-${p.type} ${isSHCM?'cal-card-shcm':''}" onclick="PlansPage.viewOrEdit(${p.id})">
+                                <div class="cal-agenda-card cal-card-${p.type} ${isSHCM?'cal-card-shcm':''}" role="button" tabindex="0" onclick="PlansPage.viewOrEdit(${p.id})">
                                     <div class="cal-agenda-card-left">
                                         <span class="cal-card-time">${p.allDay ? '📌 Cả ngày' : (p.time || '08:00')}</span>
                                         ${p.duration && !p.allDay ? `<span class="cal-card-duration">${p.duration}</span>` : ''}
@@ -336,7 +336,7 @@ const PlansPage = {
                     const isSHCM = p.source === 'shcm';
                     const typeLabel = isSHCM ? 'Sinh hoạt chuyên môn' : Utils.planTypeLabel(p.type);
                     return `
-                    <div class="cal-agenda-card cal-card-${p.type} ${isSHCM ? 'cal-card-shcm' : ''}" onclick="PlansPage.viewOrEdit(${p.id})">
+                    <div class="cal-agenda-card cal-card-${p.type} ${isSHCM ? 'cal-card-shcm' : ''}" role="button" tabindex="0" onclick="PlansPage.viewOrEdit(${p.id})">
                         <div class="cal-agenda-card-left">
                             <span class="cal-card-time">${p.allDay ? 'Cả ngày' : (p.time || '08:00')}</span>
                             ${p.duration && !p.allDay ? `<span class="cal-card-duration">${Utils.escapeHtml(p.duration)}</span>` : ''}
@@ -380,7 +380,7 @@ const PlansPage = {
             const isToday = today.getFullYear() === year && today.getMonth() === month && today.getDate() === d;
             const dayPlans = plans.filter(p => this._isDateInRange(dateStr, p));
 
-            html += `<div class="calendar-day ${isToday?'today':''}" ${isAdmin ? `onclick="PlansPage.openForm(null,'${dateStr}')"` : ''}>
+            html += `<div class="calendar-day ${isToday?'today':''}" ${isAdmin ? `role="button" tabindex="0" onclick="PlansPage.openForm(null,'${dateStr}')"` : ''}>
                 <span class="day-number">${d}</span>
                 ${dayPlans.map(p => {
                     const isMulti = p.endDate && p.endDate !== p.date;
@@ -394,7 +394,7 @@ const PlansPage = {
                         else spanClass += ' multi-mid';
                     }
                     const label = isStart ? `${p.allDay ? '📌' : p.time} ${p.source === 'shcm' ? '🔬 ' : ''}${p.title}` : `↳ ${p.title}`;
-                    return `<div class="calendar-event ${spanClass}" onclick="event.stopPropagation();PlansPage.viewOrEdit(${p.id})" title="${p.source === 'shcm' ? '🔬 ' : ''}${p.title}${p.allDay ? ' (cả ngày)' : ' — ' + p.time}${p.duration ? ' (' + p.duration + ')' : ''}">
+                    return `<div class="calendar-event ${spanClass}" role="button" tabindex="0" onclick="event.stopPropagation();PlansPage.viewOrEdit(${p.id})" title="${p.source === 'shcm' ? '🔬 ' : ''}${p.title}${p.allDay ? ' (cả ngày)' : ' — ' + p.time}${p.duration ? ' (' + p.duration + ')' : ''}">
                         ${label}
                     </div>`;
                 }).join('')}
@@ -456,11 +456,11 @@ const PlansPage = {
                     const dayPlans = allPlans.filter(p => this._isDateInRange(dateStr, p));
                     const isToday = d.getTime() === today.getTime();
 
-                    return `<div class="cal-day-col ${isToday ? 'today-col' : ''}" ${isAdmin ? `onclick="PlansPage.openForm(null,'${dateStr}')"` : ''}>
+                    return `<div class="cal-day-col ${isToday ? 'today-col' : ''}" ${isAdmin ? `role="button" tabindex="0" onclick="PlansPage.openForm(null,'${dateStr}')"` : ''}>
                         ${hours.map(h => `<div class="cal-hour-cell"></div>`).join('')}
                         ${dayPlans.map(p => {
                             if (p.allDay) {
-                                return `<div class="cal-event cal-event-allday ${p.type}" onclick="event.stopPropagation();PlansPage.viewOrEdit(${p.id})" title="${p.title}">
+                                return `<div class="cal-event cal-event-allday ${p.type}" role="button" tabindex="0" onclick="event.stopPropagation();PlansPage.viewOrEdit(${p.id})" title="${p.title}">
                                     <span class="cal-event-title">📌 ${p.title}</span>
                                 </div>`;
                             }
@@ -468,7 +468,7 @@ const PlansPage = {
                             const topPx = (hh - 6) * 52 + (mm / 60) * 52;
                             const durationMin = this.parseDuration(p.duration);
                             const heightPx = Math.max(durationMin > 0 ? (durationMin / 60) * 52 : 44, 28);
-                            return `<div class="cal-event ${p.type}" style="top:${topPx}px;height:${heightPx}px" onclick="event.stopPropagation();PlansPage.viewOrEdit(${p.id})" title="${p.title}">
+                            return `<div class="cal-event ${p.type}" style="top:${topPx}px;height:${heightPx}px" role="button" tabindex="0" onclick="event.stopPropagation();PlansPage.viewOrEdit(${p.id})" title="${p.title}">
                                 <span class="cal-event-time">${p.time}${p.duration ? ' · ' + p.duration : ''}</span>
                                 <span class="cal-event-title">${p.title}</span>
                             </div>`;

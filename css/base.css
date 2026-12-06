@@ -513,13 +513,3 @@ tbody tr:hover { background: rgba(0,0,0,0.02); }
 .auth-loading { text-align: center; padding: 40px; }
 .auth-loading-text { margin-top: 12px; color: var(--text-secondary); }
 .auth-empty { text-align: center; padding: 40px; color: var(--text-secondary); }
-
-/* ===== PHASE 3 & 6: Reduced Motion & Focus Ring ===== */
-@media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-        animation-duration: 0.01ms !important;
-        animation-iteration-count: 1 !important;
-        transition-duration: 0.01ms !important;
-        scroll-behavior: auto !important;
-    }
-}

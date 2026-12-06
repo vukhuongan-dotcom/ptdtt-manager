@@ -325,6 +325,9 @@ const Auth = {
         }
         localStorage.removeItem('ptdtt_lastActivity');
         localStorage.removeItem('ptdtt_manager');
+        if (!opts.preserveReturnContext && typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem('ptdtt_return_context');
+        }
         if (!opts.silentBroadcast && wasRemembered) {
             this._broadcastAuthEvent('logout');
         }
@@ -816,7 +819,18 @@ const Auth = {
 
 // ===== LOGIN PAGE RENDERER =====
 const LoginPage = {
-    render() {
+    _failedAttempts: 0,
+
+    render(prefillUsername = '') {
+        this._failedAttempts = 0;
+        const safePrefill = String(prefillUsername || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+        const hasPrefill = Boolean(safePrefill);
+        const eyeOn = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
+        const eyeOff = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
         return `
         <div class="login-page">
             <button class="login-theme-toggle" onclick="App.toggleTheme()"
@@ -836,16 +850,23 @@ const LoginPage = {
                     <p>Bệnh viện Bình Dân — Đăng nhập hệ thống</p>
                 </div>
 
-                <div class="login-error" id="login-error"></div>
+                <div class="login-error" id="login-error" role="alert"></div>
+                <div class="login-hint" id="login-hint" role="note" aria-live="polite"></div>
 
                 <form class="login-form" id="login-form" onsubmit="LoginPage.handleLogin(event)">
                     <div class="form-group">
-                        <label class="form-label">Tên đăng nhập</label>
-                        <input class="form-input" type="text" id="login-username" name="username" autocomplete="username" placeholder="vd: vkan" required autofocus>
+                        <label class="form-label" for="login-username">Tên đăng nhập</label>
+                        <input class="form-input" type="text" id="login-username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next" value="${safePrefill}" placeholder="vd: vkan" required ${hasPrefill ? '' : 'autofocus'}>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Mật khẩu</label>
-                        <input class="form-input" type="password" id="login-password" name="password" autocomplete="current-password" placeholder="••••••" required>
+                        <label class="form-label" for="login-password">Mật khẩu</label>
+                        <div class="pw-toggle-wrap">
+                            <input class="form-input" type="password" id="login-password" name="password" autocomplete="current-password" enterkeyhint="done" placeholder="••••••" required ${hasPrefill ? 'autofocus' : ''}>
+                            <button type="button" class="pw-toggle-btn login-pw-toggle" id="login-pw-toggle"
+                                onclick="LoginPage.togglePassword()" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện/ẩn mật khẩu">
+                                <span class="eye-on">${eyeOn}</span><span class="eye-off">${eyeOff}</span>
+                            </button>
+                        </div>
                     </div>
                     <div class="login-remember-row">
                         <input type="checkbox" id="login-remember">
@@ -860,6 +881,20 @@ const LoginPage = {
             </div>
         </div>
         `;
+    },
+
+    togglePassword() {
+        const inp = document.getElementById('login-password');
+        const btn = document.getElementById('login-pw-toggle');
+        if (!inp || !btn) return;
+        const willShow = inp.type === 'password';
+        inp.type = willShow ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', willShow ? 'true' : 'false');
+        btn.setAttribute('aria-label', willShow ? 'Ẩn mật khẩu' : 'Hiện mật khẩu');
+        const eyeOn = btn.querySelector('.eye-on');
+        const eyeOff = btn.querySelector('.eye-off');
+        if (eyeOn) eyeOn.style.display = willShow ? 'none' : '';
+        if (eyeOff) eyeOff.style.display = willShow ? '' : 'none';
     },
 
     _isDark() {
@@ -887,11 +922,26 @@ const LoginPage = {
         }
 
         if (result.success) {
+            this._failedAttempts = 0;
+            const hintEl = document.getElementById('login-hint');
+            if (hintEl) {
+                hintEl.textContent = '';
+                hintEl.classList.remove('show');
+            }
             App.onLoginSuccess();
         } else {
+            this._failedAttempts += 1;
             const errEl = document.getElementById('login-error');
-            errEl.textContent = result.error;
-            errEl.classList.add('show');
+            if (errEl) {
+                errEl.classList.remove('is-warning');
+                errEl.textContent = result.error;
+                errEl.classList.add('show');
+            }
+            const hintEl = document.getElementById('login-hint');
+            if (hintEl && this._failedAttempts >= 2) {
+                hintEl.textContent = 'Mẹo: Tên đăng nhập viết thường, không dấu, không khoảng trắng (ví dụ: vkan). Kiểm tra phím Caps Lock hoặc bấm biểu tượng mắt để xem mật khẩu.';
+                hintEl.classList.add('show');
+            }
             const card = document.querySelector('.login-card');
             if (card) {
                 card.style.animation = 'none';

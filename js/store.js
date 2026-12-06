@@ -4,7 +4,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612061458;
+const CLIENT_BUILD = 2612061557;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -1055,19 +1055,30 @@ const Store = {
 
     _startPolling() {
         if (this._pollTimer) clearInterval(this._pollTimer);
-        this._pollTimer = setInterval(() => this._checkForUpdates(), 10000);
+        this._pollTimer = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            this._checkForUpdates();
+        }, 10000);
         // Sync immediately when user returns to this tab
-        if (!this._pollBound) {
-            document.addEventListener('visibilitychange', () => {
-                if (!document.hidden && typeof Auth !== 'undefined' && Auth.isLoggedIn()) {
+        if (!this._pollBound && typeof document !== 'undefined') {
+            this._pollVisibilityHandler = () => {
+                if (!document.hidden && this._pollTimer && typeof Auth !== 'undefined' && Auth.isLoggedIn()) {
                     this._checkForUpdates();
                 }
-            });
+            };
+            document.addEventListener('visibilitychange', this._pollVisibilityHandler);
             this._pollBound = true;
         }
     },
 
-    _checkForUpdates() {
+    _checkForUpdates(opts = {}) {
+        if (!opts.force && typeof document !== 'undefined' && document.hidden) return;
+        if (this._checkingUpdates) return;
+        const now = Date.now();
+        if (!opts.force && this._lastVersionCheckAt && (now - this._lastVersionCheckAt) < 2000) return;
+        this._checkingUpdates = true;
+        this._lastVersionCheckAt = now;
+
         this._api('/api/data/version').then(r => r.json()).then(v => {
             if (!v.version) return;
             if (this._dirtyCollections.size > 0 && !this._syncingDirtyCollections) {
@@ -1088,11 +1099,14 @@ const Store = {
                 this._serverVersion = v.version;
                 this._syncFromServer(true);
             }
-        }).catch(() => { });
+        }).catch(() => { }).finally(() => {
+            this._checkingUpdates = false;
+        });
     },
 
     _stopPolling() {
         if (this._pollTimer) { clearInterval(this._pollTimer); this._pollTimer = null; }
+        this._checkingUpdates = false;
     },
 
     // Generic CRUD (excludes synthetic [TEST] sandbox surgeries from global KPIs/stats/reports)

@@ -135,7 +135,7 @@ const DashboardPage = {
                 });
                 const present = allStaff.length - absentList.length;
                 const isLow = absentList.length > 0 && (present / allStaff.length) < 0.8;
-                return `<div class="stat-card stat-card-interactive slide-up" style="animation-delay:0s;cursor:pointer" role="button" tabindex="0" data-dash-nav="staff-tracking" onclick="App.navigate('staff-tracking')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('staff-tracking');}" title="Nhấn để xem Theo dõi nhân sự">
+                return `<div class="stat-card stat-card-interactive slide-up" style="cursor:pointer" role="button" tabindex="0" data-dash-nav="staff-tracking" onclick="App.navigate('staff-tracking')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('staff-tracking');}" title="Nhấn để xem Theo dõi nhân sự">
                     <div class="stat-header">
                         <span class="stat-label">Nhân sự</span>
                         <div class="stat-icon ${isLow ? 'red' : 'cyan'}">
@@ -152,7 +152,7 @@ const DashboardPage = {
                 </div>`;
             })()}
 
-            <div class="stat-card stat-card-interactive slide-up" style="animation-delay:0.05s;cursor:pointer" role="button" tabindex="0" data-dash-nav="reports" onclick="App.navigate('reports')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('reports');}" title="Nhấn để xem Báo cáo buồng bệnh">
+            <div class="stat-card stat-card-interactive slide-up" style="cursor:pointer" role="button" tabindex="0" data-dash-nav="reports" onclick="App.navigate('reports')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('reports');}" title="Nhấn để xem Báo cáo buồng bệnh">
                 <div class="stat-header">
                     <span class="stat-label">BN đang điều trị</span>
                     <div class="stat-icon purple">
@@ -163,7 +163,7 @@ const DashboardPage = {
                 <div class="stat-change">📋 ${latestReport ? latestReport.shortLabel : 'Đang cập nhật'}</div>
             </div>
 
-            <div class="stat-card stat-card-interactive slide-up" style="animation-delay:0.1s;cursor:pointer" role="button" tabindex="0" data-dash-nav="surgery" onclick="App.navigate('surgery')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('surgery');}" title="Nhấn để xem Lịch mổ tuần">
+            <div class="stat-card stat-card-interactive slide-up" style="cursor:pointer" role="button" tabindex="0" data-dash-nav="surgery" onclick="App.navigate('surgery')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('surgery');}" title="Nhấn để xem Lịch mổ tuần">
                 <div class="stat-header">
                     <span class="stat-label">PT hôm nay</span>
                     <div class="stat-icon green">
@@ -178,7 +178,7 @@ const DashboardPage = {
                 <div class="stat-change">${Object.entries(SURGERY_TYPES).map(([k,t]) => `${t.label}: ${dailyS[k]||0}`).join(' · ')}</div>
             </div>
 
-            <div class="stat-card stat-card-interactive slide-up" style="animation-delay:0.15s;cursor:pointer" role="button" tabindex="0" data-dash-nav="plans" onclick="App.navigate('plans')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('plans');}" title="Nhấn để xem Lịch kế hoạch chi tiết">
+            <div class="stat-card stat-card-interactive slide-up" style="cursor:pointer" role="button" tabindex="0" data-dash-nav="plans" onclick="App.navigate('plans')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('plans');}" title="Nhấn để xem Lịch kế hoạch chi tiết">
                 <div class="stat-header">
                     <span class="stat-label">Kế hoạch tháng ${parseInt(_now.getMonth() + 1)}</span>
                     <div class="stat-icon amber">
@@ -203,7 +203,7 @@ const DashboardPage = {
         </div>
 
         <!-- HERO ANALYTICS ROW (2/3 + 1/3 Grid) -->
-        <div class="hero-analytics-row slide-up" style="animation-delay:0.2s">
+        <div class="hero-analytics-row slide-up">
             <!-- Left Column: Combo Stacked Bar + Spline Trend Chart -->
             <div class="trend-chart-card">
                 <div class="trend-chart-header">
@@ -391,7 +391,7 @@ const DashboardPage = {
 
         <!-- BOTTOM OPERATIONAL GRID (2 Balanced Columns) -->
         <div class="duty-grid">
-            <div class="widget-card slide-up" style="animation-delay:0.25s">
+            <div class="widget-card slide-up">
                 <h3 class="widget-title">🏥 Trực khoa hôm nay</h3>
                 ${todayDutyKhoa.length > 0 ? (() => { const _c = [Utils.cssVar('--primary-fill') || '#1D2357', Utils.cssVar('--accent') || '#1878B4', '#8b5cf6', '#f59e0b']; return todayDutyKhoa.map((item, i) => {
                     const eff = StaffPage.getEffectiveStatus(item.staff, today);
@@ -408,7 +408,7 @@ const DashboardPage = {
                 }).join(''); })() : '<p class="widget-empty-msg">Chưa phân công</p>'}
             </div>
 
-            <div class="widget-card slide-up" style="animation-delay:0.3s">
+            <div class="widget-card slide-up">
                 <h3 class="widget-title">🚑 Trực cấp cứu hôm nay</h3>
                 ${todayDutyCapCuu.length > 0 ? (() => { const _c = ['#ef4444','#3b82f6','#14b8a6','#f97316','#a855f7','#10b981']; return todayDutyCapCuu.map((item, i) => {
                     const eff = StaffPage.getEffectiveStatus(item.staff, today);
@@ -1079,7 +1079,7 @@ const DashboardPage = {
         return `
         <div class="birthday-banner tier-${tier} slide-up" role="region" aria-label="Chúc mừng sinh nhật nhân sự khoa">
             <div class="birthday-banner-inner">
-                <div class="birthday-badge-wrap" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để chúc mừng sinh nhật 🎉">
+                <div class="birthday-badge-wrap" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để chúc mừng sinh nhật 🎉">
                     <div class="birthday-cake-icon">${cakeIcon}</div>
                     <div class="birthday-badge-content">
                         <div class="birthday-badge-title">${badgeTitle}</div>
@@ -1087,7 +1087,7 @@ const DashboardPage = {
                     </div>
                 </div>
 
-                <div class="birthday-ticker-container" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để bắn pháo hoa 🎉">
+                <div class="birthday-ticker-container" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để bắn pháo hoa 🎉">
                     <div class="birthday-ticker-track">
                         <div class="birthday-ticker-segment">${combinedMessage}</div>
                         <div class="birthday-ticker-segment" aria-hidden="true">${combinedMessage}</div>
@@ -1096,7 +1096,7 @@ const DashboardPage = {
 
                 <div class="birthday-avatars-wrap">
                     ${staff.map(s => `
-                        <div class="birthday-person-pill" onclick="DashboardPage.triggerConfetti('${tier}')" title="Sinh nhật ${s.name} (${dateStr}) 🎉">
+                        <div class="birthday-person-pill" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Sinh nhật ${s.name} (${dateStr}) 🎉">
                             ${Utils.renderAvatar(s, 'sm', { extraClass: 'birthday-avatar-sm', color: s.color || (tier === 'chief' ? '#d97706' : '#ec4899') })}
                             <span class="birthday-person-name">${s.name} <small style="color:var(--text-muted);font-weight:normal">(${dateStr})</small></span>
                             <span class="birthday-crown">${tier === 'chief' ? '👑✨' : '👑'}</span>

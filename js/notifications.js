@@ -296,7 +296,7 @@ const Notifications = {
         const safeCat = (isApproval || isRobot) ? Utils.escapeHtml(n.category || '') : n.category;
 
         return `
-        <div class="notif-item ${unreadClass}" onclick="Notifications.openNotif(${n.id})">
+        <div class="notif-item ${unreadClass}" role="button" tabindex="0" onclick="Notifications.openNotif(${n.id})">
             <div class="notif-item-icon">${icon}</div>
             <div class="notif-item-content">
                 <div class="notif-item-msg">${safeMsg}</div>
@@ -407,17 +407,35 @@ const Notifications = {
     },
 
     // ===== POLLING (detect new notifications from other sessions) =====
+    _visibilityHandler: null,
+    _lastBellSyncAt: 0,
+
     startPolling() {
         if (this._pollInterval) return;
         this._pollInterval = setInterval(() => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            this._lastBellSyncAt = Date.now();
             this.updateBell();
         }, 15000); // every 15 seconds
+        if (typeof document !== 'undefined' && !this._visibilityHandler) {
+            this._visibilityHandler = () => {
+                if (!document.hidden && this._pollInterval && (Date.now() - (this._lastBellSyncAt || 0) >= 5000)) {
+                    this._lastBellSyncAt = Date.now();
+                    this.updateBell();
+                }
+            };
+            document.addEventListener('visibilitychange', this._visibilityHandler);
+        }
     },
 
     stopPolling() {
         if (this._pollInterval) {
             clearInterval(this._pollInterval);
             this._pollInterval = null;
+        }
+        if (typeof document !== 'undefined' && this._visibilityHandler) {
+            document.removeEventListener('visibilitychange', this._visibilityHandler);
+            this._visibilityHandler = null;
         }
     },
 

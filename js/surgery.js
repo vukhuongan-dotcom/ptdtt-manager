@@ -331,6 +331,13 @@ const SurgeryPage = {
         App.renderCurrentPage();
     },
 
+    getActiveMobileFilterCount() {
+        return (this._filterDoctor !== 'all' ? 1 : 0)
+            + (this._filterType !== 'all' ? 1 : 0)
+            + (this._allExpanded ? 1 : 0)
+            + (this._mobileViewMode === 'week' ? 1 : 0);
+    },
+
     render() {
         if (!this.currentWeekStart) this.init();
         const weekKey = this.getWeekKey();
@@ -361,6 +368,7 @@ const SurgeryPage = {
         const allStaff = Store.getAll('staff') || [];
         const doctors = allStaff.filter(s => (s.role || '').toLowerCase().includes('bác sĩ') || (s.role || '').toLowerCase().includes('trưởng khoa') || (s.role || '').toLowerCase().includes('phó trưởng khoa'));
         const showApproval = typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isFeatureVisibleForCurrentUser();
+        const mobileFilterCount = this.getActiveMobileFilterCount();
 
         return `
         <div id="surgery-page" class="surg-page">
@@ -417,6 +425,9 @@ const SurgeryPage = {
                 <span class="calendar-month-label">${weekLabel}</span>
                 <button class="btn-icon" onclick="SurgeryPage.nextWeek()" aria-label="Xem lịch mổ tuần sau">${Utils.chevronRight()}</button>
                 <button class="btn btn-secondary btn-sm" onclick="SurgeryPage.thisWeek()" aria-label="Xem lịch mổ tuần này">Tuần này</button>
+                <button type="button" id="surg-mobile-filter-btn" class="btn btn-secondary btn-sm surg-mobile-filter-btn ${mobileFilterCount > 0 ? 'has-active' : ''}" onclick="SurgeryPage.openMobileFilterSheet()" aria-label="Mở bộ lọc và chế độ xem">
+                    ⚙️ Lọc${mobileFilterCount > 0 ? ` (${mobileFilterCount})` : ''}
+                </button>
             </div>
             <div class="surgery-filters-bar">
                 <div class="surgery-filter-group">
@@ -471,6 +482,9 @@ const SurgeryPage = {
                     { key: 'robot', label: '🤖 Robot' },
                     { key: 'yeucau', label: '⭐ Yêu cầu' }
                 ].map(q => `<button type="button" class="surg-qfilter-pill ${this._mobileQuickFilter === q.key ? 'active' : ''}" data-surg-qfilter="${q.key}" onclick="SurgeryPage.setMobileQuickFilter('${q.key}')">${q.label}</button>`).join('')}
+                <button type="button" id="surg-mobile-summary-toggle" class="surg-qfilter-pill surg-summary-pill-btn" onclick="SurgeryPage.openMobileSummarySheet()" aria-label="Xem thống kê tổng tuần và chú giải vượt cột">
+                    📊 Tuần: ${totalCases} ca ⓘ
+                </button>
             </div>
         </div>
 
@@ -599,7 +613,7 @@ const SurgeryPage = {
                 const isCardExpanded = Boolean(this._allExpanded || (this._expandedCardIds && this._expandedCardIds.has(String(s.id))));
                 const desktopRobotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
                 return `
-                            <div class="surgery-card ${isCardExpanded ? 'surgery-expanded' : 'surgery-compact'}" data-surgery-id="${s.id}" onclick="SurgeryPage.toggleCard(this, event)">
+                            <div class="surgery-card ${isCardExpanded ? 'surgery-expanded' : 'surgery-compact'}" data-surgery-id="${s.id}" role="button" tabindex="0" onclick="SurgeryPage.toggleCard(this, event)">
                                 <div class="surgery-card-compact-row">
                                     <span class="surgery-card-order">${idx + 1}</span>
                                     <span class="surgery-type-dot" style="background:${typeInfo.color}" title="${typeInfo.label}"></span>
@@ -4656,11 +4670,120 @@ const SurgeryPage = {
         });
     },
 
+    // ===== FEAT-276: MOBILE FILTER & SUMMARY SHEETS =====
+    openMobileFilterSheet() {
+        const allStaff = Store.getAll('staff') || [];
+        const doctors = allStaff.filter(s => (s.role || '').toLowerCase().includes('bác sĩ') || (s.role || '').toLowerCase().includes('trưởng khoa') || (s.role || '').toLowerCase().includes('phó trưởng khoa'));
+        Modal.open('Bộ lọc & Chế độ xem', `
+            <div class="surg-filter-sheet">
+                <div class="form-group">
+                    <label class="form-label" for="surg-sheet-filter-doc">🔍 BS mổ chính</label>
+                    <select id="surg-sheet-filter-doc" class="form-select surgery-filter-select">
+                        <option value="all" ${this._filterDoctor === 'all' ? 'selected' : ''}>Tất cả bác sĩ</option>
+                        ${doctors.map(d => `<option value="${d.id}" ${String(this._filterDoctor) === String(d.id) ? 'selected' : ''}>${Utils.escapeHtml(d.name)}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="surg-sheet-filter-type">🏷️ Loại mổ</label>
+                    <select id="surg-sheet-filter-type" class="form-select surgery-filter-select">
+                        <option value="all" ${this._filterType === 'all' ? 'selected' : ''}>Tất cả loại mổ</option>
+                        ${Object.entries(SURGERY_TYPES).map(([k, t]) => `<option value="${k}" ${this._filterType === k ? 'selected' : ''}>${t.label}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="form-group">
+                    <span class="form-label">📱 Chế độ hiển thị</span>
+                    <div class="surg-sheet-seg" role="group" aria-label="Chế độ xem lịch mổ trên mobile">
+                        <button type="button" id="surg-sheet-view-day" class="surg-view-btn ${this._mobileViewMode === 'day' ? 'active' : ''}" onclick="SurgeryPage.setMobileViewMode('day');Modal.close();">
+                            📱 Xem theo ngày
+                        </button>
+                        <button type="button" id="surg-sheet-view-week" class="surg-view-btn ${this._mobileViewMode === 'week' ? 'active' : ''}" onclick="SurgeryPage.setMobileViewMode('week');Modal.close();">
+                            📊 Xem bảng tuần
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <button type="button" id="surg-sheet-toggle-cards" class="surg-sheet-btn" onclick="SurgeryPage.toggleAllCards();Modal.close();">
+                        <span>${this._allExpanded ? '📁 Thu gọn tất cả thẻ' : '📂 Mở rộng tất cả thẻ'}</span>
+                        <span>${this._allExpanded ? 'Đang mở' : 'Đang gọn'}</span>
+                    </button>
+                </div>
+                <div class="surg-sheet-footer-actions">
+                    <button type="button" id="surg-sheet-reset-btn" class="btn btn-secondary" onclick="SurgeryPage.resetMobileFilters()">Xóa lọc</button>
+                    <button type="button" id="surg-sheet-apply-btn" class="btn btn-primary" onclick="SurgeryPage.applyMobileFilterSheet()">Áp dụng</button>
+                </div>
+            </div>
+        `);
+    },
+
+    applyMobileFilterSheet() {
+        const docVal = document.getElementById('surg-sheet-filter-doc')?.value ?? 'all';
+        const typeVal = document.getElementById('surg-sheet-filter-type')?.value ?? 'all';
+        this._filterDoctor = docVal;
+        this._filterType = typeVal;
+        Modal.close();
+        App.renderCurrentPage();
+    },
+
+    resetMobileFilters() {
+        this._filterDoctor = 'all';
+        this._filterType = 'all';
+        this._mobileQuickFilter = 'all';
+        this._allExpanded = false;
+        this._mobileViewMode = 'day';
+        Modal.close();
+        App.renderCurrentPage();
+    },
+
+    openMobileSummarySheet() {
+        const surgeries = this.getSurgeries();
+        const filteredSurgeries = this.getFilteredSurgeries();
+        const totalCases = filteredSurgeries.length;
+        const totalUnfiltered = surgeries.length;
+        const isFiltered = this._filterDoctor !== 'all' || this._filterType !== 'all';
+        const approachChips = [
+            { key: 'mo', label: 'Mổ mở', color: Utils.cssVar('--surgery-mo') || '#A90042' },
+            { key: 'noisoi', label: 'Nội soi', color: Utils.cssVar('--surgery-noisoi') || '#34A357' },
+            { key: 'nsth', label: 'NSTH', color: Utils.cssVar('--surgery-nsth') || '#7C4CD5' },
+            { key: 'robot', label: 'Robot', color: Utils.cssVar('--surgery-robot') || '#333C83' }
+        ];
+        Modal.open('Tổng kết tuần & Chú giải', `
+            <div class="surg-summary-sheet">
+                <div class="surg-summary-sheet-total">
+                    <span>${isFiltered ? 'Tổng đã lọc' : 'Tổng ca trong tuần'}</span>
+                    <strong>${totalCases}${isFiltered ? ` / ${totalUnfiltered}` : ''} ca</strong>
+                </div>
+                <div class="surg-summary-sheet-grid">
+                    ${Object.entries(SURGERY_TYPES).map(([key, t]) => {
+                        const cnt = filteredSurgeries.filter(s => s.surgeryType === key).length;
+                        return `<div class="surgery-summary-chip">
+                            <span class="surgery-summary-dot" style="background:${t.color}"></span>
+                            <span class="surgery-summary-label">${t.label}</span>
+                            <span class="surgery-summary-count">${cnt}</span>
+                        </div>`;
+                    }).join('')}
+                    ${approachChips.map(a => {
+                        const cnt = filteredSurgeries.filter(s => s.approachType === a.key).length;
+                        return `<div class="surgery-summary-chip">
+                            <span class="surgery-summary-dot" style="background:${a.color}"></span>
+                            <span class="surgery-summary-label">${a.label}</span>
+                            <span class="surgery-summary-count">${cnt}</span>
+                        </div>`;
+                    }).join('')}
+                </div>
+                <div class="surgery-overcol-legend" role="note" aria-label="Chú giải cảnh báo vượt cột">
+                    <span class="surg-overcol-badge is-legend" aria-hidden="true">!</span>
+                    <span><strong>Cảnh báo vượt cột:</strong> Ca mổ có xếp loại vượt cột BS mổ chính hoặc mổ Robot chưa đủ chứng chỉ (theo xếp cột năm hiện hành — ẩn khi xuất ảnh).</span>
+                </div>
+            </div>
+        `);
+    },
+
     // ===== FEAT-241: MOBILE TOOLS & CARD SHEETS =====
     openMobileToolsSheet() {
         const weekKey = this.getWeekKey();
         const canEdit = canEditSurgery(weekKey);
         const showApproval = typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isFeatureVisibleForCurrentUser();
+        const mobileFilterCount = this.getActiveMobileFilterCount();
         const canSandbox = this.canUseSandboxSchedule();
         const hasSandboxCases = (Store._data?.surgeries || []).some(s => s.isTestSandboxCase);
         const trashCount = Store.cleanSurgeriesTrash(7).length;

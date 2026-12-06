@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612061535`
+> 📌 **Current Build Stamp:** `2612061557`
 
 ---
 
@@ -56,6 +56,15 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Added
+- Gói P1 FEAT-279 (v2612061557) (`[FEAT-279]`, build `v2612061557`).
+- Gói P1 FEAT-278 (v2612061557) (`[FEAT-278]`, build `v2612061557`).
+- Gói P1 FEAT-277 (v2612061557) (`[FEAT-277]`, build `v2612061557`).
+- Gói P1 FEAT-276 (v2612061557) (`[FEAT-276]`, build `v2612061557`).
+- **Gói P1 (`FEAT-276` → `FEAT-279`, `v2612061557`):**
+  - `FEAT-276` (`P1-1`): Thu gọn phần đầu Mobile Tab Lịch mổ tuần từ `~760 px` xuống `~203–205 px` (`<= 240 px`) trên iPhone `390×844` Light/Dark `#0C1022` bằng Bottom Sheet `⚙️ Lọc (n)` & tóm tắt tuần 1 dòng; giữ nguyên `100%` Desktop.
+  - `FEAT-277` (`P1-2`): Giữ `IDLE_TIMEOUT = 10 phút`, tối ưu form đăng nhập iOS Keychain/AutoFill (`autocapitalize="none"`, `<label for>`, nút mắt `44×44 px`), giữ `username` + tab đang xem khi hết phiên trên `sessionStorage` theo đúng user, gợi ý định dạng username sau `>= 2` lần sai (không lộ tồn tại tài khoản).
+  - `FEAT-278` (`P1-3`): Tạm dừng `3` timer nền (`Store 10s`, `Notifications 15s`, `EMR`) khi `document.hidden` + catch-up đồng bộ khi mở lại tab + vá lỗi kẹt `_timer` của `EMR` + gỡ `animation-delay` bậc thang trên KPI `Tổng quan`.
+  - `FEAT-279` (`P1-4`): Gắn `role="button" tabindex="0"` cho đủ `30` thẻ `div[onclick]` tương tác trên `12` tệp JS, bổ sung `App._bindAccessibleDivClick()` (chặn kích hoạt nhầm khi focus nút con) & xóa khối trùng `@media (prefers-reduced-motion: reduce)` trong `css/base.css`.
 - Thiết kế lại giao diện Mobile chuẩn Med-Web v3.0 cho tab Mô hình Bệnh tật: thẻ dọc ICD-10/Tháng, thanh 3 tab 1 hàng, KPI 2x2, 3 phân đoạn nội dung, tìm nhanh không dấu, sắp xếp & Bottom Sheet xem danh sách ca cho cả ICD-10 và Top 12 (v2612051237) (`[FEAT-270]`, commit `25cfd24`, build `v2612051237`).
 - Tách dòng gộp C15_C26_OTHER thành 7 mặt bệnh ung thư cụ thể có mã ICD-10 riêng, thêm nhóm C50_C80_NON_GI_INVASIVE và sửa lỗi lookahead tắc ruột bã thức ăn/K phổi (`[FEAT-269]`, commit `3906d80`, build `v2612041538`).
 - Bỏ hoàn toàn cơ chế Ca dự phòng (manual_placeholder) — chỉ hiển thị & phân công Phụ 1–3 trên ca Robot chính thức + rút gọn Tutorial BS Minh còn 6 bước (`[FEAT-265]`, commit `25213a2`, build `v2612041400`).

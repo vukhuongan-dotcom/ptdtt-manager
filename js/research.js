@@ -108,19 +108,19 @@ const ResearchPage = {
 
         <!-- Stats cards -->
         <div class="rsch-stats">
-            <div class="rsch-stat-card ${this.statusFilter==='all'?'active-stat':''}" onclick="ResearchPage.setFilter('all')">
+            <div class="rsch-stat-card ${this.statusFilter==='all'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('all')">
                 <span class="rsch-stat-val">${allItems.length}</span>
                 <span class="rsch-stat-lbl">Tổng bài</span>
             </div>
-            <div class="rsch-stat-card rsch-done ${this.statusFilter==='done'?'active-stat':''}" onclick="ResearchPage.setFilter('done')">
+            <div class="rsch-stat-card rsch-done ${this.statusFilter==='done'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('done')">
                 <span class="rsch-stat-val">${doneCount}</span>
                 <span class="rsch-stat-lbl">Đã trình</span>
             </div>
-            <div class="rsch-stat-card rsch-pending ${this.statusFilter==='pending'?'active-stat':''}" onclick="ResearchPage.setFilter('pending')">
+            <div class="rsch-stat-card rsch-pending ${this.statusFilter==='pending'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('pending')">
                 <span class="rsch-stat-val">${pendingCount}</span>
                 <span class="rsch-stat-lbl">Chưa trình</span>
             </div>
-            <div class="rsch-stat-card rsch-reg ${this.statusFilter==='registered'?'active-stat':''}" onclick="ResearchPage.setFilter('registered')">
+            <div class="rsch-stat-card rsch-reg ${this.statusFilter==='registered'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('registered')">
                 <span class="rsch-stat-val">${regCount}</span>
                 <span class="rsch-stat-lbl">Mới đăng ký</span>
             </div>

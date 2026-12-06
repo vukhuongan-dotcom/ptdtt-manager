@@ -173,20 +173,28 @@ const EMR = {
         return Math.min(this.maxBackoffInterval, Math.max(expDelay, srvDelay));
     },
 
-    _scheduleNextRefresh() {
+    _scheduleNextRefresh(customDelayMs) {
         if (!this._autoRunning) return;
         if (this._timer) {
             clearTimeout(this._timer);
             this._timer = null;
         }
-        const delayMs = this._computeNextDelayMs();
+        if (typeof document !== 'undefined' && document.hidden) {
+            return;
+        }
+        const delayMs = (typeof customDelayMs === 'number' && customDelayMs >= 0)
+            ? customDelayMs
+            : this._computeNextDelayMs();
         this._timer = setTimeout(async () => {
+            this._timer = null;
             if (!this._autoRunning) return;
             if (typeof document !== 'undefined' && document.hidden) {
                 return;
             }
             await this.fetchData();
-            this._scheduleNextRefresh();
+            if (this._autoRunning && !(typeof document !== 'undefined' && document.hidden)) {
+                this._scheduleNextRefresh();
+            }
         }, delayMs);
     },
 
@@ -196,13 +204,37 @@ const EMR = {
         this._autoRunning = true;
         if (typeof document !== 'undefined' && !this._visibilityHandler) {
             this._visibilityHandler = () => {
-                if (!document.hidden && this._autoRunning && !this._timer) {
-                    this.fetchData().finally(() => this._scheduleNextRefresh());
+                if (!this._autoRunning) return;
+                if (document.hidden) {
+                    if (this._timer) {
+                        clearTimeout(this._timer);
+                        this._timer = null;
+                    }
+                    return;
+                }
+                const interval = this._computeNextDelayMs();
+                const elapsed = this._lastFetch ? (Date.now() - this._lastFetch.getTime()) : Infinity;
+                if (!this._lastFetch || elapsed >= interval) {
+                    this.fetchData().finally(() => {
+                        if (this._autoRunning && !document.hidden) {
+                            this._scheduleNextRefresh();
+                        }
+                    });
+                } else {
+                    this._scheduleNextRefresh(Math.max(1000, interval - elapsed));
                 }
             };
             document.addEventListener('visibilitychange', this._visibilityHandler);
         }
-        this.fetchData().finally(() => this._scheduleNextRefresh());
+        if (typeof document !== 'undefined' && document.hidden) {
+            console.log('[EMR] Auto-refresh armed (tab hidden — deferred until visible)');
+            return;
+        }
+        this.fetchData().finally(() => {
+            if (this._autoRunning && !(typeof document !== 'undefined' && document.hidden)) {
+                this._scheduleNextRefresh();
+            }
+        });
         console.log('[EMR] Auto-refresh started (adaptive backoff + visibility-aware)');
     },
 

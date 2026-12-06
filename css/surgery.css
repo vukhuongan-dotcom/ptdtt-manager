@@ -1045,10 +1045,74 @@
     border-color: rgba(220, 38, 38, 0.28);
 }
 
+.surg-filter-sheet,
+.surg-summary-sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.surg-filter-sheet .form-group {
+    margin-bottom: 0;
+}
+
+.surg-filter-sheet .surgery-filter-select {
+    width: 100%;
+    height: 44px;
+    min-height: 44px;
+    font-size: 16px !important;
+}
+
+.surg-sheet-seg {
+    display: flex;
+    gap: 6px;
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+}
+
+.surg-sheet-footer-actions {
+    display: flex;
+    gap: 8px;
+    padding-top: 4px;
+}
+
+.surg-sheet-footer-actions .btn {
+    flex: 1;
+    min-height: 44px;
+}
+
+.surg-summary-sheet-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--primary-soft, rgba(24, 120, 180, 0.08));
+    border: 1px solid var(--border);
+    color: var(--text-primary);
+    font-size: 0.92rem;
+}
+
+.surg-summary-sheet-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.surg-summary-sheet-grid .surgery-summary-chip {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 135px;
+    justify-content: space-between;
+}
+
 @media (min-width: 769px) {
     .surg-mobile-hdr-tools,
     .surg-mobile-quick-filters,
-    .surg-card-more-btn {
+    .surg-card-more-btn,
+    .surg-mobile-filter-btn,
+    .surg-summary-pill-btn {
         display: none !important;
     }
 }
@@ -1057,7 +1121,7 @@
     #surgery-page {
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
         min-width: 0;
         max-width: 100%;
     }
@@ -1069,7 +1133,7 @@
         background: transparent;
         display: flex;
         flex-direction: column;
-        gap: 8px;
+        gap: 5px;
         min-width: 0;
     }
 
@@ -1078,13 +1142,13 @@
         align-items: center !important;
         justify-content: space-between;
         gap: 8px;
-        padding: 8px 12px;
-        min-height: 58px;
-        border-radius: 14px;
+        padding: 4px 10px;
+        min-height: 46px;
+        border-radius: 12px;
         background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: 0 4px 14px rgba(29, 35, 87, 0.16);
     }
 
     #surgery-page .surgery-sticky-header > .page-header > div:first-child {
@@ -1098,7 +1162,7 @@
         background-clip: border-box;
         -webkit-text-fill-color: #FFFFFF;
         color: #FFFFFF;
-        font-size: 1rem;
+        font-size: 0.96rem;
         margin: 0;
         line-height: 1.25;
         white-space: nowrap;
@@ -1107,15 +1171,13 @@
     }
 
     #surgery-page .surgery-sticky-header > .page-header .page-subtitle {
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 0.72rem;
-        margin: 2px 0 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        display: none;
     }
 
-    #surgery-page .surg-header-actions {
+    #surgery-page .surg-header-actions,
+    #surgery-page .surgery-filters-bar,
+    #surgery-page .surgery-mobile-view-toggle,
+    #surgery-page .surgery-summary-panel {
         display: none !important;
     }
 
@@ -1162,20 +1224,74 @@
     #surgery-page .surgery-controls {
         flex-direction: column;
         align-items: stretch;
-        gap: 8px;
+        gap: 4px;
         margin-bottom: 0;
     }
 
     #surgery-page .surgery-controls .calendar-nav {
         width: 100%;
         justify-content: space-between;
-        gap: 6px;
+        align-items: center;
+        flex-wrap: nowrap;
+        gap: 4px;
+        min-width: 0;
+    }
+
+    #surgery-page .surgery-controls .calendar-month-label {
+        min-width: 0;
+        flex: 1 1 auto;
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-align: center;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     #surgery-page .surgery-controls .calendar-nav .btn-icon,
     #surgery-page .surgery-controls .calendar-nav .btn {
         min-height: 44px;
         min-width: 44px;
+        flex-shrink: 0;
+    }
+
+    #surgery-page .surgery-controls .calendar-nav .btn.btn-sm {
+        padding: 0 9px;
+        font-size: 0.75rem;
+        white-space: nowrap;
+    }
+
+    #surgery-page .surg-mobile-filter-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+    }
+
+    #surgery-page .surg-mobile-filter-btn.has-active {
+        background: var(--primary-fill, #1D2357);
+        border-color: var(--primary-fill, #1D2357);
+        color: var(--on-primary, #FFFFFF);
+    }
+
+    #surgery-page .surgery-mobile-day-picker {
+        margin-bottom: 0;
+    }
+
+    #surgery-page .surgery-day-pills-row {
+        gap: 4px;
+        padding-bottom: 0;
+    }
+
+    #surgery-page .surgery-day-pill {
+        min-width: 46px;
+        min-height: 48px;
+        padding: 4px 2px;
+        gap: 1px;
+    }
+
+    #surgery-page .surg-pill-badge {
+        margin-top: 0;
     }
 
     #surgery-page .surgery-filter-select {
@@ -1223,8 +1339,8 @@
         flex-wrap: nowrap;
         overflow-x: auto;
         gap: 6px;
-        margin-top: 8px;
-        padding-bottom: 2px;
+        margin-top: 5px;
+        padding-bottom: 0;
         scrollbar-width: none;
     }
 

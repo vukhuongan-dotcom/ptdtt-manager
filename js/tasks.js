@@ -114,7 +114,7 @@ const TasksPage = {
         const canClick = (isMyTask && !isAdmin) || (t.status === 'done');
 
         return `
-        <div class="task-card ${canClick ? 'task-card-clickable' : ''}" draggable="${isAdmin ? 'true' : 'false'}" ondragstart="TasksPage.dragStart(event,${t.id})" ondragend="TasksPage.dragEnd(event)" ${canClick ? `onclick="TasksPage.viewTask(${t.id})"` : ''}>
+        <div class="task-card ${canClick ? 'task-card-clickable' : ''}" draggable="${isAdmin ? 'true' : 'false'}" ondragstart="TasksPage.dragStart(event,${t.id})" ondragend="TasksPage.dragEnd(event)" ${canClick ? `role="button" tabindex="0" onclick="TasksPage.viewTask(${t.id})"` : ''}>
             <div class="priority-bar priority-${t.priority}"></div>
             <div class="task-card-header">
                 <div class="task-card-title">${t.title}</div>

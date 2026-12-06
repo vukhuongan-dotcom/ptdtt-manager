@@ -6,6 +6,7 @@ const App = {
     _idleListenersBound: false,
     _networkStatusBound: false,
     _swipeBound: false,
+    _a11yKeyBound: false,
     _mobileNavTooltipTimer: null,
     _mobilePageTitles: {
         dashboard: 'Tổng quan',
@@ -45,6 +46,7 @@ const App = {
 
     async init() {
         this.bindModal();
+        this._bindAccessibleDivClick();
         Auth.init();
 
         let token = Auth.getToken();
@@ -99,8 +101,51 @@ const App = {
         document.body.appendChild(div);
     },
 
+    _RETURN_CTX_KEY: 'ptdtt_return_context',
+
+    _saveReturnContext(username, page) {
+        if (typeof sessionStorage === 'undefined' || !username || !page) return;
+        try {
+            sessionStorage.setItem(this._RETURN_CTX_KEY, JSON.stringify({
+                page: String(page),
+                username: String(username),
+                ts: Date.now()
+            }));
+        } catch (_) {}
+    },
+
+    _consumeReturnContext(loggedInUsername) {
+        if (typeof sessionStorage === 'undefined') return 'dashboard';
+        let raw = null;
+        try {
+            raw = sessionStorage.getItem(this._RETURN_CTX_KEY);
+            sessionStorage.removeItem(this._RETURN_CTX_KEY);
+        } catch (_) {
+            return 'dashboard';
+        }
+        if (!raw || !loggedInUsername) return 'dashboard';
+        try {
+            const ctx = JSON.parse(raw);
+            if (!ctx || !ctx.page || !ctx.username) return 'dashboard';
+            if (String(ctx.username).toLowerCase() !== String(loggedInUsername).toLowerCase()) {
+                return 'dashboard';
+            }
+            if (Date.now() - Number(ctx.ts || 0) > 60 * 60 * 1000) {
+                return 'dashboard';
+            }
+            if (!this.pages[ctx.page]) return 'dashboard';
+            if (this._adminOnlyPages.includes(ctx.page) && !this.isAdmin()) return 'dashboard';
+            if (ctx.page === 'surgery-approval' && (typeof SurgeryApprovalPage === 'undefined' || !SurgeryApprovalPage.isFeatureVisibleForCurrentUser())) {
+                return 'dashboard';
+            }
+            return ctx.page;
+        } catch (_) {
+            return 'dashboard';
+        }
+    },
+
     // === Login Flow ===
-    showLogin() {
+    showLogin(prefillUsername = '', options = {}) {
         if (this._idleTimer) {
             clearInterval(this._idleTimer);
             this._idleTimer = null;
@@ -143,7 +188,20 @@ const App = {
             loginContainer.id = 'login-container';
             document.body.appendChild(loginContainer);
         }
-        loginContainer.innerHTML = LoginPage.render();
+        const safeUser = (typeof prefillUsername === 'string') ? prefillUsername.trim() : '';
+        loginContainer.innerHTML = LoginPage.render(safeUser);
+        if (options && options.reason === 'idle') {
+            const err = document.getElementById('login-error');
+            if (err) {
+                err.textContent = '⏰ Phiên đăng nhập đã hết hạn do không hoạt động (10 phút). Vui lòng đăng nhập lại để tiếp tục.';
+                err.classList.add('show', 'is-warning');
+            }
+        }
+        if (safeUser) {
+            setTimeout(() => {
+                document.getElementById('login-password')?.focus();
+            }, 0);
+        }
     },
 
     async onLoginSuccess() {
@@ -169,7 +227,9 @@ const App = {
         if (typeof ScheduleTutorial !== 'undefined') {
             ScheduleTutorial.clearSessionDismiss();
         }
-        this.showApp();
+        const session = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+        const targetPage = this._consumeReturnContext(session?.username || '');
+        this.showApp(targetPage);
     },
 
     // Pages that require admin role to access
@@ -300,6 +360,23 @@ const App = {
         }, { passive: true });
     },
 
+    // P1-4 A11y: Keyboard Enter/Space delegation for [role="button"][tabindex="0"][onclick]
+    _bindAccessibleDivClick() {
+        if (this._a11yKeyBound || typeof document === 'undefined') return;
+        this._a11yKeyBound = true;
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const target = e.target;
+            if (!target || typeof target.closest !== 'function') return;
+            const btnEl = target.closest('[role="button"][tabindex="0"][onclick]');
+            if (!btnEl || btnEl !== target) return;
+            if (btnEl.hasAttribute('onkeydown')) return;
+            if (['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return;
+            e.preventDefault();
+            btnEl.click();
+        });
+    },
+
     // P3.3b: Global keyboard shortcuts (delegated to GlobalSearch.init for '/' and Cmd/Ctrl+K)
     _initKeyboardShortcuts() {
         if (typeof GlobalSearch !== 'undefined' && typeof GlobalSearch.init === 'function') {
@@ -406,16 +483,11 @@ const App = {
         if (idle >= this.IDLE_TIMEOUT) {
             if (this._idleTimer) { clearInterval(this._idleTimer); this._idleTimer = null; }
             localStorage.removeItem(this._IDLE_KEY);
-            Auth.logout();
-            this.showLogin();
-            setTimeout(() => {
-                const err = document.getElementById('login-error');
-                if (err) {
-                    err.textContent = '⏰ Phiên đăng nhập đã hết hạn do không hoạt động (10 phút).';
-                    err.style.display = 'block';
-                    err.style.color = '#f59e0b';
-                }
-            }, 200);
+            const lastUser = Auth.getSession()?.username || '';
+            const lastPage = this.currentPage || 'dashboard';
+            this._saveReturnContext(lastUser, lastPage);
+            Auth.logout({ preserveReturnContext: true });
+            this.showLogin(lastUser, { reason: 'idle' });
             return;
         }
 

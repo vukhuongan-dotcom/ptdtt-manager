@@ -470,10 +470,19 @@ class TestFeat241MobileSixTabs(unittest.TestCase):
                     self.assertGreaterEqual(more_box["width"], 44)
                     self.assertGreaterEqual(more_box["height"], 44)
 
-                    sel = page.locator("#surgery-page select.surgery-filter-select").first
-                    if sel.count() > 0:
-                        sel_box = sel.bounding_box()
-                        self.assertGreaterEqual(sel_box["height"], 44, f"Select < 44px on {engine}")
+                    filter_btn = page.locator("#surg-mobile-filter-btn")
+                    filter_box = filter_btn.bounding_box()
+                    self.assertIsNotNone(filter_box)
+                    self.assertGreaterEqual(filter_box["width"], 44)
+                    self.assertGreaterEqual(filter_box["height"], 44)
+                    filter_btn.click()
+                    page.wait_for_selector("#modal-overlay.active .surg-filter-sheet", timeout=4000)
+                    sel = page.locator(".surg-filter-sheet select.surgery-filter-select").first
+                    self.assertGreater(sel.count(), 0)
+                    sel_box = sel.bounding_box()
+                    self.assertIsNotNone(sel_box)
+                    self.assertGreaterEqual(sel_box["height"], 44, f"Select < 44px on {engine}")
+                    self._close_modal_if_open(page)
 
                     self.assertGreaterEqual(page.locator("#surgery-page .surg-mobile-full-card").count(), 2)
                     page.locator('[data-surg-qfilter="robot"]').click()

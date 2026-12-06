@@ -2809,7 +2809,7 @@ const SurgeryStatsPage = {
                             const wPct = Math.max(Math.round((c.count * 100) / maxCondCount), 3);
                             const safeCondKey = Utils.escapeHtml(String(c.key || '')).replace(/'/g, '&#39;');
                             return `
-                            <div class="sstats-dm-bar-row" data-condition-key="${Utils.escapeHtml(c.key)}" onclick="if(window.innerWidth<=768)SurgeryStatsPage.openDiseaseCasesSheet('condition','${safeCondKey}')">
+                            <div class="sstats-dm-bar-row" role="button" tabindex="0" data-condition-key="${Utils.escapeHtml(c.key)}" onclick="if(window.innerWidth<=768)SurgeryStatsPage.openDiseaseCasesSheet('condition','${safeCondKey}')">
                                 <div class="sstats-dm-bar-meta">
                                     <span class="sstats-dm-bar-name">${idx + 1}. ${Utils.escapeHtml(c.label)} <span class="sstats-dm-code">${Utils.escapeHtml(c.icdCode)}</span></span>
                                     <span class="sstats-dm-bar-right"><span class="sstats-dm-bar-num">${c.count} ca (${c.pct}%)</span><span class="sstats-dm-mobile-chevron" aria-hidden="true">›</span></span>
