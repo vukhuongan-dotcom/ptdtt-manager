@@ -2731,7 +2731,7 @@ const SurgeryStatsPage = {
                         🏥 Phân tích Mô hình Bệnh tật 2 Tầng (ICD-10 × 6 Trục) — <strong>${Utils.escapeHtml(this.getPeriodLabel())}</strong>
                     </div>
                     <div class="sstats-dm-toolbar-sub">
-                        Dựa trên ${summary.totalAll} ca đã thực hiện${futureCount > 0 ? ` · Không tính ${futureCount} ca lịch dự kiến sau hôm nay` : ''}<span class="sstats-dm-desktop-only-inline"> · Trường giới tính chỉ có ${summary.genderFilledCount}/${summary.total} ca (thống kê nhân khẩu theo nhóm tuổi)</span>
+                        Phân loại tự động từ chẩn đoán trước mổ trên ${summary.totalAll} ca thực tế theo ICD-10 (QĐ 4469/QĐ-BYT), chưa đối chiếu GPB/ICD ra viện HIS${futureCount > 0 ? ` · Không tính ${futureCount} ca dự kiến sau hôm nay` : ''} · <strong>Nhóm Nghi ác – chưa GPB (D37–D48) là phân loại tạm</strong><span class="sstats-dm-desktop-only-inline"> · Giới tính có ${summary.genderFilledCount}/${summary.total} ca</span>
                     </div>
                 </div>
                 <div class="sstats-dm-filter-pills" role="group" aria-label="Lọc theo tính chất bệnh">
@@ -2752,7 +2752,7 @@ const SurgeryStatsPage = {
                 <div class="card sstats-dm-kpi-card is-malignant">
                     <div class="sstats-dm-kpi-label">Ác tính xác định (Ung thư)</div>
                     <div class="sstats-dm-kpi-value">${summary.malignantCount.toLocaleString('vi-VN')} <span class="sstats-dm-kpi-pct">(${summary.malignantPct}%)</span></div>
-                    <div class="sstats-dm-kpi-sub" id="sstats-dm-mal-incl-suspected">Nghi ác – chưa GPB: <strong>${summary.suspectedCount}</strong> (${summary.suspectedPct}%) · Tỷ trọng ác tính nếu tính cả nghi ác: <strong>${summary.malignantInclSuspectedPct}%</strong> (${summary.malignantInclSuspectedCount} ca)</div>
+                    <div class="sstats-dm-kpi-sub" id="sstats-dm-mal-incl-suspected">Nghi ác – chưa GPB (phân loại tạm): <strong>${summary.suspectedCount}</strong> (${summary.suspectedPct}%) · Tỷ trọng ác tính nếu tính cả nghi ác: <strong>${summary.malignantInclSuspectedPct}%</strong> (${summary.malignantInclSuspectedCount} ca)</div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-benign">
                     <div class="sstats-dm-kpi-label">Bệnh lý Lành tính</div>

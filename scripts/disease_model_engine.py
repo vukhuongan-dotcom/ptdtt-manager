@@ -49,26 +49,54 @@ SURGERY_TYPE_LABELS = {
 }
 
 
+_DEFAULT_TYPO_REPLACEMENTS: list[list[str]] | None = None
+
+
+def _get_default_typo_replacements() -> list[list[str]]:
+    global _DEFAULT_TYPO_REPLACEMENTS
+    if _DEFAULT_TYPO_REPLACEMENTS is None:
+        try:
+            _DEFAULT_TYPO_REPLACEMENTS = load_taxonomy().get("typoReplacements") or []
+        except Exception:
+            _DEFAULT_TYPO_REPLACEMENTS = []
+    return _DEFAULT_TYPO_REPLACEMENTS
+
+
 def load_taxonomy(path: Path = TAXONOMY_PATH) -> dict[str, Any]:
     with open(path, "r", encoding="utf-8") as rf:
         return json.load(rf)
 
 
-def normalize_vi(text: Any) -> str:
+def normalize_vi(
+    text: Any,
+    typo_replacements: list[list[str]] | list[tuple[str, str]] | None = None,
+) -> str:
     s = str(text or "").strip().lower()
     if not s:
         return ""
     s = s.replace("đ", "d")
     s = unicodedata.normalize("NFD", s)
     s = "".join(ch for ch in s if unicodedata.category(ch) != "Mn")
-    s = (
-        s.replace("comdyloma", "condyloma")
-        .replace("carcimatosis", "carcinomatosis")
-        .replace("apxe", "ap xe")
-        .replace("hartman ", "hartmann ")
-        .replace("dong hoi trang", "dong hoi trang")
-    )
+    reps = typo_replacements if typo_replacements is not None else _get_default_typo_replacements()
+    for pair in reps:
+        if isinstance(pair, (list, tuple)) and len(pair) >= 2:
+            s = s.replace(str(pair[0]), str(pair[1]))
+    s = re.sub(r"\bhartman\b", "hartmann", s)
     return re.sub(r"\s+", " ", s).strip()
+
+
+def strip_past_history_clauses(
+    diag_norm: str,
+    split_re: re.Pattern[str] | None,
+    clause_re: re.Pattern[str] | None,
+) -> str:
+    if not diag_norm or not split_re or not clause_re:
+        return diag_norm
+    parts = split_re.split(diag_norm)
+    if len(parts) <= 1:
+        return diag_norm
+    kept = [p for idx, p in enumerate(parts) if not (idx > 0 and clause_re.search(p))]
+    return " / ".join(kept) if kept else diag_norm
 
 
 def normalize_clinical_nfc(text: Any) -> str:
@@ -308,6 +336,11 @@ class CompiledTaxonomy:
     def __init__(self, taxonomy: dict[str, Any]):
         self.raw = taxonomy
         self.age_groups = taxonomy.get("ageGroups") or []
+        self.typo_replacements = taxonomy.get("typoReplacements") or []
+        split_pat = taxonomy.get("pastHistorySplitPattern")
+        clause_pat = taxonomy.get("pastHistoryClausePattern")
+        self.past_history_split_re = re.compile(split_pat) if split_pat else None
+        self.past_history_clause_re = re.compile(clause_pat) if clause_pat else None
         self.cancer_hist_re = re.compile(taxonomy.get("cancerHistoryPattern") or r"(?:\bk\b|ung thu)")
         self.icd_groups = []
         for grp in taxonomy.get("icdGroups") or []:
@@ -318,6 +351,7 @@ class CompiledTaxonomy:
                 "_method_patterns": [re.compile(p) for p in (grp.get("methodPatterns") or [])],
                 "_exclude_diag": [re.compile(p) for p in (grp.get("excludeDiagPatterns") or [])],
                 "_exclude_method": [re.compile(p) for p in (grp.get("excludeMethodPatterns") or [])],
+                "_exclude_dm": [re.compile(p) for p in (grp.get("excludeDmPatterns") or [])],
             })
         self.grp_by_key = {g["key"]: g for g in self.icd_groups}
         self.condition_rules = []
@@ -344,7 +378,7 @@ def resolve_pathology_override(s: dict[str, Any]) -> tuple[str | None, str]:
         return None, ""
     if re.search(r"(?:khong (?:thay |co )?(?:te bao )?ac tinh|khong phai ung thu|am tinh voi ac tinh)", gpb_norm):
         return "benign", gpb_norm
-    if re.search(r"(?:\bac tinh\b|ung thu|carcinom[a-z]*|adenocarcinoma|\bgist\b|sarcoma|lymphoma|\bnet\b|u than kinh noi tiet|di can)", gpb_norm):
+    if re.search(r"(?:\bac tinh\b|ung thu|carcinom[a-z]*|adenocarcinoma|\bgist\b|sarcom[a-z]*|lymphom[a-z]*|\bnet\b|u than kinh noi tiet|di can)", gpb_norm):
         return "malignant", gpb_norm
     if re.search(r"(?:lanh tinh|polyp tang san|u tuyen|lipoma|u mo|nang lanh|viem man|viem cap|am tinh)", gpb_norm):
         return "benign", gpb_norm
@@ -352,9 +386,11 @@ def resolve_pathology_override(s: dict[str, Any]) -> tuple[str | None, str]:
 
 
 def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, ref_year: int = 2026) -> dict[str, Any]:
-    diag_norm = normalize_vi(s.get("diagnosis"))
-    method_norm = normalize_vi(s.get("method"))
+    diag_norm = normalize_vi(s.get("diagnosis"), compiled.typo_replacements)
+    method_norm = normalize_vi(s.get("method"), compiled.typo_replacements)
     dm_norm = f"{diag_norm} | {method_norm}"
+    active_diag = strip_past_history_clauses(diag_norm, compiled.past_history_split_re, compiled.past_history_clause_re)
+    active_dm_norm = f"{active_diag} | {method_norm}"
     has_cancer_history = bool(self_match := compiled.cancer_hist_re.search(diag_norm))
 
     matched_grp = None
@@ -370,7 +406,8 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
         match_method = any(rx.search(method_norm) for rx in method_pats)
         base_match = match_diag or match_method
         if pats:
-            haystack = diag_norm if grp.get("target") == "diag" else dm_norm
+            target = grp.get("target")
+            haystack = diag_norm if target == "diag" else (active_dm_norm if target == "active_dm" else dm_norm)
             if any(rx.search(haystack) for rx in pats):
                 base_match = True
         if not base_match:
@@ -378,7 +415,8 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
 
         excl_diag = any(rx.search(diag_norm) for rx in grp["_exclude_diag"])
         excl_method = any(rx.search(method_norm) for rx in grp["_exclude_method"])
-        if excl_method:
+        excl_dm = any(rx.search(dm_norm) for rx in grp["_exclude_dm"])
+        if excl_method or excl_dm:
             continue
         if excl_diag and not match_method:
             continue
@@ -390,7 +428,7 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
     if matched_grp["key"] == "D37_D48":
         gpb_override, gpb_norm = resolve_pathology_override(s)
         if gpb_override == "malignant":
-            if re.search(r"(?:gist|sarcoma|lymphoma)", gpb_norm):
+            if re.search(r"(?:gist|sarcom[a-z]*|lymphom[a-z]*)", gpb_norm):
                 matched_grp = compiled.grp_by_key.get("C15_C26_OTHER", matched_grp)
             elif re.search(r"(?:truc trang|ong hau mon)", dm_norm):
                 matched_grp = compiled.grp_by_key.get("C19_C21", matched_grp)
@@ -741,7 +779,7 @@ def aggregate_disease_model(
         projected_full_year = round(cur_summary["total"] * 12.0 / completed_months)
 
     return {
-        "taxonomyVersion": taxonomy.get("version", "2026.3"),
+        "taxonomyVersion": taxonomy.get("version", "2026.5"),
         "cutoffInfo": cutoff_info,
         "scheduledFutureCount": len(future_in_year),
         "projectedFullYearTotal": projected_full_year,

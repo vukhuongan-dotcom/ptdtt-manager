@@ -52,6 +52,12 @@ DEFAULT_OUT_DIR = Path(
     "Drive của tôi/AN/01. CÔNG VIỆC/KHOA PTDTT/02. CHUYÊN MÔN/Mô hình bệnh tật/2026"
 )
 
+METHODOLOGY_NOTE_D21 = (
+    "Mô hình bệnh tật được xây dựng từ chẩn đoán trước mổ trên Lịch mổ tuần, phân nhóm theo ICD-10 "
+    "(QĐ 4469/QĐ-BYT) bằng quy tắc tự động; chưa đối chiếu kết quả giải phẫu bệnh và mã ICD ra viện trên HIS. "
+    "Nhóm 'Nghi ác – chưa GPB' là phân loại tạm."
+)
+
 BLACK = RGBColor(0x00, 0x00, 0x00)
 _TBLPR_ORDER = [
     "tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize", "tblStyleColBandSize",
@@ -503,8 +509,13 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
         f"Báo cáo phân tích toàn bộ {_fmt_int(cur['total'])} ca phẫu thuật thực tế đã thực hiện trong {months_str}{proj_txt}, "
         f"loại trừ các ca giả lập và {summary_pack['scheduledFutureCount']} ca lịch dự kiến sau mốc chốt số liệu. "
         "Tất cả ca phẫu thuật được mã hóa đồng thời theo hai tầng chuẩn y khoa: Tầng 1 phân nhóm bệnh lý theo bảng phân loại quốc tế ICD-10 "
-        "(tách rạch ròi nhóm bệnh lý Ác tính và Lành tính, đồng thời tách riêng nhóm đóng, mở hậu môn nhân tạo mã Z43/Z93 có gắn cờ tiền sử ung thư đại trực tràng để tránh đếm trùng ca ung thư nguyên phát); "
+        "(tách rạch ròi nhóm bệnh lý Ác tính xác định, Nghi ác – chưa GPB (D37–D48 — phân loại tạm), Bệnh túi thừa đại tràng (K57) và Lành tính, đồng thời tách riêng nhóm đóng, mở hậu môn nhân tạo mã Z43/K91.4 có gắn cờ tiền sử ung thư đại trực tràng để tránh đếm trùng ca ung thư nguyên phát); "
         "Tầng 2 đối chiếu chéo với 6 Trục năng lực lâm sàng và đường tiếp cận phẫu thuật (Nội soi, Robot, Mổ mở, Tầng sinh môn).",
+        first_line_cm=0.8,
+    )
+    _add_para(
+        doc,
+        METHODOLOGY_NOTE_D21,
         first_line_cm=0.8,
     )
     _add_para(
@@ -563,9 +574,9 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
     )
     _add_para(
         doc,
-        "Ghi chú: Theo quy ước phân loại chuẩn hóa ngày 04/12/2026, mã Z43/Z93 chỉ ghi nhận các ca chẩn đoán chính là HMNT hoặc phẫu thuật đóng, tái lập lưu thông, sửa HMNT; "
-        "các ca cắt u nguyên phát kèm mở HMNT bảo vệ hoặc mở HMNT giải áp do ung thư nguyên phát được xếp đúng về nhóm C18, C19–C21 hoặc C15–C26; "
-        "nhóm D37–D48 tách riêng u dưới niêm, u LST-G/LST-NG, u nghi hóa ác / chưa rõ bản chất, u nang mạc treo, u sau phúc mạc, u gan/u tụy chưa có từ khóa ác tính xác định (ưu tiên kết quả GPB nếu có). Các nhóm Ác tính được in nền xám nhạt để phân biệt.",
+        "Ghi chú: Theo quy ước phân loại chuẩn hóa ngày 06/12/2026 (v2026.5, ICD-10 QĐ 4469/QĐ-BYT), mã Z43/K91.4 chỉ ghi nhận các ca chẩn đoán chính là HMNT hoặc phẫu thuật đóng, tái lập lưu thông, sửa HMNT không kèm cắt u nguyên phát; "
+        "các ca cắt triệt căn u/nghi ác đường tiêu hóa (kèm hoặc không kèm mở HMNT bảo vệ) được xếp về nhóm C18, C19–C21 hoặc C15–C26; nhóm Bệnh túi thừa đại tràng (K57) được tách riêng khỏi tiêu hóa trên lành tính; "
+        "nhóm D37–D48 (phân loại tạm, chưa có GPB) tập hợp u dưới niêm, u LST, u nghi ác/TD u chưa cắt triệt căn, nghi/TD GIST, TD carcinomatosis/lymphoma, u nhầy ruột thừa, u sau PM/gan/tụy chưa rõ bản chất (loại trừ polyp lành, u nang mạc treo không nghi ác, u mỡ). Các nhóm Ác tính được in nền xám nhạt để phân biệt.",
         size=12.0, italic=True, space_before=4.0, space_after=6.0,
     )
 
@@ -596,7 +607,7 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
     )
     _add_para(
         doc,
-        "Ghi chú: Năm mặt bệnh đứng đầu gồm Bệnh trĩ (K64), Rò hậu môn (K60.3-K61), Thoát vị bẹn (K40), Đóng hoặc mở hậu môn nhân tạo sau điều trị ung thư đại trực tràng (Z43/Z93) và Ung thư trực tràng - đại tràng sigma chiếm tỷ trọng áp đảo trong tổng sản lượng phẫu thuật của Khoa.",
+        "Ghi chú: Năm mặt bệnh đứng đầu gồm Bệnh trĩ (K64), Rò hậu môn (K60.3-K61), Thoát vị bẹn (K40), Đóng hoặc mở hậu môn nhân tạo sau điều trị ung thư đại trực tràng (Z43/K91.4) và Ung thư trực tràng - đại tràng sigma chiếm tỷ trọng áp đảo trong tổng sản lượng phẫu thuật của Khoa.",
         size=12.0, italic=True, space_before=4.0, space_after=6.0,
     )
 
@@ -676,7 +687,7 @@ def _generate_docx_and_pdf(summary_pack: dict[str, Any], charts: dict[str, Path]
     recs = [
         ("1. Đẩy mạnh phẫu thuật Robot Hinotori và nạo hạch chậu bên cho nhóm ung thư đại trực tràng: ",
          "Nhóm ung thư đại trực tràng (C18 và C19-C21) chiếm tỷ trọng chủ lực trong các ca siêu phẫu và đạt tỷ lệ xâm lấn tối thiểu rất cao. Trong năm 2027, cần ưu tiên mở rộng công suất Robot Hinotori để rút ngắn thời gian chờ mổ và chuẩn hóa thường quy nạo hạch chậu bên kết hợp huỳnh quang ICG."),
-        ("2. Tối ưu hóa quy trình chăm sóc nhóm Hậu môn nhân tạo (Z43/Z93) và bệnh lý Hậu môn - Sàn chậu (K64, K60-K61): ",
+        ("2. Tối ưu hóa quy trình chăm sóc nhóm Hậu môn nhân tạo (Z43/K91.4) và bệnh lý Hậu môn - Sàn chậu (K64, K60-K61): ",
          "Nhóm bệnh hậu môn lành tính và đóng mở hậu môn nhân tạo chiếm tỷ trọng rất lớn tổng sản lượng mổ. Việc duy trì Câu lạc bộ Hậu môn nhân tạo, mở rộng công nghệ Laser trong điều trị trĩ và rò hậu môn, cũng như nâng tỷ lệ phẫu thuật nội soi TAPP/TEP ở nhóm thoát vị bẹn (K40) sẽ trực tiếp nâng cao hiệu quả điều trị và doanh thu dịch vụ."),
         ("3. Chuẩn hóa dữ liệu đầu vào (Giới tính và Mã ICD-10) trên phần mềm Khoa: ",
          "Bổ sung trường nhập bắt buộc hoặc đồng bộ tự động giới tính người bệnh từ hệ thống bệnh án điện tử và gắn gợi ý mã ICD-10 ngay khi đăng ký lịch mổ tuần để phân tích mô hình bệnh tật năm 2027 đạt độ hoàn chỉnh 100%."),
@@ -771,10 +782,10 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
     ws1.append(["STT", "Chỉ tiêu tổng hợp", f"Năm {ci['year']} ({ci['completedMonths']} tháng)", f"Năm {summary_pack['previousYear']} (từ 05/03/2025)", "Ghi chú"])
     overview_rows = [
         (1, "Tổng số ca phẫu thuật thực tế", cur["total"], (prev or {}).get("total", 0), "Không tính ca giả lập và lịch tương lai"),
-        (2, "Nhóm bệnh Ác tính xác định (Ung thư)", cur["malignantCount"], (prev or {}).get("malignantCount", 0), "C18, C19–C21, C15–C26 (gồm cắt u + mở HMNT bảo vệ)"),
-        (3, "Nhóm Nghi ác – chưa GPB (D37–D48)", cur.get("suspectedCount", 0), (prev or {}).get("suspectedCount", 0), "U dưới niêm, LST, u chưa rõ bản chất, mạc treo/sau PM/gan-tụy chưa GPB"),
+        (2, "Nhóm bệnh Ác tính xác định (Ung thư)", cur["malignantCount"], (prev or {}).get("malignantCount", 0), "C18, C19–C21, C15–C26, C45–C49, C78, C81–C85 (gồm ý định điều trị cắt triệt căn u/nghi ác)"),
+        (3, "Nhóm Nghi ác – chưa GPB (D37–D48)", cur.get("suspectedCount", 0), (prev or {}).get("suspectedCount", 0), "Phân loại tạm, chưa có GPB (u dưới niêm, LST, nghi/TD GIST, TD carcinomatosis/lymphoma, u nhầy RT, u chưa cắt triệt căn)"),
         (4, "Tỷ trọng ác tính nếu tính cả nghi ác", "=IF(C5>0,(C6+C7)/C5,0)", "=IF(D5>0,(D6+D7)/D5,0)", f"Gồm {_fmt_int(cur.get('malignantInclSuspectedCount', 0))}/{_fmt_int(cur['total'])} ca ({_fmt_pct(cur.get('malignantInclSuspectedPct', 0))})"),
-        (5, "Nhóm bệnh Lành tính", cur["benignCount"], (prev or {}).get("benignCount", 0), "Bao gồm đóng/sửa hậu môn nhân tạo Z43/Z93"),
+        (5, "Nhóm bệnh Lành tính", cur["benignCount"], (prev or {}).get("benignCount", 0), "Bao gồm đóng/sửa hậu môn nhân tạo Z43 / K91.4 và K57"),
         (6, "Đóng/mở/sửa HMNT tiền sử ung thư ĐTT", cur["stomaCancerHistoryCount"], (prev or {}).get("stomaCancerHistoryCount", 0), "Ghi nhận riêng, không đếm trùng K nguyên phát"),
         (7, "Chưa phân loại / Ngoài tiêu hóa", cur["otherCount"], (prev or {}).get("otherCount", 0), f"Độ phủ phân loại: {cur['classifiedPct']}%"),
         (8, "Phẫu thuật xâm lấn tối thiểu (Nội soi + Robot)", cur["misCount"], (prev or {}).get("misCount", 0), f"MIS 2026: {cur['misPct']}% vs 2025: {(prev or {}).get('misPct', 0)}%"),
@@ -788,6 +799,12 @@ def _generate_excel(summary_pack: dict[str, Any], out_dir: Path) -> Path:
     for c_idx in (3, 4):
         ws1.cell(row=8, column=c_idx).number_format = "0.0%"
     ws1.cell(row=4 + len(overview_rows), column=3).fill = PatternFill(fill_type=None)
+    r_method = 4 + len(overview_rows) + 2
+    ws1.merge_cells(start_row=r_method, start_column=1, end_row=r_method, end_column=5)
+    ws1.cell(row=r_method, column=1, value=f"Phương pháp: {METHODOLOGY_NOTE_D21}")
+    ws1.cell(row=r_method, column=1).font = Font(name="Times New Roman", size=11, italic=True, color="000000")
+    ws1.cell(row=r_method, column=1).alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+    ws1.row_dimensions[r_method].height = 42
     for col, w in zip(range(1, 6), [6, 44, 24, 26, 52]):
         ws1.column_dimensions[get_column_letter(col)].width = w
 
@@ -1027,7 +1044,7 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
         _add_text(s2, x0 + 0.18, 3.55, 2.52, 0.7, sub, size=12, color=col)
     _add_text(s2, 0.6, 5.0, 12.1, 1.85,
               f"• Phân tầng 3 lớp: Ác tính xác định {_fmt_int(cur['malignantCount'])} ({_fmt_pct(cur['malignantPct'])}) | Nghi ác – chưa GPB (D37–D48): {_fmt_int(cur.get('suspectedCount', 0))} ({_fmt_pct(cur.get('suspectedPct', 0))}) | Lành tính: {_fmt_int(cur['benignCount'])} ({_fmt_pct(cur['benignPct'])}) — Tỷ trọng ác tính nếu tính cả nghi ác: {_fmt_pct(cur.get('malignantInclSuspectedPct', 0))} ({_fmt_int(cur.get('malignantInclSuspectedCount', 0))}/{_fmt_int(cur['total'])} ca).\n"
-              f"• Tách riêng {_fmt_int(cur['stomaCancerHistoryCount'])} ca đóng/sửa HMNT có tiền sử K vào mã Z43/Z93; ca cắt u + HMNT bảo vệ giữ nguyên nhóm K.\n"
+              f"• Tách riêng {_fmt_int(cur['stomaCancerHistoryCount'])} ca đóng/sửa HMNT có tiền sử K vào mã Z43/K91.4; ca cắt u + HMNT bảo vệ giữ nguyên nhóm K.\n"
               f"• Ước tính quy mô cả năm 2026: ~{_fmt_int(summary_pack.get('projectedFullYearTotal') or cur['total'])} ca (tự động chuyển đủ 12 tháng khi qua 31/12/2026).",
               size=13.5, color=MUTED_LIGHT)
 
@@ -1035,9 +1052,9 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
     s3 = prs.slides.add_slide(blank)
     _add_header(s3, "Phương Pháp Phân Loại 2 Tầng & Minh Bạch Dữ Liệu", "1 nguồn chân lý dùng chung cho Web Dashboard, Báo cáo DOCX/PDF và Excel", 3)
     bullets_s3 = [
-        ("Tầng 1 — Nhóm bệnh ICD-10 (P0 → P8):", "Mã Z43/Z93 chỉ gán cho ca đóng/sửa HMNT hoặc chẩn đoán chính HMNT (giữ cờ tiền sử K); ca cắt u kèm HMNT bảo vệ/giải áp giữ nguyên C18/C19–C21; nhóm D37–D48 tách riêng Nghi ác – chưa GPB (ưu tiên kết quả GPB nếu có)."),
-        ("Tầng 2 — Đối chiếu 6 Trục Năng Lực & Đường Mổ:", "Liên kết trực tiếp với 6 trục phẫu thuật của Khoa (Đại tràng, Trực tràng, Hậu môn – Sàn chậu, HMNT, Thoát vị, Tiêu hóa trên) và 4 đường mổ (Nội soi, Robot, Mổ mở, TSM/NSTH)."),
-        ("Độ phủ & Minh bạch dữ liệu:", f"Đạt {_fmt_pct(cur['classifiedPct'])} mã hóa ICD-10 ({_fmt_int(cur['classifiedCount'])}/{_fmt_int(cur['total'])} ca); tuổi ghi nhận {_fmt_pct(cur['ageValidCount']*100/cur['total'])}; trường giới tính chỉ có {_fmt_int(cur['genderFilledCount'])}/{_fmt_int(cur['total'])} ca nên không suy diễn tỷ lệ Nam/Nữ."),
+        ("Phương pháp & Phạm vi phân loại (ICD-10 QĐ 4469/QĐ-BYT):", METHODOLOGY_NOTE_D21),
+        ("Quy tắc Ý định điều trị & Mã chuẩn WHO (v2026.5):", "Z43/K91.4 chỉ gán cho đóng/sửa HMNT không cắt u; u/nghi ác cắt triệt căn xếp vào C18/C19–C21/C15–C26; D37–D48 (phân loại tạm, chưa có GPB); tách Bệnh túi thừa đại tràng (K57) và gom Polyp ĐTT (D12/K62.1/K63.5)."),
+        ("Đối chiếu 6 Trục Năng Lực & Độ phủ dữ liệu:", f"Liên kết 6 trục PT + 4 đường mổ; đạt {_fmt_pct(cur['classifiedPct'])} mã hóa ICD-10 ({_fmt_int(cur['classifiedCount'])}/{_fmt_int(cur['total'])} ca); tuổi ghi nhận {_fmt_pct(cur['ageValidCount']*100/cur['total'])}; giới tính {_fmt_int(cur['genderFilledCount'])}/{_fmt_int(cur['total'])} ca."),
     ]
     for idx, (h, desc) in enumerate(bullets_s3):
         y0 = 1.25 + idx * 1.8
@@ -1195,7 +1212,7 @@ def _generate_pptx(summary_pack: dict[str, Any], charts: dict[str, Path], out_di
     strat = [
         "1. Mở rộng phẫu thuật Robot Hinotori & chuẩn hóa LLND + huỳnh quang ICG cho cụm C18, C19–C21.",
         "2. Phát triển kỹ thuật Laser (LHP/FiLaC) cho nhóm hậu môn lành tính & nâng tỷ lệ TAPP/TEP cho thoát vị bẹn.",
-        f"3. Đẩy mạnh chăm sóc toàn diện ERAS & Câu lạc bộ Hậu môn nhân tạo cho nhóm Z43/Z93 ({_fmt_int(z43_cnt)} ca/{ci['completedMonths']} tháng + ca HMNT bảo vệ kèm cắt u).",
+        f"3. Đẩy mạnh chăm sóc toàn diện ERAS & Câu lạc bộ Hậu môn nhân tạo cho nhóm Z43/K91.4 ({_fmt_int(z43_cnt)} ca/{ci['completedMonths']} tháng + ca HMNT bảo vệ kèm cắt u).",
         "4. Chuẩn hóa đồng bộ trường Giới tính & Mã ICD-10 đầu vào trên hệ thống ptdtt-manager cho báo cáo năm 2027.",
     ]
     for i, st in enumerate(strat):

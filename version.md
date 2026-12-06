@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612062150`
+> 📌 **Current Build Stamp:** `2612062215`
 
 ---
 
@@ -56,6 +56,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- BUG-285 Chuẩn hóa ICD-10 WHO & ranh giới Ác tính / Nghi ác (taxonomy v2026.5, v2612062215) (`[BUG-285]`, build `v2612062215`).
+- **BUG-285 (`v2612062215`):** Nâng cấp SSoT [disease_taxonomy_2026.json](file:///Users/khuonganvu/Projects/ptdtt-manager/data/disease_taxonomy_2026.json) lên `v2026.5` (đồng bộ `Python == JS` `0` lệch): chuẩn hóa ranh giới Ác tính / Nghi ác – chưa GPB (`D37–D48`, ghi rõ phân loại tạm) / Lành tính theo **Ý định điều trị phẫu thuật** (tách mệnh đề tiền sử `active_dm`, bảo vệ cụm phụ `td`, polyp hóa ác → `C`, u nhầy ruột thừa → `D37.3`, u nang mạc treo không nghi ác → Lành tính); khắc phục `9` nhóm lỗi nhận diện (`sarcom`, hẹp môn vị u hang môn vị, tách nhóm **`K57` Bệnh túi thừa đại tràng**, gom thống nhất **Polyp ĐTT `D12 / K62.1 / K63.5`**, biến thể `áp-xe / rò cạnh trái-phải / sa HM-TT / thoát bị`, lookbehind `(?<!xu )\btri\b`, bỏ `vung ben` ở `K40`, hẹp HM sau condyloma về `K62.4`, `hỗng tràng ra da` & `HMNT + cắt u`, mở rộng `cancerHistoryPattern`); chuẩn hóa mã ICD-10 WHO QĐ 4469/QĐ-BYT (bỏ `C49.A`, cập nhật `Z43 / K91.4`, `C15–C26, C45–C49, C78, C81–C85`, `K21–K22, K25–K28, D12, D17, E66, Q64.4, K91.8`); và xuất lại trọn bộ `4` tệp `DOCX/PDF/XLSX/PPTX` năm 2026 trên Google Drive (`2.092` ca `01/01–30/11/2026`).
 - BUG-280 (v2612061627) (`[BUG-280]`, build `v2612061627`).
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
@@ -131,6 +133,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - Xác nhận hiệu lực `Quyết định 1073/QĐ-BVBD` (`12/06/2024` — chưa có văn bản thay thế) và bảng xếp cột bác sĩ chính Khoa PTĐTT năm 2026 (`KẾT QUẢ XẾP CỘT BÁC SĨ KHOA PT-ĐTT 2026.xlsx`, thời hạn 01 năm, mỗi năm Bệnh viện xếp cột lại); bổ sung kiểm soát vượt cột theo tính chất mổ: mổ chương trình & mổ yêu cầu không được phép vượt cột (`422 OVER_COLUMN_FORBIDDEN_FOR_ELECTIVE`), mổ bán khẩn do Ban Chủ nhiệm khoa cân nhắc và chỉ được phép vượt tối đa 01 cột khi không có nhân sự phù hợp (`422 OVER_COLUMN_EXCEEDS_MAX_ONE_STEP` nếu vượt từ 02 cột trở lên) (`[FEAT-200]`, build `v2610312158`).
 
 ### Fixed
+- BUG-285 Chuẩn hóa ICD-10 WHO & ranh giới Ác tính / Nghi ác (taxonomy v2026.5, v2612062215) (`[BUG-285]`, build `v2612062215`).
+- **BUG-285 (`v2612062215`):** Nâng cấp SSoT [disease_taxonomy_2026.json](file:///Users/khuonganvu/Projects/ptdtt-manager/data/disease_taxonomy_2026.json) lên `v2026.5` (đồng bộ `Python == JS` `0` lệch): chuẩn hóa ranh giới Ác tính / Nghi ác – chưa GPB (`D37–D48`, ghi rõ phân loại tạm) / Lành tính theo **Ý định điều trị phẫu thuật** (tách mệnh đề tiền sử `active_dm`, bảo vệ cụm phụ `td`, polyp hóa ác → `C`, u nhầy ruột thừa → `D37.3`, u nang mạc treo không nghi ác → Lành tính); khắc phục `9` nhóm lỗi nhận diện (`sarcom`, hẹp môn vị u hang môn vị, tách nhóm **`K57` Bệnh túi thừa đại tràng**, gom thống nhất **Polyp ĐTT `D12 / K62.1 / K63.5`**, biến thể `áp-xe / rò cạnh trái-phải / sa HM-TT / thoát bị`, lookbehind `(?<!xu )\btri\b`, bỏ `vung ben` ở `K40`, hẹp HM sau condyloma về `K62.4`, `hỗng tràng ra da` & `HMNT + cắt u`, mở rộng `cancerHistoryPattern`); chuẩn hóa mã ICD-10 WHO QĐ 4469/QĐ-BYT (bỏ `C49.A`, cập nhật `Z43 / K91.4`, `C15–C26, C45–C49, C78, C81–C85`, `K21–K22, K25–K28, D12, D17, E66, Q64.4, K91.8`); và xuất lại trọn bộ `4` tệp `DOCX/PDF/XLSX/PPTX` năm 2026 trên Google Drive (`2.092` ca `01/01–30/11/2026`).
 - BUG-275: Bổ sung su ptdtt www-data vào deploy/logrotate-ptdtt chống bỏ qua rotation trên VPS (`[BUG-275]`, commit `44d462d`, build `v2612061535`).
 - BUG-274: P0-UX WCAG AA (.btn-danger Dark, 3 cặp MEDIUM), Research Mobile 0px overflow, chạm >=44px & Zero-Teal 100% (v2612061458) (`[BUG-274]`, commit `7ae4c55`, build `v2612061458`).
 - BUG-273: Đưa toàn bộ bộ kiểm thử pytest về xanh (0 failed) và thêm cổng full pytest vào ptdtt-deploy.md (`[BUG-273]`, commit `407e0ab`, build `v2612061456`).
@@ -181,6 +185,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - Chuẩn hóa khung cắt trung tâm và phông nền chân dung modal cho toàn bộ 26 nhân sự khoa (`[BUG-191]`, `[BUG-192]`, `[BUG-193]`, `[BUG-194]`).
 
 ### Fixed
+- BUG-285 Chuẩn hóa ICD-10 WHO & ranh giới Ác tính / Nghi ác (taxonomy v2026.5, v2612062215) (`[BUG-285]`, build `v2612062215`).
+- **BUG-285 (`v2612062215`):** Nâng cấp SSoT [disease_taxonomy_2026.json](file:///Users/khuonganvu/Projects/ptdtt-manager/data/disease_taxonomy_2026.json) lên `v2026.5` (đồng bộ `Python == JS` `0` lệch): chuẩn hóa ranh giới Ác tính / Nghi ác – chưa GPB (`D37–D48`, ghi rõ phân loại tạm) / Lành tính theo **Ý định điều trị phẫu thuật** (tách mệnh đề tiền sử `active_dm`, bảo vệ cụm phụ `td`, polyp hóa ác → `C`, u nhầy ruột thừa → `D37.3`, u nang mạc treo không nghi ác → Lành tính); khắc phục `9` nhóm lỗi nhận diện (`sarcom`, hẹp môn vị u hang môn vị, tách nhóm **`K57` Bệnh túi thừa đại tràng**, gom thống nhất **Polyp ĐTT `D12 / K62.1 / K63.5`**, biến thể `áp-xe / rò cạnh trái-phải / sa HM-TT / thoát bị`, lookbehind `(?<!xu )\btri\b`, bỏ `vung ben` ở `K40`, hẹp HM sau condyloma về `K62.4`, `hỗng tràng ra da` & `HMNT + cắt u`, mở rộng `cancerHistoryPattern`); chuẩn hóa mã ICD-10 WHO QĐ 4469/QĐ-BYT (bỏ `C49.A`, cập nhật `Z43 / K91.4`, `C15–C26, C45–C49, C78, C81–C85`, `K21–K22, K25–K28, D12, D17, E66, Q64.4, K91.8`); và xuất lại trọn bộ `4` tệp `DOCX/PDF/XLSX/PPTX` năm 2026 trên Google Drive (`2.092` ca `01/01–30/11/2026`).
 - Cô lập hoàn toàn chế độ thử nghiệm (`sandboxOnlyMode`, 0% bệnh nhân thật) và sinh ngẫu nhiên 16 kịch bản kiểm thử tại Tab Duyệt mổ (`[BUG-196]`, build `v2610281835`).
 - Khắc phục lỗi đầy bộ nhớ cục bộ (`QuotaExceededError`) khi lưu lịch mổ tuần và căn thẳng hàng tiêu đề thẻ ca mổ (`[BUG-187]`, `[BUG-188]`).
 - Khử trùng lắp thống kê giữa nhóm Phẫu thuật Robot và Phẫu thuật nội soi (`[BUG-183]`).
@@ -203,5 +209,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - Tái cấu trúc các thành phần CSS và nâng kích thước vùng chạm tương tác đạt chuẩn $\ge 44\text{px}$ (`v2608221436`, `v2608221515`).
 
 ### Fixed
+- BUG-285 Chuẩn hóa ICD-10 WHO & ranh giới Ác tính / Nghi ác (taxonomy v2026.5, v2612062215) (`[BUG-285]`, build `v2612062215`).
+- **BUG-285 (`v2612062215`):** Nâng cấp SSoT [disease_taxonomy_2026.json](file:///Users/khuonganvu/Projects/ptdtt-manager/data/disease_taxonomy_2026.json) lên `v2026.5` (đồng bộ `Python == JS` `0` lệch): chuẩn hóa ranh giới Ác tính / Nghi ác – chưa GPB (`D37–D48`, ghi rõ phân loại tạm) / Lành tính theo **Ý định điều trị phẫu thuật** (tách mệnh đề tiền sử `active_dm`, bảo vệ cụm phụ `td`, polyp hóa ác → `C`, u nhầy ruột thừa → `D37.3`, u nang mạc treo không nghi ác → Lành tính); khắc phục `9` nhóm lỗi nhận diện (`sarcom`, hẹp môn vị u hang môn vị, tách nhóm **`K57` Bệnh túi thừa đại tràng**, gom thống nhất **Polyp ĐTT `D12 / K62.1 / K63.5`**, biến thể `áp-xe / rò cạnh trái-phải / sa HM-TT / thoát bị`, lookbehind `(?<!xu )\btri\b`, bỏ `vung ben` ở `K40`, hẹp HM sau condyloma về `K62.4`, `hỗng tràng ra da` & `HMNT + cắt u`, mở rộng `cancerHistoryPattern`); chuẩn hóa mã ICD-10 WHO QĐ 4469/QĐ-BYT (bỏ `C49.A`, cập nhật `Z43 / K91.4`, `C15–C26, C45–C49, C78, C81–C85`, `K21–K22, K25–K28, D12, D17, E66, Q64.4, K91.8`); và xuất lại trọn bộ `4` tệp `DOCX/PDF/XLSX/PPTX` năm 2026 trên Google Drive (`2.092` ca `01/01–30/11/2026`).
 - Giới hạn bộ lọc thống kê phẫu thuật toàn bộ tối đa đến ngày hiện tại, ngăn đếm nhầm ca dự kiến tương lai (`v2608252103`).
 - Cô lập lịch sử hoàn tác (`Undo`) theo từng tuần độc lập và kiểm tra dữ liệu trước khi lưu (`v2608221515`).

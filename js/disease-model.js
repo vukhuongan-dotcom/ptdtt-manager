@@ -21,16 +21,26 @@
 
     const CLINICAL_AXIS_KEYS = ['colon', 'rectal', 'proctology', 'stoma', 'hernia_wall', 'upper_gi_combined', 'unclassified'];
 
-    function normalizeVi(text) {
+    function normalizeVi(text, typoReplacements) {
         let s = String(text || '').trim().toLowerCase();
         if (!s) return '';
         s = s.replace(/đ/g, 'd').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-        s = s
-            .replace(/comdyloma/g, 'condyloma')
-            .replace(/carcimatosis/g, 'carcinomatosis')
-            .replace(/apxe/g, 'ap xe')
-            .replace(/hartman /g, 'hartmann ');
+        const reps = Array.isArray(typoReplacements) ? typoReplacements : (TAXONOMY.typoReplacements || []);
+        for (const pair of reps) {
+            if (Array.isArray(pair) && pair.length >= 2) {
+                s = s.split(String(pair[0])).join(String(pair[1]));
+            }
+        }
+        s = s.replace(/\bhartman\b/g, 'hartmann');
         return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function stripPastHistoryClauses(diagNorm, splitRe, clauseRe) {
+        if (!diagNorm || !splitRe || !clauseRe) return diagNorm;
+        const parts = diagNorm.split(splitRe);
+        if (parts.length <= 1) return diagNorm;
+        const kept = parts.filter((p, idx) => !(idx > 0 && clauseRe.test(p)));
+        return kept.length ? kept.join(' / ') : diagNorm;
     }
 
     function compileTaxonomy(taxonomy) {
@@ -41,12 +51,16 @@
             _diagPatterns: (grp.diagPatterns || []).map(p => new RegExp(p)),
             _methodPatterns: (grp.methodPatterns || []).map(p => new RegExp(p)),
             _excludeDiag: (grp.excludeDiagPatterns || []).map(p => new RegExp(p)),
-            _excludeMethod: (grp.excludeMethodPatterns || []).map(p => new RegExp(p))
+            _excludeMethod: (grp.excludeMethodPatterns || []).map(p => new RegExp(p)),
+            _excludeDm: (grp.excludeDmPatterns || []).map(p => new RegExp(p))
         }));
         const grpByKey = Object.fromEntries(icdGroups.map(g => [g.key, g]));
         return {
             raw: tax,
             ageGroups: tax.ageGroups || [],
+            typoReplacements: tax.typoReplacements || [],
+            pastHistorySplitRe: tax.pastHistorySplitPattern ? new RegExp(tax.pastHistorySplitPattern) : null,
+            pastHistoryClauseRe: tax.pastHistoryClausePattern ? new RegExp(tax.pastHistoryClausePattern) : null,
             cancerHistRe: new RegExp(tax.cancerHistoryPattern || '(?:\\bk\\b|ung thu)'),
             icdGroups,
             grpByKey,
@@ -97,7 +111,7 @@
         if (/(?:khong (?:thay |co )?(?:te bao )?ac tinh|khong phai ung thu|am tinh voi ac tinh)/.test(gpbNorm)) {
             return { override: 'benign', norm: gpbNorm };
         }
-        if (/(?:\bac tinh\b|ung thu|carcinom[a-z]*|adenocarcinoma|\bgist\b|sarcoma|lymphoma|\bnet\b|u than kinh noi tiet|di can)/.test(gpbNorm)) {
+        if (/(?:\bac tinh\b|ung thu|carcinom[a-z]*|adenocarcinoma|\bgist\b|sarcom[a-z]*|lymphom[a-z]*|\bnet\b|u than kinh noi tiet|di can)/.test(gpbNorm)) {
             return { override: 'malignant', norm: gpbNorm };
         }
         if (/(?:lanh tinh|polyp tang san|u tuyen|lipoma|u mo|nang lanh|viem man|viem cap|am tinh)/.test(gpbNorm)) {
@@ -107,13 +121,15 @@
     }
 
     function classifySurgery(s, opts = {}) {
-        const compiled = opts.compiled || _defaultCompiled;
+        const compiled = (opts && opts.icdGroups) ? opts : (opts.compiled || _defaultCompiled);
         const axisClassifier = opts.axisClassifier || (typeof SurgeryStatsPage !== 'undefined' && SurgeryStatsPage.classifySurgery ? (rec => SurgeryStatsPage.classifySurgery(rec)) : null);
         const refYear = opts.refYear || 2026;
 
-        const diagNorm = normalizeVi(s && s.diagnosis);
-        const methodNorm = normalizeVi(s && s.method);
+        const diagNorm = normalizeVi(s && s.diagnosis, compiled.typoReplacements);
+        const methodNorm = normalizeVi(s && s.method, compiled.typoReplacements);
         const dmNorm = `${diagNorm} | ${methodNorm}`;
+        const activeDiag = stripPastHistoryClauses(diagNorm, compiled.pastHistorySplitRe, compiled.pastHistoryClauseRe);
+        const activeDmNorm = `${activeDiag} | ${methodNorm}`;
         const hasCancerHistory = compiled.cancerHistRe.test(diagNorm);
 
         let matchedGrp = null;
@@ -126,7 +142,7 @@
             const matchMethod = grp._methodPatterns.some(rx => rx.test(methodNorm));
             let baseMatch = matchDiag || matchMethod;
             if (grp._patterns.length) {
-                const haystack = grp.target === 'diag' ? diagNorm : dmNorm;
+                const haystack = grp.target === 'diag' ? diagNorm : (grp.target === 'active_dm' ? activeDmNorm : dmNorm);
                 if (grp._patterns.some(rx => rx.test(haystack))) {
                     baseMatch = true;
                 }
@@ -135,7 +151,8 @@
 
             const exclDiag = grp._excludeDiag.some(rx => rx.test(diagNorm));
             const exclMethod = grp._excludeMethod.some(rx => rx.test(methodNorm));
-            if (exclMethod) continue;
+            const exclDm = (grp._excludeDm || []).some(rx => rx.test(dmNorm));
+            if (exclMethod || exclDm) continue;
             if (exclDiag && !matchMethod) continue;
 
             matchedGrp = grp;
@@ -148,7 +165,7 @@
         if (matchedGrp.key === 'D37_D48') {
             const gpbInfo = resolvePathologyOverride(s);
             if (gpbInfo.override === 'malignant') {
-                if (/(?:gist|sarcoma|lymphoma)/.test(gpbInfo.norm)) {
+                if (/(?:gist|sarcom[a-z]*|lymphom[a-z]*)/.test(gpbInfo.norm)) {
                     matchedGrp = (compiled.grpByKey && compiled.grpByKey.C15_C26_OTHER) || matchedGrp;
                 } else if (/(?:truc trang|ong hau mon)/.test(dmNorm)) {
                     matchedGrp = (compiled.grpByKey && compiled.grpByKey.C19_C21) || matchedGrp;
@@ -423,7 +440,7 @@
 
         const malignantInclSuspectedCount = malignantCount + suspectedCount;
         return {
-            taxonomyVersion: compiled.raw.version || '2026.4',
+            taxonomyVersion: compiled.raw.version || '2026.5',
             totalAll,
             malignantAll,
             benignAll,
@@ -472,15 +489,16 @@
             ['Khung thời gian', periodLabel || ''],
             ['Tổng số ca phân tích', summary.total],
             ['Nhóm bệnh Ác tính xác định (Ung thư)', summary.malignantCount, `${summary.malignantPct}%`],
-            ['Nhóm Nghi ác – chưa GPB (D37–D48)', summary.suspectedCount || 0, `${summary.suspectedPct || 0}%`],
+            ['Nhóm Nghi ác – chưa GPB (D37–D48 — phân loại tạm, chưa có GPB)', summary.suspectedCount || 0, `${summary.suspectedPct || 0}%`],
             ['Tỷ trọng ác tính nếu tính cả nghi ác', summary.malignantInclSuspectedCount || 0, `${summary.malignantInclSuspectedPct || 0}%`],
             ['Nhóm bệnh Lành tính', summary.benignCount, `${summary.benignPct}%`],
             ['Chưa phân loại / Khác', summary.otherCount, `${summary.otherPct}%`],
             ['Độ phủ phân loại ICD-10', `${summary.classifiedPct}%`],
-            ['Ca đóng/mở HMNT có tiền sử ung thư ĐTT', summary.stomaCancerHistoryCount],
+            ['Ca đóng/mở HMNT có tiền sử ung thư ĐTT (Z43 / K91.4)', summary.stomaCancerHistoryCount],
             ['Tỷ lệ phẫu thuật xâm lấn tối thiểu (MIS)', summary.misCount, `${summary.misPct}%`],
             ['Tuổi trung vị / Trung bình', `${summary.medianAge ?? '—'} / ${summary.meanAge ?? '—'}`],
-            ['Ghi chú dữ liệu giới tính', `Trường giới tính chỉ có ${summary.genderFilledCount}/${summary.total} ca (không đủ cơ sở vẽ cơ cấu giới tính)`]
+            ['Ghi chú dữ liệu giới tính', `Trường giới tính chỉ có ${summary.genderFilledCount}/${summary.total} ca (không đủ cơ sở vẽ cơ cấu giới tính)`],
+            ['Phương pháp phân loại', 'Mô hình bệnh tật được xây dựng từ chẩn đoán trước mổ trên Lịch mổ tuần, phân nhóm theo ICD-10 (QĐ 4469/QĐ-BYT) bằng quy tắc tự động; chưa đối chiếu kết quả giải phẫu bệnh và mã ICD ra viện trên HIS. Nhóm \'Nghi ác – chưa GPB\' là phân loại tạm.']
         ];
         const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
         ws1['!cols'] = [{ wch: 42 }, { wch: 24 }, { wch: 16 }];

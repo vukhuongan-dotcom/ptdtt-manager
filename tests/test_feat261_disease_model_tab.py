@@ -331,21 +331,22 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         kpi_total = page.inner_text("#sstats-dm-kpi-total").strip()
                         self.assertEqual(kpi_total, "21")
 
-                        # Test malignancy filter toggle -> Ác tính
+                        # Test malignancy filter toggle -> Ác tính (SAMPLE_CASES id=13 TD carcinomatosis moved to suspected)
                         page.click('.sstats-dm-pill[data-dm-filter="malignant"]')
                         page.wait_for_timeout(120)
                         mal_total = page.inner_text("#sstats-dm-kpi-total").strip()
-                        self.assertEqual(mal_total, "5")
+                        self.assertEqual(mal_total, "4")
 
                         # Test suspected filter toggle -> Nghi ác – chưa GPB (D37-D48)
                         page.click('.sstats-dm-pill[data-dm-filter="suspected"]')
                         page.wait_for_timeout(120)
                         sus_total = page.inner_text("#sstats-dm-kpi-total").strip()
-                        self.assertEqual(sus_total, "1")
+                        self.assertEqual(sus_total, "2")
 
-                        # Verify combined malignant + suspected line & WCAG AA contrast on .is-suspected badge
+                        # Verify combined malignant + suspected line, provisional note & WCAG AA contrast
                         combined_text = page.inner_text("#sstats-dm-mal-incl-suspected")
                         self.assertIn("Tỷ trọng ác tính nếu tính cả nghi ác", combined_text)
+                        self.assertIn("phân loại tạm", combined_text.lower())
                         contrast_ratio = page.evaluate("""() => {
                             const parseRgb = (str) => {
                                 const m = String(str || '').match(/[\\d.]+/g);
@@ -522,7 +523,7 @@ console.log(JSON.stringify(out));
             {"id": 12, "diagnosis": "Trĩ độ III / K phổi đã điều trị", "method": "PT Longo", "exp_icd": "K64", "exp_mal": "benign"},
             {"id": 13, "diagnosis": "U dưới niêm đại tràng sigma", "method": "PTNS cắt u dưới niêm", "exp_icd": "D37_D48", "exp_mal": "suspected"},
             {"id": 14, "diagnosis": "U trực tràng LST-NG", "method": "Cắt u qua ngả hậu môn", "exp_icd": "D37_D48", "exp_mal": "suspected"},
-            {"id": 15, "diagnosis": "U hang vị nghi hóa ác", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 15, "diagnosis": "U hang vị nghi hóa ác", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant"},
             {"id": 16, "diagnosis": "Rò vùng cùng cụt", "method": "Cắt đường rò vùng cùng cụt", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign", "exp_cond": "pilonidal_sinus"},
             {"id": 17, "diagnosis": "Hẹp miệng nối trực tràng / K trực tràng đã mổ", "method": "Nội soi tiêu hóa nong miệng nối", "exp_icd": "K60_K62_OTHER", "exp_mal": "benign"},
             {"id": 18, "diagnosis": "Hẹp môn vị do K hang vị", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant"},
@@ -558,7 +559,7 @@ console.log(JSON.stringify(out));
             {"id": 101, "diagnosis": "U trực tràng LST-G", "method": "Cắt u ESD", "exp_icd": "D37_D48", "exp_mal": "suspected"},
             {"id": 102, "diagnosis": "U LST đại tràng ngang", "method": "PTNS cắt đại tràng", "exp_icd": "D37_D48", "exp_mal": "suspected"},
             {"id": 103, "diagnosis": "U đặc sau phúc mạc chưa rõ bản chất", "method": "PTNS cắt u sau phúc mạc", "exp_icd": "D37_D48", "exp_mal": "suspected"},
-            {"id": 104, "diagnosis": "U nang mạc treo ruột non", "method": "PTNS cắt u nang mạc treo", "exp_icd": "D37_D48", "exp_mal": "suspected"},
+            {"id": 104, "diagnosis": "U nang mạc treo ruột non", "method": "PTNS cắt u nang mạc treo", "exp_icd": "K21_D12_E66_BENIGN", "exp_mal": "benign"},
             {"id": 105, "diagnosis": "U gan phải", "method": "PTNS sinh thiết u gan", "exp_icd": "D37_D48", "exp_mal": "suspected"},
             {"id": 106, "diagnosis": "U tụy", "method": "PTNS sinh thiết u", "exp_icd": "D37_D48", "exp_mal": "suspected"},
             {"id": 107, "diagnosis": "Rò hậu môn", "method": "PT cắt đường rò, xử lý tùy thương tổn", "exp_icd": "K60_K61_FISTULA", "exp_mal": "benign"},
@@ -610,10 +611,10 @@ console.log(JSON.stringify(out));
             {"id": 201, "diagnosis": "K hang vị", "method": "PTNS cắt bán phần dưới dạ dày", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gastric_cancer", "exp_cond_icd": "C16"},
             {"id": 202, "diagnosis": "U ác tâm vị - Lão suy", "method": "Nội soi đặt stent thực quản", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gastric_cancer", "exp_cond_icd": "C16"},
             {"id": 203, "diagnosis": "K hang vị xâm lấn", "method": "Mổ mở, mở hỗng tràng nuôi ăn", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gastric_cancer", "exp_cond_icd": "C16"},
-            {"id": 204, "diagnosis": "GIST dạ dày vùng phình vị", "method": "PTNS cắt dạ dày không điển hình", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gist_tumor", "exp_cond_icd": "C49.A / GIST"},
-            {"id": 205, "diagnosis": "Theo dõi GIST trực tràng xâm lấn chậu", "method": "PTNS mở HMNT + sinh thiết", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gist_tumor", "exp_cond_icd": "C49.A / GIST"},
-            {"id": 206, "diagnosis": "Theo dõi Carcinomatosis ổ bụng / GIST ruột non đã mổ", "method": "PTNS sinh thiết ổ bụng", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "peritoneal_carcinomatosis_sarcoma", "exp_cond_icd": "C48 / C78 / C85"},
-            {"id": 207, "diagnosis": "Sarcoma mỡ tái phát", "method": "Mổ mở cắt trọn u", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "peritoneal_carcinomatosis_sarcoma", "exp_cond_icd": "C48 / C78 / C85"},
+            {"id": 204, "diagnosis": "GIST dạ dày vùng phình vị", "method": "PTNS cắt dạ dày không điển hình", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "gist_tumor", "exp_cond_icd": "C16 / C17 / C20"},
+            {"id": 205, "diagnosis": "Theo dõi GIST trực tràng xâm lấn chậu", "method": "PTNS mở HMNT + sinh thiết", "exp_icd": "D37_D48", "exp_mal": "suspected", "exp_cond": "suspected_malignant_nogpb", "exp_cond_icd": "D37–D48"},
+            {"id": 206, "diagnosis": "Theo dõi Carcinomatosis ổ bụng / GIST ruột non đã mổ", "method": "PTNS sinh thiết ổ bụng", "exp_icd": "D37_D48", "exp_mal": "suspected", "exp_cond": "suspected_malignant_nogpb", "exp_cond_icd": "D37–D48"},
+            {"id": 207, "diagnosis": "Sarcoma mỡ tái phát", "method": "Mổ mở cắt trọn u", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "peritoneal_carcinomatosis_sarcoma", "exp_cond_icd": "C48 / C49 / C78 / C81–C85"},
             {"id": 208, "diagnosis": "K thực quản 1/3 giữa/ U thận PHẢI đã cắt", "method": "PTNS ngực bụng cắt thực quản", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "esophageal_cancer", "exp_cond_icd": "C15"},
             {"id": 209, "diagnosis": "U ác tá tràng D1-D2 xâm lấn đầu tụy", "method": "PTNS nối vị tràng", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "small_bowel_cancer", "exp_cond_icd": "C17"},
             {"id": 210, "diagnosis": "K đầu tụy", "method": "PTNS nối mật ruột", "exp_icd": "C15_C26_OTHER", "exp_mal": "malignant", "exp_cond": "hpb_cancer", "exp_cond_icd": "C22–C25"},
