@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612062100`
+> 📌 **Current Build Stamp:** `2612062150`
 
 ---
 
@@ -60,6 +60,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
+- **FEAT-286 (`v2612062150`):** Chuyển đổi toàn bộ ghi chú tự do tuần `2026-11-30` (`7` thẻ `noteItems`) và tuần `2026-12-07` (`11` thẻ `noteItems`) trên máy chủ sang thẻ ghi chú có cấu trúc; xoá hoàn toàn khu vực `#schedule-notes-section` (*Ghi chú & Lịch vắng tuần này* + *Ghi chú bổ sung tự do*) ở dưới bảng đối với `weekKey >= '2026-11-30'` trong khi giữ nguyên `100%` cho các tuần lịch sử `< '2026-11-30'`; tích hợp hiển thị chi tiết `: detail` trên từng chip và nút `📋 Chép` trên dải `#sched-notes-strip`, bổ sung nút `🗑️ Xoá thẻ` trong Modal Sửa thẻ (hỗ trợ `Undo`).
 - FEAT-284 Pha 1a Pilot Hệ thống Thông báo SQLite WAL & Web Push PWA (v2612062100) (`[FEAT-284]`, build `v2612062100`).
 - **FEAT-284 (`v2612062100`):** Triển khai **Pha 1a Pilot Hệ thống Thông báo mới & Web Push PWA (VAPID RFC 8291/8292)** cho 6 tài khoản Pilot (`PTDTT_NOTIF_PILOT_STAFF_IDS="1,2,3,6,9,45"` — tài khoản ngoài Pilot giữ nguyên giao diện chuông cũ): tách kho `data/notifications.sqlite3` (SQLite WAL) làm SSoT trạng thái đã đọc kèm mirror idempotent `legacy_notification_id`, Push nền `ThreadPoolExecutor` có phục hồi `< 30 phút` khi restart, vòng đời subscription đa thiết bị chỉ hủy đúng `endpoint` khi tự bấm `Đăng xuất` (giữ nguyên khi hết phiên 10 phút / JWT 8 giờ), đồng bộ đã đọc đa thiết bị (`notifRev`, `CLEAR_READ_NOTIFICATIONS`, `setAppBadge`, `tag="notif_<id>"`), Zero-PHI lớp 2 ghép tên viết tắt lúc hiển thị trên RAM, giữ nguyên phân hệ Công việc (`tasks`), gộp `unreadCount + notifRev` vào `/api/data/version` (bỏ timer poll 15s riêng) và loại SQLite khỏi nhánh Git `backup`.
 - FEAT-283 Ghi chú có cấu trúc & Cảnh báo 5 quy tắc vi phạm Tab Lịch phân công tuần (v2612061802) (`[FEAT-283]`, build `v2612061802`).
@@ -166,6 +168,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [2.6.0] - 2026-10-29
 
 ### Added
+- FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
+- **FEAT-286 (`v2612062150`):** Chuyển đổi toàn bộ ghi chú tự do tuần `2026-11-30` (`7` thẻ `noteItems`) và tuần `2026-12-07` (`11` thẻ `noteItems`) trên máy chủ sang thẻ ghi chú có cấu trúc; xoá hoàn toàn khu vực `#schedule-notes-section` (*Ghi chú & Lịch vắng tuần này* + *Ghi chú bổ sung tự do*) ở dưới bảng đối với `weekKey >= '2026-11-30'` trong khi giữ nguyên `100%` cho các tuần lịch sử `< '2026-11-30'`; tích hợp hiển thị chi tiết `: detail` trên từng chip và nút `📋 Chép` trên dải `#sched-notes-strip`, bổ sung nút `🗑️ Xoá thẻ` trong Modal Sửa thẻ (hỗ trợ `Undo`).
 - Bổ sung bài báo cáo khoa học "Kết quả Bệnh viện Bình Dân 10 năm đầu tiên triển khai phẫu thuật Robot tại Việt Nam" của TS.BSCKII. Nguyễn Phú Hữu và vai trò Đồng Chủ tọa đoàn Phiên 1 Chuyên đề Ngoại khoa tại HNKHKT BVĐKKV Thủ Đức 2026 (ID 36), cập nhật seed data và bump build v2611092230 (`[FEAT-224]`, build `v2611092230`).
 - Ghi nhận bài báo cáo khoa học của TS. BSCKII. Nguyễn Phú Hữu tại Hội nghị Cần Thơ 2026 vào phân hệ Báo cáo khoa học & Hội nghị (`[FEAT-197]`, build `v2610291102`).
 - Xây dựng phân hệ Duyệt mổ chuyên môn nội bộ tại Khoa PTĐTT kèm Checklist tiền phẫu 8 mục (`CK-01..CK-08`) và hệ thống Clinical Chips (`[FEAT-195]`, build `v2610281755`).
@@ -189,6 +193,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [2.5.0] - 2026-08-25
 
 ### Added
+- FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
+- **FEAT-286 (`v2612062150`):** Chuyển đổi toàn bộ ghi chú tự do tuần `2026-11-30` (`7` thẻ `noteItems`) và tuần `2026-12-07` (`11` thẻ `noteItems`) trên máy chủ sang thẻ ghi chú có cấu trúc; xoá hoàn toàn khu vực `#schedule-notes-section` (*Ghi chú & Lịch vắng tuần này* + *Ghi chú bổ sung tự do*) ở dưới bảng đối với `weekKey >= '2026-11-30'` trong khi giữ nguyên `100%` cho các tuần lịch sử `< '2026-11-30'`; tích hợp hiển thị chi tiết `: detail` trên từng chip và nút `📋 Chép` trên dải `#sched-notes-strip`, bổ sung nút `🗑️ Xoá thẻ` trong Modal Sửa thẻ (hỗ trợ `Undo`).
 - Bổ sung bài báo cáo khoa học "Kết quả Bệnh viện Bình Dân 10 năm đầu tiên triển khai phẫu thuật Robot tại Việt Nam" của TS.BSCKII. Nguyễn Phú Hữu và vai trò Đồng Chủ tọa đoàn Phiên 1 Chuyên đề Ngoại khoa tại HNKHKT BVĐKKV Thủ Đức 2026 (ID 36), cập nhật seed data và bump build v2611092230 (`[FEAT-224]`, build `v2611092230`).
 - Nâng cấp giao diện Lịch mổ Robot trên thiết bị di động và trình xử lý sự kiện chúc mừng sinh nhật nhân sự (`v2608251015`).
 - Hợp nhất đặc tả SSoT 6 Version Markers và hoàn thiện Báo cáo 16h Thứ 7 cùng tính năng phân công lịch tuần (`v2608231548`).

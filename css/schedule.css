@@ -1411,6 +1411,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     display: flex;
     align-items: center;
     gap: 8px;
+    flex-wrap: wrap;
 }
 .sched-notes-strip-body {
     margin-top: 10px;
@@ -1422,18 +1423,26 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 }
 .sched-note-chip {
     display: inline-flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 6px;
     padding: 6px 11px;
-    border-radius: 999px;
+    border-radius: 14px;
     border: 1px solid #CBD5E1;
     background: #F8FAFC;
     color: #0F172A;
     font-size: 0.8rem;
+    line-height: 1.35;
     cursor: pointer;
     text-align: left;
     max-width: 100%;
     transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.sched-note-chip.is-readonly {
+    cursor: default;
+}
+.sched-note-chip-detail {
+    font-weight: 400;
+    opacity: 0.9;
 }
 .sched-note-chip:hover {
     border-color: #1878B4;
@@ -1759,6 +1768,19 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     font-weight: 600;
     cursor: pointer;
 }
+.sched-nm-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+.sched-nm-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
 
 /* Dark Mode #0C1022 overrides for FEAT-283 */
 [data-theme="dark"] .sched-notes-strip,
@@ -1853,6 +1875,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
 @media (max-width: 768px) {
     .sched-add-note-btn,
+    .sched-copy-notes-btn,
     .sched-strip-toggle-btn,
     .sched-note-chip,
     .sched-conflict-clear-btn,

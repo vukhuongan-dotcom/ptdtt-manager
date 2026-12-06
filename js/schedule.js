@@ -335,6 +335,10 @@ const SchedulePage = {
             .replace(/"/g, '&quot;');
     },
 
+    _isLegacyFreeNotesWeek(weekKey) {
+        return Boolean(weekKey && String(weekKey) < '2026-11-30');
+    },
+
     _getEffectiveNotesState(weekKey, schedule) {
         const dirty = this._dirtyNotesByWeek?.[weekKey];
         if (dirty) {
@@ -1009,7 +1013,7 @@ const SchedulePage = {
             </table>
         </div>
 
-        ${this._renderNotesFullSection(weekKey, notesState, activeConflicts, isAdmin)}
+        ${this._isLegacyFreeNotesWeek(weekKey) ? this._renderNotesFullSection(weekKey, notesState, activeConflicts, isAdmin) : ''}
 
         ${this.renderRobotSection(schedule, dates, isAdmin)}
         </div>
@@ -1095,6 +1099,7 @@ const SchedulePage = {
         const absItems = items.filter(it => it && it.isAbsence !== false);
         const totalViols = activeConflicts.filter(c => c.kind === 'absent_note_violation').length;
         const collapsed = !!this._notesStripCollapsed;
+        const isLegacyWeek = this._isLegacyFreeNotesWeek(weekKey);
 
         return `
         <div class="sched-notes-strip card" id="sched-notes-strip">
@@ -1105,6 +1110,7 @@ const SchedulePage = {
                     ${totalViols > 0 ? `<span class="sched-notes-strip-badge is-warn">⚠ ${totalViols} xung đột</span>` : ''}
                 </div>
                 <div class="sched-notes-strip-actions">
+                    ${!isLegacyWeek && (items.length > 0 || freeText) ? `<button type="button" class="btn btn-secondary btn-sm sched-copy-notes-btn" id="sched-copy-notes-btn" onclick="SchedulePage.copyCompiledNotes()" title="Chép văn bản ghi chú" aria-label="Chép văn bản ghi chú">📋 Chép</button>` : ''}
                     ${isAdmin ? `<button type="button" id="sched-add-note-top-btn" class="btn btn-primary btn-sm sched-add-note-btn" onclick="SchedulePage.openNoteItemModal()">+ Thêm ghi chú</button>` : ''}
                     <button type="button" class="btn btn-secondary btn-sm sched-strip-toggle-btn" onclick="SchedulePage.toggleNotesStrip()" aria-expanded="${!collapsed}">${collapsed ? '▾ Mở' : '▴ Thu gọn'}</button>
                 </div>
@@ -1118,12 +1124,14 @@ const SchedulePage = {
                         const who = this._formatStaffListForNote(it.staffIds);
                         const when = this._formatNoteTimeRange(it.days, it.session || 'all', true);
                         const vCount = this._countViolationsForNote(it, activeConflicts);
+                        const detailText = String(it.detail || '').trim();
                         const clickAttr = isAdmin
                             ? `onclick="SchedulePage.openNoteItemModal('${this._escapeNoteHtml(it.id)}')"`
-                            : `onclick="document.getElementById('schedule-notes-section')?.scrollIntoView({behavior:'smooth'})"`;
-                        return `<button type="button" class="sched-note-chip is-${meta.key}${vCount > 0 ? ' has-violation' : ''}" ${clickAttr} title="${this._escapeNoteHtml(who + ' — ' + meta.label + ' (' + when + ')' + (it.detail ? ': ' + it.detail : ''))}">
+                            : (isLegacyWeek ? `onclick="document.getElementById('schedule-notes-section')?.scrollIntoView({behavior:'smooth'})"` : '');
+                        const readonlyClass = !isAdmin && !isLegacyWeek ? ' is-readonly' : '';
+                        return `<button type="button" class="sched-note-chip is-${meta.key}${vCount > 0 ? ' has-violation' : ''}${readonlyClass}" data-note-id="${this._escapeNoteHtml(it.id)}" ${clickAttr} title="${this._escapeNoteHtml(who + ' — ' + meta.label + ' (' + when + ')' + (detailText ? ': ' + detailText : ''))}">
                             <span class="sched-note-chip-icon">${meta.icon}</span>
-                            <span class="sched-note-chip-text"><strong>${this._escapeNoteHtml(who)}</strong> · ${meta.shortLabel}${when ? ` (${when})` : ''}</span>
+                            <span class="sched-note-chip-text"><strong>${this._escapeNoteHtml(who)}</strong> · ${meta.shortLabel}${when ? ` (${when})` : ''}${detailText ? `<span class="sched-note-chip-detail">: ${this._escapeNoteHtml(detailText)}</span>` : ''}</span>
                             ${vCount > 0 ? `<span class="sched-chip-viol-badge">⚠ ${vCount}</span>` : ''}
                         </button>`;
                     }).join('')}
@@ -1352,8 +1360,11 @@ const SchedulePage = {
             </label>
 
             <div class="modal-footer sched-nm-footer">
-                <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
-                <button type="button" class="btn btn-primary" id="sched-nm-save-btn" onclick="SchedulePage.saveNoteItemModal()">💾 Lưu thẻ</button>
+                ${d.editId ? `<button type="button" class="btn btn-danger btn-sm" id="sched-nm-delete-btn" onclick="SchedulePage.deleteNoteItemFromModal('${this._escapeNoteHtml(d.editId)}')">🗑️ Xoá thẻ</button>` : '<span></span>'}
+                <div class="sched-nm-footer-right">
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
+                    <button type="button" class="btn btn-primary" id="sched-nm-save-btn" onclick="SchedulePage.saveNoteItemModal()">💾 Lưu thẻ</button>
+                </div>
             </div>
         </div>`;
     },
@@ -1536,6 +1547,12 @@ const SchedulePage = {
         this._setDirtyNotesState(weekKey, curState);
         App.renderCurrentPage();
         Toast.info('Đã xoá thẻ ghi chú.');
+    },
+
+    deleteNoteItemFromModal(noteId) {
+        this._noteModalDraft = null;
+        Modal.close();
+        this.deleteNoteItem(noteId);
     },
 
     quickClearConflictCell(posKey, cellKey) {

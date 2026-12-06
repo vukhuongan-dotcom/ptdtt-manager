@@ -25,7 +25,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 from playwright.sync_api import sync_playwright
 from werkzeug.serving import make_server
@@ -82,7 +82,8 @@ class TestFeat283ScheduleNotesAndConflicts(unittest.TestCase):
         src_db = json.loads((REPO_ROOT / "data" / "db.json").read_text(encoding="utf-8"))
         synth_staff = copy.deepcopy(src_db.get("staff") or [])
         cls.cur_wk = _week_key_for_offset(0)
-        cls.prev_wk = _week_key_for_offset(-1)
+        cls.prev_wk = "2026-11-23"  # Guaranteed legacy week (< 2026-11-30)
+        cls.legacy_offset = (date.fromisoformat(cls.prev_wk) - date.fromisoformat(cls.cur_wk)).days // 7
         today_actual = datetime.now(timezone(timedelta(hours=7))).date().isoformat()
 
         # Seed staffId 8 with 'leave' in staffStatuses to prove 100% independence from Tab Theo dõi NV
@@ -233,15 +234,18 @@ class TestFeat283ScheduleNotesAndConflicts(unittest.TestCase):
             # 1) Current week has staffId 8 in staffStatuses='leave' -> ZERO absence banner (independent)
             self.assertEqual(page.locator(".schedule-conflict-banner").count(), 0)
 
-            # 2) Navigate to prevWeek (legacy string notes only) -> 100% preserved in #schedule-notes
-            page.evaluate("() => SchedulePage.prevWeek()")
+            # 2) Navigate to guaranteed legacy week (< 2026-11-30) -> #schedule-notes-section & string notes 100% preserved
+            page.evaluate(f"() => {{ SchedulePage.weekOffset = {self.legacy_offset}; App.renderCurrentPage(); }}")
             page.wait_for_timeout(150)
+            self.assertEqual(page.locator("#schedule-notes-section").count(), 1)
             legacy_val = page.locator("#schedule-notes").input_value()
             self.assertEqual(legacy_val, "Ghi chú tuần lịch sử cũ\nDòng 2 lịch sử")
 
-            # Back to current week
+            # Back to current week (>= 2026-11-30) -> bottom #schedule-notes-section MUST be removed
             page.evaluate("() => SchedulePage.thisWeek()")
             page.wait_for_timeout(150)
+            self.assertEqual(page.locator("#schedule-notes-section").count(), 0)
+            self.assertEqual(page.locator("#schedule-notes").count(), 0)
 
             # 3) Open Add Note Modal -> pick 2 staff (1, 2), type school, preset T2-T6, session sang, detail
             page.click("#sched-add-note-top-btn")
@@ -255,39 +259,41 @@ class TestFeat283ScheduleNotesAndConflicts(unittest.TestCase):
             page.click("#sched-nm-save-btn")
             page.wait_for_timeout(150)
 
-            # Verify chip in top strip + card in bottom section + dirty mark
+            # Verify chip (with inline detail) + Copy button in top strip, ZERO bottom section
             self.assertGreaterEqual(page.locator("#sched-notes-strip .sched-note-chip").count(), 1)
-            self.assertGreaterEqual(page.locator("#schedule-notes-section .sched-note-card").count(), 1)
+            self.assertEqual(page.locator("#schedule-notes-section").count(), 0)
+            self.assertEqual(page.locator("#sched-copy-notes-btn").count(), 1)
             strip_txt = page.locator("#sched-notes-strip").inner_text()
             self.assertIn("Về trường", strip_txt)
             self.assertIn("T2–T6", strip_txt)
+            self.assertIn("Học trường ĐHYD", strip_txt)
 
-            # Add free notes too, then Save via Confirm modal
-            page.fill("#schedule-notes", "Lưu ý giao ban đầu tuần")
+            # Save via Confirm modal (freeNotes stays empty from 2026-11-30 onward)
             page.evaluate("() => { SchedulePage.saveSchedule(); }")
             page.wait_for_selector("#confirm-overlay", timeout=5000)
             page.click("#confirm-overlay #confirm-ok")
             page.wait_for_timeout(400)
 
-            # Verify persisted on server JSON with noteItems, freeNotes, compiled notes
+            # Verify persisted on server JSON with noteItems, empty freeNotes, compiled notes
             saved_db = json.loads(self.data_file.read_text(encoding="utf-8"))
             cur_rec = next(s for s in saved_db["schedules"] if s["weekKey"] == self.cur_wk)
             self.assertEqual(len(cur_rec["noteItems"]), 1)
             self.assertEqual(cur_rec["noteItems"][0]["type"], "school")
             self.assertEqual(cur_rec["noteItems"][0]["session"], "sang")
             self.assertEqual(cur_rec["noteItems"][0]["days"], ["T2", "T3", "T4", "T5", "T6"])
-            self.assertEqual(cur_rec["freeNotes"], "Lưu ý giao ban đầu tuần")
+            self.assertEqual(cur_rec["freeNotes"], "")
             self.assertIn("Về trường / Dạy / Thi (Sáng Thứ 2–Thứ 6): Học trường ĐHYD", cur_rec["notes"])
-            self.assertIn("Lưu ý giao ban đầu tuần", cur_rec["notes"])
 
-            # Delete note card & test Undo restores it
+            # Click chip -> open Modal -> Delete via #sched-nm-delete-btn & test Undo restores it
             note_id = cur_rec["noteItems"][0]["id"]
-            page.click(f'.sched-note-card[data-note-id="{note_id}"] button[aria-label="Xoá ghi chú"]')
+            page.click(f'#sched-notes-strip .sched-note-chip[data-note-id="{note_id}"]')
+            page.wait_for_selector("#sched-nm-delete-btn", state="visible", timeout=5000)
+            page.click("#sched-nm-delete-btn")
             page.wait_for_timeout(150)
-            self.assertEqual(page.locator("#schedule-notes-section .sched-note-card").count(), 0)
+            self.assertEqual(page.locator("#sched-notes-strip .sched-note-chip").count(), 0)
             page.evaluate("() => SchedulePage.undo()")
             page.wait_for_timeout(300)
-            self.assertEqual(page.locator("#schedule-notes-section .sched-note-card").count(), 1)
+            self.assertEqual(page.locator("#sched-notes-strip .sched-note-chip").count(), 1)
 
             self.assertEqual(console_errs, [])
             self.assertEqual(page_errs, [])
