@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612061458`
+> 📌 **Current Build Stamp:** `2612061535`
 
 ---
 
@@ -107,6 +107,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - Xác nhận hiệu lực `Quyết định 1073/QĐ-BVBD` (`12/06/2024` — chưa có văn bản thay thế) và bảng xếp cột bác sĩ chính Khoa PTĐTT năm 2026 (`KẾT QUẢ XẾP CỘT BÁC SĨ KHOA PT-ĐTT 2026.xlsx`, thời hạn 01 năm, mỗi năm Bệnh viện xếp cột lại); bổ sung kiểm soát vượt cột theo tính chất mổ: mổ chương trình & mổ yêu cầu không được phép vượt cột (`422 OVER_COLUMN_FORBIDDEN_FOR_ELECTIVE`), mổ bán khẩn do Ban Chủ nhiệm khoa cân nhắc và chỉ được phép vượt tối đa 01 cột khi không có nhân sự phù hợp (`422 OVER_COLUMN_EXCEEDS_MAX_ONE_STEP` nếu vượt từ 02 cột trở lên) (`[FEAT-200]`, build `v2610312158`).
 
 ### Fixed
+- BUG-275: Bổ sung su ptdtt www-data vào deploy/logrotate-ptdtt chống bỏ qua rotation trên VPS (`[BUG-275]`, build `v2612061535`).
 - BUG-274: P0-UX WCAG AA (.btn-danger Dark, 3 cặp MEDIUM), Research Mobile 0px overflow, chạm >=44px & Zero-Teal 100% (v2612061458) (`[BUG-274]`, commit `7ae4c55`, build `v2612061458`).
 - BUG-273: Đưa toàn bộ bộ kiểm thử pytest về xanh (0 failed) và thêm cổng full pytest vào ptdtt-deploy.md (`[BUG-273]`, commit `407e0ab`, build `v2612061456`).
 - Khóa luồng EMR khi thiếu EMR_USER/EMR_PASS, chuyển /api/emr sang đọc cache O(1) không chặn luồng Gunicorn + exponential backoff, mặc định dev server nghe 127.0.0.1, và đồng bộ SSoT nginx /favicon.ico + logrotate USR1 (`BUG-272`) (`[BUG-272]`, commit `610357f`, build `v2612061440`).

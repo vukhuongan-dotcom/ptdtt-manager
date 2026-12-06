@@ -1,4 +1,5 @@
 /var/log/ptdtt/*.log {
+    su ptdtt www-data
     weekly
     rotate 4
     compress

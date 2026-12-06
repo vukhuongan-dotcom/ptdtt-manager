@@ -177,6 +177,7 @@ class Bug272EmrDevHostAndOpsTests(unittest.TestCase):
 
         lr_txt = (REPO_ROOT / "deploy" / "logrotate-ptdtt").read_text(encoding="utf-8")
         self.assertIn("/var/log/ptdtt/*.log", lr_txt)
+        self.assertIn("su ptdtt www-data", lr_txt)
         self.assertIn("systemctl kill -s USR1 ptdtt.service", lr_txt)
 
         ast.parse((REPO_ROOT / "server_flask.py").read_text(encoding="utf-8"))
