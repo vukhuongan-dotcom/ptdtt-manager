@@ -183,6 +183,14 @@
     padding: 16px 20px;
     border-left: 3px solid var(--accent);
 }
+.robot-table-wrap {
+    overflow-x: auto;
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+}
+.robot-table--synced {
+    min-width: 780px;
+}
 .robot-table thead th {
     background: rgba(124, 58, 237, 0.06);
 }
@@ -411,6 +419,19 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 .sched-rbt-assist-btn {
     min-height: 36px;
     font-size: 0.78rem;
+    white-space: nowrap;
+}
+.sched-rbt-assist-cell.is-editable {
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+.sched-rbt-assist-cell.is-editable:hover,
+.sched-rbt-assist-cell.is-editable:focus-visible {
+    background-color: var(--primary-a10, rgba(24, 120, 180, 0.1));
+}
+[data-theme="dark"] .sched-rbt-assist-cell.is-editable:hover,
+[data-theme="dark"] .sched-rbt-assist-cell.is-editable:focus-visible {
+    background-color: rgba(56, 189, 248, 0.14);
 }
 
 /* ===== DARK MODE OVERRIDES ===== */
@@ -760,6 +781,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 }
 
 @media (max-width: 768px) {
+    .sched-rbt-assist-btn { min-height: 44px; padding: 8px 12px; }
     .schedule-mobile-day-picker { display: block; }
     .schedule-mobile-day-view.active { display: block; }
     .schedule-table-wrap.mobile-hidden { display: none; }
@@ -808,6 +830,26 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
 @media (min-width: 769px) {
     .robot-table-wrap { display: block; }
+    .robot-table--synced th.robot-th-action,
+    .robot-table--synced td.robot-td-action {
+        position: sticky;
+        right: 0;
+        z-index: 2;
+        background: var(--surface-1, #FFFFFF);
+        box-shadow: -4px 0 10px rgba(15, 23, 42, 0.06);
+        white-space: nowrap;
+    }
+    .robot-table--synced th.robot-th-action {
+        z-index: 3;
+        background: var(--surface-2, #F1F5F9);
+    }
+    [data-theme="dark"] .robot-table--synced td.robot-td-action {
+        background: #0C1022;
+        box-shadow: -4px 0 12px rgba(0, 0, 0, 0.35);
+    }
+    [data-theme="dark"] .robot-table--synced th.robot-th-action {
+        background: #141B36;
+    }
     .robot-mobile-cards { display: none; }
     .sched-mobile-hdr-tools,
     .sched-robot-mobile-summary {
@@ -903,6 +945,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 }
 
 @media (max-width: 768px) {
+    .sched-rbt-assist-btn { min-height: 44px; padding: 8px 12px; }
     #schedule-page {
         display: flex;
         flex-direction: column;

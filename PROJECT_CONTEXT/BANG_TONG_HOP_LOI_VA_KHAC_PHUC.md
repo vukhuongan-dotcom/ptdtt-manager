@@ -8,10 +8,10 @@
 
 ## 📊 TỔNG QUAN THỐNG KÊ LỖI & TÍNH NĂNG ĐÃ KHẮC PHỤC (SCHEMA V3.1)
 
-- **Tổng số sự cố & tính năng ghi nhận:** **283 mục** (218 BUG, 65 FEAT).
+- **Tổng số sự cố & tính năng ghi nhận:** **284 mục** (219 BUG, 65 FEAT).
 - **Lịch sử kế thừa chưa thẩm tra (`UNVERIFIED_HISTORICAL`):** **153 mục** (Kế thừa bảng cũ, chưa có sign-off riêng).
 - **Đã sửa, chờ kiểm chứng độc lập (`FIXED_PENDING_VERIFY`):** **11 mục** (BUG-154 đến FEAT-164).
-- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **118 mục** (BUG-163 đến FEAT-279 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
+- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **119 mục** (BUG-163 đến BUG-280 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
 - **Đang xử lý (`OPEN`):** 0
 - **Đã phong tỏa an toàn (`CONTAINED`):** 0
 - **Mở lại sau đóng (`REOPENED`):** 0
@@ -131,7 +131,7 @@
 
 ---
 
-## 📋 PHẦN II: MA TRẬN TOÀN BỘ 283 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
+## 📋 PHẦN II: MA TRẬN TOÀN BỘ 284 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
 
 | STT | Mã định danh | Ngày ghi nhận | Commit Link | Phân hệ ảnh hưởng | Tiêu đề tóm tắt | Hiện tượng / Bối cảnh | Mức độ | Trạng thái RCA | Giải pháp & Build | Trạng thái kỹ thuật | Biên lai xác minh | Rủi ro tồn dư | Ngày đóng & Người duyệt |
 |:---:|:---:|:---:|:---:|:---:|---|---|:---:|:---:|---|:---:|---|---|:---:|
@@ -418,6 +418,7 @@
 | 281 | `FEAT-277` | 2026-12-06 | `v2612061557` | **auth-mobile-ux** | P1-2: Đăng nhập 1 chạm (iOS Keychain) & Giữ ngữ cảnh khi hết phiên 10 phút | Form đăng nhập thiếu autocapitalize=none và nút hiện mật khẩu 44x44px; khi hết phiên 10 phút bị mất ngữ cảnh tab và phải gõ lại username. | MEDIUM | VERIFIED_ROOT_CAUSE | Giữ nguyên IDLE_TIMEOUT 10 phút bảo vệ PHI; tối ưu iOS Keychain AutoFill (autocapitalize=none, label[for], nút mắt #login-pw-toggle 44x44px), gợi ý trung tính sau >=2 lần sai, lưu ptdtt_return_context trên sessionStorage theo đúng username. (`v2612061557`) | VERIFIED_CLOSED | `RCPT-20261206T091401Z-FEAT-277-b29a0aca` (exit=0, src=`c4ca8d5b`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_p1_ux_mobile_login_sync_a11y.py -v`) — Form đăng nhập đạt autocapitalize=none, label[for], nút mắt >=44x44px, gợi ý trung tính sau >=2 lần sai, return-context đúng user sau hết phiên 10 phút & xóa khi đổi user/đăng xuất; full pytest 198 passed. | Không có | 2026-12-06 — BSCKII. Vũ Khương An |
 | 282 | `FEAT-278` | 2026-12-06 | `v2612061557` | **sync-performance** | P1-3: Visibility-Aware Sync (Store, Notifications, EMR) & Gỡ animation-delay Dashboard | Timer Store 10s & Notifications 15s vẫn chạy khi document.hidden, EMR có rủi ro kẹt _timer khi timeout nổ lúc ẩn tab, KPI Tổng quan bị trễ animation-delay. | MEDIUM | VERIFIED_ROOT_CAUSE | Tạm dừng cả 3 timer khi document.hidden + catch-up sync khi mở lại + đặt _timer=null đầu callback EMR vá lỗi kẹt + gỡ animation-delay trên KPI Tổng quan. (`v2612061557`) | VERIFIED_CLOSED | `RCPT-20261206T091414Z-FEAT-278-f79939ce` (exit=0, src=`87e2645e`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_p1_ux_mobile_login_sync_a11y.py -v`) — Store/Notifications/EMR dừng gửi request khi document.hidden, vá kẹt EMR._timer khi timeout nổ lúc ẩn, catch-up tức thì khi mở lại tab, 0 animation-delay trên KPI Dashboard; full pytest 198 passed. | Không có | 2026-12-06 — BSCKII. Vũ Khương An |
 | 283 | `FEAT-279` | 2026-12-06 | `v2612061557` | **accessibility-ui** | P1-4: Accessibility 30 thẻ div[onclick] + bàn phím toàn cục + dọn trùng prefers-reduced-motion | Còn 30 thẻ div[onclick] tương tác thiếu role=button/tabindex=0 hoặc hỗ trợ Enter/Space, và css/base.css trùng 2 khối prefers-reduced-motion. | MEDIUM | VERIFIED_ROOT_CAUSE | Gắn role=button tabindex=0 lên 30 thẻ tương tác, thêm App._bindAccessibleDivClick() chống kích hoạt nhầm nút con, xóa khối trùng prefers-reduced-motion, rebuild CSS bundle và bump build 2612061557. (`v2612061557`) | VERIFIED_CLOSED | `RCPT-20261206T091426Z-FEAT-279-1612a5e1` (exit=0, src=`50019bf0`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_p1_ux_mobile_login_sync_a11y.py -v`) — 0 thẻ div[onclick] tương tác thiếu role=button/tabindex=0 trên toàn bộ js/*.js, Enter/Space hoạt động không đè nút con, css/base.css còn 1 khối prefers-reduced-motion, 33/33 node --check + full pytest 198 passed. | Không có | 2026-12-06 — BSCKII. Vũ Khương An |
+| 284 | `BUG-280` | 2026-12-06 | `v2612061627` | **schedule-robot-ux** | Hiển thị đủ 100% ca Robot cả tuần & sửa phân công Phụ 1–3 cho BS Minh trên Tab Phân công tuần | Tài khoản BS Minh (pttminh) báo không sửa được lịch mổ Robot trên Lịch phân công tuần và khối Robot bị lọc mặc định 1 ngày hôm nay (CN 06/12 hiện 0/5 ca, tuần 07/12 ẩn 5/7 ca T5–T7); cột Thao tác bị tràn khung bảng 9 cột trên laptop Safari. | HIGH | VERIFIED_ROOT_CAUSE | Bỏ lọc isDayView trong SchedulePage.renderRobotSection để luôn hiển thị toàn bộ ca Robot cả tuần trên Desktop & Mobile; thêm overflow-x + cột Thao tác sticky phải và bấm trực tiếp ô Phụ 1–3; gia cố quyền pttminh/staffId=12 Frontend+Backend và tự sync khi 409 CASE_REVISION_MISMATCH. (`v2612061627`) | VERIFIED_CLOSED | `RCPT-20261206T093523Z-BUG-280-45c0af85` (exit=0, src=`75245e06`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_bug280_schedule_robot_full_week_bs_minh.py -v`) — Desktop 1024x768 & 1280x800 + Mobile 390x844 Light/Dark pttminh thấy đủ 4/4 ca cả tuần, bấm trực tiếp ô Phụ 1–3 / nút sticky chỉnh sửa 200 OK; ĐD Trưởng staffId=3 chỉ đọc & PATCH 403; full pytest 201 passed, 151 subtests passed (0 failed). | Không có | 2026-12-06 — BSCKII. Vũ Khương An |
 
 ---
 

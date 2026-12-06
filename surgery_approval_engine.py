@@ -740,11 +740,15 @@ def can_edit_robot_assistants(user: dict) -> bool:
         return False
     username = str(user.get("username") or user.get("sub") or "").strip().lower()
     staff_id = user.get("staffId")
+    try:
+        staff_id_int = int(staff_id) if staff_id is not None and not isinstance(staff_id, bool) else None
+    except (TypeError, ValueError):
+        staff_id_int = None
     if bool(user.get("isSuperAdmin")) or username in {"nphuu", "vkan"}:
         return True
-    if staff_id == 3:
+    if staff_id_int == 3:
         return False
-    if staff_id == 12:
+    if staff_id_int == 12 or username == "pttminh":
         return True
     if bool(user.get("isAdmin")):
         role_lc = str(user.get("role") or "").lower()

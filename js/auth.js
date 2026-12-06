@@ -392,7 +392,7 @@ const Auth = {
         const uname = String(s.username || '').toLowerCase();
         if (s.isSuperAdmin || uname === 'vkan' || uname === 'nphuu') return true;
         if (Number(s.staffId) === 3) return false;
-        if (Number(s.staffId) === 12) return true;
+        if (Number(s.staffId) === 12 || uname === 'pttminh') return true;
         if (s.isAdmin && !String(s.role || '').toLowerCase().includes('điều dưỡng')) return true;
         return false;
     },

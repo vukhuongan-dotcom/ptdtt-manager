@@ -65,7 +65,8 @@ const SchedulePage = {
     canEditSchedule(targetWeekKey) {
         const session = Auth.getSession();
         if (!session) return false;
-        const hasEditPermission = session.isAdmin || this._scheduleEditors.includes(session.staffId);
+        const uname = String(session.username || '').trim().toLowerCase();
+        const hasEditPermission = session.isAdmin || this._scheduleEditors.includes(Number(session.staffId)) || uname === 'pttminh';
         if (!hasEditPermission) return false;
 
         // Super Admin (vkan) có quyền chỉnh sửa tất cả các tuần
@@ -1523,7 +1524,6 @@ const SchedulePage = {
         const resolved = this._resolveWeekRobotRows(schedule, weekKey, dates);
         const allRobotEntries = resolved.rows;
         const canEditRobot = resolved.isLegacy ? this.canEditSchedule(weekKey) : this.canEditRobotAssistants(weekKey);
-        const isDayView = this._mobileViewMode === 'day';
         const today = this._localDateStr(new Date());
 
         if (!resolved.isLegacy) {
@@ -1538,17 +1538,10 @@ const SchedulePage = {
 
         const selectedDate = dates[selectedIdx] || dates[0];
         const selectedDateStr = this._localDateStr(selectedDate);
-        const selectedDayLabel = DAY_LABELS[selectedIdx] || DAY_LABELS[0];
-        const dayNum = String(selectedDate.getDate()).padStart(2, '0');
-        const dayMonth = String(selectedDate.getMonth() + 1).padStart(2, '0');
 
-        const displayedEntries = isDayView
-            ? allRobotEntries.filter(e => e.day === selectedDateStr)
-            : allRobotEntries;
-
-        const countBadgeText = isDayView
-            ? `${selectedDayLabel} (${dayNum}/${dayMonth}): ${displayedEntries.length} ca`
-            : `Tuần: ${allRobotEntries.length} ca`;
+        // BUG-280: Luôn hiển thị đầy đủ 100% ca mổ Robot cả tuần trên cả Desktop & Mobile (không lọc 1 ngày hôm nay)
+        const displayedEntries = allRobotEntries;
+        const countBadgeText = `Tuần: ${allRobotEntries.length} ca`;
 
         const badgeClass = displayedEntries.length ? 'robot-badge-active' : 'badge-subtle';
         const consultChipHtml = !resolved.isLegacy
@@ -1570,7 +1563,7 @@ const SchedulePage = {
                     <button class="btn-icon text-danger" onclick="SchedulePage.removeRobotEntry(${entry._origIdx})" title="Xoá ca mổ">${Utils.deleteIcon()}</button>
                 </div>`;
             }
-            return `<button type="button" class="btn btn-secondary btn-sm sched-rbt-assist-btn" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Phân công BS phụ 1–3">${Utils.editIcon()} Phụ 1–3</button>`;
+            return `<button type="button" class="btn btn-primary btn-sm sched-rbt-assist-btn" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Phân công BS phụ 1–3">${Utils.editIcon()} Phụ 1–3</button>`;
         };
 
         const renderCardsHtml = () => {
@@ -1579,17 +1572,18 @@ const SchedulePage = {
                 <div class="robot-empty-card">
                     <div class="robot-empty-icon">🏖️</div>
                     <div class="robot-empty-text">
-                        ${isDayView
-                            ? `Không có ca mổ Robot chính thức vào <strong>${selectedDayLabel} (${dayNum}/${dayMonth})</strong>`
-                            : 'Chưa có ca mổ Robot chính thức tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)'
-                        }
+                        Chưa có ca mổ Robot chính thức tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)
                     </div>
                     ${(resolved.isLegacy && canEditRobot) ? `
                     <button class="btn btn-outline btn-sm mt-8" onclick="SchedulePage.openRobotForm(null, '${selectedDateStr}')">
-                        ${Utils.plusIcon()} Thêm ca mổ Robot ${isDayView ? `cho ${selectedDayLabel}` : ''}
+                        ${Utils.plusIcon()} Thêm ca mổ Robot
                     </button>` : ''}
                 </div>`;
             }
+
+            const mobileAssistEditAttrs = (entry) => (canEditRobot && !resolved.isLegacy)
+                ? `role="button" tabindex="0" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Chạm để phân công BS phụ 1–3"`
+                : '';
 
             return `
             <div class="robot-mobile-cards">
@@ -1620,7 +1614,7 @@ const SchedulePage = {
                             ${canEditRobot ? `<div class="robot-card-actions">${renderEntryActions(entry)}</div>` : ''}
                         </div>
                         ${clinicalInfo}
-                        <div class="robot-team-grid">
+                        <div class="robot-team-grid ${canEditRobot && !resolved.isLegacy ? 'sched-rbt-assist-cell is-editable' : ''}" ${mobileAssistEditAttrs(entry)}>
                             <div class="robot-team-slot">
                                 <span class="robot-slot-role">Phụ 1</span>
                                 <span class="robot-slot-name">${doc0Name}</span>
@@ -1673,7 +1667,7 @@ const SchedulePage = {
                                     <td>${doc2Name}</td>
                                     ${canEditRobot ? `<td style="text-align:center">${renderEntryActions(entry)}</td>` : ''}
                                 </tr>`;
-                            }).join('') : `<tr><td colspan="${canEditRobot ? 6 : 5}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có lịch mổ Robot tuần này'}</td></tr>`}
+                            }).join('') : `<tr><td colspan="${canEditRobot ? 6 : 5}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">Chưa có lịch mổ Robot tuần này</td></tr>`}
                         </tbody>
                     </table>
                 </div>`;
@@ -1710,18 +1704,21 @@ const SchedulePage = {
                             const patCell = `<strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` <span class="text-muted">(${entry.birthYear})</span>` : ''}`;
                             const clinCell = `${entry.diagnosis ? `<div>${Utils.escapeHtml(entry.diagnosis)}</div>` : ''}${entry.method ? `<div class="text-muted" style="font-size:0.78rem">${Utils.escapeHtml(entry.method)}</div>` : (!entry.diagnosis ? '—' : '')}`;
                             const mainCell = entry.mainSurgeon ? `<strong>${Utils.escapeHtml(this.getShortName(entry.mainSurgeon))}</strong>` : '—';
+                            const assistTdAttrs = canEditRobot
+                                ? `class="sched-rbt-assist-cell is-editable" role="button" tabindex="0" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Bấm để phân công BS phụ 1–3"`
+                                : '';
                             return `<tr class="sched-rbt-row--linked" data-robot-entry-id="${Utils.escapeHtml(entry.entryId)}">
                                 <td><strong>${dateFormatted}</strong></td>
                                 <td>${fmtSysCaBadge(entry)}</td>
                                 <td>${patCell}</td>
                                 <td>${clinCell}</td>
                                 <td>${mainCell}</td>
-                                <td>${doc0Name}</td>
-                                <td>${doc1Name}</td>
-                                <td>${doc2Name}</td>
-                                ${canEditRobot ? `<td style="text-align:center">${renderEntryActions(entry)}</td>` : ''}
+                                <td ${assistTdAttrs}>${doc0Name}</td>
+                                <td ${assistTdAttrs}>${doc1Name}</td>
+                                <td ${assistTdAttrs}>${doc2Name}</td>
+                                ${canEditRobot ? `<td class="robot-td-action" style="text-align:center">${renderEntryActions(entry)}</td>` : ''}
                             </tr>`;
-                        }).join('') : `<tr><td colspan="${emptyColspan}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">${isDayView ? `Không có ca mổ Robot chính thức vào ${selectedDayLabel} (${dayNum}/${dayMonth})` : 'Chưa có ca mổ Robot chính thức tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)'}</td></tr>`}
+                        }).join('') : `<tr><td colspan="${emptyColspan}" class="robot-empty-cell" style="text-align:center;padding:24px;color:var(--text-secondary)">Chưa có ca mổ Robot chính thức tuần này (tự động đồng bộ từ Điều phối Robot &amp; Lịch mổ tuần)</td></tr>`}
                     </tbody>
                 </table>
             </div>`;
@@ -1733,7 +1730,7 @@ const SchedulePage = {
         <div class="sched-robot-mobile-summary">
             <div class="sched-robot-sum-left">
                 <span class="sched-robot-sum-title">🤖 Mổ Robot tuần này: <strong>${allRobotEntries.length} ca</strong></span>
-                <span class="sched-robot-sum-sub">${displayedEntries.length ? `${countBadgeText}` : 'Bấm Xem nhanh hoặc sang Điều phối Robot'}</span>
+                <span class="sched-robot-sum-sub">${allRobotEntries.length ? (canEditRobot ? `Hiển thị đủ ${allRobotEntries.length} ca cả tuần · Bấm Xem nhanh để phân công` : `Hiển thị đủ ${allRobotEntries.length} ca cả tuần`) : 'Chưa có ca Robot tuần này · Mở Tab Robot →'}</span>
             </div>
             <div class="sched-robot-sum-actions">
                 <button type="button" class="btn btn-secondary btn-sm sched-robot-toggle-btn" onclick="SchedulePage.toggleMobileRobotSection()">
@@ -1878,7 +1875,15 @@ const SchedulePage = {
             Toast.success('Đã cập nhật Phụ 1–3 đồng bộ cả 3 tab!', 'Lịch Robot');
             App.renderCurrentPage();
         } catch (err) {
-            Toast.error(err?.message || 'Không thể lưu phân công Phụ 1–3.');
+            if (err?.status === 409 || err?.code === 'CASE_REVISION_MISMATCH' || err?.errorCode === 'CASE_REVISION_MISMATCH') {
+                try {
+                    await Store._syncFromServer(true);
+                    App.renderCurrentPage();
+                } catch (_) {}
+                Toast.warning('Dữ liệu ca mổ vừa thay đổi từ phiên khác. Hệ thống đã tải bản mới — vui lòng bấm Lưu lại.');
+            } else {
+                Toast.error(err?.message || 'Không thể lưu phân công Phụ 1–3.');
+            }
         } finally {
             if (btn) btn.disabled = false;
         }
