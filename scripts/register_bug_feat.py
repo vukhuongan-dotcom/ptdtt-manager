@@ -167,7 +167,7 @@ def cmd_backfill_sha(args: argparse.Namespace) -> int:
 
 
 def cmd_sync(args: argparse.Namespace) -> int:
-    ns = argparse.Namespace(repo_root=args.repo_root, resolve=args.resolve)
+    ns = argparse.Namespace(repo_root=args.repo_root, resolve=args.resolve, policy_path=None)
     return prg.cmd_sync(ns)
 
 
@@ -180,6 +180,7 @@ def cmd_verify(args: argparse.Namespace) -> int:
             syntax_and_schema_only=False,
             commit_msg_file=None,
             check_source_mutation=False,
+            policy_path=None,
         )
         return prg.cmd_verify(ns)
 

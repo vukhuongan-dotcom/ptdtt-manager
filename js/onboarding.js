@@ -1,3 +1,16 @@
+// ===== TEST-MODE TUTORIAL SUPPRESSION (BUG-273) =====
+function _isTutorialDisabledByTestFlag() {
+    try {
+        if (typeof localStorage !== 'undefined' && localStorage.getItem('ptdtt_disable_tutorials') === '1') {
+            return true;
+        }
+        if (typeof window !== 'undefined' && window.location && /(?:^|[?&])noTutorial=1(?:&|$)/.test(window.location.search || '')) {
+            return true;
+        }
+    } catch (_) { /* noop */ }
+    return false;
+}
+
 // ===== ONBOARDING TOUR =====
 const Onboarding = {
     currentStep: 0,
@@ -55,6 +68,7 @@ const Onboarding = {
 
     // Check if should show onboarding
     shouldShow() {
+        if (_isTutorialDisabledByTestFlag()) return false;
         return !localStorage.getItem('ptdtt_onboarding_done');
     },
 
@@ -253,6 +267,7 @@ const IconGuideNotice = {
     },
 
     shouldShow(opts = {}) {
+        if (_isTutorialDisabledByTestFlag()) return false;
         if (!this.isWithinWindow(opts.now)) return false;
         if (this.isDismissed(opts.username)) return false;
         try {
@@ -445,6 +460,7 @@ const SurgeryTutorial = {
     },
 
     shouldAutoShow(opts = {}) {
+        if (_isTutorialDisabledByTestFlag()) return false;
         if (typeof App !== 'undefined' && App.currentPage !== 'surgery') return false;
         if (!document.getElementById('surgery-page')) return false;
         if (!this.isWithinWindow(opts.now)) return false;
@@ -856,6 +872,7 @@ const RobotTutorial = {
     },
 
     shouldAutoShow(opts = {}) {
+        if (_isTutorialDisabledByTestFlag()) return false;
         if (typeof App !== 'undefined' && App.currentPage !== 'robot-schedule') return false;
         if (!document.getElementById('robot-schedule-page')) return false;
         if (typeof RobotSchedulePage === 'undefined' || !RobotSchedulePage._bootstrap) return false;
@@ -1296,6 +1313,7 @@ const ScheduleTutorial = {
     },
 
     shouldAutoShow(opts = {}) {
+        if (_isTutorialDisabledByTestFlag()) return false;
         if (typeof App !== 'undefined' && App.currentPage !== 'schedule') return false;
         if (!document.getElementById('schedule-page')) return false;
         if (!opts.ignorePerm && !this._isAutoTargetUser()) return false;

@@ -260,7 +260,7 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
             "surgeries": synth_surgeries,
             "surgeriesTrash": [],
             "patients": [],
-            "schedules": {},
+            "schedules": [],
             "tasks": [],
             "plans": [],
             "conferences": [],
@@ -419,6 +419,11 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                     if (url.includes('/api/data/version')) return mkJson('{{"version":1,"revisions":{{"surgeries":1}}}}');
                     if (url.includes('/api/emr/patients')) return mkJson(emrPayload);
                     if (url.includes('/api/auth/me')) return mkJson(JSON.stringify(session));
+                    if (url.includes('/api/surgeries') && init && (init.method === 'POST' || init.method === 'PATCH')) {{
+                        const body = JSON.parse(init.body || '{{}}');
+                        const rec = Object.assign({{ id: body.id || Date.now(), caseRevision: 1 }}, body);
+                        return mkJson(JSON.stringify({{ ok: true, version: 2, revisions: {{ surgeries: 2 }}, surgery: rec }}), init.method === 'POST' ? 201 : 200);
+                    }}
                     if (url.includes('/api/')) return mkJson('{{"ok":true,"version":2,"revisions":{{"surgeries":2}}}}');
                     return origFetch ? origFetch(input, init) : mkJson('{{}}');
                 }};

@@ -396,7 +396,10 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
     # ── Gate 2: Strict RBAC & Approval Preservation ──
     def test_gate2_strict_rbac_and_approved_preservation(self):
         _, db_file, client = self._new_env()
-        target_date = _iso_offset(4)
+        # Pick deterministic next Monday (T2): default trucKhoa={4,46,48}, never conflicting with assist {5,7,10}
+        today_vn = datetime.now(timezone(timedelta(hours=7))).date()
+        days_to_mon = (7 - today_vn.weekday()) % 7 or 7
+        target_date = _iso_offset(days_to_mon)
         wk = _monday_of(target_date)
         r1 = self._create_direct_robot(client, patient="BN RBAC TEST", s_date=target_date, sys_code="H", slot="Ca 1", surgeon_id=1)
         self.assertEqual(r1.status_code, 201)

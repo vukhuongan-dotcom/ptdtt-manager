@@ -245,7 +245,15 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
         if getattr(cls, "tmp_root_obj", None):
             cls.tmp_root_obj.cleanup()
 
-    def _open_page(self, browser_name: str, width: int, height: int, username: str = "vkan", show_icon_guide: bool = False):
+    def _open_page(
+        self,
+        browser_name: str,
+        width: int,
+        height: int,
+        username: str = "vkan",
+        show_icon_guide: bool = False,
+        freeze_now_iso: str | None = None,
+    ):
         u = self._users[username]
         token = self.sf._create_jwt(username, u)
         session_obj = {
@@ -268,8 +276,29 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
         dismiss_script += "localStorage.setItem('ptdtt_robot_tutorial_v3_dismissed', '1');"
         dismiss_script += "localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed', '1');"
         dismiss_script += "localStorage.setItem('ptdtt_schedule_tutorial_v2_dismissed', '1');"
+        freeze_script = ""
+        if freeze_now_iso:
+            freeze_script = f"""
+            (function() {{
+                const _RealDate = window.Date;
+                const _fixedMs = _RealDate.parse({json.dumps(freeze_now_iso)});
+                function MockDate(...args) {{
+                    if (!(this instanceof MockDate)) {{
+                        return args.length ? _RealDate(...args) : new _RealDate(_fixedMs).toString();
+                    }}
+                    return args.length ? new _RealDate(...args) : new _RealDate(_fixedMs);
+                }}
+                MockDate.prototype = _RealDate.prototype;
+                Object.setPrototypeOf(MockDate, _RealDate);
+                MockDate.now = () => _fixedMs;
+                MockDate.parse = _RealDate.parse.bind(_RealDate);
+                MockDate.UTC = _RealDate.UTC.bind(_RealDate);
+                window.Date = MockDate;
+            }})();
+            """
         ctx.add_init_script(
             f"""
+            {freeze_script}
             localStorage.setItem('ptdtt_cache_ver', '2609281105');
             localStorage.setItem('ptdtt_sw_build', {json.dumps(self.sw_build_ver)});
             localStorage.setItem('ptdtt_jwt', {json.dumps(token)});
@@ -876,7 +905,9 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
             ("chromium", 1440, 900, False),
         ):
             with self.subTest(engine=engine, width=w, height=h, dark=dark):
-                ctx, page, console_errs, page_errs = self._open_page(engine, w, h, "vkan", show_icon_guide=True)
+                ctx, page, console_errs, page_errs = self._open_page(
+                    engine, w, h, "vkan", show_icon_guide=True, freeze_now_iso="2026-11-25T10:00:00+07:00"
+                )
                 try:
                     if dark:
                         page.evaluate("() => document.documentElement.setAttribute('data-theme', 'dark')")
@@ -945,7 +976,9 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                     ctx.close()
 
         # 2) RBAC isolation: normal user 'vnatuan' must NOT see Admin-only tabs (surgery-stats, nckh)
-        ctx_u, upage, u_c_errs, u_p_errs = self._open_page("chromium", 390, 844, "vnatuan", show_icon_guide=True)
+        ctx_u, upage, u_c_errs, u_p_errs = self._open_page(
+            "chromium", 390, 844, "vnatuan", show_icon_guide=True, freeze_now_iso="2026-11-25T10:00:00+07:00"
+        )
         try:
             upage.wait_for_selector("#icon-guide-overlay .ig-dialog", timeout=3500)
             pages_shown = upage.eval_on_selector_all(

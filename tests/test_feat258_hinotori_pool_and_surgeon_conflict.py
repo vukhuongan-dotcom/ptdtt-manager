@@ -374,8 +374,14 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         self.assertEqual(r_ca3.status_code, 201)
         self.assertFalse(any(w.get("conflictType") == "HINOTORI_OVER_STANDARD_SLOTS" for w in (r_ca3.get_json().get("warnings") or [])))
 
+    def _extend_davinci_retire_for_test(self, db_file: pathlib.Path, days: int = 30) -> None:
+        db = json.loads(db_file.read_text(encoding="utf-8"))
+        db.setdefault("robotConfig", {}).setdefault("davinciQuota", {})["autoRetireAfter"] = _iso_offset(days)
+        db_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+
     def test_04_hard_block_surgeon_conflict_h_vs_d_and_h_vs_h_no_override(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(6)
 
         # Case 1: surgeonId=1 on H · Ca 1
@@ -418,7 +424,8 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         self.assertEqual(self._create_robot_case(client, patient="BN PTV NAM H CA1", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=5).status_code, 201)
 
     def test_05_hard_block_unlinked_weekly_surgery_put_and_cross_check(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(7)
 
         # Book H · Ca 1 with surgeonId=1 in Robot module
@@ -541,7 +548,8 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         self.assertTrue(any(w.get("conflictType") == "FIRST_CASE_NON_ROBOT_WARNING" for w in warns))
 
     def test_07_playwright_e2e_chromium_and_webkit_live_conflict_and_config(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(2)
         if target_day < "2026-12-01":
             target_day = "2026-12-05"

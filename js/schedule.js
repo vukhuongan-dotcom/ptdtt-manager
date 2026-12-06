@@ -122,6 +122,7 @@ const SchedulePage = {
 
     getScheduleData(weekKey) {
         const all = Store.getAll('schedules');
+        if (!Array.isArray(all)) return null;
         return all.find(s => s.weekKey === weekKey) || null;
     },
 

@@ -112,6 +112,8 @@ class AutoRegistryGateContractTests(unittest.TestCase):
                     "Tự động escape `\\|` trong `register_bug_feat.py`",
                     "--build",
                     "2611011000",
+                    "--affected-paths",
+                    "js/app.js",
                     "--version-note",
                     "Khắc phục tự động escape ký tự cột bảng",
                 ],

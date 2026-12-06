@@ -230,7 +230,8 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
         )
 
     def test_tc01_parallel_hinotori_and_davinci_and_cross_machine_surgeon_conflict(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(3)
         if target_day < "2026-12-01":
             target_day = "2026-12-10"
@@ -263,7 +264,8 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
         self.assertTrue(any(c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT" for c in r_h2_c2_same_doc.get_json()["conflicts"]))
 
     def test_tc02_hinotori_soft_warning_and_capacity_4_to_6(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(4)
 
         r1 = self._create_robot_case(client, patient="BN H CA MOT A", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)
@@ -291,8 +293,14 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
         r_d = self._create_robot_case(client, patient="BN D DOC LAP", s_date=target_day, robot_system="D", slot="Ca 1", surgeon_id=6)
         self.assertEqual(r_d.status_code, 201)
 
+    def _extend_davinci_retire_for_test(self, db_file: pathlib.Path, days: int = 30) -> None:
+        db = json.loads(db_file.read_text(encoding="utf-8"))
+        db.setdefault("robotConfig", {}).setdefault("davinciQuota", {})["autoRetireAfter"] = _iso_offset(days)
+        db_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+
     def test_tc03_davinci_17_quota_auto_decrement_restore_and_retirement(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(5)
         if target_day < "2026-12-01":
             target_day = "2026-12-12"
@@ -367,7 +375,8 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
         self.assertEqual(r_edit_d2.status_code, 200, r_edit_d2.get_data(as_text=True))
 
     def test_tc04_weekly_surgery_2way_sync_and_direct_robot_entry(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(7)
         if target_day < "2026-12-01":
             target_day = "2026-12-15"
@@ -491,7 +500,8 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
             self.assertEqual(mutated_counts["total_changed"], 0)
 
     def test_tc06_playwright_chromium_and_webkit_e2e_and_screenshots(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(2)
         if target_day < "2026-12-01":
             target_day = "2026-12-05"

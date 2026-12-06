@@ -310,7 +310,7 @@ class TestFeat255SurgicalColumnsAndWarning(unittest.TestCase):
             "surgeries": synth_surgeries,
             "surgeriesTrash": [],
             "patients": [],
-            "schedules": {},
+            "schedules": [],
             "tasks": [],
             "plans": [],
             "conferences": [],

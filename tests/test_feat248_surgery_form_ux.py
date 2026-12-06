@@ -26,7 +26,7 @@ DB_PATH = REPO_ROOT / "data" / "db.json"
 def _load_db_json() -> dict:
     if DB_PATH.exists():
         return json.loads(DB_PATH.read_text(encoding="utf-8"))
-    return {"staff": [], "patients": [], "surgeries": [], "schedules": {}, "externalDoctors": []}
+    return {"staff": [], "patients": [], "surgeries": [], "schedules": [], "externalDoctors": []}
 
 
 def _iso_offset(days_delta: int) -> str:
@@ -397,7 +397,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         ctx, page = self._open_app_page("chromium", 1440, 900)
         try:
             res = page.evaluate(
-                """() => {
+                """async () => {
                     const targetDate = SurgeryPage.dateStr(SurgeryPage.getWeekDates()[2]);
                     SurgeryPage.openForm(null, targetDate);
 
@@ -415,6 +415,12 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('#modal input[name="patientName"]').value = 'Bệnh Nhân Vượt Cột Mềm';
                     document.querySelector('#modal input[name="birthYear"]').value = '1970';
                     document.getElementById('surg-submit-primary-btn').click();
+
+                    const deadline = Date.now() + 4000;
+                    while (Date.now() < deadline) {
+                        if (Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('VƯỢT CỘT MỀM'))) break;
+                        await new Promise(r => setTimeout(r, 30));
+                    }
                     const savedAfterWarn = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('VƯỢT CỘT MỀM'));
 
                     // Also test Robot certified badge with id=1 (TS. Hữu)
@@ -666,16 +672,24 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         ctx, page = self._open_app_page("chromium", 1440, 900)
         try:
             res = page.evaluate(
-                """() => {
+                """async () => {
                     const d = SurgeryPage.dateStr(SurgeryPage.getWeekDates()[3]);
+                    const waitSaved = async (needle) => {
+                        const deadline = Date.now() + 4000;
+                        while (Date.now() < deadline) {
+                            if (Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes(needle))) return true;
+                            await new Promise(r => setTimeout(r, 30));
+                        }
+                        return false;
+                    };
                     // Case A: NSTH with custom method
                     SurgeryPage.openForm(null, d);
                     document.querySelector('#modal input[name="patientName"]').value = 'Ca NSTH Direct';
                     document.querySelector('.surg-approach-btn[data-approach="nsth"]').click();
                     document.querySelector('#modal input[name="method"]').value = 'Cắt polyp đại tràng qua nội soi tiêu hoá';
                     document.getElementById('surg-submit-primary-btn').click();
+                    const nsthSaved = await waitSaved('NSTH DIRECT');
                     const nsthOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
-                    const nsthSaved = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('NSTH DIRECT'));
 
                     // Case B: Empty method
                     SurgeryPage.openForm(null, d);
@@ -683,8 +697,8 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('.surg-approach-btn[data-approach="mo"]').click();
                     document.querySelector('#modal input[name="method"]').value = '';
                     document.getElementById('surg-submit-primary-btn').click();
+                    const emptySaved = await waitSaved('EMPTY DIRECT');
                     const emptyOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
-                    const emptySaved = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('EMPTY DIRECT'));
 
                     // Case C: Exact DVKT
                     SurgeryPage.openForm(null, d);
@@ -692,8 +706,8 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('.surg-approach-btn[data-approach="noisoi"]').click();
                     document.querySelector('#modal input[name="method"]').value = 'Cắt thực quản nội soi ngực và bụng';
                     document.getElementById('surg-submit-primary-btn').click();
+                    const exactSaved = await waitSaved('EXACT DIRECT');
                     const exactOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
-                    const exactSaved = Store.getAll('surgeries').some(x => (x.patientName || '').toUpperCase().includes('EXACT DIRECT'));
 
                     return { nsthOpenedDlg, nsthSaved, emptyOpenedDlg, emptySaved, exactOpenedDlg, exactSaved };
                 }"""

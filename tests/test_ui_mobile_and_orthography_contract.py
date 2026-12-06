@@ -42,7 +42,7 @@ class MobileDrawerAndOrthographyContractTests(unittest.TestCase):
 
         self.assertGreater(drawer_z, mobile_header_z, "Case Drawer z-index must sit above .mobile-header (1001)")
         self.assertLess(drawer_z, 9999, "Case Drawer z-index must stay below Search/Toast/Confirm (9999+)")
-        self.assertIn("z-index: 1200 !important", bundle_txt, "css/app.bundle.css must include rebuilt z-index fix")
+        self.assertRegex(bundle_txt, r"z-index:\s*1200\s*!important", "css/app.bundle.css must include rebuilt z-index fix")
 
     def test_bug202_no_raw_100dvh_overflow_and_safe_area_top_present(self) -> None:
         sap_txt = SURGERY_APPROVAL_CSS.read_text(encoding="utf-8")
@@ -235,7 +235,11 @@ console.log(JSON.stringify(sandbox.out));
         self.assertIn("max-width: 1560px !important;", sap_css)
         self.assertIn("grid-template-columns: clamp(385px, 28.5vw, 420px) minmax(0, 1fr);", sap_css)
         self.assertIn("@media (min-width: 960px)", sap_css)
-        self.assertIn("grid-template-columns: clamp(385px, 28.5vw, 420px) minmax(0, 1fr);", bundle_css)
+        self.assertRegex(
+            bundle_css,
+            r"grid-template-columns:\s*clamp\(385px,\s*28\.5vw,\s*420px\)\s*minmax\(0,\s*1fr\)",
+            "css/app.bundle.css must include desktop grid columns",
+        )
 
         # Mobile @media (max-width: 959px) full-screen single-column rules must remain 100% intact
         mobile_block = sap_css.split("@media (max-width: 959px)", 1)[1]

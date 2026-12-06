@@ -32,6 +32,8 @@ import sys
 import tempfile
 import time
 import unittest
+from datetime import date, datetime
+from unittest import mock
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
@@ -669,7 +671,9 @@ class Phase1AccountabilityAndVong2Tests(unittest.TestCase):
             self.assertEqual(r_sbx_iso.status_code, 200)
 
     def test_04_muc3a_custom_procedure_outside_dm309_proposed_vs_verified(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(eng, "now_vn", return_value=datetime(2026, 11, 10, 9, 0, tzinfo=eng.VN_TZ)), \
+             mock.patch.object(sf, "_today_vn", return_value=date(2026, 11, 10)):
             client, _ = _setup_isolated_server_env(pathlib.Path(td), sandbox_only=False)
             tok_quy = self._login_token(client, "ghtquy", "QuyStrong2026")["token"]  # StaffId=8, Column II
             tok_huu = self._login_token(client, "nphuu", "HuuStrong2026")["token"]   # StaffId=1, Chief
@@ -915,7 +919,9 @@ class Phase1AccountabilityAndVong2Tests(unittest.TestCase):
             self.assertEqual(len(yc_eval["separateLocalRiskIndicators"]), 2)
 
     def test_06_v2_g1_dual_journal_crash_recovery_and_double_replay_idempotency(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(eng, "now_vn", return_value=datetime(2026, 11, 10, 9, 0, tzinfo=eng.VN_TZ)), \
+             mock.patch.object(sf, "_today_vn", return_value=date(2026, 11, 10)):
             client, data_dir = _setup_isolated_server_env(pathlib.Path(td), sandbox_only=False)
             tok_an = self._login_token(client, "vkan", "AnStrong2026")["token"]
             tok_quy = self._login_token(client, "ghtquy", "QuyStrong2026")["token"]
@@ -1050,7 +1056,9 @@ class Phase1AccountabilityAndVong2Tests(unittest.TestCase):
             self.assertEqual(cm_ahead.exception.code, "AUDIT_JOURNAL_BEHIND_DB")
 
     def test_07_v2_g2_oversize_64kib_record_torn_tail_two_rotations_same_quarter_and_host_b_restore(self) -> None:
-        with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as td_host_b:
+        with tempfile.TemporaryDirectory() as td, tempfile.TemporaryDirectory() as td_host_b, \
+             mock.patch.object(eng, "now_vn", return_value=datetime(2026, 11, 10, 9, 0, tzinfo=eng.VN_TZ)), \
+             mock.patch.object(sf, "_today_vn", return_value=date(2026, 11, 10)):
             client, data_dir = _setup_isolated_server_env(pathlib.Path(td), sandbox_only=False)
             tok_an = self._login_token(client, "vkan", "AnStrong2026")["token"]
             tok_huu = self._login_token(client, "nphuu", "HuuStrong2026")["token"]
@@ -1205,7 +1213,9 @@ class Phase1AccountabilityAndVong2Tests(unittest.TestCase):
             self.assertIn(".jsonl.gz", backup_sh)
 
     def test_08_stale_reverify_proxy_submit_bcn_self_approval_and_ca9021_dual_kpis(self) -> None:
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory() as td, \
+             mock.patch.object(eng, "now_vn", return_value=datetime(2026, 11, 20, 9, 0, tzinfo=eng.VN_TZ)), \
+             mock.patch.object(sf, "_today_vn", return_value=date(2026, 11, 20)):
             client, data_dir = _setup_isolated_server_env(pathlib.Path(td), sandbox_only=False)
             tok_huu = self._login_token(client, "nphuu", "HuuStrong2026")["token"]   # id=1 Chief
             tok_an = self._login_token(client, "vkan", "AnStrong2026")["token"]     # id=2 Deputy
