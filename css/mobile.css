@@ -14,13 +14,36 @@
         top: 0;
         left: 0;
         right: 0;
-        height: 52px;
-        padding: 0 10px;
+        box-sizing: border-box;
+        height: calc(52px + var(--safe-top, 0px));
+        padding-top: var(--safe-top, 0px);
+        padding-bottom: 0;
+        padding-left: calc(10px + var(--safe-left, 0px));
+        padding-right: calc(10px + var(--safe-right, 0px));
         background: var(--bg-secondary);
         border-bottom: 1px solid var(--border);
         z-index: 1001;
         box-shadow: 0 2px 8px rgba(0,0,0,0.06);
         gap: 6px;
+    }
+    .mobile-header::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--safe-top, 0px);
+        background: #1D2357;
+        pointer-events: none;
+        z-index: 1;
+    }
+    [data-theme="dark"] .mobile-header::before {
+        background: #0C1022;
+    }
+    .mobile-header-left,
+    .mobile-header-right {
+        position: relative;
+        z-index: 2;
     }
 
     .mobile-header-left {
@@ -277,7 +300,7 @@
     /* ---- Main Content ---- */
     .main-content {
         margin-left: 0 !important;
-        padding: 62px 12px 72px; /* top: header, bottom: nav bar */
+        padding: calc(62px + var(--safe-top, 0px)) calc(12px + var(--safe-right, 0px)) calc(72px + var(--safe-bottom, 0px)) calc(12px + var(--safe-left, 0px)); /* top: header + safe area, bottom: nav bar + home bar */
         height: auto;
         min-height: 100vh;
     }
@@ -781,7 +804,7 @@
     .room-grid { grid-template-columns: 1fr !important; }
     .surgery-stats-grid { grid-template-columns: 1fr !important; }
     .rsch-stats { grid-template-columns: repeat(2, 1fr) !important; }
-    .main-content { padding: 60px 8px 68px; }
+    .main-content { padding: calc(60px + var(--safe-top, 0px)) calc(8px + var(--safe-right, 0px)) calc(68px + var(--safe-bottom, 0px)) calc(8px + var(--safe-left, 0px)); }
     .nav-item { min-width: 48px; min-height: 50px; padding: 5px 3px; }
     .nav-item svg,
     .nav-item svg.nav-icon { width: 22px; height: 22px; }
@@ -806,7 +829,8 @@
         height: 22px;
     }
     .mobile-header {
-        padding: 0 8px;
+        padding-left: calc(8px + var(--safe-left, 0px));
+        padding-right: calc(8px + var(--safe-right, 0px));
         gap: 4px;
     }
     .mobile-header-left {
@@ -857,11 +881,17 @@
     @media (max-width: 768px) {
         /* Bottom nav: đẩy lên trên home bar */
         .sidebar {
-            padding-bottom: env(safe-area-inset-bottom);
+            padding-bottom: var(--safe-bottom, env(safe-area-inset-bottom, 0px));
         }
-        /* Main content: đảm bảo không bị che bởi bottom nav + home bar */
+        /* Main content: đảm bảo không bị che bởi header + notch & bottom nav + home bar */
         .main-content {
-            padding-bottom: calc(68px + env(safe-area-inset-bottom));
+            padding-top: calc(62px + var(--safe-top, env(safe-area-inset-top, 0px)));
+            padding-bottom: calc(68px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
+        }
+    }
+    @media (max-width: 480px) {
+        .main-content {
+            padding-top: calc(60px + var(--safe-top, env(safe-area-inset-top, 0px)));
         }
     }
     @media (max-width: 768px) {
@@ -912,7 +942,7 @@
 /* 4. Network Status Banner */
 .network-status-banner {
     position: fixed;
-    top: 58px;
+    top: calc(58px + var(--safe-top, 0px));
     left: 50%;
     transform: translateX(-50%);
     padding: 6px 16px;

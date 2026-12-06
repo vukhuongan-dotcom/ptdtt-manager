@@ -238,11 +238,11 @@
 /* ===== MOBILE RESPONSIVE ===== */
 @media (max-width: 768px) {
     .notif-panel {
-        top: 52px;
-        right: 8px;
-        left: 8px;
+        top: calc(52px + var(--safe-top, 0px));
+        right: calc(8px + var(--safe-right, 0px));
+        left: calc(8px + var(--safe-left, 0px));
         width: auto;
-        max-height: calc(100vh - 70px);
+        max-height: calc(100dvh - 70px - var(--safe-top, 0px) - var(--safe-bottom, 0px));
     }
 }
 

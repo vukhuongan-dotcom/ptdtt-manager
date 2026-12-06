@@ -435,7 +435,7 @@ tbody tr:hover { background: rgba(0,0,0,0.02); }
     background: linear-gradient(135deg, var(--warning), var(--danger));
     color: #fff;
     text-align: center;
-    padding: 10px 16px;
+    padding: calc(10px + var(--safe-top, 0px)) 16px 10px;
     font-size: var(--text-sm, 0.8667rem);
     font-weight: 600;
     font-family: 'Noto Sans', system-ui, sans-serif;

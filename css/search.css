@@ -8,7 +8,7 @@
     z-index: 9999;
     display: flex;
     justify-content: center;
-    padding-top: 12vh;
+    padding-top: max(12vh, calc(16px + var(--safe-top, 0px)));
     opacity: 0;
     visibility: hidden;
     transition: opacity 0.2s ease, visibility 0.2s ease, transform 0.2s ease;
