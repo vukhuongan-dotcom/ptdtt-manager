@@ -1,0 +1,13 @@
+/var/log/ptdtt/*.log {
+    weekly
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0664 ptdtt www-data
+    sharedscripts
+    postrotate
+        systemctl kill -s USR1 ptdtt.service >/dev/null 2>&1 || true
+    endscript
+}

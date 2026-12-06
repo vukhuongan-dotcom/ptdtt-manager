@@ -51,6 +51,16 @@ EMR_LOGIN_URL     = EMR_BASE + '/'
 EMR_LOGIN_POST_URL= EMR_BASE + '/'
 EMR_USER = os.environ.get('EMR_USER', '')
 EMR_PASS = os.environ.get('EMR_PASS', '')
+EMR_PROXY_ENABLED = os.environ.get('EMR_PROXY_ENABLED', '1').strip().lower() not in ('0', 'false', 'off', 'no')
+EMR_BACKOFF_MAX_SEC = 1800
+
+def _has_emr_credentials() -> bool:
+    """Return True only when both EMR_USER and EMR_PASS are non-empty."""
+    return bool(str(EMR_USER or '').strip() and str(EMR_PASS or '').strip())
+
+def _resolve_dev_host() -> str:
+    """Bind dev Flask server to loopback by default; require PTDTT_DEV_HOST for LAN exposure."""
+    return os.environ.get('PTDTT_DEV_HOST', '').strip() or '127.0.0.1'
 
 # Allowlisted collections that admin can write via PUT /api/data/<collection>
 WRITE_COLLECTIONS = {
@@ -2496,9 +2506,39 @@ _emr_cache = None          # parsed JSON data
 _emr_cache_time = None     # datetime of last successful fetch
 _emr_cache_lock = threading.Lock()
 EMR_CACHE_TTL = 120        # seconds (2 minutes)
+_emr_consecutive_failures = 0
+_emr_last_error = None
+_emr_current_retry_sec = EMR_CACHE_TTL
+_emr_next_retry_at = None
+
+def _compute_emr_backoff_sec(failures: int) -> int:
+    """Exponential backoff for unreachable EMR: 120 -> 240 -> 480 -> 960 -> 1800s."""
+    f = max(1, int(failures or 1))
+    return min(EMR_BACKOFF_MAX_SEC, EMR_CACHE_TTL * (2 ** min(f - 1, 4)))
+
+def _record_emr_result(ok: bool, error_msg: str = None) -> int:
+    """Update EMR backoff state under lock and return next sleep interval (seconds)."""
+    global _emr_consecutive_failures, _emr_last_error, _emr_current_retry_sec, _emr_next_retry_at
+    with _emr_cache_lock:
+        if ok:
+            _emr_consecutive_failures = 0
+            _emr_last_error = None
+            _emr_current_retry_sec = EMR_CACHE_TTL
+            _emr_next_retry_at = None
+            return EMR_CACHE_TTL
+        _emr_consecutive_failures += 1
+        _emr_last_error = (error_msg or 'EMR unavailable')[:240]
+        delay = _compute_emr_backoff_sec(_emr_consecutive_failures)
+        _emr_current_retry_sec = delay
+        _emr_next_retry_at = datetime.now() + timedelta(seconds=delay)
+        return delay
 
 def emr_login():
     global _emr_logged_in
+    if not _has_emr_credentials():
+        _emr_logged_in = False
+        print('[EMR] ⚠️ Skipping login: EMR_USER/EMR_PASS not configured')
+        return False
     now = datetime.now().strftime('%H:%M:%S')
     print(f'[{now}] 🔑 EMR login as {EMR_USER}...')
     try:
@@ -2646,53 +2686,84 @@ def fetch_emr_data(force=False):
     return data, None
 
 def _emr_background_refresh():
-    """Background thread: refresh cache every 2 min, keep-alive every 20 min"""
+    """Background thread: refresh cache every 2 min, keep-alive every 20 min, with exponential backoff."""
     import time
     login_counter = 0
-    # Initial login on thread start
+    if not _has_emr_credentials():
+        print('[EMR-BG] ⚠️ Stopped: missing EMR_USER/EMR_PASS')
+        return
     try:
-        emr_login()
+        ok_init = emr_login()
     except Exception as e:
+        ok_init = False
         print(f'[EMR-BG] Initial login error: {e}')
+    if not ok_init:
+        delay = _record_emr_result(False, 'Initial login failed')
+        time.sleep(delay)
     while True:
         try:
-            time.sleep(EMR_CACHE_TTL)  # 2 min
             login_counter += 1
-            # Keep-alive: re-login every 20 min (10 cycles × 2 min)
             if login_counter >= 10:
                 try:
                     emr_login()
                 except Exception as e:
                     print(f'[EMR-BG] Keep-alive login error: {e}')
                 login_counter = 0
-            fetch_emr_data(force=True)
+            _, err = fetch_emr_data(force=True)
+            if err:
+                delay = _record_emr_result(False, err)
+                if _emr_consecutive_failures == 1 or _emr_consecutive_failures % 6 == 0:
+                    now = datetime.now().strftime('%H:%M:%S')
+                    print(f'[{now}] ⚠️ EMR unreachable (failures={_emr_consecutive_failures}, next={delay}s): {err}')
+                time.sleep(delay)
+            else:
+                delay = _record_emr_result(True)
+                time.sleep(delay)
         except Exception as e:
-            now = datetime.now().strftime('%H:%M:%S')
-            print(f'[{now}] ❌ EMR background refresh error: {e}')
-            time.sleep(30)  # Wait 30s before retry on error
+            delay = _record_emr_result(False, str(e))
+            if _emr_consecutive_failures == 1 or _emr_consecutive_failures % 6 == 0:
+                now = datetime.now().strftime('%H:%M:%S')
+                print(f'[{now}] ❌ EMR background refresh error (next={delay}s): {e}')
+            time.sleep(delay)
 
 @app.route('/api/emr')
 @require_auth
 def emr_proxy():
-    """Non-blocking: always return cached data. Auth required — patient data."""
-    if _emr_cache:
-        return jsonify(_emr_cache)
-    # No cache yet — try a quick fetch but with short timeout
-    data, error = fetch_emr_data()
-    if data:
-        return jsonify(data)
-    return jsonify({'error': error or 'EMR not available yet, data loading in background'}), 502
+    """Non-blocking O(1): strictly read in-memory cache; never block Gunicorn worker threads."""
+    with _emr_cache_lock:
+        cached = _emr_cache
+        retry_sec = _emr_current_retry_sec
+    if cached is not None:
+        return jsonify(cached), 200
+    resp = jsonify({
+        'available': False,
+        'cached': False,
+        'enabled': bool(EMR_PROXY_ENABLED and _has_emr_credentials()),
+        'retryAfterSec': retry_sec,
+        'message': 'EMR hiện chưa kết nối từ máy chủ ngoài mạng bệnh viện',
+    })
+    resp.headers['X-EMR-Status'] = 'unavailable'
+    return resp, 200
 
 @app.route('/api/emr-status')
 @require_admin
 def emr_status():
-    cache_age = None
-    if _emr_cache_time:
-        cache_age = int((datetime.now() - _emr_cache_time).total_seconds())
+    with _emr_cache_lock:
+        cache_time = _emr_cache_time
+        cached = _emr_cache is not None
+        failures = _emr_consecutive_failures
+        retry_sec = _emr_current_retry_sec
+        last_err = _emr_last_error
+    cache_age = int((datetime.now() - cache_time).total_seconds()) if cache_time else None
     return jsonify({
+        'enabled': bool(EMR_PROXY_ENABLED),
+        'credentialsConfigured': _has_emr_credentials(),
         'loggedIn': _emr_logged_in,
         'cacheAge': cache_age,
-        'cached': _emr_cache is not None
+        'cached': cached,
+        'consecutiveFailures': failures,
+        'retryAfterSec': retry_sec,
+        'lastError': last_err,
     })
 
 # ────────────────────────────── SHCM File API ──────────────────────────────
@@ -3065,6 +3136,12 @@ def _start_emr_background():
     global _emr_bg_started
     if _emr_bg_started or os.environ.get('PTDTT_TESTING') == '1':
         return
+    if not EMR_PROXY_ENABLED:
+        print('[EMR] Background refresh disabled (EMR_PROXY_ENABLED=0)')
+        return
+    if not _has_emr_credentials():
+        print('[EMR] ⚠️ Background refresh skipped: missing EMR_USER/EMR_PASS')
+        return
     _emr_bg_started = True
     threading.Thread(target=_emr_background_refresh, daemon=True).start()
     print('[EMR] Background refresh thread started (every 2 min)')
@@ -3073,10 +3150,11 @@ def _start_emr_background():
 _start_emr_background()
 
 if __name__ == '__main__':
+    dev_host = _resolve_dev_host()
     print(f'\n  🏥 PTDTT Manager Server (Flask)')
     print(f'  ================================')
-    print(f'  🌐 http://0.0.0.0:{PORT}')
+    print(f'  🌐 http://{dev_host}:{PORT}')
     print(f'  📡 EMR Proxy: /api/emr')
     print(f'  💾 Data API: /api/data')
     print(f'  Ctrl+C to stop\n')
-    app.run(host='0.0.0.0', port=PORT, debug=False)
+    app.run(host=dev_host, port=PORT, debug=False)

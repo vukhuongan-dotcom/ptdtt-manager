@@ -6,10 +6,15 @@
 const EMR = {
     url: 'https://emr.com.vn:83/DienBienLamSang/Index1',
     refreshInterval: 2 * 60 * 1000, // 2 minutes
+    maxBackoffInterval: 15 * 60 * 1000, // 15 minutes max when unreachable
     _timer: null,
+    _autoRunning: false,
+    _visibilityHandler: null,
+    _consecutiveFailures: 0,
+    _lastServerRetrySec: 0,
     _lastData: null,
     _lastFetch: null,
-    _status: 'idle', // idle | loading | success | error | auth-required
+    _status: 'idle', // idle | loading | success | error | auth-required | unavailable
 
     // Parse HTML and extract patient data from EMR table (client-side fallback)
     parseHTML(html) {
@@ -93,7 +98,9 @@ const EMR = {
                     const contentType = proxyRes.headers.get('content-type') || '';
                     if (contentType.includes('application/json')) {
                         const json = await proxyRes.json();
-                        if (json && (json.totalAll > 0 || json.totalAll === 0) && !json.error) {
+                        if (json && json.available === false) {
+                            this._lastServerRetrySec = Number(json.retryAfterSec) || 0;
+                        } else if (json && (json.totalAll > 0 || json.totalAll === 0) && !json.error) {
                             data = json;
                         }
                     } else {
@@ -136,12 +143,15 @@ const EMR = {
             this._lastData = data;
             this._lastFetch = new Date();
             this._status = 'success';
+            this._consecutiveFailures = 0;
+            this._lastServerRetrySec = 0;
 
             console.log(`[EMR] Got ${data.totalAll} patients (${data.totalDept} dept, ${data.totalCC} CC)`);
             window.dispatchEvent(new CustomEvent('emr-data-updated', { detail: this._lastData }));
             return this._lastData;
         } catch (err) {
-            this._status = 'error';
+            this._consecutiveFailures += 1;
+            this._status = this._lastServerRetrySec > 0 ? 'unavailable' : 'error';
             console.warn('[EMR] Fetch failed:', err.message);
             window.dispatchEvent(new CustomEvent('emr-data-error', { detail: err.message }));
             return null;
@@ -151,23 +161,60 @@ const EMR = {
     clearRuntimeCache() {
         this._lastData = null;
         this._lastFetch = null;
+        this._consecutiveFailures = 0;
+        this._lastServerRetrySec = 0;
         this._status = 'idle';
     },
 
-    // Start auto-refresh
+    _computeNextDelayMs() {
+        if (this._consecutiveFailures <= 0) return this.refreshInterval;
+        const expDelay = this.refreshInterval * Math.pow(2, Math.min(this._consecutiveFailures - 1, 3));
+        const srvDelay = (this._lastServerRetrySec > 0 ? this._lastServerRetrySec * 1000 : 0);
+        return Math.min(this.maxBackoffInterval, Math.max(expDelay, srvDelay));
+    },
+
+    _scheduleNextRefresh() {
+        if (!this._autoRunning) return;
+        if (this._timer) {
+            clearTimeout(this._timer);
+            this._timer = null;
+        }
+        const delayMs = this._computeNextDelayMs();
+        this._timer = setTimeout(async () => {
+            if (!this._autoRunning) return;
+            if (typeof document !== 'undefined' && document.hidden) {
+                return;
+            }
+            await this.fetchData();
+            this._scheduleNextRefresh();
+        }, delayMs);
+    },
+
+    // Start auto-refresh with backoff + visibility awareness
     startAutoRefresh() {
         this.stopAutoRefresh();
-        // Fetch fresh data from server/direct
-        this.fetchData();
-        // Auto-refresh every 2 min
-        this._timer = setInterval(() => this.fetchData(), this.refreshInterval);
-        console.log('[EMR] Auto-refresh started (every 2 min)');
+        this._autoRunning = true;
+        if (typeof document !== 'undefined' && !this._visibilityHandler) {
+            this._visibilityHandler = () => {
+                if (!document.hidden && this._autoRunning && !this._timer) {
+                    this.fetchData().finally(() => this._scheduleNextRefresh());
+                }
+            };
+            document.addEventListener('visibilitychange', this._visibilityHandler);
+        }
+        this.fetchData().finally(() => this._scheduleNextRefresh());
+        console.log('[EMR] Auto-refresh started (adaptive backoff + visibility-aware)');
     },
 
     stopAutoRefresh() {
+        this._autoRunning = false;
         if (this._timer) {
-            clearInterval(this._timer);
+            clearTimeout(this._timer);
             this._timer = null;
+        }
+        if (typeof document !== 'undefined' && this._visibilityHandler) {
+            document.removeEventListener('visibilitychange', this._visibilityHandler);
+            this._visibilityHandler = null;
         }
     },
 
