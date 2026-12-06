@@ -14,6 +14,16 @@ const SCHEDULE_POSITIONS = [
 
 const DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const DAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
+const CLINIC_POSITION_KEYS = new Set(['pkB023', 'pkB020', 'pkK001']);
+const SCHEDULE_NOTE_TYPES = [
+    { key: 'leave', label: 'Nghỉ phép', shortLabel: 'Nghỉ phép', icon: '🏖️', defaultAbsence: true },
+    { key: 'school', label: 'Về trường / Dạy / Thi', shortLabel: 'Về trường', icon: '🎓', defaultAbsence: true },
+    { key: 'business', label: 'Công tác / Hội nghị', shortLabel: 'Công tác', icon: '✈️', defaultAbsence: true },
+    { key: 'khth', label: 'Phòng KHTH', shortLabel: 'KHTH', icon: '🏢', defaultAbsence: true },
+    { key: 'busy', label: 'Bận việc riêng', shortLabel: 'Bận', icon: '⏰', defaultAbsence: true },
+    { key: 'swap', label: 'Đổi trực / Trực thay', shortLabel: 'Đổi trực', icon: '🔄', defaultAbsence: false },
+    { key: 'other', label: 'Ghi chú khác', shortLabel: 'Ghi chú', icon: '📌', defaultAbsence: false },
+];
 
 const SchedulePage = {
     weekOffset: 0,
@@ -22,6 +32,9 @@ const SchedulePage = {
     _myOnlyFilter: false,
     _mobileRobotExpanded: false,
     _isDirtyByWeek: {},
+    _dirtyNotesByWeek: {},
+    _notesStripCollapsed: false,
+    _noteModalDraft: null,
     _suppressMobileDayRefresh: false,
 
     // Staff with schedule editing permission (in addition to admins)
@@ -310,9 +323,197 @@ const SchedulePage = {
         return this._shortNameCache[staffId] || '';
     },
 
-    checkScheduleConflicts(positions) {
+    _getNoteTypeMeta(typeKey) {
+        return SCHEDULE_NOTE_TYPES.find(t => t.key === typeKey) || SCHEDULE_NOTE_TYPES[SCHEDULE_NOTE_TYPES.length - 1];
+    },
+
+    _escapeNoteHtml(str) {
+        return String(str || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;');
+    },
+
+    _getEffectiveNotesState(weekKey, schedule) {
+        const dirty = this._dirtyNotesByWeek?.[weekKey];
+        if (dirty) {
+            return {
+                noteItems: Array.isArray(dirty.noteItems) ? JSON.parse(JSON.stringify(dirty.noteItems)) : [],
+                freeNotes: typeof dirty.freeNotes === 'string' ? dirty.freeNotes : '',
+            };
+        }
+        if (schedule && Array.isArray(schedule.noteItems)) {
+            return {
+                noteItems: JSON.parse(JSON.stringify(schedule.noteItems)),
+                freeNotes: typeof schedule.freeNotes === 'string' ? schedule.freeNotes : '',
+            };
+        }
+        return {
+            noteItems: [],
+            freeNotes: schedule?.notes ? String(schedule.notes) : '',
+        };
+    },
+
+    _setDirtyNotesState(weekKey, nextState) {
+        if (!this._dirtyNotesByWeek) this._dirtyNotesByWeek = {};
+        this._dirtyNotesByWeek[weekKey] = {
+            noteItems: Array.isArray(nextState?.noteItems) ? JSON.parse(JSON.stringify(nextState.noteItems)) : [],
+            freeNotes: typeof nextState?.freeNotes === 'string' ? nextState.freeNotes : '',
+        };
+        if (!this._isDirtyByWeek) this._isDirtyByWeek = {};
+        this._isDirtyByWeek[weekKey] = true;
+        this._updateMobileDirtyUI(weekKey);
+    },
+
+    _normalizeNoteDays(days) {
+        const set = new Set(Array.isArray(days) ? days.filter(d => DAYS.includes(d)) : []);
+        return DAYS.filter(d => set.has(d));
+    },
+
+    _formatDaysLabel(days, shortForm = false) {
+        const ordered = this._normalizeNoteDays(days);
+        if (!ordered.length) return '';
+        const idxList = ordered.map(d => DAYS.indexOf(d));
+        const groups = [];
+        let runStart = idxList[0];
+        let runPrev = idxList[0];
+        for (let i = 1; i < idxList.length; i++) {
+            if (idxList[i] === runPrev + 1) {
+                runPrev = idxList[i];
+            } else {
+                groups.push([runStart, runPrev]);
+                runStart = idxList[i];
+                runPrev = idxList[i];
+            }
+        }
+        groups.push([runStart, runPrev]);
+
+        const labelAt = (idx) => (shortForm ? DAYS[idx] : DAY_LABELS[idx]);
+        return groups.map(([a, b]) => {
+            if (b - a >= 2) return `${labelAt(a)}–${labelAt(b)}`;
+            if (b - a === 1) return `${labelAt(a)}, ${labelAt(b)}`;
+            return labelAt(a);
+        }).join(', ');
+    },
+
+    _formatNoteTimeRange(days, session = 'all', shortForm = false) {
+        const dStr = this._formatDaysLabel(days, shortForm);
+        if (!dStr) return '';
+        if (session === 'sang') return `${shortForm ? 'Sáng ' : 'Sáng '}${dStr}`;
+        if (session === 'chieu') return `${shortForm ? 'Chiều ' : 'Chiều '}${dStr}`;
+        return dStr;
+    },
+
+    _formatStaffListForNote(staffIds) {
+        const staffList = Store.getAll('staff') || [];
+        const names = (Array.isArray(staffIds) ? staffIds : []).map(id => {
+            const sid = parseInt(id, 10);
+            const st = staffList.find(x => Number(x.id) === sid);
+            const shortN = this.getShortName(sid) || (st?.name ? st.name.split(' ').slice(-1)[0] : `#${sid}`);
+            const roleStr = String(st?.role || '').toLowerCase();
+            const titleStr = String(st?.title || '').trim();
+            if (titleStr.toUpperCase().includes('TS') && !titleStr.toUpperCase().includes('BSNT')) {
+                return `${titleStr.replace(/\.$/, '')}. ${shortN}`;
+            }
+            if (roleStr.includes('nội trú') || titleStr.toUpperCase().includes('BSNT')) {
+                return `BSNT. ${shortN}`;
+            }
+            if (roleStr.includes('bác sĩ') || roleStr.includes('trưởng khoa')) {
+                return `BS. ${shortN}`;
+            }
+            if (roleStr.includes('điều dưỡng')) return `ĐD. ${shortN}`;
+            if (roleStr.includes('hộ lý')) return `HL. ${shortN}`;
+            return shortN;
+        });
+        return names.filter(Boolean).join(', ');
+    },
+
+    _compileScheduleNotes(noteItems, freeNotes) {
+        const lines = [];
+        (Array.isArray(noteItems) ? noteItems : []).forEach(item => {
+            if (!item || !Array.isArray(item.staffIds) || !item.staffIds.length) return;
+            const meta = this._getNoteTypeMeta(item.type);
+            const who = this._formatStaffListForNote(item.staffIds);
+            const when = this._formatNoteTimeRange(item.days, item.session || 'all', false);
+            const detail = String(item.detail || '').trim();
+            const head = `• ${who} — ${meta.label}${when ? ` (${when})` : ''}`;
+            lines.push(detail ? `${head}: ${detail}` : head);
+        });
+        const free = String(freeNotes || '').trim();
+        if (free) {
+            if (lines.length) lines.push(free);
+            else lines.push(free);
+        }
+        return lines.join('\n').trim();
+    },
+
+    _getDutySession(posKey, slot) {
+        if (CLINIC_POSITION_KEYS.has(posKey)) {
+            return String(slot) === '0' ? 'sang' : 'chieu';
+        }
+        return 'all';
+    },
+
+    _doesAbsenceMatchDuty(noteSession, dutySession) {
+        const ns = noteSession || 'all';
+        const ds = dutySession || 'all';
+        if (ns === 'all') return { matches: true, partialNote: '' };
+        if (ds === 'all') {
+            return { matches: true, partialNote: ns === 'sang' ? 'bận Sáng' : 'bận Chiều' };
+        }
+        if (ns === ds) return { matches: true, partialNote: '' };
+        return { matches: false, partialNote: '' };
+    },
+
+    _getAbsenceHintsForStaff(staffId, dayKey, posKey, slot, noteItems = []) {
+        const sid = parseInt(staffId, 10);
+        if (!sid || !Array.isArray(noteItems) || !noteItems.length) return [];
+        const dutySession = this._getDutySession(posKey, slot);
+        const out = [];
+        noteItems.forEach(item => {
+            if (!item || item.isAbsence === false) return;
+            if (!Array.isArray(item.staffIds) || !item.staffIds.map(Number).includes(sid)) return;
+            if (!Array.isArray(item.days) || !item.days.includes(dayKey)) return;
+            const m = this._doesAbsenceMatchDuty(item.session || 'all', dutySession);
+            if (!m.matches) return;
+            const meta = this._getNoteTypeMeta(item.type);
+            const sessSuffix = item.session === 'sang' ? ' S' : (item.session === 'chieu' ? ' C' : '');
+            const sessFull = item.session === 'sang' ? ' (Sáng)' : (item.session === 'chieu' ? ' (Chiều)' : '');
+            out.push({
+                noteId: item.id,
+                type: item.type,
+                icon: meta.icon,
+                shortTag: `${meta.shortLabel}${sessSuffix}`,
+                fullTag: `${meta.label}${sessFull}`,
+                partialNote: m.partialNote,
+                detail: String(item.detail || '').trim(),
+            });
+        });
+        return out;
+    },
+
+    _formatSelectOptionLabel(sid, dayKey, posKey, slot, conflicts, noteItems, fullName = false) {
+        let baseName = this.getShortName(sid);
+        if (fullName) {
+            const st = (Store.getAll('staff') || []).find(x => Number(x.id) === Number(sid));
+            if (st) baseName = `${st.title ? st.title + ' ' : ''}${st.name}`;
+        }
+        const stConfs = (conflicts || []).filter(
+            c => c.day === dayKey && Number(c.staffId) === Number(sid) && c.duties.some(dt => dt.cellKey === `${dayKey}_${slot}` && dt.posKey === posKey)
+        );
+        const absHints = this._getAbsenceHintsForStaff(sid, dayKey, posKey, slot, noteItems);
+        const absTag = absHints.length > 0 ? ` [${fullName ? absHints[0].fullTag : absHints[0].shortTag}]` : '';
+        let symbol = '';
+        if (stConfs.some(c => c.isHardBlock)) symbol = ' 🛑';
+        else if (stConfs.some(c => c.kind === 'absent_note_violation')) symbol = ' ⚠';
+        else if (stConfs.length > 0) symbol = '*';
+        return `${baseName}${absTag}${symbol}`;
+    },
+
+    checkScheduleConflicts(positions, noteItems = []) {
         if (!positions) return [];
-        const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+        const days = DAYS;
         const dayNames = { T2: 'Thứ 2', T3: 'Thứ 3', T4: 'Thứ 4', T5: 'Thứ 5', T6: 'Thứ 6', T7: 'Thứ 7', CN: 'Chủ nhật' };
         const posLabels = {
             trucKhoa: 'Trực Khoa',
@@ -326,28 +527,39 @@ const SchedulePage = {
             trucDD: 'Trực Đ.D',
             trucHL: 'Trực Hộ lý'
         };
+        const formatDutyShort = (posKey, slot) => {
+            const lbl = posLabels[posKey] || posKey;
+            if (CLINIC_POSITION_KEYS.has(posKey)) {
+                return `${lbl} (${String(slot) === '0' ? 'Sáng' : 'Chiều'})`;
+            }
+            if (posKey === 'mo') return `${lbl} (Kíp #${parseInt(slot, 10) + 1})`;
+            if (posKey === 'trucKhoa') return `Trực Khoa (#${parseInt(slot, 10) + 1})`;
+            const posMeta = SCHEDULE_POSITIONS.find(p => p.key === posKey);
+            return (posMeta && posMeta.slots > 1) ? `${lbl} (#${parseInt(slot, 10) + 1})` : lbl;
+        };
 
         const conflicts = [];
 
         days.forEach((d) => {
             const staffDuties = {};
 
-            // 1. Chỉ thu thập các vị trí phân công trên Bảng Phân Công Tuần
             Object.keys(posLabels).forEach(posKey => {
                 const cells = positions[posKey] || {};
                 Object.keys(cells).forEach(cellKey => {
                     if (cellKey.indexOf(`${d}_`) === 0) {
                         const val = cells[cellKey];
                         if (val && !isNaN(val)) {
-                            const sid = parseInt(val);
+                            const sid = parseInt(val, 10);
                             if (sid > 0) {
                                 const slot = cellKey.split('_')[1] || '0';
                                 if (!staffDuties[sid]) staffDuties[sid] = [];
                                 staffDuties[sid].push({
                                     posKey,
                                     posLabel: posLabels[posKey],
+                                    shortLabel: formatDutyShort(posKey, slot),
                                     slot,
-                                    cellKey
+                                    cellKey,
+                                    session: this._getDutySession(posKey, slot),
                                 });
                             }
                         }
@@ -356,46 +568,108 @@ const SchedulePage = {
             });
 
             Object.keys(staffDuties).forEach(sidStr => {
-                const sid = parseInt(sidStr);
+                const sid = parseInt(sidStr, 10);
                 const duties = staffDuties[sid];
+                const staffName = this.getShortName(sid);
 
-                // CHỈ kiểm tra xung đột giữa các ô vị trí trên Bảng Phân Công Tuần
-                const hasTrucKhoa = duties.some(x => x.posKey === 'trucKhoa');
-                const hasTrucBV = duties.some(x => x.posKey === 'trucBV');
-                const hasMo = duties.some(x => x.posKey === 'mo');
-
-                let isHardBlock = false;
-                let isRelevantConflict = false;
-                let targetDuties = duties;
-
-                // QUY TẮC PHÂN ĐỊNH 2 CẶP VỊ TRÍ TRÊN BẢNG PHÂN CÔNG:
-                // 1. Trực Khoa (TOÀN BỘ VỊ TRÍ) - Lịch Mổ: Không cho phép trùng, không được lưu (isHardBlock = true)
-                // 2. Trực BV - Lịch Mổ: Cho phép trùng, hiện cảnh báo (*), cho phép lưu (isHardBlock = false)
-                if (hasTrucKhoa && hasMo) {
-                    isRelevantConflict = true;
-                    isHardBlock = true;
-                    targetDuties = duties.filter(x => x.posKey === 'trucKhoa' || x.posKey === 'mo');
-                } else if (hasTrucBV && hasMo) {
-                    isRelevantConflict = true;
-                    isHardBlock = false;
-                    targetDuties = duties.filter(x => x.posKey === 'trucBV' || x.posKey === 'mo');
+                // Quy tắc 1 (Chặn cứng): Trực Khoa <-> Lịch Mổ
+                const tkDuties = duties.filter(x => x.posKey === 'trucKhoa');
+                const moDuties = duties.filter(x => x.posKey === 'mo');
+                if (tkDuties.length > 0 && moDuties.length > 0) {
+                    const targetDuties = [...tkDuties, ...moDuties];
+                    conflicts.push({
+                        kind: 'truc_khoa_mo',
+                        ruleLabel: 'Trực Khoa trùng Lịch Mổ',
+                        day: d,
+                        dayName: dayNames[d],
+                        staffId: sid,
+                        staffName,
+                        duties: targetDuties,
+                        isHardBlock: true,
+                        details: targetDuties.map(x => x.shortLabel).join(' & '),
+                    });
                 }
 
-                if (!isRelevantConflict) return;
-
-                const staffName = this.getShortName(sid);
-                conflicts.push({
-                    day: d,
-                    dayName: dayNames[d],
-                    staffId: sid,
-                    staffName,
-                    duties: targetDuties,
-                    isHardBlock,
-                    details: targetDuties.map(x => {
-                        const slotStr = x.posKey === 'mo' ? `Kíp #${parseInt(x.slot) + 1}` : (x.posKey === 'trucKhoa' ? `Trực khoa Vị trí #${parseInt(x.slot) + 1}` : 'Trực BV');
-                        return `${x.posLabel} (${slotStr})`;
-                    }).join(' & ')
+                // Quy tắc 2 (Chặn cứng): Trùng >= 2 Phòng khám cùng buổi (Sáng hoặc Chiều)
+                ['sang', 'chieu'].forEach(sess => {
+                    const clinicSameSess = duties.filter(x => CLINIC_POSITION_KEYS.has(x.posKey) && x.session === sess);
+                    if (clinicSameSess.length >= 2) {
+                        conflicts.push({
+                            kind: 'dup_clinic_session',
+                            ruleLabel: 'Trùng 2 Phòng khám cùng buổi',
+                            day: d,
+                            dayName: dayNames[d],
+                            staffId: sid,
+                            staffName,
+                            duties: clinicSameSess,
+                            isHardBlock: true,
+                            details: clinicSameSess.map(x => x.shortLabel).join(' & '),
+                        });
+                    }
                 });
+
+                // Quy tắc 3 (Chặn cứng): Trùng >= 2 ô trong cùng 1 vị trí cùng ngày (trừ PK khác buổi Sáng/Chiều)
+                const byPos = {};
+                duties.forEach(x => {
+                    if (CLINIC_POSITION_KEYS.has(x.posKey)) return;
+                    if (!byPos[x.posKey]) byPos[x.posKey] = [];
+                    byPos[x.posKey].push(x);
+                });
+                Object.values(byPos).forEach(group => {
+                    if (group.length >= 2) {
+                        conflicts.push({
+                            kind: 'dup_same_position',
+                            ruleLabel: 'Trùng nhiều ô cùng vị trí',
+                            day: d,
+                            dayName: dayNames[d],
+                            staffId: sid,
+                            staffName,
+                            duties: group,
+                            isHardBlock: true,
+                            details: group.map(x => x.shortLabel).join(' & '),
+                        });
+                    }
+                });
+
+                // Quy tắc 4 (Cảnh báo mềm *): Trực BV <-> Lịch Mổ
+                const bvDuties = duties.filter(x => x.posKey === 'trucBV');
+                if (bvDuties.length > 0 && moDuties.length > 0) {
+                    const targetDuties = [...bvDuties, ...moDuties];
+                    conflicts.push({
+                        kind: 'truc_bv_mo',
+                        ruleLabel: 'Trực BV trùng Lịch Mổ (*)',
+                        day: d,
+                        dayName: dayNames[d],
+                        staffId: sid,
+                        staffName,
+                        duties: targetDuties,
+                        isHardBlock: false,
+                        details: targetDuties.map(x => x.shortLabel).join(' & '),
+                    });
+                }
+
+                // Quy tắc 5 (Cảnh báo mềm nổi bật): Vắng mặt theo Thẻ Ghi chú nhưng còn tên ở vị trí lịch
+                if (Array.isArray(noteItems) && noteItems.length > 0) {
+                    duties.forEach(duty => {
+                        const hints = this._getAbsenceHintsForStaff(sid, d, duty.posKey, duty.slot, noteItems);
+                        if (!hints.length) return;
+                        const reasonParts = hints.map(h =>
+                            `${h.fullTag}${h.partialNote ? ` (${h.partialNote})` : ''}${h.detail ? ': ' + h.detail : ''}`
+                        );
+                        conflicts.push({
+                            kind: 'absent_note_violation',
+                            ruleLabel: 'Nhân sự vắng theo Ghi chú',
+                            day: d,
+                            dayName: dayNames[d],
+                            staffId: sid,
+                            staffName,
+                            noteIds: hints.map(h => h.noteId),
+                            duties: [duty],
+                            isHardBlock: false,
+                            details: `${duty.shortLabel} — đang ${reasonParts.join('; ')}`,
+                        });
+                    });
+                }
             });
         });
 
@@ -442,7 +716,8 @@ const SchedulePage = {
             }
         });
 
-        const activeConflicts = this.checkScheduleConflicts(effectivePositions);
+        const notesState = this._getEffectiveNotesState(weekKey, schedule);
+        const activeConflicts = this.checkScheduleConflicts(effectivePositions, notesState.noteItems);
 
         // Self assignment check across T2–CN
         const myShiftsByDay = DAYS.map((dayKey, dayIdx) => {
@@ -529,6 +804,9 @@ const SchedulePage = {
             const dayKey = DAYS[selectedMobileDayIdx] || DAYS[0];
             const dayLabel = DAY_LABELS[selectedMobileDayIdx] || DAY_LABELS[0];
             const isToday = this._localDateStr(selDate) === today;
+            const dayAbsenceItems = (notesState.noteItems || []).filter(
+                item => item && item.isAbsence !== false && Array.isArray(item.days) && item.days.includes(dayKey)
+            );
             return `
             <div class="card schedule-day-card">
                 <div class="schedule-day-card-header ${isToday ? 'today' : ''}">
@@ -537,6 +815,15 @@ const SchedulePage = {
                         <div class="schedule-day-card-sub">${isAdmin ? 'Chạm vào từng vị trí bên dưới để chọn/đổi nhân sự' : (isToday ? '⭐️ Hôm nay' : 'Phân công nhân sự theo vị trí')}</div>
                     </div>
                 </div>
+                ${dayAbsenceItems.length > 0 ? `
+                <div class="sched-day-absence-strip">
+                    <span class="sched-day-abs-lbl">📌 Vắng hôm nay:</span>
+                    ${dayAbsenceItems.map(item => {
+                        const meta = this._getNoteTypeMeta(item.type);
+                        const sessTag = item.session === 'sang' ? ' (Sáng)' : (item.session === 'chieu' ? ' (Chiều)' : '');
+                        return `<span class="sched-day-abs-pill">${meta.icon} ${this._escapeNoteHtml(this._formatStaffListForNote(item.staffIds))} · ${meta.shortLabel}${sessTag}</span>`;
+                    }).join('')}
+                </div>` : ''}
                 <div class="schedule-day-card-body">
                     ${SCHEDULE_POSITIONS.map(pos => {
                         const posData = effectivePositions[pos.key] || {};
@@ -547,14 +834,16 @@ const SchedulePage = {
                             if (staffId) {
                                 const staffName = this.getShortName(staffId);
                                 const label = pos.slotLabels ? pos.slotLabels[slot] : (slot === 0 && pos.key === 'mo' ? 'Ca đầu' : `#${slot + 1}`);
-                                const cellConf = activeConflicts.find(c => c.day === dayKey && parseInt(c.staffId, 10) === parseInt(staffId, 10) && c.duties.some(dt => dt.posKey === pos.key && dt.cellKey === cellKey));
+                                const cellConfs = activeConflicts.filter(c => c.day === dayKey && parseInt(c.staffId, 10) === parseInt(staffId, 10) && c.duties.some(dt => dt.posKey === pos.key && dt.cellKey === cellKey));
+                                const cellConf = cellConfs.sort((a, b) => (b.isHardBlock ? 1 : 0) - (a.isHardBlock ? 1 : 0))[0] || null;
+                                const confSym = cellConf ? (cellConf.isHardBlock ? ' 🛑' : (cellConf.kind === 'absent_note_violation' ? ' ⚠' : '*')) : '';
                                 assignedStaff.push({
                                     staffId,
                                     staffName,
                                     label,
                                     slot,
                                     isSelf: !!(selfStaffId && parseInt(staffId, 10) === selfStaffId),
-                                    confSymbol: cellConf ? (cellConf.isHardBlock ? ' 🛑' : '*') : '',
+                                    confSymbol: confSym,
                                     confCls: cellConf ? (cellConf.isHardBlock ? ' is-hard' : ' is-soft') : '',
                                 });
                             }
@@ -634,22 +923,7 @@ const SchedulePage = {
             </div>
         </div>
 
-        ${activeConflicts.length > 0 ? (() => {
-            const hardCount = activeConflicts.filter(c => c.isHardBlock).length;
-            return `
-        <div class="schedule-conflict-banner">
-            <div class="schedule-alert-icon">${hardCount > 0 ? '🛑' : '⚠️'}</div>
-            <div class="schedule-alert-content">
-                <div class="schedule-alert-title">CẢNH BÁO XUNG ĐỘT LỊCH PHÂN CÔNG (${activeConflicts.length} TRƯỜNG HỢP):</div>
-                <ul class="schedule-alert-list">
-                    ${activeConflicts.map(c => `
-                        <li><strong>${c.dayName}:</strong> <span style="font-weight:700">${c.staffName}</span> bị trùng: <em>${c.details}</em> ${c.isHardBlock ? '<strong style="color:#b91c1c">[CẤM LƯU 🛑]</strong>' : '<span style="color:#b45309">[CẢNH BÁO *]</span>'}</li>
-                    `).join('')}
-                </ul>
-                <div class="schedule-alert-sub">${hardCount > 0 ? '🛑 TRỰC KHOA không được trùng với Lịch mổ. Vui lòng điều chỉnh lại trước khi lưu!' : '⚠️ Trực BV trùng với Lịch mổ: Đã đánh dấu (*) cảnh báo nhưng vẫn cho phép lưu lịch.'}</div>
-            </div>
-        </div>`;
-        })() : ''}
+        ${activeConflicts.length > 0 ? this._renderConflictBannerHtml(activeConflicts, isAdmin) : ''}
 
         ${showReminder ? `
         <div class="schedule-alert-banner">
@@ -676,6 +950,8 @@ const SchedulePage = {
             </button>
             <button class="btn btn-secondary btn-sm" onclick="SchedulePage.thisWeek()" aria-label="Xem lịch tuần hiện tại">Tuần này</button>
         </div>
+
+        ${this._renderNotesQuickStrip(weekKey, notesState, activeConflicts, isAdmin)}
 
         <!-- MOBILE DAY PICKER BAR -->
         <div class="schedule-mobile-day-picker">
@@ -728,25 +1004,555 @@ const SchedulePage = {
                     </tr>
                 </thead>
                 <tbody>
-                    ${SCHEDULE_POSITIONS.map(pos => this.renderPositionRow(pos, dates, schedule, isAdmin, weekKey, activeConflicts, dirtyPositions)).join('')}
+                    ${SCHEDULE_POSITIONS.map(pos => this.renderPositionRow(pos, dates, schedule, isAdmin, weekKey, activeConflicts, dirtyPositions, notesState.noteItems)).join('')}
                 </tbody>
             </table>
         </div>
 
-        <div class="schedule-notes card schedule-notes--mt">
-            <h3 class="schedule-notes-heading">📝 Ghi chú</h3>
-            ${isAdmin
-                ? `<textarea class="form-textarea schedule-notes-textarea" id="schedule-notes" aria-label="Ghi chú lịch phân công tuần" placeholder="Ghi chú tuần này...">${schedule?.notes || ''}</textarea>`
-                : `<p class="schedule-notes-readonly">${schedule?.notes ? schedule.notes.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') : 'Không có ghi chú'}</p>`
-            }
-        </div>
+        ${this._renderNotesFullSection(weekKey, notesState, activeConflicts, isAdmin)}
 
         ${this.renderRobotSection(schedule, dates, isAdmin)}
         </div>
         `;
     },
 
-    renderPositionRow(pos, dates, schedule, isAdmin, weekKey, activeConflicts = [], dirtyPositions = null) {
+    _renderConflictBannerInnerHtml(conflicts, isAdmin = false) {
+        const hardCount = conflicts.filter(c => c.isHardBlock).length;
+        const absCount = conflicts.filter(c => c.kind === 'absent_note_violation').length;
+        const bvCount = conflicts.filter(c => c.kind === 'truc_bv_mo').length;
+        const itemsHtml = conflicts.map(c => {
+            const tagHtml = c.isHardBlock
+                ? '<strong style="color:#b91c1c">[CẤM LƯU 🛑]</strong>'
+                : (c.kind === 'absent_note_violation'
+                    ? '<strong style="color:#c2410c">[VẮNG MẶT ⚠]</strong>'
+                    : '<span style="color:#b45309">[CẢNH BÁO *]</span>');
+            const clearBtns = isAdmin
+                ? (c.duties || []).map(dt => `
+                    <button type="button" class="sched-conflict-clear-btn" data-clear-pos="${dt.posKey}" data-clear-cell="${dt.cellKey}" onclick="SchedulePage.quickClearConflictCell('${dt.posKey}', '${dt.cellKey}')" title="Gỡ ${this._escapeNoteHtml(c.staffName)} khỏi ${this._escapeNoteHtml(dt.shortLabel)}">✕ Gỡ ${this._escapeNoteHtml(dt.shortLabel)}</button>
+                `).join('')
+                : '';
+            return `
+                <li class="sched-conflict-item ${c.isHardBlock ? 'is-hard' : 'is-soft'}">
+                    <div class="sched-conflict-item-main">
+                        <strong>${c.dayName}:</strong> <span style="font-weight:700">${this._escapeNoteHtml(c.staffName)}</span> — <em>${this._escapeNoteHtml(c.details)}</em> ${tagHtml}
+                    </div>
+                    ${clearBtns ? `<div class="sched-conflict-item-actions">${clearBtns}</div>` : ''}
+                </li>
+            `;
+        }).join('');
+
+        let subMsg = '';
+        if (hardCount > 0) {
+            subMsg = `🛑 Có ${hardCount} vi phạm quy chế CẤM LƯU (Trực Khoa ↔ Mổ / Trùng 2 PK cùng buổi / Trùng 2 ô cùng vị trí). Vui lòng điều chỉnh hoặc bấm Gỡ trước khi lưu!`;
+        } else if (absCount > 0 && bvCount > 0) {
+            subMsg = `⚠️ Có ${absCount} trường hợp trùng lịch vắng theo Ghi chú và ${bvCount} trường hợp Trực BV trùng Mổ (*). Hệ thống sẽ hỏi xác nhận trước khi lưu.`;
+        } else if (absCount > 0) {
+            subMsg = `⚠️ Phát hiện nhân sự đang vắng theo Ghi chú nhưng còn tên ở vị trí lịch. Có thể bấm "✕ Gỡ" ngay tại đây hoặc xác nhận giữ nguyên khi Lưu.`;
+        } else {
+            subMsg = '⚠️ Trực BV trùng với Lịch mổ: Đã đánh dấu (*) cảnh báo nhưng vẫn cho phép lưu lịch.';
+        }
+
+        return `
+            <div class="schedule-alert-icon">${hardCount > 0 ? '🛑' : '⚠️'}</div>
+            <div class="schedule-alert-content">
+                <div class="schedule-alert-title">CẢNH BÁO VI PHẠM & XUNG ĐỘT LỊCH (${conflicts.length} TRƯỜNG HỢP):</div>
+                <ul class="schedule-alert-list">${itemsHtml}</ul>
+                <div class="schedule-alert-sub">${subMsg}</div>
+            </div>
+        `;
+    },
+
+    _renderConflictBannerHtml(conflicts, isAdmin = false) {
+        if (!Array.isArray(conflicts) || conflicts.length === 0) return '';
+        return `<div class="schedule-conflict-banner">${this._renderConflictBannerInnerHtml(conflicts, isAdmin)}</div>`;
+    },
+
+    toggleNotesStrip() {
+        this._notesStripCollapsed = !this._notesStripCollapsed;
+        App.renderCurrentPage();
+    },
+
+    _countViolationsForNote(noteItem, activeConflicts) {
+        if (!noteItem || !Array.isArray(activeConflicts) || !activeConflicts.length) return 0;
+        let count = 0;
+        activeConflicts.forEach(c => {
+            if (c.kind !== 'absent_note_violation') return;
+            if (Array.isArray(c.noteIds) && c.noteIds.includes(noteItem.id)) {
+                count++;
+                return;
+            }
+            if (Array.isArray(noteItem.staffIds) && noteItem.staffIds.map(Number).includes(Number(c.staffId))
+                && Array.isArray(noteItem.days) && noteItem.days.includes(c.day)) {
+                count++;
+            }
+        });
+        return count;
+    },
+
+    _renderNotesQuickStrip(weekKey, notesState, activeConflicts, isAdmin) {
+        const items = notesState?.noteItems || [];
+        const freeText = String(notesState?.freeNotes || '').trim();
+        const absItems = items.filter(it => it && it.isAbsence !== false);
+        const totalViols = activeConflicts.filter(c => c.kind === 'absent_note_violation').length;
+        const collapsed = !!this._notesStripCollapsed;
+
+        return `
+        <div class="sched-notes-strip card" id="sched-notes-strip">
+            <div class="sched-notes-strip-hdr">
+                <div class="sched-notes-strip-title-wrap">
+                    <span class="sched-notes-strip-title">📝 Ghi chú & Nhân sự vắng (${items.length})</span>
+                    ${absItems.length > 0 ? `<span class="sched-notes-strip-badge">${absItems.length} thẻ vắng</span>` : ''}
+                    ${totalViols > 0 ? `<span class="sched-notes-strip-badge is-warn">⚠ ${totalViols} xung đột</span>` : ''}
+                </div>
+                <div class="sched-notes-strip-actions">
+                    ${isAdmin ? `<button type="button" id="sched-add-note-top-btn" class="btn btn-primary btn-sm sched-add-note-btn" onclick="SchedulePage.openNoteItemModal()">+ Thêm ghi chú</button>` : ''}
+                    <button type="button" class="btn btn-secondary btn-sm sched-strip-toggle-btn" onclick="SchedulePage.toggleNotesStrip()" aria-expanded="${!collapsed}">${collapsed ? '▾ Mở' : '▴ Thu gọn'}</button>
+                </div>
+            </div>
+            ${!collapsed ? `
+            <div class="sched-notes-strip-body">
+                ${items.length > 0 ? `
+                <div class="sched-notes-strip-chips">
+                    ${items.map(it => {
+                        const meta = this._getNoteTypeMeta(it.type);
+                        const who = this._formatStaffListForNote(it.staffIds);
+                        const when = this._formatNoteTimeRange(it.days, it.session || 'all', true);
+                        const vCount = this._countViolationsForNote(it, activeConflicts);
+                        const clickAttr = isAdmin
+                            ? `onclick="SchedulePage.openNoteItemModal('${this._escapeNoteHtml(it.id)}')"`
+                            : `onclick="document.getElementById('schedule-notes-section')?.scrollIntoView({behavior:'smooth'})"`;
+                        return `<button type="button" class="sched-note-chip is-${meta.key}${vCount > 0 ? ' has-violation' : ''}" ${clickAttr} title="${this._escapeNoteHtml(who + ' — ' + meta.label + ' (' + when + ')' + (it.detail ? ': ' + it.detail : ''))}">
+                            <span class="sched-note-chip-icon">${meta.icon}</span>
+                            <span class="sched-note-chip-text"><strong>${this._escapeNoteHtml(who)}</strong> · ${meta.shortLabel}${when ? ` (${when})` : ''}</span>
+                            ${vCount > 0 ? `<span class="sched-chip-viol-badge">⚠ ${vCount}</span>` : ''}
+                        </button>`;
+                    }).join('')}
+                </div>` : ''}
+                ${freeText && items.length === 0 ? `<p class="sched-notes-strip-preview">${this._escapeNoteHtml(freeText.split('\n')[0])}${freeText.includes('\n') ? ' …' : ''}</p>` : ''}
+                ${items.length === 0 && !freeText ? `<p class="sched-notes-strip-empty">Chưa có ghi chú hay lịch vắng nào trong tuần này.${isAdmin ? ' Bấm <strong>+ Thêm ghi chú</strong> để đánh dấu nghỉ phép, công tác hoặc dạy học nhanh.' : ''}</p>` : ''}
+            </div>` : ''}
+        </div>`;
+    },
+
+    _renderNotesFullSection(weekKey, notesState, activeConflicts, isAdmin) {
+        const items = notesState?.noteItems || [];
+        const freeNotes = notesState?.freeNotes || '';
+        return `
+        <div class="schedule-notes card schedule-notes--mt" id="schedule-notes-section">
+            <div class="sched-notes-header">
+                <h3 class="schedule-notes-heading">📝 Ghi chú & Lịch vắng tuần này</h3>
+                <div class="sched-notes-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" id="sched-copy-notes-btn" onclick="SchedulePage.copyCompiledNotes()">📋 Chép văn bản</button>
+                    ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="sched-add-note-btn" onclick="SchedulePage.openNoteItemModal()">+ Thêm thẻ ghi chú</button>` : ''}
+                </div>
+            </div>
+            ${items.length > 0 ? `
+            <div class="sched-notes-list">
+                ${items.map(it => {
+                    const meta = this._getNoteTypeMeta(it.type);
+                    const who = this._formatStaffListForNote(it.staffIds);
+                    const when = this._formatNoteTimeRange(it.days, it.session || 'all', false);
+                    const vCount = this._countViolationsForNote(it, activeConflicts);
+                    return `
+                    <div class="sched-note-card is-${meta.key}${vCount > 0 ? ' has-violation' : ''}" data-note-id="${this._escapeNoteHtml(it.id)}">
+                        <div class="sched-note-card-main">
+                            <div class="sched-note-card-top">
+                                <span class="sched-note-type-pill is-${meta.key}">${meta.icon} ${meta.label}</span>
+                                <span class="sched-note-card-when">${this._escapeNoteHtml(when || 'Chưa chọn ngày')}</span>
+                                ${it.isAbsence === false ? '<span class="sched-note-info-pill">Không báo vắng</span>' : ''}
+                                ${vCount > 0 ? `<span class="sched-chip-viol-badge">⚠ Còn ${vCount} vị trí trùng lịch</span>` : ''}
+                            </div>
+                            <div class="sched-note-card-who">${this._escapeNoteHtml(who)}</div>
+                            ${it.detail ? `<div class="sched-note-card-detail">${this._escapeNoteHtml(it.detail)}</div>` : ''}
+                        </div>
+                        ${isAdmin ? `
+                        <div class="sched-note-card-actions">
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="SchedulePage.openNoteItemModal('${this._escapeNoteHtml(it.id)}')" aria-label="Sửa ghi chú">✏️ Sửa</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="SchedulePage.deleteNoteItem('${this._escapeNoteHtml(it.id)}')" aria-label="Xoá ghi chú">🗑️ Xoá</button>
+                        </div>` : ''}
+                    </div>`;
+                }).join('')}
+            </div>` : ''}
+            <div class="sched-free-notes-wrap">
+                <label class="sched-free-notes-label" for="schedule-notes">Ghi chú bổ sung (tự do)</label>
+                ${isAdmin
+                    ? `<textarea class="form-textarea schedule-notes-textarea" id="schedule-notes" aria-label="Ghi chú lịch phân công tuần" placeholder="Nhập thêm lưu ý chung tuần này (tùy chọn)..." oninput="SchedulePage.onFreeNotesInput(this.value)">${this._escapeNoteHtml(freeNotes)}</textarea>`
+                    : `<p class="schedule-notes-readonly">${freeNotes ? this._escapeNoteHtml(freeNotes).replace(/\n/g, '<br>') : (items.length ? '—' : 'Không có ghi chú')}</p>`
+                }
+            </div>
+        </div>`;
+    },
+
+    onFreeNotesInput(value) {
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        if (!this.canEditSchedule(weekKey)) return;
+        const schedule = this.getScheduleData(weekKey);
+        const cur = this._getEffectiveNotesState(weekKey, schedule);
+        cur.freeNotes = String(value || '');
+        this._setDirtyNotesState(weekKey, cur);
+    },
+
+    async copyCompiledNotes() {
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        const schedule = this.getScheduleData(weekKey);
+        const cur = this._getEffectiveNotesState(weekKey, schedule);
+        const notesEl = document.getElementById('schedule-notes');
+        if (notesEl) cur.freeNotes = notesEl.value || '';
+        const text = this._compileScheduleNotes(cur.noteItems, cur.freeNotes);
+        if (!text) {
+            Toast.info('Tuần này chưa có nội dung ghi chú để sao chép.');
+            return;
+        }
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            Toast.success('Đã chép nội dung ghi chú tuần!');
+        } catch (_) {
+            Toast.info('Không thể truy cập clipboard — bạn có thể chọn và sao chép trực tiếp.');
+        }
+    },
+
+    _getOrderedNoteStaffList() {
+        const all = Store.getAll('staff') || [];
+        const score = (s) => {
+            const r = String(s?.role || '').toLowerCase();
+            if (r.includes('trưởng khoa') || r.includes('phó trưởng khoa')) return 1;
+            if (r.includes('nội trú')) return 3;
+            if (r.includes('bác sĩ')) return 2;
+            if (r.includes('điều dưỡng')) return 4;
+            return 5;
+        };
+        return [...all].sort((a, b) => score(a) - score(b) || (Number(a.id) - Number(b.id)));
+    },
+
+    openNoteItemModal(editId = null) {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        if (!this.canEditSchedule(weekKey)) {
+            Toast.warning('🔒 Lịch tuần này đã khóa hoặc bạn không có quyền chỉnh sửa.');
+            return;
+        }
+        const schedule = this.getScheduleData(weekKey);
+        const notesState = this._getEffectiveNotesState(weekKey, schedule);
+        const existing = editId ? (notesState.noteItems || []).find(it => it.id === editId) : null;
+
+        this._noteModalDraft = existing
+            ? {
+                editId: existing.id,
+                type: existing.type || 'leave',
+                staffIds: [...(existing.staffIds || []).map(Number)],
+                days: this._normalizeNoteDays(existing.days),
+                session: existing.session || 'all',
+                detail: existing.detail || '',
+                isAbsence: existing.isAbsence !== false,
+            }
+            : {
+                editId: null,
+                type: 'leave',
+                staffIds: [],
+                days: [],
+                session: 'all',
+                detail: '',
+                isAbsence: true,
+            };
+
+        Modal.open(existing ? '✏️ Sửa thẻ ghi chú' : '📝 Thêm thẻ ghi chú & lịch vắng', this._renderNoteModalBody(dates));
+    },
+
+    _renderNoteModalBody(dates) {
+        const d = this._noteModalDraft || { type: 'leave', staffIds: [], days: [], session: 'all', detail: '', isAbsence: true };
+        const staffList = this._getOrderedNoteStaffList();
+        const selectedSet = new Set((d.staffIds || []).map(Number));
+        const daysSet = new Set(d.days || []);
+
+        return `
+        <div class="sched-nm-body" id="sched-note-modal-body">
+            <div class="sched-nm-group">
+                <label class="sched-nm-label">1. Loại ghi chú</label>
+                <div class="sched-nm-type-grid">
+                    ${SCHEDULE_NOTE_TYPES.map(t => `
+                        <button type="button" class="sched-nm-pill ${d.type === t.key ? 'is-active' : ''}" data-note-type="${t.key}" onclick="SchedulePage._selectNoteModalType('${t.key}')">
+                            <span>${t.icon}</span> <span>${t.label}</span>
+                        </button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="sched-nm-group">
+                <div class="sched-nm-label-row">
+                    <label class="sched-nm-label" for="sched-nm-staff-search">2. Nhân sự (<span id="sched-nm-staff-count">${selectedSet.size}</span> đã chọn)</label>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="SchedulePage._clearNoteModalStaff()">✕ Bỏ chọn</button>
+                </div>
+                <input type="search" id="sched-nm-staff-search" class="form-input sched-nm-search" placeholder="🔍 Tìm nhanh tên bác sĩ / điều dưỡng..." oninput="SchedulePage._filterNoteModalStaff(this.value)">
+                <div class="sched-nm-staff-grid" id="sched-nm-staff-grid">
+                    ${staffList.map(s => {
+                        const sid = Number(s.id);
+                        const active = selectedSet.has(sid);
+                        const lbl = `${s.title ? s.title + ' ' : ''}${s.name}`;
+                        return `<button type="button" class="sched-nm-staff-chip ${active ? 'is-selected' : ''}" data-staff-id="${sid}" data-staff-name="${this._escapeNoteHtml(lbl)}" onclick="SchedulePage._toggleNoteModalStaff(${sid}, this)" aria-pressed="${active ? 'true' : 'false'}">${this._escapeNoteHtml(this.getShortName(sid) || s.name)}<span class="sched-nm-full-hint"> · ${this._escapeNoteHtml(s.name)}</span></button>`;
+                    }).join('')}
+                </div>
+            </div>
+
+            <div class="sched-nm-group">
+                <div class="sched-nm-label-row">
+                    <label class="sched-nm-label">3. Ngày áp dụng</label>
+                    <div class="sched-nm-presets">
+                        <button type="button" class="btn btn-secondary btn-sm" id="sched-nm-preset-t2t6" onclick="SchedulePage._setNoteModalDayPreset('t2t6')">T2–T6</button>
+                        <button type="button" class="btn btn-secondary btn-sm" id="sched-nm-preset-all" onclick="SchedulePage._setNoteModalDayPreset('all')">Cả tuần</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="SchedulePage._setNoteModalDayPreset('none')">Xoá</button>
+                    </div>
+                </div>
+                <div class="sched-nm-days-row">
+                    ${DAYS.map((dk, idx) => {
+                        const dt = dates?.[idx];
+                        const dateTxt = dt ? `${dt.getDate()}/${dt.getMonth() + 1}` : '';
+                        const active = daysSet.has(dk);
+                        return `<button type="button" class="sched-nm-day-btn ${active ? 'is-selected' : ''}" data-note-day="${dk}" onclick="SchedulePage._toggleNoteModalDay('${dk}', this)" aria-pressed="${active ? 'true' : 'false'}">
+                            <strong>${dk}</strong>${dateTxt ? `<span>${dateTxt}</span>` : ''}
+                        </button>`;
+                    }).join('')}
+                </div>
+            </div>
+
+            <div class="sched-nm-group">
+                <label class="sched-nm-label">4. Buổi áp dụng</label>
+                <div class="sched-nm-session-row">
+                    ${[
+                        { key: 'all', label: 'Cả ngày' },
+                        { key: 'sang', label: 'Chỉ Sáng' },
+                        { key: 'chieu', label: 'Chỉ Chiều' },
+                    ].map(opt => `
+                        <button type="button" class="sched-nm-sess-btn ${d.session === opt.key ? 'is-active' : ''}" data-note-session="${opt.key}" onclick="SchedulePage._selectNoteModalSession('${opt.key}')">${opt.label}</button>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="sched-nm-group">
+                <label class="sched-nm-label" for="sched-nm-detail">5. Chi tiết ngắn (tuỳ chọn)</label>
+                <input type="text" id="sched-nm-detail" class="form-input" value="${this._escapeNoteHtml(d.detail || '')}" placeholder="VD: Hội nghị Cần Thơ, gác thi ĐHYD, trực thay BS Tuấn..." oninput="if(SchedulePage._noteModalDraft)SchedulePage._noteModalDraft.detail=this.value">
+            </div>
+
+            <label class="sched-nm-checkbox-row">
+                <input type="checkbox" id="sched-nm-absence" ${d.isAbsence !== false ? 'checked' : ''} onchange="if(SchedulePage._noteModalDraft)SchedulePage._noteModalDraft.isAbsence=this.checked">
+                <span>⚠️ Cảnh báo nếu nhân sự này vẫn còn tên trong bảng lịch cùng ngày & buổi</span>
+            </label>
+
+            <div class="modal-footer sched-nm-footer">
+                <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
+                <button type="button" class="btn btn-primary" id="sched-nm-save-btn" onclick="SchedulePage.saveNoteItemModal()">💾 Lưu thẻ</button>
+            </div>
+        </div>`;
+    },
+
+    _selectNoteModalType(typeKey) {
+        if (!this._noteModalDraft) return;
+        const meta = this._getNoteTypeMeta(typeKey);
+        this._noteModalDraft.type = meta.key;
+        this._noteModalDraft.isAbsence = meta.defaultAbsence;
+        document.querySelectorAll('.sched-nm-pill[data-note-type]').forEach(btn => {
+            btn.classList.toggle('is-active', btn.dataset.noteType === meta.key);
+        });
+        const cb = document.getElementById('sched-nm-absence');
+        if (cb) cb.checked = !!meta.defaultAbsence;
+    },
+
+    _toggleNoteModalStaff(staffId, btnEl) {
+        if (!this._noteModalDraft) return;
+        const sid = Number(staffId);
+        const idx = this._noteModalDraft.staffIds.indexOf(sid);
+        if (idx >= 0) this._noteModalDraft.staffIds.splice(idx, 1);
+        else this._noteModalDraft.staffIds.push(sid);
+        const isSel = idx < 0;
+        if (btnEl) {
+            btnEl.classList.toggle('is-selected', isSel);
+            btnEl.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        }
+        const cntEl = document.getElementById('sched-nm-staff-count');
+        if (cntEl) cntEl.textContent = String(this._noteModalDraft.staffIds.length);
+    },
+
+    _clearNoteModalStaff() {
+        if (!this._noteModalDraft) return;
+        this._noteModalDraft.staffIds = [];
+        document.querySelectorAll('.sched-nm-staff-chip').forEach(btn => {
+            btn.classList.remove('is-selected');
+            btn.setAttribute('aria-pressed', 'false');
+        });
+        const cntEl = document.getElementById('sched-nm-staff-count');
+        if (cntEl) cntEl.textContent = '0';
+    },
+
+    _filterNoteModalStaff(query) {
+        const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').trim();
+        const q = norm(query);
+        document.querySelectorAll('.sched-nm-staff-chip').forEach(btn => {
+            const hay = norm((btn.dataset.staffName || '') + ' ' + (btn.textContent || ''));
+            const show = !q || hay.includes(q) || btn.classList.contains('is-selected');
+            btn.style.display = show ? '' : 'none';
+        });
+    },
+
+    _toggleNoteModalDay(dayKey, btnEl) {
+        if (!this._noteModalDraft) return;
+        const set = new Set(this._noteModalDraft.days || []);
+        if (set.has(dayKey)) set.delete(dayKey);
+        else set.add(dayKey);
+        this._noteModalDraft.days = this._normalizeNoteDays([...set]);
+        if (btnEl) {
+            const isSel = set.has(dayKey);
+            btnEl.classList.toggle('is-selected', isSel);
+            btnEl.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+        }
+    },
+
+    _setNoteModalDayPreset(preset) {
+        if (!this._noteModalDraft) return;
+        if (preset === 't2t6') this._noteModalDraft.days = ['T2', 'T3', 'T4', 'T5', 'T6'];
+        else if (preset === 'all') this._noteModalDraft.days = [...DAYS];
+        else this._noteModalDraft.days = [];
+        const set = new Set(this._noteModalDraft.days);
+        document.querySelectorAll('.sched-nm-day-btn[data-note-day]').forEach(btn => {
+            const active = set.has(btn.dataset.noteDay);
+            btn.classList.toggle('is-selected', active);
+            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+    },
+
+    _selectNoteModalSession(sessKey) {
+        if (!this._noteModalDraft) return;
+        this._noteModalDraft.session = ['all', 'sang', 'chieu'].includes(sessKey) ? sessKey : 'all';
+        document.querySelectorAll('.sched-nm-sess-btn[data-note-session]').forEach(btn => {
+            btn.classList.toggle('is-active', btn.dataset.noteSession === this._noteModalDraft.session);
+        });
+    },
+
+    _collectPositionsForWeek(weekKey, schedule) {
+        const positions = {};
+        const selects = document.querySelectorAll('.schedule-select');
+        if (selects.length > 0) {
+            selects.forEach(sel => {
+                const p = sel.dataset.pos;
+                const c = sel.dataset.cell;
+                if (!positions[p]) positions[p] = {};
+                if (sel.value) positions[p][c] = parseInt(sel.value, 10);
+            });
+            return positions;
+        }
+        if (this._lastKnownPositionsByWeek?.[weekKey]) {
+            return JSON.parse(JSON.stringify(this._lastKnownPositionsByWeek[weekKey]));
+        }
+        return schedule?.positions ? JSON.parse(JSON.stringify(schedule.positions)) : {};
+    },
+
+    saveNoteItemModal() {
+        const draft = this._noteModalDraft;
+        if (!draft) return;
+        if (!draft.staffIds || draft.staffIds.length === 0) {
+            Toast.warning('Vui lòng chọn ít nhất 1 nhân sự.');
+            return;
+        }
+        if (!draft.days || draft.days.length === 0) {
+            Toast.warning('Vui lòng chọn ít nhất 1 ngày trong tuần.');
+            return;
+        }
+        const detailInp = document.getElementById('sched-nm-detail');
+        const absCb = document.getElementById('sched-nm-absence');
+        if (detailInp) draft.detail = detailInp.value.trim();
+        if (absCb) draft.isAbsence = !!absCb.checked;
+
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        const schedule = this.getScheduleData(weekKey);
+        const currentNotesEl = document.getElementById('schedule-notes');
+
+        this.pushUndoState();
+
+        const curState = this._getEffectiveNotesState(weekKey, schedule);
+        if (currentNotesEl) curState.freeNotes = currentNotesEl.value || '';
+
+        const item = {
+            id: draft.editId || `note_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            staffIds: [...new Set(draft.staffIds.map(Number))],
+            type: draft.type || 'leave',
+            days: this._normalizeNoteDays(draft.days),
+            session: draft.session || 'all',
+            detail: String(draft.detail || '').trim(),
+            isAbsence: !!draft.isAbsence,
+        };
+
+        const idx = curState.noteItems.findIndex(x => x && x.id === item.id);
+        if (idx >= 0) curState.noteItems[idx] = item;
+        else curState.noteItems.push(item);
+
+        // Preserve any uncommitted grid selections across re-render
+        const livePositions = this._collectPositionsForWeek(weekKey, schedule);
+        if (!this._lastKnownPositionsByWeek) this._lastKnownPositionsByWeek = {};
+        this._lastKnownPositionsByWeek[weekKey] = livePositions;
+
+        this._setDirtyNotesState(weekKey, curState);
+        this._noteModalDraft = null;
+        Modal.close();
+        App.renderCurrentPage();
+
+        const conflicts = this.checkScheduleConflicts(livePositions, curState.noteItems);
+        const absViol = conflicts.filter(c => c.kind === 'absent_note_violation');
+        if (absViol.length > 0) {
+            Toast.warning(`⚠️ Phát hiện ${absViol.length} vị trí trong bảng đang trùng với lịch vắng — bấm "✕ Gỡ" trên cảnh báo để xóa nhanh!`);
+        } else {
+            Toast.success('Đã cập nhật thẻ ghi chú (bấm "Lưu lịch" để ghi lên máy chủ).');
+        }
+    },
+
+    deleteNoteItem(noteId) {
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        if (!this.canEditSchedule(weekKey)) return;
+        const schedule = this.getScheduleData(weekKey);
+        const currentNotesEl = document.getElementById('schedule-notes');
+
+        this.pushUndoState();
+        const curState = this._getEffectiveNotesState(weekKey, schedule);
+        if (currentNotesEl) curState.freeNotes = currentNotesEl.value || '';
+        curState.noteItems = (curState.noteItems || []).filter(it => it && it.id !== noteId);
+
+        const livePositions = this._collectPositionsForWeek(weekKey, schedule);
+        if (!this._lastKnownPositionsByWeek) this._lastKnownPositionsByWeek = {};
+        this._lastKnownPositionsByWeek[weekKey] = livePositions;
+
+        this._setDirtyNotesState(weekKey, curState);
+        App.renderCurrentPage();
+        Toast.info('Đã xoá thẻ ghi chú.');
+    },
+
+    quickClearConflictCell(posKey, cellKey) {
+        const dates = this.getWeekDates(this.weekOffset);
+        const weekKey = this.getWeekKey(dates);
+        if (!this.canEditSchedule(weekKey)) return;
+        const sel = document.querySelector(`.schedule-select[data-pos="${posKey}"][data-cell="${cellKey}"]`);
+        if (!sel || !sel.value) return;
+        sel.value = '';
+        this.onCellChange(sel);
+        if (window.innerWidth <= 768 && this._mobileViewMode === 'day') {
+            App.renderCurrentPage();
+        }
+        Toast.info('Đã gỡ nhân sự khỏi ô vị trí vi phạm.');
+    },
+
+    renderPositionRow(pos, dates, schedule, isAdmin, weekKey, activeConflicts = [], dirtyPositions = null, noteItems = []) {
         const staffOptions = this.getStaffOptions(pos.staffFilter);
         const data = schedule?.positions?.[pos.key] || {};
         const dirtyData = dirtyPositions?.[pos.key] || null;
@@ -766,28 +1572,30 @@ const SchedulePage = {
             // Each day
             const isLeadSlot = slot === 0 && (pos.key === 'trucKhoa' || pos.key === 'mo');
             dates.forEach((d, dayIdx) => {
-                const cellKey = `${DAYS[dayIdx]}_${slot}`;
+                const dayKey = DAYS[dayIdx];
+                const cellKey = `${dayKey}_${slot}`;
                 const val = dirtyPositions
                     ? ((dirtyData && cellKey in dirtyData) ? dirtyData[cellKey] : '')
                     : ((data && cellKey in data) ? data[cellKey] : (schedule ? '' : this.getDefaultCellVal(pos.key, cellKey, weekKey)));
                 const slotLabel = pos.slotLabels ? pos.slotLabels[slot] : '';
                 const leadClass = isLeadSlot ? ' schedule-lead-slot' : '';
 
-                const cellConf = activeConflicts.find(c => c.duties.some(dt => dt.posKey === pos.key && dt.cellKey === cellKey));
+                const cellConfs = activeConflicts.filter(c => c.duties.some(dt => dt.posKey === pos.key && dt.cellKey === cellKey));
+                const cellConf = cellConfs.sort((a, b) => (b.isHardBlock ? 1 : 0) - (a.isHardBlock ? 1 : 0))[0] || null;
                 const isHardCell = cellConf?.isHardBlock;
                 const isSoftCell = cellConf && !cellConf.isHardBlock;
                 const conflictCls = isHardCell ? ' schedule-select--conflict-block' : (isSoftCell ? ' schedule-select--conflict' : '');
+                const cellTitle = cellConf ? `${cellConf.staffName}: ${cellConf.details}` : '';
 
                 if (isAdmin) {
                     const selectAriaLabel = `${pos.label}${slotLabel ? ' ' + slotLabel : ''} - ${DAY_LABELS[dayIdx]}`;
                     rows += `<td class="schedule-cell ${dayIdx >= 5 ? 'weekend' : ''}${leadClass}">
                         ${slotLabel ? `<span class="schedule-slot-label">${slotLabel}</span>` : ''}
-                        <select class="schedule-select${conflictCls}" data-pos="${pos.key}" data-cell="${cellKey}" aria-label="${selectAriaLabel}" onchange="SchedulePage.onCellChange(this)">
+                        <select class="schedule-select${conflictCls}" data-pos="${pos.key}" data-cell="${cellKey}" aria-label="${selectAriaLabel}"${cellTitle ? ` title="${this._escapeNoteHtml(cellTitle)}"` : ''} onchange="SchedulePage.onCellChange(this)">
                             <option value="">—</option>
                             ${staffOptions.map(s => {
-                                const stConf = activeConflicts.find(c => c.day === DAYS[dayIdx] && c.staffId === s.id && c.duties.some(dt => dt.cellKey === cellKey));
-                                const symbol = stConf ? (stConf.isHardBlock ? ' 🛑' : '*') : '';
-                                return `<option value="${s.id}" ${val == s.id ? 'selected' : ''}>${this.getShortName(s.id)}${symbol}</option>`;
+                                const optText = this._formatSelectOptionLabel(s.id, dayKey, pos.key, slot, activeConflicts, noteItems, false);
+                                return `<option value="${s.id}" ${val == s.id ? 'selected' : ''}>${this._escapeNoteHtml(optText)}</option>`;
                             }).join('')}
                         </select>
                     </td>`;
@@ -797,9 +1605,10 @@ const SchedulePage = {
                     let confClass = '';
                     if (val && cellConf) {
                         confClass = isHardCell ? ' schedule-name--conflict-block' : ' schedule-name--conflict';
-                        name = `${baseName}${isHardCell ? ' 🛑' : '*'}`;
+                        const sym = isHardCell ? ' 🛑' : (cellConf.kind === 'absent_note_violation' ? ' ⚠' : '*');
+                        name = `${baseName}${sym}`;
                     }
-                    rows += `<td class="schedule-cell ${dayIdx >= 5 ? 'weekend' : ''} readonly${leadClass}">
+                    rows += `<td class="schedule-cell ${dayIdx >= 5 ? 'weekend' : ''} readonly${leadClass}"${cellTitle ? ` title="${this._escapeNoteHtml(cellTitle)}"` : ''}>
                         ${slotLabel ? `<span class="schedule-slot-label">${slotLabel}</span>` : ''}
                         <span class="schedule-name${confClass}">${name}</span>
                     </td>`;
@@ -843,12 +1652,20 @@ const SchedulePage = {
             }
         }
 
+        const curNotes = this._getEffectiveNotesState(weekKey, schedule);
         const notesEl = document.getElementById('schedule-notes');
-        const notes = notesEl ? notesEl.value : (schedule?.notes || '');
+        const freeNotes = notesEl ? notesEl.value : curNotes.freeNotes;
+        const noteItems = curNotes.noteItems || [];
+        const notes = this._compileScheduleNotes(noteItems, freeNotes);
         const robotSurgery = schedule?.robotSurgery ? JSON.parse(JSON.stringify(schedule.robotSurgery)) : [];
 
         const lastState = stack[stack.length - 1];
-        if (lastState && JSON.stringify(lastState.positions) === JSON.stringify(positions) && lastState.notes === notes) {
+        if (
+            lastState
+            && JSON.stringify(lastState.positions) === JSON.stringify(positions)
+            && JSON.stringify(lastState.noteItems || []) === JSON.stringify(noteItems)
+            && (lastState.freeNotes ?? lastState.notes ?? '') === freeNotes
+        ) {
             return;
         }
 
@@ -856,6 +1673,8 @@ const SchedulePage = {
             weekKey,
             positions,
             notes,
+            noteItems,
+            freeNotes,
             robotSurgery
         });
         if (stack.length > 30) stack.shift();
@@ -952,7 +1771,9 @@ const SchedulePage = {
             if (!currentPositions[p]) currentPositions[p] = {};
             if (sel.value) currentPositions[p][c] = parseInt(sel.value, 10);
         });
-        const conflicts = this.checkScheduleConflicts(currentPositions);
+        const schedule = this.getScheduleData(weekKey);
+        const notesState = this._getEffectiveNotesState(weekKey, schedule);
+        const conflicts = this.checkScheduleConflicts(currentPositions, notesState.noteItems);
 
         const slotsHtml = [];
         for (let slot = 0; slot < pos.slots; slot++) {
@@ -968,9 +1789,8 @@ const SchedulePage = {
                     <select id="sched-picker-slot-${slot}" class="form-select sched-picker-select" data-slot="${slot}" aria-label="${pos.label} ${slotTitle}">
                         <option value="">— Chưa phân công —</option>
                         ${staffOptions.map(s => {
-                            const stConf = conflicts.find(c => c.day === dayKey && c.staffId === s.id);
-                            const symbol = stConf ? (stConf.isHardBlock ? ' 🛑' : ' *') : '';
-                            return `<option value="${s.id}" ${parseInt(curVal, 10) === s.id ? 'selected' : ''}>${s.title ? s.title + ' ' : ''}${s.name}${symbol}</option>`;
+                            const labelTxt = this._formatSelectOptionLabel(s.id, dayKey, pos.key, slot, conflicts, notesState.noteItems, true);
+                            return `<option value="${s.id}" ${parseInt(curVal, 10) === s.id ? 'selected' : ''}>${this._escapeNoteHtml(labelTxt)}</option>`;
                         }).join('')}
                     </select>
                 </div>
@@ -1063,6 +1883,8 @@ const SchedulePage = {
         const saved = await this._upsertSchedule(currentWeekKey, dates, {
             positions: state.positions,
             notes: state.notes,
+            noteItems: state.noteItems || [],
+            freeNotes: typeof state.freeNotes === 'string' ? state.freeNotes : (state.notes || ''),
             robotSurgery: state.robotSurgery
         });
 
@@ -1077,6 +1899,7 @@ const SchedulePage = {
 
         if (!this._lastKnownPositionsByWeek) this._lastKnownPositionsByWeek = {};
         this._lastKnownPositionsByWeek[currentWeekKey] = state.positions ? JSON.parse(JSON.stringify(state.positions)) : {};
+        if (this._dirtyNotesByWeek) delete this._dirtyNotesByWeek[currentWeekKey];
         if (!this._isDirtyByWeek) this._isDirtyByWeek = {};
         this._isDirtyByWeek[currentWeekKey] = false;
 
@@ -1128,51 +1951,37 @@ const SchedulePage = {
         if (!this._lastKnownPositionsByWeek) this._lastKnownPositionsByWeek = {};
         this._lastKnownPositionsByWeek[weekKey] = currentPositions;
 
-        const positions = {};
-        document.querySelectorAll('.schedule-select').forEach(sel => {
-            const pos = sel.dataset.pos;
-            const cell = sel.dataset.cell;
-            if (!positions[pos]) positions[pos] = {};
-            if (sel.value) positions[pos][cell] = parseInt(sel.value);
-        });
-
-        const conflicts = this.checkScheduleConflicts(positions);
+        const schedule = this.getScheduleData(weekKey);
+        const notesState = this._getEffectiveNotesState(weekKey, schedule);
+        const noteItems = notesState.noteItems || [];
+        const conflicts = this.checkScheduleConflicts(currentPositions, noteItems);
+        const isAdmin = this.canEditSchedule(weekKey);
 
         document.querySelectorAll('.schedule-select').forEach(sel => {
-            const pos = sel.dataset.pos;
-            const cell = sel.dataset.cell;
-            const dayCode = cell.split('_')[0];
-            const cellConf = conflicts.find(c => c.duties.some(d => d.posKey === pos && d.cellKey === cell));
+            const p = sel.dataset.pos;
+            const c = sel.dataset.cell;
+            const [dayCode, slotStr] = c.split('_');
+            const cellConfs = conflicts.filter(cf => cf.duties.some(d => d.posKey === p && d.cellKey === c));
+            const cellConf = cellConfs.sort((a, b) => (b.isHardBlock ? 1 : 0) - (a.isHardBlock ? 1 : 0))[0] || null;
 
             sel.classList.remove('schedule-select--conflict', 'schedule-select--conflict-block');
             if (cellConf) {
                 sel.classList.add(cellConf.isHardBlock ? 'schedule-select--conflict-block' : 'schedule-select--conflict');
+                sel.title = `${cellConf.staffName}: ${cellConf.details}`;
+            } else {
+                sel.removeAttribute('title');
             }
 
-            // Dynamic update of option text with 🛑 or *
             Array.from(sel.options).forEach(opt => {
                 if (!opt.value) return;
-                const sid = parseInt(opt.value);
-                const baseName = SchedulePage.getShortName(sid);
-                const stConf = conflicts.find(c => c.day === dayCode && c.staffId === sid && c.duties.some(d => d.cellKey === cell));
-                const symbol = stConf ? (stConf.isHardBlock ? ' 🛑' : '*') : '';
-                opt.textContent = baseName + symbol;
+                const sid = parseInt(opt.value, 10);
+                opt.textContent = this._formatSelectOptionLabel(sid, dayCode, p, slotStr, conflicts, noteItems, false);
             });
         });
 
         let bannerEl = document.querySelector('.schedule-conflict-banner');
         if (conflicts.length > 0) {
-            const hardCount = conflicts.filter(c => c.isHardBlock).length;
-            const html = `
-                <div class="schedule-alert-icon">${hardCount > 0 ? '🛑' : '⚠️'}</div>
-                <div class="schedule-alert-content">
-                    <div class="schedule-alert-title">CẢNH BÁO XUNG ĐỘT LỊCH PHÂN CÔNG (${conflicts.length} TRƯỜNG HỢP):</div>
-                    <ul class="schedule-alert-list">
-                        ${conflicts.map(c => `<li><strong>${c.dayName}:</strong> <span style="font-weight:700">${c.staffName}</span> bị trùng: <em>${c.details}</em> ${c.isHardBlock ? '<strong style="color:#b91c1c">[CẤM LƯU 🛑]</strong>' : '<span style="color:#b45309">[CẢNH BÁO *]</span>'}</li>`).join('')}
-                    </ul>
-                    <div class="schedule-alert-sub">${hardCount > 0 ? '🛑 TRỰC KHOA không được trùng với Lịch mổ. Vui lòng điều chỉnh lại trước khi lưu!' : '⚠️ Trực BV trùng với Lịch mổ: Đã đánh dấu (*) cảnh báo nhưng vẫn cho phép lưu lịch.'}</div>
-                </div>
-            `;
+            const html = this._renderConflictBannerInnerHtml(conflicts, isAdmin);
             if (bannerEl) {
                 bannerEl.innerHTML = html;
                 bannerEl.style.display = 'flex';
@@ -1185,13 +1994,16 @@ const SchedulePage = {
                     navEl.parentNode.insertBefore(newBanner, navEl);
                 }
             }
-            
+
             const currentCell = el.dataset.cell;
             const currentPos = el.dataset.pos;
-            const matchedConf = conflicts.find(c => c.duties.some(d => d.posKey === currentPos && d.cellKey === currentCell));
+            const matchedConfs = conflicts.filter(c => c.duties.some(d => d.posKey === currentPos && d.cellKey === currentCell));
+            const matchedConf = matchedConfs.sort((a, b) => (b.isHardBlock ? 1 : 0) - (a.isHardBlock ? 1 : 0))[0] || null;
             if (matchedConf && el.value) {
                 if (matchedConf.isHardBlock) {
-                    Toast.error(`🛑 TRỰC KHOA TRÙNG LỊCH MỔ: ${matchedConf.staffName} (${matchedConf.dayName}). Vui lòng sửa lại vì không thể lưu!`);
+                    Toast.error(`🛑 ${matchedConf.ruleLabel || 'VI PHẠM QUY CHẾ'}: ${matchedConf.staffName} (${matchedConf.dayName}). Vui lòng sửa lại vì không thể lưu!`);
+                } else if (matchedConf.kind === 'absent_note_violation') {
+                    Toast.warning(`⚠️ ${matchedConf.staffName} (${matchedConf.dayName}): ${matchedConf.details}`);
                 } else {
                     Toast.warning(`⚠️ TRỰC BV TRÙNG LỊCH MỔ (*): ${matchedConf.staffName} (${matchedConf.dayName}). Cảnh báo dấu (*) nhưng vẫn cho phép lưu.`);
                 }
@@ -1230,28 +2042,41 @@ const SchedulePage = {
     },
 
     showConflictModal(conflicts, isBlock = false) {
-        Modal.open(isBlock ? '🛑 Vi phạm Quy chế: Trực Khoa trùng Lịch Mổ' : '⚠️ Cảnh báo trùng lặp Trực BV & Lịch Mổ', `
+        const hasClinicDup = conflicts.some(c => c.kind === 'dup_clinic_session');
+        const hasSamePosDup = conflicts.some(c => c.kind === 'dup_same_position');
+        const hasTkMo = conflicts.some(c => c.kind === 'truc_khoa_mo');
+        const modalTitle = isBlock
+            ? (hasTkMo && !hasClinicDup && !hasSamePosDup
+                ? '🛑 Vi phạm Quy chế: Trực Khoa trùng Lịch Mổ'
+                : '🛑 Vi phạm Quy tắc Phân công Lịch tuần')
+            : '⚠️ Cảnh báo Xung đột & Lịch Vắng';
+        const introText = isBlock
+            ? `Phát hiện <strong>${conflicts.length} vi phạm CẤM LƯU</strong> (Trực Khoa ↔ Lịch Mổ, Trùng 2 Phòng khám cùng buổi, hoặc Trùng nhiều ô cùng vị trí). Vui lòng điều chỉnh hoặc bấm <strong>✕ Gỡ</strong> từng ô trước khi lưu.`
+            : `Hệ thống ghi nhận <strong>${conflicts.length} trường hợp cần lưu ý</strong> (Trực BV trùng Mổ * hoặc nhân sự vắng theo Ghi chú).`;
+
+        Modal.open(modalTitle, `
             <div style="padding:4px 0">
                 <div style="color:${isBlock ? 'var(--danger,#dc2626)' : 'var(--warning-dark,#b45309)'};font-weight:700;font-size:0.92rem;margin-bottom:12px;display:flex;align-items:center;gap:6px">
-                    <span>${isBlock ? '🛑 KHÔNG THỂ LƯU LỊCH PHÂN CÔNG' : '⚠️ PHÁT HIỆN TRÙNG LỊCH MỔ & TRỰC BV (*)'}</span>
+                    <span>${isBlock ? '🛑 KHÔNG THỂ LƯU LỊCH PHÂN CÔNG' : '⚠️ PHÁT HIỆN CẢNH BÁO PHÂN CÔNG'}</span>
                 </div>
-                <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:14px;line-height:1.5">
-                    ${isBlock
-                        ? `Phát hiện <strong>${conflicts.length} trường hợp TRỰC KHOA bị trùng với Lịch mổ/Khám</strong>. Theo quy chế Khoa, bác sĩ Trực khoa không được thực hiện mổ. Vui lòng điều chỉnh lại.`
-                        : `Hệ thống ghi nhận <strong>${conflicts.length} trường hợp Trực BV trùng với Lịch mổ</strong>. Các vị trí được đánh dấu (*). Lịch vẫn cho phép lưu bình thường.`
-                    }
-                </p>
-                <div style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:10px;padding:14px 16px;max-height:260px;overflow-y:auto">
-                    ${conflicts.map(c => `
+                <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:14px;line-height:1.5">${introText}</p>
+                <div style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:10px;padding:14px 16px;max-height:280px;overflow-y:auto">
+                    ${conflicts.map(c => {
+                        const badgeText = c.isHardBlock ? `🛑 ${c.ruleLabel || 'Cấm lưu'}` : (c.kind === 'absent_note_violation' ? '⚠ Vắng theo Ghi chú' : 'Trùng mổ/trực *');
+                        const clearBtns = (c.duties || []).map(dt => `
+                            <button type="button" class="sched-conflict-clear-btn" onclick="Modal.close();SchedulePage.quickClearConflictCell('${dt.posKey}', '${dt.cellKey}')">✕ Gỡ ${this._escapeNoteHtml(dt.shortLabel)}</button>
+                        `).join('');
+                        return `
                         <div style="margin-bottom:10px;padding-bottom:10px;border-bottom:1px solid var(--border-light)">
-                            <div style="display:flex;justify-content:space-between;align-items:center">
+                            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
                                 <span style="font-weight:700;color:var(--primary)">📅 ${c.dayName}</span>
-                                <span style="background:${c.isHardBlock ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)'};color:${c.isHardBlock ? '#dc2626' : '#b45309'};font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:12px">${c.isHardBlock ? '🛑 Cấm lưu' : 'Trùng mổ/trực *'}</span>
+                                <span style="background:${c.isHardBlock ? 'rgba(239,68,68,0.15)' : 'rgba(245,158,11,0.15)'};color:${c.isHardBlock ? '#dc2626' : '#b45309'};font-size:0.75rem;font-weight:700;padding:2px 8px;border-radius:12px">${badgeText}</span>
                             </div>
-                            <div style="font-weight:700;font-size:0.9rem;color:var(--text-primary);margin:4px 0 2px 0">${c.staffName}${c.isHardBlock ? ' 🛑' : '*'}</div>
-                            <div style="font-size:0.82rem;color:${c.isHardBlock ? '#dc2626' : '#b45309'};line-height:1.4">👉 Trùng vị trí: <strong>${c.details}</strong></div>
-                        </div>
-                    `).join('')}
+                            <div style="font-weight:700;font-size:0.9rem;color:var(--text-primary);margin:4px 0 2px 0">${this._escapeNoteHtml(c.staffName)}${c.isHardBlock ? ' 🛑' : (c.kind === 'absent_note_violation' ? ' ⚠' : '*')}</div>
+                            <div style="font-size:0.82rem;color:${c.isHardBlock ? '#dc2626' : '#b45309'};line-height:1.4">👉 ${this._escapeNoteHtml(c.details)}</div>
+                            ${clearBtns ? `<div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">${clearBtns}</div>` : ''}
+                        </div>`;
+                    }).join('')}
                 </div>
                 <div class="modal-footer" style="margin-top:16px">
                     <button class="btn btn-primary" onclick="Modal.close()">${isBlock ? 'Đã hiểu & Sửa lại' : 'Đã hiểu'}</button>
@@ -1268,37 +2093,34 @@ const SchedulePage = {
             return;
         }
 
-        const positions = {};
-        document.querySelectorAll('.schedule-select').forEach(sel => {
-            const pos = sel.dataset.pos;
-            const cell = sel.dataset.cell;
-            if (!positions[pos]) positions[pos] = {};
-            if (sel.value) positions[pos][cell] = parseInt(sel.value);
-        });
+        const schedule = this.getScheduleData(weekKey);
+        const positions = this._collectPositionsForWeek(weekKey, schedule);
+        const notesState = this._getEffectiveNotesState(weekKey, schedule);
+        const notesEl = document.getElementById('schedule-notes');
+        if (notesEl) notesState.freeNotes = notesEl.value || '';
 
-        const conflicts = this.checkScheduleConflicts(positions);
-
+        const conflicts = this.checkScheduleConflicts(positions, notesState.noteItems);
         const hardBlocks = conflicts.filter(c => c.isHardBlock);
         const softWarnings = conflicts.filter(c => !c.isHardBlock);
 
-        // 1. HARD BLOCKS: Stop saving immediately if Trực Khoa overlaps with Lịch Mổ!
+        // 1. HARD BLOCKS: Stop saving immediately!
         if (hardBlocks.length > 0) {
-            Toast.error(`❌ QUY CHẾ KHOA: Không thể lưu lịch! Bác sĩ Trực Khoa không được trùng lịch mổ.`);
+            Toast.error(`❌ Không thể lưu lịch! Phát hiện ${hardBlocks.length} vi phạm quy chế phân công.`);
             this.showConflictModal(hardBlocks, true);
             return;
         }
 
-        // 2. SOFT WARNINGS: Trực BV trùng Lịch Mổ -> Ask confirmation with warning (*), BUT ALLOW SAVING!
+        // 2. SOFT WARNINGS: Absence violations & Trực BV <-> Mổ -> Ask confirmation, ALLOW SAVING!
         let confirmMsg = 'Xác nhận lưu lịch phân công tuần này?<br>Dữ liệu hiện tại trên bảng sẽ được ghi nhận.';
         if (softWarnings.length > 0) {
-            confirmMsg = `⚠️ <strong>Phát hiện ${softWarnings.length} trường hợp Trực BV trùng Lịch mổ (đánh dấu *):</strong><br>` +
+            confirmMsg = `⚠️ <strong>Phát hiện ${softWarnings.length} cảnh báo cần xác nhận trước khi lưu:</strong><br>` +
                 `<ul style="text-align:left;font-size:0.82rem;margin:8px 0;padding-left:20px;color:var(--warning-dark,#b45309)">` +
-                softWarnings.map(c => `<li><strong>${c.dayName}:</strong> ${c.staffName} (${c.details})</li>`).join('') +
-                `</ul>Hệ thống cảnh báo dấu (*) nhưng vẫn cho phép lưu. Bạn có chắc chắn muốn lưu lịch không?`;
+                softWarnings.map(c => `<li><strong>${c.dayName}:</strong> ${this._escapeNoteHtml(c.staffName)} (${this._escapeNoteHtml(c.details)})</li>`).join('') +
+                `</ul>Bạn có chắc chắn vẫn muốn lưu lịch phân công này không?`;
         }
 
         const confirmed = await Confirm.show({
-            title: softWarnings.length > 0 ? '⚠️ Lưu lịch (Trực BV trùng Lịch mổ *)' : 'Lưu lịch phân công',
+            title: softWarnings.length > 0 ? `⚠️ Lưu lịch (${softWarnings.length} cảnh báo)` : 'Lưu lịch phân công',
             message: confirmMsg,
             icon: softWarnings.length > 0 ? '⚠️' : '💾',
             type: softWarnings.length > 0 ? 'warning' : 'info',
@@ -1307,21 +2129,28 @@ const SchedulePage = {
         });
         if (!confirmed) return;
 
-        const notes = document.getElementById('schedule-notes')?.value || '';
+        const notes = this._compileScheduleNotes(notesState.noteItems, notesState.freeNotes);
         const robotSurgery = this._collectRobotData();
 
-        const saved = await this._upsertSchedule(weekKey, dates, { positions, notes, robotSurgery });
+        const saved = await this._upsertSchedule(weekKey, dates, {
+            positions,
+            notes,
+            noteItems: notesState.noteItems,
+            freeNotes: notesState.freeNotes,
+            robotSurgery
+        });
         if (!saved?.ok) {
             return Toast.error(saved?.errors?.[0]?.message || 'Chưa lưu được lịch phân công. Vui lòng thử lại.');
         }
 
         if (!this._isDirtyByWeek) this._isDirtyByWeek = {};
         this._isDirtyByWeek[weekKey] = false;
+        if (this._dirtyNotesByWeek) delete this._dirtyNotesByWeek[weekKey];
         if (this._lastKnownPositionsByWeek) delete this._lastKnownPositionsByWeek[weekKey];
-        this._updateMobileDirtyUI(weekKey);
+        App.renderCurrentPage();
 
         if (softWarnings.length > 0) {
-            Toast.warning(`⚠️ Đã lưu lịch phân công (ghi nhận ${softWarnings.length} trường hợp Trực BV trùng mổ có dấu *).`);
+            Toast.warning(`⚠️ Đã lưu lịch phân công (ghi nhận ${softWarnings.length} cảnh báo).`);
         } else {
             Toast.success('Đã lưu lịch phân công tuần thành công!', 'Lưu lịch');
         }
@@ -1386,12 +2215,13 @@ const SchedulePage = {
         const keepRobot = weekKey >= '2026-11-30'
             ? (this.getScheduleData(weekKey)?.robotSurgery || [])
             : [];
-        const saved = await this._upsertSchedule(weekKey, dates, { positions: clearedPositions, notes: '', robotSurgery: keepRobot });
+        const saved = await this._upsertSchedule(weekKey, dates, { positions: clearedPositions, notes: '', noteItems: [], freeNotes: '', robotSurgery: keepRobot });
         if (!saved?.ok) {
             return Toast.error(saved?.errors?.[0]?.message || 'Chưa xoá được lịch phân công. Vui lòng thử lại.');
         }
         if (!this._isDirtyByWeek) this._isDirtyByWeek = {};
         this._isDirtyByWeek[weekKey] = false;
+        if (this._dirtyNotesByWeek) delete this._dirtyNotesByWeek[weekKey];
         if (this._lastKnownPositionsByWeek) delete this._lastKnownPositionsByWeek[weekKey];
         App.renderCurrentPage();
         Toast.success('Đã xoá các vị trí linh hoạt (giữ nguyên vị trí cố định).', 'Xoá lịch');
@@ -2093,7 +2923,7 @@ const SchedulePage = {
 
         const confirmed = await Confirm.show({
             title: 'Sao chép lịch tuần trước',
-            message: 'Sao chép các vị trí linh hoạt từ tuần trước vào tuần này?<br>Các <strong>vị trí trực khoa cố định và lịch mổ Thứ 7</strong> sẽ được giữ nguyên không bị ghi đè.',
+            message: 'Sao chép các vị trí linh hoạt từ tuần trước vào tuần này?<br>Các <strong>vị trí trực khoa cố định, lịch mổ Thứ 7</strong> được giữ nguyên và <strong>không sao chép ghi chú nghỉ phép tuần cũ</strong> để tránh cảnh báo nhầm.',
             icon: '📋',
             type: 'warning',
             confirmText: 'Sao chép lịch',
@@ -2103,9 +2933,11 @@ const SchedulePage = {
 
         this.pushUndoState();
 
-        // Copy data directly in store
+        // Copy data directly in store (do NOT carry over old week's leave/absence notes)
         const copiedPositions = JSON.parse(JSON.stringify(prevSchedule.positions));
-        const copiedNotes = prevSchedule.notes || '';
+        const copiedNotes = '';
+        const copiedNoteItems = [];
+        const copiedFreeNotes = '';
         const copiedRobot = weekKey >= '2026-11-30'
             ? (this.getScheduleData(weekKey)?.robotSurgery || [])
             : (prevSchedule.robotSurgery ? JSON.parse(JSON.stringify(prevSchedule.robotSurgery)) : []);
@@ -2195,13 +3027,14 @@ const SchedulePage = {
             }
         }
 
-        const saved = await this._upsertSchedule(weekKey, dates, { positions: copiedPositions, notes: copiedNotes, robotSurgery: copiedRobot });
+        const saved = await this._upsertSchedule(weekKey, dates, { positions: copiedPositions, notes: copiedNotes, noteItems: copiedNoteItems, freeNotes: copiedFreeNotes, robotSurgery: copiedRobot });
         if (!saved?.ok) {
             return Toast.error(saved?.errors?.[0]?.message || 'Chưa sao chép được lịch tuần.');
         }
 
         if (!this._isDirtyByWeek) this._isDirtyByWeek = {};
         this._isDirtyByWeek[weekKey] = false;
+        if (this._dirtyNotesByWeek) delete this._dirtyNotesByWeek[weekKey];
         if (this._lastKnownPositionsByWeek) delete this._lastKnownPositionsByWeek[weekKey];
 
         // Re-render to show copied data
@@ -2263,7 +3096,8 @@ const SchedulePage = {
                 }
             });
 
-            const notes = schedule?.notes || '';
+            const notesState = this._getEffectiveNotesState(weekKey, schedule);
+            const notes = this._compileScheduleNotes(notesState.noteItems, notesState.freeNotes);
             const dateRange = `${dates[0].toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' })} – ${dates[6].toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
 
             const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8">

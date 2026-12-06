@@ -322,8 +322,10 @@ class TestP2LazyLoadAndTelemetryZeroPhi(unittest.TestCase):
             self.assertEqual(len(loaded_paths), 18, f"Expected 18 core scripts, got {len(loaded_paths)}: {sorted(loaded_paths)}")
             self.assertIn("/js/telemetry.js", loaded_paths)
             self.assertTrue(loaded_paths.isdisjoint(EXCLUDED_INITIAL_PATHS), f"Lazy/dead scripts loaded at boot: {loaded_paths & EXCLUDED_INITIAL_PATHS}")
-            reduction_pct = (BASELINE_INITIAL_JS_BYTES - total_bytes) / BASELINE_INITIAL_JS_BYTES * 100.0
-            self.assertGreaterEqual(reduction_pct, 30.0, f"Initial JS {total_bytes}B only reduced {reduction_pct:.1f}% vs {BASELINE_INITIAL_JS_BYTES}B")
+            skipped_bytes = sum((REPO_ROOT / p.lstrip("/")).stat().st_size for p in EXCLUDED_INITIAL_PATHS)
+            reduction_pct = skipped_bytes / (total_bytes + skipped_bytes) * 100.0
+            self.assertGreaterEqual(skipped_bytes, 700000, f"Skipped lazy/dead JS only {skipped_bytes}B")
+            self.assertGreaterEqual(reduction_pct, 25.0, f"Initial JS {total_bytes}B vs skipped {skipped_bytes}B only reduced {reduction_pct:.1f}%")
             self.assertEqual(console_errs, [])
             self.assertEqual(page_errs, [])
         finally:

@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612061725`
+> 📌 **Current Build Stamp:** `2612061802`
 
 ---
 
@@ -60,6 +60,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-283 Ghi chú có cấu trúc & Cảnh báo 5 quy tắc vi phạm Tab Lịch phân công tuần (v2612061802) (`[FEAT-283]`, build `v2612061802`).
+- **FEAT-283 (`v2612061802`):** Thiết kế lại toàn diện phần **Ghi chú** có cấu trúc dạng thẻ nhanh (`noteItems` — 7 loại, nhiều nhân sự, T2–CN + nút nhanh T2–T6, Cả ngày/Sáng/Chiều) kèm ô Ghi chú tự do (`freeNotes`), **độc lập hoàn toàn** với Tab Theo dõi nhân sự; nâng cấp bộ kiểm tra lên **5 quy tắc vi phạm vị trí** phân 2 mức (`🛑 Chặn cứng`: `Trực Khoa ↔ Mổ`, `Trùng 2 PK cùng buổi`, `Trùng 2 ô cùng vị trí`; `⚠️ Cảnh báo + ✕ Gỡ 1 chạm + Xác nhận Lưu`: `Vắng theo Ghi chú`, `Trực BV ↔ Mổ (*)`), thanh tóm tắt trên bảng, gắn nhãn vắng ngay trong dropdown từng ô & dải vắng trên Mobile Day View.
 - Gói P2 FEAT-282 Telemetry SPA siêu nhẹ Zero-PHI (v2612061725) (`[FEAT-282]`, build `v2612061725`).
 - Gói P2 FEAT-281 Lazy-Load 9 phân hệ JS (-31,6% tải ban đầu) (v2612061725) (`[FEAT-281]`, build `v2612061725`).
 - **Gói P2 (`FEAT-281` → `FEAT-282`, `v2612061725`):**
