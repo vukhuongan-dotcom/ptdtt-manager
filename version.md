@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612061627`
+> 📌 **Current Build Stamp:** `2612061725`
 
 ---
 
@@ -60,6 +60,11 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Gói P2 FEAT-282 Telemetry SPA siêu nhẹ Zero-PHI (v2612061725) (`[FEAT-282]`, build `v2612061725`).
+- Gói P2 FEAT-281 Lazy-Load 9 phân hệ JS (-31,6% tải ban đầu) (v2612061725) (`[FEAT-281]`, build `v2612061725`).
+- **Gói P2 (`FEAT-281` → `FEAT-282`, `v2612061725`):**
+  - `FEAT-281` (`P2-1`): Gỡ `2` tab lưu trữ (`tasks.js`, `patients.js`) và chuyển `9` phân hệ độc lập (`11` tệp JS: `surgery-stats` kèm `disease-model`/`taxonomy`, `reports`, `nckh`, `conferences`, `research`, `plans`, `rooms`, `staff-tracking`, `audit-log`) sang nạp động on-demand qua `App.ensureModule()` + `VERSIONED_LAZY_PATHS` trên `sw.js`, giảm tổng JS tải ban đầu từ `30` xuống `18` tệp (`2.458.225 B` → `1.680.446 B`, tiết kiệm **`777.779 B` / `-31,6%`**).
+  - `FEAT-282` (`P2-2`): Bổ sung Telemetry SPA siêu nhẹ `js/telemetry.js` (`4,3 KB`, `0%` web storage) gửi lô qua `fetch(..., { keepalive: true })` tới `POST /api/telemetry/beacon` (`@require_auth`, rate limit `30/60s`, khóa cứng allowlist `6` trường `Zero-PHI`, `ts` làm tròn tới phút), lưu `logs/telemetry_YYYY-MM.jsonl` dọn sau `90` ngày (`scripts/maintenance.sh`) + API tổng hợp BCN `GET /api/telemetry/summary` (`@require_admin`).
 - Gói P1 FEAT-279 (v2612061557) (`[FEAT-279]`, build `v2612061557`).
 - Gói P1 FEAT-278 (v2612061557) (`[FEAT-278]`, build `v2612061557`).
 - Gói P1 FEAT-277 (v2612061557) (`[FEAT-277]`, build `v2612061557`).

@@ -4,7 +4,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612061627;
+const CLIENT_BUILD = 2612061725;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -803,6 +803,7 @@ const Store = {
                 const payloadObj = this._buildCollectionPayload(collection);
                 const payload = JSON.stringify(payloadObj);
 
+                const _saveT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
                 try {
                     const response = await this._api(`/api/data/${encodeURIComponent(collection)}`, {
                         method: 'PUT',
@@ -810,6 +811,10 @@ const Store = {
                         body: payload
                     });
                     const result = await response.json();
+                    if (typeof Telemetry !== 'undefined' && typeof Telemetry.track === 'function') {
+                        const _dur = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _saveT0;
+                        Telemetry.track('form_save_ms', Telemetry.mapSaveTarget(collection), _dur);
+                    }
                     this._serverAvailable = true;
                     if (result.version) this._serverVersion = result.version;
                     if (result.revision != null) {
@@ -1207,12 +1212,17 @@ const Store = {
     },
 
     async patchRobotAssistants(payload) {
+        const _t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         const resp = await this._api('/api/robot-assistants', {
             method: 'PATCH',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload || {})
         });
         const res = await resp.json();
+        if (typeof Telemetry !== 'undefined' && typeof Telemetry.track === 'function') {
+            const _dur = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _t0;
+            Telemetry.track('form_save_ms', 'save_robot', _dur);
+        }
         this.applyRobotAssistSyncResult(res);
         return res;
     },
@@ -1292,6 +1302,7 @@ const Store = {
         const url = isEdit
             ? `/api/surgeries/${encodeURIComponent(id)}`
             : '/api/surgeries';
+        const _t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         try {
             const resp = await this._api(url, {
                 method: isEdit ? 'PATCH' : 'POST',
@@ -1302,6 +1313,10 @@ const Store = {
                 body: JSON.stringify(payload || {})
             });
             const res = await resp.json();
+            if (typeof Telemetry !== 'undefined' && typeof Telemetry.track === 'function') {
+                const _dur = ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - _t0;
+                Telemetry.track('form_save_ms', 'save_surgery', _dur);
+            }
             this.applySurgeryMutationResult(res);
             return { ok: true, result: res, errors: [] };
         } catch (e) {

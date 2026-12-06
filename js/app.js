@@ -28,20 +28,109 @@ const App = {
     pages: {
         dashboard: DashboardPage,
         staff: StaffPage,
-        'staff-tracking': StaffTrackingPage,
-        rooms: RoomsPage,
-        tasks: TasksPage,
-        plans: PlansPage,
-        patients: PatientsPage,
         schedule: SchedulePage,
         surgery: SurgeryPage,
         'robot-schedule': RobotSchedulePage,
         'surgery-approval': SurgeryApprovalPage,
-        'surgery-stats': SurgeryStatsPage,
-        research: ResearchPage,
-        conferences: ConferencesPage,
-        nckh: NckhPage,
-        reports: ReportsPage,
+    },
+
+    _loadedScripts: new Set(),
+    _modulePromises: {},
+    _navSeq: 0,
+    _lazyModules: {
+        'surgery-stats': {
+            files: ['js/disease-taxonomy.generated.js', 'js/disease-model.js', 'js/surgery-stats.js'],
+            get: () => (typeof SurgeryStatsPage !== 'undefined' ? SurgeryStatsPage : null),
+            isPage: true,
+        },
+        reports: { files: ['js/reports.js'], get: () => (typeof ReportsPage !== 'undefined' ? ReportsPage : null), isPage: true },
+        nckh: { files: ['js/nckh.js'], get: () => (typeof NckhPage !== 'undefined' ? NckhPage : null), isPage: true },
+        conferences: { files: ['js/conferences.js'], get: () => (typeof ConferencesPage !== 'undefined' ? ConferencesPage : null), isPage: true },
+        research: { files: ['js/research.js'], get: () => (typeof ResearchPage !== 'undefined' ? ResearchPage : null), isPage: true },
+        plans: { files: ['js/plans.js'], get: () => (typeof PlansPage !== 'undefined' ? PlansPage : null), isPage: true },
+        rooms: { files: ['js/rooms.js'], get: () => (typeof RoomsPage !== 'undefined' ? RoomsPage : null), isPage: true },
+        'staff-tracking': { files: ['js/staff-tracking.js'], get: () => (typeof StaffTrackingPage !== 'undefined' ? StaffTrackingPage : null), isPage: true },
+        'audit-log': { files: ['js/audit-log.js'], get: () => (typeof AuditLog !== 'undefined' ? AuditLog : null), isPage: false },
+    },
+
+    _getBuildVer() {
+        return String(
+            (typeof window !== 'undefined' && (window.SW_BUILD_VER || window.REQUIRED_VER))
+            || (typeof CLIENT_BUILD !== 'undefined' ? CLIENT_BUILD : '')
+            || ''
+        );
+    },
+
+    _loadScriptOnce(relPath) {
+        if (this._loadedScripts.has(relPath)) return Promise.resolve();
+        const existing = document.querySelector(`script[data-lazy-src="${relPath}"]`);
+        if (existing && existing.dataset.loaded === '1') {
+            this._loadedScripts.add(relPath);
+            return Promise.resolve();
+        }
+        return new Promise((resolve, reject) => {
+            const ver = this._getBuildVer();
+            const el = document.createElement('script');
+            el.src = `${relPath}${ver ? '?v=' + encodeURIComponent(ver) : ''}`;
+            el.async = false;
+            el.setAttribute('data-lazy-src', relPath);
+            el.onload = () => {
+                el.dataset.loaded = '1';
+                this._loadedScripts.add(relPath);
+                resolve();
+            };
+            el.onerror = () => {
+                el.remove();
+                reject(new Error(`Không thể tải ${relPath}`));
+            };
+            document.head.appendChild(el);
+        });
+    },
+
+    async ensureModule(moduleKey) {
+        if (this.pages[moduleKey]) return this.pages[moduleKey];
+        const spec = this._lazyModules[moduleKey];
+        if (!spec) return null;
+        const existing = spec.get();
+        if (existing) {
+            if (spec.isPage) this.pages[moduleKey] = existing;
+            return existing;
+        }
+        if (this._modulePromises[moduleKey]) {
+            return this._modulePromises[moduleKey];
+        }
+        const promise = (async () => {
+            for (const f of spec.files) {
+                await this._loadScriptOnce(f);
+            }
+            const mod = spec.get();
+            if (!mod) throw new Error(`Module global unavailable: ${moduleKey}`);
+            if (spec.isPage) this.pages[moduleKey] = mod;
+            return mod;
+        })();
+        this._modulePromises[moduleKey] = promise;
+        try {
+            return await promise;
+        } catch (err) {
+            delete this._modulePromises[moduleKey];
+            throw err;
+        }
+    },
+
+    async openAuditLog(days) {
+        try {
+            await this.ensureModule('audit-log');
+            if (typeof AuditLog !== 'undefined') {
+                AuditLog.open(days);
+                if (typeof Telemetry !== 'undefined') Telemetry.track('tab_view', 'audit-log');
+            }
+        } catch (err) {
+            console.error('[App] AuditLog load failed:', err);
+            if (typeof Telemetry !== 'undefined') Telemetry.track('ui_error', 'module_load_error');
+            if (typeof Toast !== 'undefined') {
+                Toast.show('⚠️ Không thể tải Lịch sử hoạt động. Kiểm tra kết nối mạng và thử lại.', 'error');
+            }
+        }
     },
 
     async init() {
@@ -157,6 +246,9 @@ const App = {
         const closeBtn = document.getElementById('modal-close');
         if (closeBtn) closeBtn.style.display = '';
         Notifications.stopPolling();
+        if (typeof Telemetry !== 'undefined' && typeof Telemetry.resetForLogout === 'function') {
+            Telemetry.resetForLogout();
+        }
         if (typeof Store !== 'undefined' && typeof Store._stopPolling === 'function') {
             Store._stopPolling();
         }
@@ -249,6 +341,9 @@ const App = {
         this.bindNavigation();
         this.navigate(initialPage);
         Notifications.startPolling();
+        if (typeof Telemetry !== 'undefined' && typeof Telemetry.init === 'function') {
+            Telemetry.init();
+        }
         if (typeof EMR !== 'undefined') {
             EMR.startAutoRefresh();
         }
@@ -663,7 +758,7 @@ const App = {
                 <button class="btn btn-secondary btn-sm sidebar-admin-btns__btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">&#128273;<span class="sidebar-btn-text"> Đổi MK</span></button>
                 <button class="btn btn-secondary btn-sm sidebar-admin-btns__btn" onclick="Auth.openManagePasswords()" aria-label="Quản lý tài khoản" title="Quản lý tài khoản">&#128101;<span class="sidebar-btn-text"> Quản lý TK</span></button>
             </div>
-            <button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="AuditLog.open()" aria-label="Lịch sử hoạt động" title="Lịch sử hoạt động">&#128203;<span class="sidebar-btn-text"> Lịch sử hoạt động</span></button>` : `<button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">&#128273;<span class="sidebar-btn-text"> Đổi mật khẩu</span></button>`}
+            <button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="App.openAuditLog()" aria-label="Lịch sử hoạt động" title="Lịch sử hoạt động">&#128203;<span class="sidebar-btn-text"> Lịch sử hoạt động</span></button>` : `<button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">&#128273;<span class="sidebar-btn-text"> Đổi mật khẩu</span></button>`}
             <button class="btn btn-secondary btn-sm sidebar-full-btn-spaced" onclick="Onboarding.start()" aria-label="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">&#10067;<span class="sidebar-btn-text"> Hướng dẫn sử dụng</span></button>
             <button class="logout-btn" id="logout-btn" aria-label="Đăng xuất" title="Đăng xuất">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="logout-btn-icon" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -803,24 +898,25 @@ const App = {
     navigate(page) {
         // Guard: archived tabs (disabled)
         if (page === 'patients' || page === 'tasks') {
-            return;
+            return Promise.resolve(null);
         }
         // Guard: admin-only pages
         if (this._adminOnlyPages.includes(page) && !this.isAdmin()) {
             Toast.show('⛔ Chức năng này chỉ dành cho quản trị viên.', 'error');
-            return;
+            return Promise.resolve(null);
         }
         // Guard: super-admin-only pages
         if (this._superAdminOnlyPages.includes(page) && !this.isSuperAdmin()) {
             Toast.show('⛔ Chức năng này chỉ dành cho Super Admin.', 'error');
-            return;
+            return Promise.resolve(null);
         }
         // Guard: Departmental Surgery Approval canary rollout gate
         if (page === 'surgery-approval' && (typeof SurgeryApprovalPage === 'undefined' || !SurgeryApprovalPage.isFeatureVisibleForCurrentUser())) {
             Toast.show('🔒 Tab Duyệt mổ hiện đang trong giai đoạn kiểm thử dành cho Super Admin.', 'info');
-            return;
+            return Promise.resolve(null);
         }
 
+        const seq = ++this._navSeq;
         this.currentPage = page;
         this._hideMobileNavTooltip();
         if (page !== 'robot-schedule' && typeof RobotTutorial !== 'undefined') {
@@ -866,12 +962,62 @@ const App = {
             }
         }
 
-        this.renderCurrentPage();
+        if (this.pages[page]) {
+            this.renderCurrentPage();
+            if (typeof Telemetry !== 'undefined') Telemetry.track('tab_view', page);
+            return Promise.resolve(this.pages[page]);
+        }
+
+        if (this._lazyModules[page]) {
+            const mainContent = document.getElementById('main-content');
+            if (mainContent) {
+                mainContent.innerHTML = `
+                    <div class="card" role="status" aria-live="polite" style="padding: 40px 20px; text-align: center;">
+                        <div class="fc-spinner" style="margin: 0 auto 12px;"></div>
+                        <p style="color: var(--text-muted); margin: 0;">Đang tải phân hệ...</p>
+                    </div>
+                `;
+                mainContent.style.opacity = '1';
+            }
+            const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+            return this.ensureModule(page).then((mod) => {
+                if (seq !== this._navSeq || this.currentPage !== page) return mod;
+                const loadMs = Math.round(((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - t0);
+                this.renderCurrentPage();
+                if (typeof Telemetry !== 'undefined') Telemetry.track('tab_view', page, loadMs);
+                return mod;
+            }).catch((err) => {
+                console.error('[App] Lazy load failed:', page, err);
+                if (typeof Telemetry !== 'undefined') Telemetry.track('ui_error', 'module_load_error');
+                if (seq === this._navSeq && this.currentPage === page) {
+                    const mc = document.getElementById('main-content');
+                    if (mc) {
+                        mc.innerHTML = `
+                            <div class="card sstats-empty-state-card" style="padding: 40px 20px; text-align: center;">
+                                <div class="sstats-empty-icon" style="font-size: 2rem; margin-bottom: 12px;">📡</div>
+                                <h3 style="margin-bottom: 8px; color: var(--text-primary);">Không thể tải phân hệ</h3>
+                                <p style="color: var(--text-muted); font-size: 0.85rem;">Vui lòng kiểm tra kết nối mạng và thử lại.</p>
+                                <button type="button" class="btn btn-primary" onclick="App.navigate('${page}')" style="margin-top: 12px;">Thử lại</button>
+                            </div>
+                        `;
+                        mc.style.opacity = '1';
+                    }
+                }
+                return null;
+            });
+        }
+
+        return Promise.resolve(null);
     },
 
     renderCurrentPage() {
         const pageModule = this.pages[this.currentPage];
-        if (!pageModule) return;
+        if (!pageModule) {
+            if (this._lazyModules[this.currentPage]) {
+                this.navigate(this.currentPage);
+            }
+            return;
+        }
 
         const mainContent = document.getElementById('main-content');
         if (!mainContent) return;

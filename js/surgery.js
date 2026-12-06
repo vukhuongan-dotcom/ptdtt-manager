@@ -308,11 +308,13 @@ const SurgeryPage = {
 
     setDoctorFilter(docId) {
         this._filterDoctor = docId;
+        if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         App.renderCurrentPage();
     },
 
     setTypeFilter(typeKey) {
         this._filterType = typeKey;
+        if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         App.renderCurrentPage();
     },
 
@@ -328,6 +330,7 @@ const SurgeryPage = {
 
     setMobileQuickFilter(q) {
         this._mobileQuickFilter = q || 'all';
+        if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         App.renderCurrentPage();
     },
 
@@ -4720,6 +4723,7 @@ const SurgeryPage = {
         const typeVal = document.getElementById('surg-sheet-filter-type')?.value ?? 'all';
         this._filterDoctor = docVal;
         this._filterType = typeVal;
+        if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         Modal.close();
         App.renderCurrentPage();
     },

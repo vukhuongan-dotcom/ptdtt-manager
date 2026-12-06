@@ -478,7 +478,7 @@ class TestBug274P0UxContrastAndMobile(unittest.TestCase):
                         self.assertGreaterEqual(c_rbt_sbx["ratio"], 4.5, f"rbt-btn-sandbox {theme}: {c_rbt_sbx}")
 
                     # 5) Surgery stats summary: .sstats-th-assist & .sstats-th-total
-                    page.evaluate("() => { SurgeryStatsPage.activeTab = 'summary'; App.navigate('surgery-stats'); }")
+                    page.evaluate("async () => { await App.ensureModule('surgery-stats'); SurgeryStatsPage.activeTab = 'summary'; await App.navigate('surgery-stats'); }")
                     page.wait_for_selector("#surgery-stats-page .sstats-th-assist", timeout=8000)
                     c_assist = page.evaluate(js_contrast_helper, "#surgery-stats-page .sstats-th-assist")
                     c_total = page.evaluate(js_contrast_helper, "#surgery-stats-page .sstats-th-total")
@@ -550,7 +550,7 @@ class TestBug274P0UxContrastAndMobile(unittest.TestCase):
                         self.assertGreaterEqual(b["w"], 43.5, f"Robot toolbar btn width < 44: {b}")
 
                     # 4) Reports: Sửa button >= 44x44px
-                    page.evaluate(f"() => {{ ReportsPage.selectedDate = {json.dumps(self.today_iso)}; App.navigate('reports'); }}")
+                    page.evaluate(f"async () => {{ await App.ensureModule('reports'); ReportsPage.selectedDate = {json.dumps(self.today_iso)}; await App.navigate('reports'); }}")
                     page.wait_for_selector("#reports-page .rpt-edit-btn", timeout=8000)
                     rpt_btns = page.evaluate(measure_targets_js, "#reports-page .rpt-edit-btn")
                     self.assertTrue(len(rpt_btns) >= 1)
@@ -568,7 +568,7 @@ class TestBug274P0UxContrastAndMobile(unittest.TestCase):
                         self.assertGreaterEqual(b["w"], 43.5, f"schedule-nav btn width < 44: {b}")
 
                     # 6) Surgery stats radar scale toggle buttons >= 44x44px
-                    page.evaluate("() => { SurgeryStatsPage.activeTab = 'radar'; App.navigate('surgery-stats'); }")
+                    page.evaluate("async () => { await App.ensureModule('surgery-stats'); SurgeryStatsPage.activeTab = 'radar'; await App.navigate('surgery-stats'); }")
                     page.wait_for_selector("#surgery-stats-page .sstats-radar-scale-btn", timeout=8000)
                     rad_btns = page.evaluate(measure_targets_js, "#surgery-stats-page .sstats-radar-scale-btn")
                     self.assertEqual(len(rad_btns), 2)

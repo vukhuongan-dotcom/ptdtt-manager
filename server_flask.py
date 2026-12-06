@@ -1879,6 +1879,242 @@ def get_audit_logs():
     logs.sort(key=lambda x: x.get('ts', ''), reverse=True)
     return jsonify({'logs': logs, 'total': len(logs)})
 
+# ────────────────────────────── Zero-PHI Telemetry API (FEAT-282) ──────────────────────────────
+_TELEMETRY_ALLOWED_DEVICE_CLASSES = frozenset({'ios', 'android', 'macos', 'windows', 'other'})
+_TELEMETRY_ALLOWED_EVENT_TYPES = frozenset({'tab_view', 'modal_open', 'form_save_ms', 'ui_error', 'filter_use'})
+_TELEMETRY_ALLOWED_TARGETS = frozenset({
+    'dashboard', 'surgery', 'schedule', 'robot-schedule', 'surgery-approval',
+    'surgery-stats', 'staff', 'staff-tracking', 'rooms', 'plans',
+    'research', 'conferences', 'nckh', 'reports', 'audit-log',
+    'modal_surgery', 'modal_robot', 'modal_approval', 'modal_schedule', 'modal_report', 'modal_other',
+    'save_surgery', 'save_robot', 'save_schedule', 'save_approval', 'save_other',
+    'filter_surgery', 'filter_schedule', 'filter_robot', 'filter_stats', 'filter_other',
+    'js_error', 'module_load_error',
+})
+_TELEMETRY_MAX_BODY_BYTES = 16384
+_TELEMETRY_MAX_EVENTS_PER_BATCH = 50
+_TELEMETRY_RATE_LIMIT_MAX = 30
+_TELEMETRY_RATE_LIMIT_WINDOW_S = 60
+_TELEMETRY_MAX_DURATION_MS = 120000
+
+_telemetry_rl_lock = threading.RLock()
+_telemetry_rl_hits = {}
+_telemetry_write_lock = threading.RLock()
+
+def _derive_telemetry_role_group(user_payload):
+    """Map user JWT claims to an anonymous roleGroup (never store username/staffId/IP)."""
+    if not isinstance(user_payload, dict):
+        return 'staff'
+    if user_payload.get('isSuperAdmin') or user_payload.get('isAdmin'):
+        return 'bcn'
+    role = str(user_payload.get('role') or '').lower()
+    staff_id = user_payload.get('staffId')
+    try:
+        sid_num = int(staff_id) if staff_id is not None else -1
+    except (TypeError, ValueError):
+        sid_num = -1
+    if sid_num == 12 or 'điều phối' in role:
+        return 'robot_admin'
+    if 'điều dưỡng' in role or 'dụng cụ' in role or 'hộ lý' in role:
+        return 'nurse'
+    if 'nội trú' in role or 'học viên' in role:
+        return 'resident'
+    if 'bác sĩ' in role or 'phẫu thuật' in role or 'bs' in role:
+        return 'surgeon'
+    return 'staff'
+
+def _telemetry_minute_ts(now=None):
+    """Return local ISO-8601 timestamp rounded down to minute precision."""
+    dt = now if now is not None else datetime.now().astimezone()
+    if dt.tzinfo is None:
+        dt = dt.astimezone()
+    return dt.replace(second=0, microsecond=0).isoformat()
+
+def _sanitize_telemetry_event(raw, role_group, device_class, ts_minute):
+    """Enforce strict 6-field Zero-PHI allowlist on a single event."""
+    if not isinstance(raw, dict):
+        return None
+    ev_type = raw.get('eventType')
+    target = raw.get('target')
+    if ev_type not in _TELEMETRY_ALLOWED_EVENT_TYPES:
+        return None
+    if target not in _TELEMETRY_ALLOWED_TARGETS:
+        return None
+    clean = {
+        'ts': ts_minute,
+        'roleGroup': role_group,
+        'deviceClass': device_class,
+        'eventType': ev_type,
+        'target': target,
+    }
+    if 'durationMs' in raw and raw['durationMs'] is not None and not isinstance(raw['durationMs'], bool):
+        try:
+            dur = int(round(float(raw['durationMs'])))
+            clean['durationMs'] = max(0, min(_TELEMETRY_MAX_DURATION_MS, dur))
+        except (TypeError, ValueError, OverflowError):
+            pass
+    return clean
+
+def _check_telemetry_rate_limit(user_key, now_ts=None):
+    """In-memory sliding window rate limit (<= 30 req / 60s per authenticated user)."""
+    import time as _time
+    now_val = float(now_ts if now_ts is not None else _time.monotonic())
+    cutoff = now_val - _TELEMETRY_RATE_LIMIT_WINDOW_S
+    key = str(user_key or '_anon')
+    with _telemetry_rl_lock:
+        hits = [t for t in _telemetry_rl_hits.get(key, []) if t > cutoff]
+        if len(hits) >= _TELEMETRY_RATE_LIMIT_MAX:
+            _telemetry_rl_hits[key] = hits
+            return False
+        hits.append(now_val)
+        _telemetry_rl_hits[key] = hits
+        if len(_telemetry_rl_hits) > 512:
+            stale = [k for k, v in _telemetry_rl_hits.items() if not v or v[-1] <= cutoff]
+            for sk in stale:
+                _telemetry_rl_hits.pop(sk, None)
+        return True
+
+@app.route('/api/telemetry/beacon', methods=['POST'])
+@require_auth
+def post_telemetry_beacon():
+    """Ingest batched Zero-PHI SPA telemetry (strict 6-field allowlist, JSONL monthly logs)."""
+    if request.content_length and request.content_length > _TELEMETRY_MAX_BODY_BYTES:
+        return jsonify({'error': 'Payload too large'}), 413
+    raw_bytes = request.get_data(cache=False) or b''
+    if len(raw_bytes) > _TELEMETRY_MAX_BODY_BYTES:
+        return jsonify({'error': 'Payload too large'}), 413
+
+    user_payload = getattr(request, '_user', {}) or {}
+    if not _check_telemetry_rate_limit(user_payload.get('sub', '')):
+        return jsonify({'error': 'Rate limit exceeded'}), 429
+
+    try:
+        body = json.loads(raw_bytes.decode('utf-8')) if raw_bytes else None
+    except Exception:
+        return jsonify({'error': 'Invalid JSON payload'}), 400
+    if not isinstance(body, dict) or not isinstance(body.get('events'), list):
+        return jsonify({'error': 'Expected object with events array'}), 400
+
+    raw_dc = body.get('deviceClass')
+    device_class = raw_dc if raw_dc in _TELEMETRY_ALLOWED_DEVICE_CLASSES else 'other'
+    role_group = _derive_telemetry_role_group(user_payload)
+    ts_minute = _telemetry_minute_ts()
+
+    raw_events = body['events']
+    dropped = max(0, len(raw_events) - _TELEMETRY_MAX_EVENTS_PER_BATCH)
+    accepted_rows = []
+    for item in raw_events[:_TELEMETRY_MAX_EVENTS_PER_BATCH]:
+        clean = _sanitize_telemetry_event(item, role_group, device_class, ts_minute)
+        if clean is None:
+            dropped += 1
+        else:
+            accepted_rows.append(clean)
+
+    if accepted_rows:
+        _ensure_log_dir()
+        month_key = datetime.now().strftime('%Y-%m')
+        log_file = os.path.join(LOG_DIR, f'telemetry_{month_key}.jsonl')
+        lines = ''.join(json.dumps(r, ensure_ascii=False) + '\n' for r in accepted_rows)
+        with _telemetry_write_lock:
+            is_new = not os.path.exists(log_file)
+            with open(log_file, 'a', encoding='utf-8') as f:
+                f.write(lines)
+            if is_new:
+                try:
+                    os.chmod(log_file, 0o664)
+                except Exception:
+                    pass
+
+    return jsonify({'ok': True, 'accepted': len(accepted_rows), 'dropped': dropped}), 202
+
+def _percentile_sorted(sorted_vals, pct):
+    if not sorted_vals:
+        return 0
+    if len(sorted_vals) == 1:
+        return int(sorted_vals[0])
+    idx = int(round((pct / 100.0) * (len(sorted_vals) - 1)))
+    idx = max(0, min(len(sorted_vals) - 1, idx))
+    return int(sorted_vals[idx])
+
+@app.route('/api/telemetry/summary', methods=['GET'])
+@require_admin
+def get_telemetry_summary():
+    """Return aggregated Zero-PHI SPA usage & latency metrics (admin/BCN only)."""
+    try:
+        days = int(request.args.get('days', 30))
+    except (TypeError, ValueError):
+        days = 30
+    days = max(1, min(90, days))
+
+    today = datetime.now().date()
+    cutoff_date = (today - timedelta(days=days - 1)).strftime('%Y-%m-%d')
+    month_keys = sorted({
+        (today - timedelta(days=i)).strftime('%Y-%m')
+        for i in range(days)
+    })
+
+    by_event_type = {}
+    by_target = {}
+    by_role_group = {}
+    by_device_class = {}
+    by_day = {}
+    latency_samples = {}
+    total_events = 0
+
+    for mk in month_keys:
+        log_file = os.path.join(LOG_DIR, f'telemetry_{mk}.jsonl')
+        if not os.path.exists(log_file):
+            continue
+        with open(log_file, 'r', encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    rec = json.loads(line)
+                except Exception:
+                    continue
+                if not isinstance(rec, dict):
+                    continue
+                day_str = str(rec.get('ts') or '')[:10]
+                if len(day_str) != 10 or day_str < cutoff_date:
+                    continue
+                total_events += 1
+                ev_type = rec.get('eventType') or 'unknown'
+                target = rec.get('target') or 'unknown'
+                rg = rec.get('roleGroup') or 'staff'
+                dc = rec.get('deviceClass') or 'other'
+
+                by_event_type[ev_type] = by_event_type.get(ev_type, 0) + 1
+                by_target[target] = by_target.get(target, 0) + 1
+                by_role_group[rg] = by_role_group.get(rg, 0) + 1
+                by_device_class[dc] = by_device_class.get(dc, 0) + 1
+                by_day[day_str] = by_day.get(day_str, 0) + 1
+
+                if ev_type in ('form_save_ms', 'tab_view') and isinstance(rec.get('durationMs'), (int, float)):
+                    latency_samples.setdefault(target, []).append(int(rec['durationMs']))
+
+    latency_ms = {}
+    for target, vals in latency_samples.items():
+        s_vals = sorted(vals)
+        latency_ms[target] = {
+            'count': len(s_vals),
+            'p50': _percentile_sorted(s_vals, 50),
+            'p95': _percentile_sorted(s_vals, 95),
+            'max': int(s_vals[-1]),
+        }
+
+    return jsonify({
+        'days': days,
+        'totalEvents': total_events,
+        'byEventType': by_event_type,
+        'byTarget': by_target,
+        'byRoleGroup': by_role_group,
+        'byDeviceClass': by_device_class,
+        'byDay': by_day,
+        'latencyMs': latency_ms,
+    }), 200
+
 # ────────────────────────────── Auth Helpers ──────────────────────────────
 _auth_lock = threading.RLock()
 _login_attempt_lock = threading.RLock()

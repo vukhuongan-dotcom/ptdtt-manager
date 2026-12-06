@@ -913,6 +913,11 @@ const Modal = {
         // Setup VisualViewport & keyboard sync
         this._setupViewportSync();
 
+        if (typeof Telemetry !== 'undefined' && typeof Telemetry.track === 'function') {
+            const pageKey = (typeof App !== 'undefined' && App.currentPage) ? App.currentPage : '';
+            Telemetry.track('modal_open', Telemetry.mapModalTarget(pageKey));
+        }
+
         // P3.3: Esc key — close modal
         if (this._escHandler) document.removeEventListener('keydown', this._escHandler);
         this._escHandler = (e) => {

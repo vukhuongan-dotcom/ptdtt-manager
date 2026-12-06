@@ -251,13 +251,13 @@ class TestFeat270DiseaseModelMobile(unittest.TestCase):
 
         page.goto(base_url + "/", wait_until="load")
         page.wait_for_function(
-            "() => Boolean(typeof Store !== 'undefined' && Store._hasLoadedServerOnce === true && typeof SurgeryStatsPage !== 'undefined')",
+            "() => Boolean(typeof Store !== 'undefined' && Store._hasLoadedServerOnce === true)",
             timeout=10000,
         )
-        page.evaluate(f"""() => {{
+        page.evaluate(f"""async () => {{
             document.documentElement.setAttribute('data-theme', '{'dark' if dark else 'light'}');
             document.querySelectorAll('.login-page').forEach(el => el.style.display = 'none');
-            App.navigate('surgery-stats');
+            await App.navigate('surgery-stats');
             SurgeryStatsPage.setPeriod('year');
             SurgeryStatsPage.setActiveTab('disease_model');
         }}""")

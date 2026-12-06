@@ -790,7 +790,7 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                     self.assertLessEqual(mob_rbt["r31"]["lineCount"], 2)
 
                     # EMR Patients helper rendering (patients tab is archived from direct nav)
-                    pat_html = page_m.evaluate("() => PatientsPage.render()")
+                    pat_html = page_m.evaluate("async () => { await App._loadScriptOnce('js/patients.js'); return PatientsPage.render(); }")
                     self.assertIn(NAME_22, pat_html)
                     self.assertIn(NAME_31, pat_html)
                     self.assertIn("patients-th-name", pat_html)

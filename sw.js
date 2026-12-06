@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612061627';
+const CACHE_VERSION = '2612061725';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -18,31 +18,33 @@ const VERSIONED_CORE_PATHS = new Set([
     '/js/auth.js',
     '/js/staff-photos.js',
     '/js/utils.js',
+    '/js/telemetry.js',
     '/js/surgery-metrics.js',
     '/js/dashboard.js',
     '/js/staff.js',
-    '/js/staff-tracking.js',
-    '/js/tasks.js',
-    '/js/plans.js',
-    '/js/patients.js',
     '/js/schedule.js',
     '/js/surgery.js',
     '/js/robot-schedule.js',
     '/js/surgery-approval.js',
     '/js/emr.js',
+    '/js/notifications.js',
+    '/js/search.js',
+    '/js/onboarding.js',
+    '/js/app.js'
+]);
+
+const VERSIONED_LAZY_PATHS = new Set([
+    '/js/staff-tracking.js',
+    '/js/plans.js',
     '/js/disease-taxonomy.generated.js',
     '/js/disease-model.js',
     '/js/surgery-stats.js',
     '/js/rooms.js',
-    '/js/notifications.js',
-    '/js/search.js',
-    '/js/onboarding.js',
     '/js/reports.js',
     '/js/research.js',
     '/js/conferences.js',
     '/js/nckh.js',
-    '/js/audit-log.js',
-    '/js/app.js'
+    '/js/audit-log.js'
 ]);
 
 const PRECACHE_CORE_URLS = [
@@ -205,6 +207,33 @@ self.addEventListener('fetch', event => {
                     notifyClientReloadRequired(event.clientId, 'core_asset_miss', url.pathname);
                     return Response.error();
                 })
+            );
+            return;
+        }
+        event.respondWith(fetch(event.request));
+        return;
+    }
+
+    // Versioned lazy JS modules: exact ?v=BUILD runtime caching (do NOT emit RELOAD_REQUIRED on offline miss)
+    if (VERSIONED_LAZY_PATHS.has(url.pathname)) {
+        const reqV = url.searchParams.get('v');
+        if (reqV && reqV !== CACHE_VERSION) {
+            event.respondWith(fetch(event.request));
+            return;
+        }
+        if (reqV === CACHE_VERSION) {
+            event.respondWith(
+                caches.open(CACHE_NAME).then(cache =>
+                    cache.match(event.request).then(match => {
+                        if (match) return match;
+                        return fetch(event.request).then(response => {
+                            if (isCacheableResponse(response)) {
+                                cache.put(event.request, response.clone());
+                            }
+                            return response;
+                        });
+                    })
+                ).catch(() => Response.error())
             );
             return;
         }

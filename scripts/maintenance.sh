@@ -23,10 +23,12 @@ else
     log "  ❌ ptdtt service: FAILED"
 fi
 
-# 2. Clean old audit logs (>90 days)
-log "2/6 Dọn audit logs cũ (>90 ngày)..."
+# 2. Clean old audit & telemetry logs (>90 days)
+log "2/6 Dọn audit & telemetry logs cũ (>90 ngày)..."
 CLEANED=$(find /var/www/ptdtt-manager/logs -name "audit_*.jsonl" -mtime +90 -delete -print 2>/dev/null | wc -l)
 log "  ✅ Đã xoá $CLEANED file audit log cũ"
+CLEANED_TEL=$(find /var/www/ptdtt-manager/logs -name "telemetry_*.jsonl" -mtime +90 -delete -print 2>/dev/null | wc -l)
+log "  ✅ Đã xoá $CLEANED_TEL file telemetry log cũ (>90 ngày)"
 
 # 3. Clean old backups (>30 days)
 log "3/6 Dọn backup cũ (>30 ngày)..."
