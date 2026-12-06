@@ -26,6 +26,13 @@ import jwt as pyjwt
 import bcrypt
 import html as html_mod
 from functools import wraps
+from notification_engine import (
+    get_staff_unread_and_rev,
+    is_notif_pilot_staff,
+    mirror_legacy_notifications_to_store,
+)
+from notification_push import enqueue_push, recover_pending_pushes_on_startup
+from notification_routes import register_notification_routes
 
 # ────────────────────────────── Config ──────────────────────────────
 BASE_DIR  = os.path.dirname(os.path.abspath(__file__))
@@ -1207,10 +1214,26 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
         my_old = [r for r in (old_items or []) if _is_visible_mine(r)]
         other_old = [copy.deepcopy(r) for r in (old_items or []) if isinstance(r, dict) and not _is_visible_mine(r)]
 
+        ref_items = base_items if isinstance(base_items, list) else my_old
+        ref_ids = {r.get('id') for r in ref_items if isinstance(r, dict)}
+        cand_added = []
+
+        def _is_colliding_new_task_reply(rec):
+            if not isinstance(rec, dict) or rec.get('id') in ref_ids:
+                return False
+            if rec.get('fromStaffId') != my_id:
+                return False
+            if rec.get('type') not in ('task_accepted', 'task_completed'):
+                return False
+            return True
+
         # Reject any attempt to touch another user's existing notification ID
         for r in candidate_items:
             rid = r.get('id')
             if rid in old_by_id and not _is_visible_mine(old_by_id[rid]):
+                if _is_colliding_new_task_reply(r):
+                    cand_added.append(r)
+                    continue
                 if _changed_field_keys(old_by_id[rid], r):
                     raise CollectionAuthError(
                         403,
@@ -1218,10 +1241,12 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
                         {'errorCode': 'FORBIDDEN_NOTIFICATION_MUTATION'}
                     )
 
-        ref_items = base_items if isinstance(base_items, list) else my_old
         ref_mine = [r for r in ref_items if _is_visible_mine(r)]
         cand_mine = [r for r in candidate_items if _is_visible_mine(r) and r.get('id') in old_by_id]
-        cand_added = [r for r in candidate_items if isinstance(r, dict) and r.get('id') not in old_by_id]
+        cand_added.extend(
+            r for r in candidate_items
+            if isinstance(r, dict) and r.get('id') not in old_by_id
+        )
 
         mine_delta = _compute_auth_diff(ref_mine, cand_mine, 'notifications')
         for old_n, new_n, ckeys in mine_delta['modified']:
@@ -1440,12 +1465,33 @@ def put_data():
             new_revs[col] = int(revs.get(col, 1)) + 1
             if isinstance(current_db.get(col), list):
                 current_db.setdefault('nextIds', {})[col] = _derive_safe_next_id(col, current_db[col], current_db)
+        try:
+            mirror_legacy_notifications_to_store(DATA_DIR, current_db, enqueue_push=True, push_enqueuer=enqueue_push)
+        except Exception as exc_notif:
+            print(f'[Notif] ⚠️ put_data mirror warning: {exc_notif}')
     return jsonify({'ok': True, 'version': _get_file_version()})
 
 @app.route('/api/data/version', methods=['GET'])
 def get_data_version():
-    """Lightweight version check — uses file mtime (works across all gunicorn workers)"""
-    return jsonify({'version': _get_file_version()})
+    """Lightweight version check — merges unreadCount + notifRev for authenticated Pilot users (C4)."""
+    out = {'version': _get_file_version()}
+    auth_hdr = request.headers.get('Authorization', '')
+    if auth_hdr.startswith('Bearer '):
+        payload = _get_current_user()
+        if payload and not getattr(request, '_auth_store_error', False) and not getattr(request, '_session_revoked', False):
+            sid = payload.get('staffId')
+            if is_notif_pilot_staff(sid):
+                try:
+                    unread, nrev = get_staff_unread_and_rev(
+                        DATA_DIR,
+                        int(sid),
+                        allow_sandbox=bool(payload.get('isSuperAdmin')),
+                    )
+                    out['unreadCount'] = unread
+                    out['notifRev'] = nrev
+                except Exception:
+                    pass
+    return jsonify(out)
 
 @app.route('/api/download-image', methods=['POST'])
 @require_auth
@@ -1844,6 +1890,12 @@ def put_collection(collection):
             'errorCode': payload_err.get('errorCode')
         })
         return jsonify(payload_err), auth_err.status_code
+
+    if final_auth_diff['has_changes'] and collection in ('notifications', 'tasks'):
+        try:
+            mirror_legacy_notifications_to_store(DATA_DIR, data, enqueue_push=True, push_enqueuer=enqueue_push)
+        except Exception as exc_notif:
+            print(f'[Notif] ⚠️ put_collection mirror warning: {exc_notif}')
 
     audit_log(username, f'collection.put.{collection}', diff_detail)
     return jsonify({
@@ -2470,6 +2522,7 @@ def auth_login():
             'isAdmin': user['isAdmin'],
             'isSuperAdmin': user.get('isSuperAdmin', False),
             'isRobotCoordinator': bool(robot_perms.get('canManageRobot')),
+            'notifPilot': is_notif_pilot_staff(user['staffId']),
             'color': user.get('color', '#6366f1'),
             'mustChangePassword': must_change,
             'sessionEpoch': session_epoch,
@@ -2504,6 +2557,7 @@ def auth_me():
         'isAdmin': payload.get('isAdmin', False),
         'isSuperAdmin': payload.get('isSuperAdmin', False),
         'isRobotCoordinator': bool(robot_perms.get('canManageRobot')),
+        'notifPilot': is_notif_pilot_staff(payload.get('staffId', 0)),
         'staffId': payload.get('staffId', 0),
         'color': payload.get('color', '#6366f1'),
         'sessionEpoch': payload.get('sessionEpoch', 1),
@@ -2540,6 +2594,7 @@ def auth_local_session():
             'staffId': user.get('staffId', 2),
             'isAdmin': user.get('isAdmin', True),
             'isSuperAdmin': user.get('isSuperAdmin', True),
+            'notifPilot': is_notif_pilot_staff(user.get('staffId', 2)),
             'color': user.get('color', '#8b5cf6'),
             'mustChangePassword': bool(user.get('mustChangePassword', False)),
             'sessionEpoch': int(user.get('sessionEpoch', 1) or 1),
@@ -3355,6 +3410,7 @@ def _ensure_nckh_bootstrapped():
 import sys as _sys
 register_surgery_approval_routes(app, _sys.modules[__name__])
 register_robot_schedule_routes(app, _sys.modules[__name__])
+register_notification_routes(app, _sys.modules[__name__])
 
 _ensure_data_dir()
 _ensure_log_dir()
@@ -3365,6 +3421,12 @@ _init_auth_from_db()
 _purge_legacy_db_auth_fields()
 ensure_approval_bootstrapped(_sys.modules[__name__])
 ensure_robot_bootstrapped(_sys.modules[__name__])
+try:
+    mirror_legacy_notifications_to_store(DATA_DIR, load_data(), enqueue_push=False)
+    if os.environ.get('PTDTT_TESTING') != '1':
+        recover_pending_pushes_on_startup(DATA_DIR)
+except Exception as _exc_notif_boot:
+    print(f'[Notif] ⚠️ Bootstrap/recovery warning: {_exc_notif_boot}')
 
 # ── Start EMR background thread (works under both Gunicorn and direct run) ──
 _emr_bg_started = False

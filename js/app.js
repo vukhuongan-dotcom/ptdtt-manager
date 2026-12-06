@@ -133,7 +133,34 @@ const App = {
         }
     },
 
+    _capturePendingNotifDeepLink() {
+        if (typeof window === 'undefined' || !window.location) return;
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const rawId = params.get('notif_id');
+            if (!rawId) return;
+            const nid = parseInt(rawId, 10);
+            if (!Number.isFinite(nid) || nid <= 0) return;
+            const tab = String(params.get('notif_tab') || 'dashboard').trim() || 'dashboard';
+            if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.setItem('ptdtt_pending_notif_deeplink', JSON.stringify({
+                    notifId: nid,
+                    tab,
+                    ts: Date.now()
+                }));
+            }
+            params.delete('notif_id');
+            params.delete('notif_tab');
+            const qs = params.toString();
+            const cleanUrl = window.location.pathname + (qs ? `?${qs}` : '') + (window.location.hash || '');
+            if (window.history && typeof window.history.replaceState === 'function') {
+                window.history.replaceState({}, document.title, cleanUrl);
+            }
+        } catch (_) {}
+    },
+
     async init() {
+        this._capturePendingNotifDeepLink();
         this.bindModal();
         this._bindAccessibleDivClick();
         Auth.init();
@@ -341,6 +368,12 @@ const App = {
         this.bindNavigation();
         this.navigate(initialPage);
         Notifications.startPolling();
+        if (typeof Notifications !== 'undefined' && typeof Notifications.consumePendingDeepLink === 'function') {
+            setTimeout(() => Notifications.consumePendingDeepLink(), 120);
+        }
+        if (typeof Notifications !== 'undefined' && typeof Notifications.maybeRenderOnboardingBanner === 'function') {
+            setTimeout(() => Notifications.maybeRenderOnboardingBanner(), 350);
+        }
         if (typeof Telemetry !== 'undefined' && typeof Telemetry.init === 'function') {
             Telemetry.init();
         }
@@ -1044,9 +1077,12 @@ const App = {
                 try { pageModule.afterRender(); } catch (errAfter) { console.warn('[App] afterRender error:', errAfter); }
             }
 
-            // Update notification bell badge
+            // Update notification bell badge & onboarding strip
             if (typeof Notifications !== 'undefined' && Notifications.updateBell) {
                 Notifications.updateBell();
+            }
+            if (typeof Notifications !== 'undefined' && typeof Notifications.maybeRenderOnboardingBanner === 'function') {
+                Notifications.maybeRenderOnboardingBanner();
             }
         } catch (err) {
             console.error('[App] Render page error:', err);

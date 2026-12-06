@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612061802';
+const CACHE_VERSION = '2612062100';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -148,7 +148,113 @@ self.addEventListener('message', event => {
     }
     if (data.type === 'SKIP_WAITING') {
         self.skipWaiting();
+        return;
     }
+    if (data.type === 'CLEAR_READ_NOTIFICATIONS') {
+        const ids = new Set((Array.isArray(data.ids) ? data.ids : []).map(x => String(x)));
+        if (ids.size > 0 && self.registration && typeof self.registration.getNotifications === 'function') {
+            event.waitUntil(
+                self.registration.getNotifications().then(list => {
+                    list.forEach(n => {
+                        const nid = n && n.data && n.data.notifId != null ? String(n.data.notifId) : '';
+                        const ntag = String((n && n.tag) || '');
+                        if ((nid && ids.has(nid)) || (ntag.startsWith('notif_') && ids.has(ntag.slice(6)))) {
+                            try { n.close(); } catch (_) {}
+                        }
+                    });
+                }).catch(() => {})
+            );
+        }
+        if (data.unreadCount != null && self.navigator) {
+            try {
+                const cnt = Number(data.unreadCount || 0);
+                if (cnt > 0 && typeof self.navigator.setAppBadge === 'function') {
+                    self.navigator.setAppBadge(cnt).catch(() => {});
+                } else if (cnt <= 0 && typeof self.navigator.clearAppBadge === 'function') {
+                    self.navigator.clearAppBadge().catch(() => {});
+                }
+            } catch (_) {}
+        }
+    }
+});
+
+// Web Push: always call showNotification() (prevents iOS Safari permission revocation)
+self.addEventListener('push', event => {
+    let payload = {};
+    try {
+        if (event.data) payload = event.data.json() || {};
+    } catch (_) {
+        try {
+            const txt = event.data ? event.data.text() : '';
+            if (txt) payload = { body: txt };
+        } catch (__) { payload = {}; }
+    }
+    const notifId = payload.notifId || Date.now();
+    const title = String(payload.title || '🔔 Thông báo PTDTT');
+    const body = String(payload.body || 'Bạn có thông báo mới. Chạm để xem chi tiết.');
+    const tag = String(payload.tag || ('notif_' + notifId));
+    const deepLink = payload.deepLink || { notifId, tab: 'dashboard' };
+
+    event.waitUntil((async () => {
+        try {
+            await self.registration.showNotification(title, {
+                body,
+                icon: '/img/icon-192.png',
+                badge: '/img/favicon-48.png',
+                tag,
+                renotify: Boolean(payload.renotify),
+                data: deepLink
+            });
+        } catch (_) {}
+
+        try {
+            if (payload.unreadCount != null && self.navigator) {
+                const cnt = Number(payload.unreadCount || 0);
+                if (cnt > 0 && typeof self.navigator.setAppBadge === 'function') {
+                    await self.navigator.setAppBadge(cnt);
+                } else if (cnt <= 0 && typeof self.navigator.clearAppBadge === 'function') {
+                    await self.navigator.clearAppBadge();
+                }
+            }
+        } catch (_) {}
+
+        try {
+            if (self.clients && typeof self.clients.matchAll === 'function') {
+                const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+                all.forEach(c => c.postMessage({ type: 'PUSH_RECEIVED', payload }));
+            }
+        } catch (_) {}
+    })());
+});
+
+self.addEventListener('notificationclick', event => {
+    event.notification.close();
+    const dl = (event.notification && event.notification.data) || {};
+    const nid = dl.notifId ? String(dl.notifId) : '';
+    const tab = dl.tab ? String(dl.tab) : 'dashboard';
+    const targetUrl = nid
+        ? `/?notif_id=${encodeURIComponent(nid)}&notif_tab=${encodeURIComponent(tab)}`
+        : '/';
+
+    event.waitUntil((async () => {
+        try {
+            if (self.clients && typeof self.clients.matchAll === 'function') {
+                const list = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+                for (const c of list) {
+                    try {
+                        if (c.url && new URL(c.url).origin === self.location.origin) {
+                            if (typeof c.focus === 'function') await c.focus();
+                            c.postMessage({ type: 'NOTIFICATION_CLICK', deepLink: dl });
+                            return;
+                        }
+                    } catch (_) {}
+                }
+            }
+            if (self.clients && typeof self.clients.openWindow === 'function') {
+                await self.clients.openWindow(targetUrl);
+            }
+        } catch (_) {}
+    })());
 });
 
 // Activate: remove only old PTDTT caches after all old-build tabs closed

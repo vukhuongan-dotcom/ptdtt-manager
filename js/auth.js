@@ -205,6 +205,7 @@ const Auth = {
                 isAdmin: result.user.isAdmin,
                 isSuperAdmin: result.user.isSuperAdmin || false,
                 isRobotCoordinator: Boolean(result.user.isRobotCoordinator),
+                notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword || result.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
                 color: result.user.color || '#1878B4',
@@ -248,6 +249,7 @@ const Auth = {
                 isAdmin: user.isAdmin,
                 isSuperAdmin: user.isSuperAdmin || false,
                 isRobotCoordinator: Boolean(user.isRobotCoordinator),
+                notifPilot: Boolean(user.notifPilot),
                 mustChangePassword: Boolean(user.mustChangePassword),
                 sessionEpoch: Number(user.sessionEpoch || 1),
                 color: user.color || '#1878B4',
@@ -293,6 +295,7 @@ const Auth = {
                 title: result.user.title || '',
                 isAdmin: result.user.isAdmin,
                 isSuperAdmin: result.user.isSuperAdmin || false,
+                notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
                 color: result.user.color || '#1878B4',
@@ -369,6 +372,7 @@ const Auth = {
             isAdmin: Boolean(payload.isAdmin),
             isSuperAdmin: Boolean(payload.isSuperAdmin),
             isRobotCoordinator: Boolean(matched && matched.isRobotCoordinator),
+            notifPilot: Boolean(matched && matched.notifPilot),
             mustChangePassword: Boolean(payload.mustChangePassword || (matched && matched.mustChangePassword)),
             sessionEpoch: Number(payload.sessionEpoch || (matched && matched.sessionEpoch) || 1),
             color: (matched && matched.color) || payload.color || '#1878B4',
@@ -698,6 +702,9 @@ const Auth = {
 
     async _executeQuickSwitchLogout() {
         const tok = this.getToken();
+        if (tok && typeof Notifications !== 'undefined' && typeof Notifications.unregisterCurrentDevicePush === 'function') {
+            try { await Notifications.unregisterCurrentDevicePush({ token: tok }); } catch (_) {}
+        }
         if (tok) {
             fetch('/api/auth/logout', {
                 method: 'POST',

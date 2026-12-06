@@ -39,9 +39,26 @@ touch "$LOCK_FILE" 2>/dev/null || true
 # are snapshotted at an exact transactionally consistent boundary (CORE-TC-12).
 is_excluded_runtime_file() {
     case "$1" in
-        backups|snapshots|journal_archive|.rotation_staging|ptdtt.db|*.bak|*.bak_*|db.before-*|db_backup_*) return 0 ;;
+        backups|snapshots|journal_archive|.rotation_staging|ptdtt.db|notifications.sqlite3*|*.bak|*.bak_*|db.before-*|db_backup_*) return 0 ;;
         *) return 1 ;;
     esac
+}
+
+snapshot_notifications_sqlite() {
+    local src_db="$APP_DIR/data/notifications.sqlite3"
+    local dst_db="$STAGING_DIR/data/notifications.sqlite3"
+    [ -f "$src_db" ] || return 0
+    local py_bin="python3"
+    if [ -x "$APP_DIR/venv/bin/python3" ]; then
+        py_bin="$APP_DIR/venv/bin/python3"
+    fi
+    "$py_bin" - "$src_db" "$dst_db" << 'PYEOF' 2>/dev/null || true
+import sqlite3, sys
+src, dst = sys.argv[1], sys.argv[2]
+with sqlite3.connect(src, timeout=10.0) as sconn, sqlite3.connect(dst, timeout=10.0) as dconn:
+    sconn.backup(dconn)
+PYEOF
+    chmod 0600 "$dst_db" 2>/dev/null || true
 }
 
 copy_runtime_data() {
@@ -52,6 +69,7 @@ copy_runtime_data() {
         cp -R "$path" "$STAGING_DIR/data/" 2>/dev/null || true
     done
     shopt -u nullglob
+    snapshot_notifications_sqlite
 }
 
 copy_audit_logs() {
@@ -99,7 +117,7 @@ app_dir, stage_dir, lock_path = sys.argv[1], sys.argv[2], sys.argv[3]
 def is_excluded(name: str) -> bool:
     return (
         name in ("backups", "snapshots", "journal_archive", ".rotation_staging", "ptdtt.db")
-        or name.startswith((".", "db.before-", "db_backup_"))
+        or name.startswith((".", "db.before-", "db_backup_", "notifications.sqlite3"))
         or name.endswith(".bak")
         or ".bak_" in name
     )
@@ -120,6 +138,7 @@ with open(lock_path, "a+") as lf:
         fcntl.flock(lf, fcntl.LOCK_UN)
 ' "$APP_DIR" "$STAGING_DIR" "$LOCK_FILE"
     copy_audit_logs
+    snapshot_notifications_sqlite
     sync_closed_journal_segments "$BACKUP_DIR/journal_archive"
 fi
 
@@ -179,9 +198,14 @@ github_backup() {
     fi
 
     # Copy consistent staged runtime data & closed journal archive segments to backup worktree
+    # C5: Exclude binary SQLite notification store (`notifications.sqlite3*`) from Git backup branch
     mkdir -p "$BACKUP_WORKTREE/data" "$BACKUP_WORKTREE/journal_archive" || return 1
     shopt -s nullglob
     for path in "$STAGING_DIR"/data/*; do
+        base="${path##*/}"
+        case "$base" in
+            notifications.sqlite3*) continue ;;
+        esac
         cp -R "$path" "$BACKUP_WORKTREE/data/" 2>/dev/null || true
     done
     shopt -u nullglob

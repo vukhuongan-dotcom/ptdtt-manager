@@ -1,0 +1,297 @@
+"""
+PTDTT Manager — Persistent Background Web Push Worker & Startup Recovery (FEAT-284)
+====================================================================================
+- Background `ThreadPoolExecutor(max_workers=2)` (keeps Gunicorn 4 threads unblocked).
+- `pywebpush` RFC 8291/8292 (VAPID ES256 + aes128gcm) with pluggable test transport.
+- Startup recovery (`C1`): pending pushes < 30 min are re-enqueued; >= 30 min marked `expired`.
+- Auto-deactivates endpoints returning HTTP 404 / 410 Gone (A1c).
+- Pilot-only guard (F5) & Zero-PHI payload enforcement (B1) + `tag="notif_<id>"` `renotify=False` (A4).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta
+
+try:
+    from pywebpush import WebPushException, webpush as _pywebpush_send
+except ImportError:  # pragma: no cover - graceful degradation if pywebpush missing in dev
+    WebPushException = Exception  # type: ignore[assignment,misc]
+    _pywebpush_send = None
+
+from notification_engine import (
+    VN_TZ,
+    _connect,
+    get_staff_unread_and_rev,
+    is_notif_pilot_staff,
+    now_vn_dt,
+    now_vn_iso,
+    scrub_zero_phi_text,
+)
+
+_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ptdtt-webpush")
+_PENDING_LOCK = threading.Lock()
+_INFLIGHT_FUTURES: set = set()
+_TRANSPORT_OVERRIDE = None
+
+
+def set_push_transport_override(fn) -> None:
+    """Test hook: `fn(subscription_info, payload_str, vapid_claims, ttl, urgency)` -> `(ok, status_code, detail)`."""
+    global _TRANSPORT_OVERRIDE
+    _TRANSPORT_OVERRIDE = fn
+
+
+def get_vapid_config() -> dict:
+    disabled = str(os.environ.get("PTDTT_PUSH_DISABLED", "") or "").strip() == "1"
+    pub = str(os.environ.get("VAPID_PUBLIC_KEY", "") or "").strip()
+    priv = str(os.environ.get("VAPID_PRIVATE_KEY", "") or "").strip()
+    sub = str(os.environ.get("VAPID_SUBJECT", "mailto:admin@khoaptdtt.info.vn") or "mailto:admin@khoaptdtt.info.vn").strip()
+    has_keys = bool(pub and priv)
+    has_driver = bool(_pywebpush_send is not None or _TRANSPORT_OVERRIDE is not None)
+    return {
+        "disabled": disabled,
+        "publicKey": pub,
+        "privateKey": priv,
+        "subject": sub,
+        "pushAvailable": bool((not disabled) and has_keys and has_driver),
+    }
+
+
+def _parse_iso_dt(raw: str | None) -> datetime | None:
+    txt = str(raw or "").strip()
+    if not txt:
+        return None
+    try:
+        dt = datetime.fromisoformat(txt)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=VN_TZ)
+        return dt.astimezone(VN_TZ)
+    except Exception:
+        return None
+
+
+def build_push_payload(row_dict: dict, *, unread_count: int, notif_rev: int) -> dict:
+    nid = int(row_dict["id"])
+    dedup_key = str(row_dict.get("dedup_key") or "").strip()
+    if dedup_key:
+        tag = "dedup_" + hashlib.sha256(dedup_key.encode("utf-8")).hexdigest()[:16]
+    else:
+        tag = f"notif_{nid}"
+
+    title = scrub_zero_phi_text(row_dict.get("push_title") or row_dict.get("title") or "🔔 Thông báo PTDTT")[:120]
+    body = scrub_zero_phi_text(row_dict.get("push_body") or row_dict.get("message") or title)[:240]
+    try:
+        ref = json.loads(row_dict.get("deep_link_ref") or "{}")
+        if not isinstance(ref, dict):
+            ref = {}
+    except Exception:
+        ref = {}
+    ref["notifId"] = nid
+    ref["tab"] = row_dict.get("deep_link_tab") or "dashboard"
+    return {
+        "notifId": nid,
+        "title": title,
+        "body": body,
+        "tag": tag,
+        "renotify": False,
+        "priority": row_dict.get("priority") or "important",
+        "module": row_dict.get("module") or "system",
+        "unreadCount": int(unread_count),
+        "notifRev": int(notif_rev),
+        "deepLink": ref,
+    }
+
+
+def _send_single_subscription(sub_row: dict, payload_str: str, vapid_cfg: dict, *, ttl: int, urgency: str) -> tuple[bool, int | None, str]:
+    sub_info = {
+        "endpoint": sub_row["endpoint"],
+        "keys": {
+            "p256dh": sub_row["p256dh"],
+            "auth": sub_row["auth"],
+        },
+    }
+    vapid_claims = {"sub": vapid_cfg["subject"]}
+    if callable(_TRANSPORT_OVERRIDE):
+        try:
+            res = _TRANSPORT_OVERRIDE(sub_info, payload_str, vapid_claims, ttl, urgency)
+            if isinstance(res, tuple):
+                ok = bool(res[0])
+                code = res[1] if len(res) > 1 else (201 if ok else 500)
+                detail = str(res[2]) if len(res) > 2 else ""
+                return ok, code, detail
+            return bool(res), (201 if res else 500), ""
+        except Exception as exc:
+            code = getattr(getattr(exc, "response", None), "status_code", None)
+            return False, code, str(exc)[:200]
+
+    if _pywebpush_send is None:
+        return False, None, "pywebpush_missing"
+
+    last_code = None
+    last_err = ""
+    for attempt in range(2):
+        try:
+            resp = _pywebpush_send(
+                subscription_info=sub_info,
+                data=payload_str,
+                vapid_private_key=vapid_cfg["privateKey"],
+                vapid_claims=vapid_claims,
+                ttl=ttl,
+                headers={"Urgency": urgency},
+                timeout=6,
+            )
+            status = getattr(resp, "status_code", 201)
+            return True, int(status or 201), "ok"
+        except WebPushException as wpe:
+            last_code = getattr(getattr(wpe, "response", None), "status_code", None)
+            last_err = str(wpe)[:200]
+            if last_code in (400, 401, 403, 404, 410, 413):
+                return False, last_code, last_err
+        except Exception as exc:
+            last_err = str(exc)[:200]
+    return False, last_code, last_err
+
+
+def dispatch_notification_push_sync(data_dir: str, notif_id: int) -> dict:
+    """Sends Web Push to all active devices of the pilot recipient for `notif_id`."""
+    nid = int(notif_id)
+    vapid_cfg = get_vapid_config()
+
+    with _connect(data_dir) as conn:
+        row = conn.execute("SELECT * FROM notifications WHERE id = ? AND deleted_at IS NULL", (nid,)).fetchone()
+        if not row:
+            return {"notifId": nid, "status": "missing"}
+        row_d = dict(row)
+        to_sid = int(row_d["to_staff_id"])
+        if not is_notif_pilot_staff(to_sid):
+            conn.execute("UPDATE notifications SET push_status = 'skipped_non_pilot' WHERE id = ?", (nid,))
+            conn.commit()
+            return {"notifId": nid, "status": "skipped_non_pilot"}
+        if vapid_cfg["disabled"]:
+            conn.execute("UPDATE notifications SET push_status = 'disabled' WHERE id = ?", (nid,))
+            conn.commit()
+            return {"notifId": nid, "status": "disabled"}
+        if not vapid_cfg["pushAvailable"]:
+            conn.execute("UPDATE notifications SET push_status = 'failed', push_attempts = push_attempts + 1 WHERE id = ?", (nid,))
+            conn.commit()
+            return {"notifId": nid, "status": "unavailable"}
+
+        subs = [
+            dict(r)
+            for r in conn.execute(
+                "SELECT * FROM push_subscriptions WHERE staff_id = ? AND active = 1 ORDER BY id DESC",
+                (to_sid,),
+            ).fetchall()
+        ]
+
+    if not subs:
+        with _connect(data_dir) as conn:
+            conn.execute("UPDATE notifications SET push_status = 'no_sub' WHERE id = ?", (nid,))
+            conn.commit()
+        return {"notifId": nid, "status": "no_sub", "sentCount": 0}
+
+    unread, rev = get_staff_unread_and_rev(data_dir, to_sid, allow_sandbox=bool(row_d.get("is_test_sandbox")))
+    payload = build_push_payload(row_d, unread_count=unread, notif_rev=rev)
+    payload_str = json.dumps(payload, ensure_ascii=False)
+    is_urgent = row_d.get("priority") == "urgent"
+    ttl = 3600 if is_urgent else 86400
+    urgency = "high" if is_urgent else "normal"
+
+    sent_count = 0
+    gone_ids: list[int] = []
+    ok_ids: list[int] = []
+    fail_ids: list[int] = []
+    for sub in subs:
+        ok, code, _detail = _send_single_subscription(sub, payload_str, vapid_cfg, ttl=ttl, urgency=urgency)
+        if ok:
+            sent_count += 1
+            ok_ids.append(int(sub["id"]))
+        elif code in (404, 410):
+            gone_ids.append(int(sub["id"]))
+        else:
+            fail_ids.append(int(sub["id"]))
+
+    ts = now_vn_iso()
+    final_status = "sent" if sent_count > 0 else "failed"
+    with _connect(data_dir) as conn:
+        for sid_sub in gone_ids:
+            conn.execute("UPDATE push_subscriptions SET active = 0, last_seen_at = ? WHERE id = ?", (ts, sid_sub))
+        for sid_sub in ok_ids:
+            conn.execute("UPDATE push_subscriptions SET last_push_ok_at = ?, last_seen_at = ?, fail_count = 0 WHERE id = ?", (ts, ts, sid_sub))
+        for sid_sub in fail_ids:
+            conn.execute("UPDATE push_subscriptions SET fail_count = fail_count + 1, last_seen_at = ? WHERE id = ?", (ts, sid_sub))
+        conn.execute(
+            "UPDATE notifications SET push_status = ?, push_attempts = push_attempts + 1, push_sent_at = CASE WHEN ? = 'sent' THEN ? ELSE push_sent_at END WHERE id = ?",
+            (final_status, final_status, ts, nid),
+        )
+        conn.commit()
+    return {"notifId": nid, "status": final_status, "sentCount": sent_count, "deactivatedCount": len(gone_ids)}
+
+
+def enqueue_push(data_dir: str, notif_id: int) -> None:
+    fut = _EXECUTOR.submit(dispatch_notification_push_sync, data_dir, int(notif_id))
+    with _PENDING_LOCK:
+        _INFLIGHT_FUTURES.add(fut)
+    fut.add_done_callback(lambda f: _INFLIGHT_FUTURES.discard(f))
+
+
+def wait_for_push_idle(timeout: float = 5.0) -> None:
+    deadline = datetime.now() + timedelta(seconds=float(timeout))
+    while True:
+        with _PENDING_LOCK:
+            futs = [f for f in list(_INFLIGHT_FUTURES) if not f.done()]
+        if not futs:
+            return
+        rem = (deadline - datetime.now()).total_seconds()
+        if rem <= 0:
+            return
+        for f in futs:
+            try:
+                f.result(timeout=min(rem, 0.2))
+            except Exception:
+                pass
+
+
+def recover_pending_pushes_on_startup(data_dir: str, *, now_dt: datetime | None = None, enqueue: bool = True) -> dict:
+    """
+    C1: Survives `systemctl restart ptdtt`.
+    - `push_status = 'pending'` created < 30 minutes ago -> re-enqueued (or `skipped_non_pilot` if removed from pilot).
+    - `push_status = 'pending'` created >= 30 minutes ago -> marked `expired`.
+    """
+    ref_dt = (now_dt.astimezone(VN_TZ) if (now_dt and now_dt.tzinfo) else (now_dt or now_vn_dt()))
+    cutoff = ref_dt - timedelta(minutes=30)
+    requeued: list[int] = []
+    expired_ids: list[int] = []
+    skipped_non_pilot: list[int] = []
+
+    with _connect(data_dir) as conn:
+        rows = conn.execute(
+            "SELECT id, to_staff_id, created_at FROM notifications WHERE push_status = 'pending' AND deleted_at IS NULL ORDER BY id ASC"
+        ).fetchall()
+        for r in rows:
+            nid = int(r["id"])
+            to_sid = int(r["to_staff_id"])
+            cdt = _parse_iso_dt(r["created_at"])
+            if cdt is None or cdt <= cutoff:
+                conn.execute("UPDATE notifications SET push_status = 'expired' WHERE id = ?", (nid,))
+                expired_ids.append(nid)
+            elif not is_notif_pilot_staff(to_sid):
+                conn.execute("UPDATE notifications SET push_status = 'skipped_non_pilot' WHERE id = ?", (nid,))
+                skipped_non_pilot.append(nid)
+            else:
+                requeued.append(nid)
+        conn.commit()
+
+    if enqueue:
+        for nid in requeued:
+            enqueue_push(data_dir, nid)
+
+    return {
+        "requeued": requeued,
+        "expired": expired_ids,
+        "skippedNonPilot": skipped_non_pilot,
+    }

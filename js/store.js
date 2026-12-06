@@ -4,7 +4,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612061802;
+const CLIENT_BUILD = 2612062100;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -1054,6 +1054,9 @@ const Store = {
         // Also update version tracking
         this._api('/api/data/version').then(r => r.json()).then(v => {
             if (v.version) this._serverVersion = v.version;
+            if (typeof Notifications !== 'undefined' && typeof Notifications.onVersionHeartbeat === 'function') {
+                Notifications.onVersionHeartbeat(v);
+            }
         }).catch(() => { });
         return syncPromise;
     },
@@ -1085,6 +1088,9 @@ const Store = {
         this._lastVersionCheckAt = now;
 
         this._api('/api/data/version').then(r => r.json()).then(v => {
+            if (typeof Notifications !== 'undefined' && typeof Notifications.onVersionHeartbeat === 'function') {
+                Notifications.onVersionHeartbeat(v);
+            }
             if (!v.version) return;
             if (this._dirtyCollections.size > 0 && !this._syncingDirtyCollections) {
                 this._flushDirtyCollections().catch(() => { });

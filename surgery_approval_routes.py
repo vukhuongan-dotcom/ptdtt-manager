@@ -471,6 +471,12 @@ def register_surgery_approval_routes(app, sf_mod):
                 resp_payload.setdefault("revisions", copy.deepcopy(db["_revisions"]))
             db["_lastModified"] = datetime.now().isoformat()
             _atomic_write_json(sf_mod.DATA_FILE, db, compact=True)
+            try:
+                from notification_engine import mirror_legacy_notifications_to_store
+                from notification_push import enqueue_push
+                mirror_legacy_notifications_to_store(sf_mod.DATA_DIR, db, enqueue_push=True, push_enqueuer=enqueue_push)
+            except Exception as exc_notif:
+                print(f"[Notif] ⚠️ Mirror post-WAL warning: {exc_notif}")
             resp_payload["version"] = sf_mod._get_file_version()
             out_resp = response_post_serializer(copy.deepcopy(resp_payload), real_user, db) if callable(response_post_serializer) else resp_payload
             return jsonify(out_resp), http_status

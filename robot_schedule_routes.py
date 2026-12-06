@@ -3417,6 +3417,11 @@ def register_robot_schedule_routes(app, sf_mod):
                 assist_ids=[a1, a2, a3],
             )
 
+            old_assists = [
+                int(surg["assistSurgeon1"]) if is_pos_int(surg.get("assistSurgeon1")) else None,
+                int(surg["assistSurgeon2"]) if is_pos_int(surg.get("assistSurgeon2")) else None,
+                int(surg["assistSurgeon3"]) if is_pos_int(surg.get("assistSurgeon3")) else None,
+            ]
             surg["assistSurgeon1"] = a1
             surg["assistSurgeon2"] = a2
             surg["assistSurgeon3"] = a3
@@ -3427,6 +3432,47 @@ def register_robot_schedule_routes(app, sf_mod):
             uname = perms["username"]
             revs = db.setdefault("_revisions", {})
             revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+
+            # C3: Hook existing PATCH /api/robot-assistants to notify Phụ 1–3 (Zero-PHI)
+            new_assists = [a1, a2, a3]
+            committed_notifs = []
+            actor_sid = real_user.get("staffId")
+            date_fmt = f"{s_date[8:10]}/{s_date[5:7]}" if is_valid_iso_date(s_date) else (s_date or "—")
+            ref_label = raw_code or f"ca #{surg.get('id')}"
+            target_rcase = rcase if isinstance(rcase, dict) else {
+                "robotCaseCode": str(surg.get("robotCaseId") or "").strip(),
+                "canonicalSurgeryId": surg.get("id"),
+                "isTestSandboxCase": surg.get("isTestSandboxCase") is True,
+            }
+            for slot_idx, (old_aid, new_aid) in enumerate(zip(old_assists, new_assists), start=1):
+                if new_aid and new_aid != old_aid:
+                    notes = build_robot_handoff_notifications(
+                        db,
+                        target_rcase,
+                        actor_staff_id=actor_sid,
+                        event_id=f"robot-assist:{surg.get('id')}:r{rev_after}:s{slot_idx}",
+                        notif_type="robot_assistants_assigned",
+                        message=f"Điều phối Robot ({ref_label}): Bạn được phân công Phụ {slot_idx} ngày {date_fmt}.",
+                        recipient_staff_ids=[new_aid],
+                    )
+                    if notes:
+                        committed_notifs.extend(notes)
+            for old_aid in old_assists:
+                if old_aid and old_aid not in new_assists:
+                    notes_rm = build_robot_handoff_notifications(
+                        db,
+                        target_rcase,
+                        actor_staff_id=actor_sid,
+                        event_id=f"robot-assist-removed:{surg.get('id')}:r{rev_after}:u{old_aid}",
+                        notif_type="robot_assistants_assigned",
+                        message=f"Điều phối Robot ({ref_label}): Thay đổi phân công Phụ mổ ngày {date_fmt}.",
+                        recipient_staff_ids=[old_aid],
+                    )
+                    if notes_rm:
+                        committed_notifs.extend(notes_rm)
+            if committed_notifs:
+                db.setdefault("notifications", []).extend(copy.deepcopy(committed_notifs))
+                revs["notifications"] = int(revs.get("notifications", 1)) + 1
 
             if rcase is not None:
                 rcase["assistSurgeon1"] = a1
@@ -3464,6 +3510,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     rev_after=rev_after,
                     linked_ops=[{"op": "upsert_active", "record": copy.deepcopy(surg)}],
                     record_ref=surg,
+                    committed_notifications=committed_notifs,
                     surgery_id=surg.get("id"),
                     summary_extra={"surgeryId": surg.get("id"), "assistants": [a1, a2, a3]},
                 ),

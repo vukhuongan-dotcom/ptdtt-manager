@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612061802`
+> 📌 **Current Build Stamp:** `2612062100`
 
 ---
 
@@ -60,6 +60,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-284 Pha 1a Pilot Hệ thống Thông báo SQLite WAL & Web Push PWA (v2612062100) (`[FEAT-284]`, build `v2612062100`).
+- **FEAT-284 (`v2612062100`):** Triển khai **Pha 1a Pilot Hệ thống Thông báo mới & Web Push PWA (VAPID RFC 8291/8292)** cho 6 tài khoản Pilot (`PTDTT_NOTIF_PILOT_STAFF_IDS="1,2,3,6,9,45"` — tài khoản ngoài Pilot giữ nguyên giao diện chuông cũ): tách kho `data/notifications.sqlite3` (SQLite WAL) làm SSoT trạng thái đã đọc kèm mirror idempotent `legacy_notification_id`, Push nền `ThreadPoolExecutor` có phục hồi `< 30 phút` khi restart, vòng đời subscription đa thiết bị chỉ hủy đúng `endpoint` khi tự bấm `Đăng xuất` (giữ nguyên khi hết phiên 10 phút / JWT 8 giờ), đồng bộ đã đọc đa thiết bị (`notifRev`, `CLEAR_READ_NOTIFICATIONS`, `setAppBadge`, `tag="notif_<id>"`), Zero-PHI lớp 2 ghép tên viết tắt lúc hiển thị trên RAM, giữ nguyên phân hệ Công việc (`tasks`), gộp `unreadCount + notifRev` vào `/api/data/version` (bỏ timer poll 15s riêng) và loại SQLite khỏi nhánh Git `backup`.
 - FEAT-283 Ghi chú có cấu trúc & Cảnh báo 5 quy tắc vi phạm Tab Lịch phân công tuần (v2612061802) (`[FEAT-283]`, build `v2612061802`).
 - **FEAT-283 (`v2612061802`):** Thiết kế lại toàn diện phần **Ghi chú** có cấu trúc dạng thẻ nhanh (`noteItems` — 7 loại, nhiều nhân sự, T2–CN + nút nhanh T2–T6, Cả ngày/Sáng/Chiều) kèm ô Ghi chú tự do (`freeNotes`), **độc lập hoàn toàn** với Tab Theo dõi nhân sự; nâng cấp bộ kiểm tra lên **5 quy tắc vi phạm vị trí** phân 2 mức (`🛑 Chặn cứng`: `Trực Khoa ↔ Mổ`, `Trùng 2 PK cùng buổi`, `Trùng 2 ô cùng vị trí`; `⚠️ Cảnh báo + ✕ Gỡ 1 chạm + Xác nhận Lưu`: `Vắng theo Ghi chú`, `Trực BV ↔ Mổ (*)`), thanh tóm tắt trên bảng, gắn nhãn vắng ngay trong dropdown từng ô & dải vắng trên Mobile Day View.
 - Gói P2 FEAT-282 Telemetry SPA siêu nhẹ Zero-PHI (v2612061725) (`[FEAT-282]`, build `v2612061725`).

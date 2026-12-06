@@ -452,6 +452,7 @@ DEFAULT_ROBOT_CONFIG = {
     "goLiveDate": "2026-11-21",
     "coordinators": ["vcnguyen", "lvhoan"],
     "consultantStaffIds": [1, 2, 5],
+    "assistantsResetRecipientStaffIds": [12],
     "robotConfigSchemaVersion": 4,
     "defaultSchedulerName": "Quang",
     "robotRooms": ["PM Robot"],
@@ -1265,18 +1266,34 @@ def notify_robot_assistants_cleared(db: dict, *, old_date: str, new_date: str, r
     old_fmt = f"{old_date[8:10]}/{old_date[5:7]}" if is_valid_iso_date(old_date) else old_date
     new_fmt = f"{new_date[8:10]}/{new_date[5:7]}" if is_valid_iso_date(new_date) else new_date
     ref_txt = f" ({robot_code})" if robot_code else (f" (#{surgery_id})" if is_pos_int(surgery_id) else "")
-    notifs.append({
-        "id": next_nid,
-        "toStaffId": 12,
-        "type": "robot_assistants_reset",
-        "title": "Dời lịch ca mổ Robot — cần phân lại Phụ 1–3",
-        "message": f"Ca mổ Robot{ref_txt} đã dời từ {old_fmt} sang {new_fmt}. Ê-kíp Phụ 1–3 cũ đã được xóa trắng để phân công lại phù hợp lịch trực mới.",
-        "surgeryId": surgery_id,
-        "robotCaseCode": robot_code,
-        "read": False,
-        "createdAt": now_vn_iso(),
-    })
-    db.setdefault("nextIds", {})["notifications"] = next_nid + 1
+
+    raw_cfg = db.get("robotConfig") if isinstance(db, dict) else None
+    raw_rcpts = raw_cfg.get("assistantsResetRecipientStaffIds") if isinstance(raw_cfg, dict) else None
+    if not isinstance(raw_rcpts, list):
+        raw_rcpts = get_robot_config(db).get("assistantsResetRecipientStaffIds") or [12]
+    rcpt_ids = []
+    for rid in raw_rcpts:
+        if is_pos_int(rid) and int(rid) not in rcpt_ids:
+            rcpt_ids.append(int(rid))
+    if not rcpt_ids:
+        rcpt_ids = [12]
+
+    ts_now = now_vn_iso()
+    for target_sid in rcpt_ids:
+        notifs.append({
+            "id": next_nid,
+            "sourceType": "robot_coordination",
+            "toStaffId": target_sid,
+            "type": "robot_assistants_reset",
+            "title": "Dời lịch ca mổ Robot — cần phân lại Phụ 1–3",
+            "message": f"Ca mổ Robot{ref_txt} đã dời từ {old_fmt} sang {new_fmt}. Ê-kíp Phụ 1–3 cũ đã được xóa trắng để phân công lại phù hợp lịch trực mới.",
+            "surgeryId": surgery_id,
+            "robotCaseCode": robot_code,
+            "read": False,
+            "createdAt": ts_now,
+        })
+        next_nid += 1
+    db.setdefault("nextIds", {})["notifications"] = next_nid
     revs = db.setdefault("_revisions", {})
     revs["notifications"] = int(revs.get("notifications", 1) or 1) + 1
 

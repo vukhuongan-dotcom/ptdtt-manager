@@ -44,6 +44,9 @@ PRODUCTION_CODE_PATHS = {
     "surgery_approval_engine.py",
     "surgery_approval_routes.py",
     "robot_schedule_routes.py",
+    "notification_engine.py",
+    "notification_push.py",
+    "notification_routes.py",
 }
 PRODUCTION_CODE_PREFIXES = ("js/", "css/")
 
