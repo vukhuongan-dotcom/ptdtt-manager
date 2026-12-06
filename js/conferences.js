@@ -459,7 +459,7 @@ const ConferencesPage = {
                     <div class="cp-day-label">📅 ${label}</div>
                     ${rows}
                 </div>`;
-            }).join('') : `<div class="cp-pres-empty">Chưa có bài báo cáo nào. ${canEdit ? `<a href="javascript:void(0)" onclick="ConferencesPage.openPresentationForm(${item.id})" style="color:var(--primary);font-weight:700;margin-left:4px">+ Thêm bài báo cáo</a>` : ''}</div>`;
+            }).join('') : `<div class="cp-pres-empty">Chưa có bài báo cáo nào. ${canEdit ? `<button type="button" class="cp-empty-add-btn" onclick="ConferencesPage.openPresentationForm(${item.id})">+ Thêm bài báo cáo</button>` : ''}</div>`;
 
             const statusCls = status === 'past' ? 'cp-card-past' : status === 'now' ? 'cp-card-now' : status === 'soon' ? 'cp-card-soon' : '';
 

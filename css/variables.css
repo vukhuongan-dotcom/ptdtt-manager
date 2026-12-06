@@ -36,10 +36,13 @@
     --primary-color: var(--primary);
     --border-color: var(--border);
     --success: var(--state-success);
+    --success-fill: var(--state-success-fill);
     --success-light: var(--leaf-500);
     --warning: var(--state-warning);
     --warning-light: var(--amber-400);
     --danger: var(--state-danger);
+    --danger-fill: var(--state-danger-fill);
+    --danger-fill-hover: var(--state-danger-fill-hover);
     --danger-light: var(--red-500);
     --info: var(--state-info);
 
@@ -150,10 +153,13 @@
     --primary-color:  var(--primary);
     --border-color:   var(--border);
     --success:        var(--state-success);
+    --success-fill:   var(--state-success-fill);
     --success-light:  var(--leaf-200);
     --warning:        var(--state-warning);
     --warning-light:  var(--amber-200);
     --danger:         var(--state-danger);
+    --danger-fill:    var(--state-danger-fill);
+    --danger-fill-hover: var(--state-danger-fill-hover);
     --danger-light:   var(--red-200);
     --info:           var(--state-info);
 

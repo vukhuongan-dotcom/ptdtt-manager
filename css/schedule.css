@@ -197,7 +197,7 @@ tr[data-group="pkB023"] td { background-color: rgba(245, 158, 11, 0.06); }
 tr[data-group="pkB020"] td { background-color: rgba(236, 72, 153, 0.06); }
 tr[data-group="pkK001"] td { background-color: rgba(16, 185, 129, 0.06); }
 tr[data-group="mo"] td { background-color: rgba(239, 68, 68, 0.06); }
-tr[data-group="trucBCN"] td { background-color: rgba(20, 184, 166, 0.06); }
+tr[data-group="trucBCN"] td { background-color: rgba(24, 120, 180, 0.06); }
 tr[data-group="trucBV"] td { background-color: rgba(59, 130, 246, 0.06); }
 tr[data-group="trucDD"] td { background-color: rgba(249, 115, 22, 0.06); }
 
@@ -238,7 +238,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 /* robot-card-title: robot section heading */
 .robot-card-title {
     font-size: 0.95rem;
-    color: var(--accent-light);
+    color: var(--accent);
 }
 
 /* robot-th-day / robot-th-session / robot-th-action: table header widths */
@@ -444,7 +444,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 [data-theme="dark"] tr[data-group="pkB020"] td  { background-color: rgba(236,72,153,0.1); }
 [data-theme="dark"] tr[data-group="pkK001"] td  { background-color: rgba(16,185,129,0.1); }
 [data-theme="dark"] tr[data-group="mo"] td      { background-color: rgba(239,68,68,0.1);  }
-[data-theme="dark"] tr[data-group="trucBCN"] td { background-color: rgba(20,184,166,0.1); }
+[data-theme="dark"] tr[data-group="trucBCN"] td { background-color: rgba(56,189,248,0.10); }
 [data-theme="dark"] tr[data-group="trucBV"] td  { background-color: rgba(59,130,246,0.1); }
 [data-theme="dark"] tr[data-group="trucDD"] td  { background-color: rgba(249,115,22,0.1); }
 
@@ -1254,6 +1254,22 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
         background: rgba(56, 189, 248, 0.18);
         border-color: #38BDF8;
         color: #E0F2FE;
+    }
+
+    /* BUG-274: Keep schedule-nav buttons >= 44x44px without squeezing week label */
+    .schedule-nav {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .schedule-nav .schedule-week-label {
+        flex: 1 1 150px;
+        min-width: 0;
+    }
+    .schedule-nav button,
+    .schedule-nav .btn-icon {
+        min-width: 44px;
+        min-height: 44px;
+        flex-shrink: 0;
     }
 }
 

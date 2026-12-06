@@ -84,11 +84,14 @@
   --focus-ring: #1878B4;
   /* Trạng thái */
   --state-success: #316A20;
+  --state-success-fill: #316A20;
   --state-success-bg: #F0FAED;
   --state-warning: #7E4F00;
   --state-warning-fill: #BF7900;
   --state-warning-bg: #FFF5EA;
   --state-danger: #CB242D;
+  --state-danger-fill: #CB242D;
+  --state-danger-fill-hover: #AC011A;
   --state-danger-bg: #FFF4F3;
   --state-info: #006095;
   --state-info-bg: #F0F8FF;
@@ -165,11 +168,14 @@
   --focus-ring: #96CBF5;
   /* Trạng thái */
   --state-success: #A0D593;
+  --state-success-fill: #2E6B20;
   --state-success-bg: #13261A;
   --state-warning: #EEB97C;
   --state-warning-fill: #DC9536;
   --state-warning-bg: #2B200F;
   --state-danger: #FFABA3;
+  --state-danger-fill: #C81E1E;
+  --state-danger-fill-hover: #B91C1C;
   --state-danger-bg: #33141A;
   --state-info: #96CBF5;
   --state-info-bg: #0F2236;

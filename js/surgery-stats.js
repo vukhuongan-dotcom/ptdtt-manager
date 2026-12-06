@@ -2153,7 +2153,7 @@ const SurgeryStatsPage = {
                             <th class="sstats-th-stt">STT</th>
                             <th class="sstats-th-name">Bác sĩ phẫu thuật</th>
                             ${types.map(t => `<th class="sstats-th-num">${SURGERY_TYPES[t].label}</th>`).join('')}
-                            <th class="sstats-th-num" style="color:#6366f1" title="Số ca tham gia phụ mổ">Mổ phụ</th>
+                            <th class="sstats-th-num sstats-th-assist" title="Số ca tham gia phụ mổ">Mổ phụ</th>
                             <th class="sstats-th-num sstats-th-total">Tổng MC</th>
                         </tr>
                     </thead>
@@ -2176,7 +2176,7 @@ const SurgeryStatsPage = {
                                 </div>
                             </td>
                             ${types.map(t => `<td class="sstats-td-num ${docStat.byType[t] === 0 ? 'zero' : ''}">${docStat.byType[t]}</td>`).join('')}
-                            <td class="sstats-td-num ${docStat.assistTotal === 0 ? 'zero' : ''}" style="color:${docStat.assistTotal > 0 ? '#6366f1;font-weight:600' : 'inherit'}">${docStat.assistTotal}</td>
+                            <td class="sstats-td-num sstats-td-assist ${docStat.assistTotal > 0 ? 'has-assist' : 'zero'}">${docStat.assistTotal}</td>
                             <td class="sstats-td-num sstats-td-total">${docStat.total}</td>
                         </tr>
                         ${isExpanded ? `

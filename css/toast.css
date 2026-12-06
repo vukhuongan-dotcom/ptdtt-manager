@@ -215,14 +215,15 @@
 }
 
 .confirm-btn-danger {
-    background: var(--danger);
-    border: 1px solid var(--danger);
-    color: #fff;
+    background: var(--danger-fill, var(--state-danger-fill));
+    border: 1px solid var(--danger-fill, var(--state-danger-fill));
+    color: #FFFFFF;
 }
 
 .confirm-btn-danger:hover {
-    background: var(--danger-light);
-    box-shadow: 0 4px 12px rgba(220,38,38,0.3);
+    background: var(--danger-fill-hover, var(--state-danger-fill-hover));
+    border-color: var(--danger-fill-hover, var(--state-danger-fill-hover));
+    box-shadow: 0 4px 12px rgba(200, 30, 30, 0.35);
 }
 
 .confirm-btn-primary {

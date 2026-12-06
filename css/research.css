@@ -548,7 +548,14 @@
         flex-direction: column;
         gap: 10px;
         min-width: 0;
+        width: 100%;
         max-width: 100%;
+        overflow-x: hidden;
+    }
+
+    #research-page > * {
+        max-width: 100%;
+        min-width: 0;
     }
 
     #research-page > .page-header {
@@ -683,7 +690,10 @@
         display: flex;
         flex-direction: column;
         gap: 8px;
+        width: 100%;
+        max-width: 100%;
         min-width: 0;
+        box-sizing: border-box;
     }
 
     .rsch-filter-pills {
@@ -691,6 +701,10 @@
         flex-wrap: nowrap !important;
         overflow-x: auto;
         gap: 6px;
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
         scrollbar-width: none;
         padding-bottom: 2px;
     }

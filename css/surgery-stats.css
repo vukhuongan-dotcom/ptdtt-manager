@@ -163,7 +163,11 @@
 .sstats-th-stt { width: 50px; text-align: center; }
 .sstats-th-name { min-width: 200px; }
 .sstats-th-num { text-align: center !important; width: 90px; }
-.sstats-th-total { background: var(--primary-a10); }
+.sstats-table th.sstats-th-total { background: var(--primary-a10); color: var(--text-primary); }
+.sstats-table th.sstats-th-assist { color: #4338CA; }
+.sstats-table td.sstats-td-assist.has-assist { color: #4338CA; font-weight: 600; }
+[data-theme="dark"] .sstats-table th.sstats-th-assist,
+[data-theme="dark"] .sstats-table td.sstats-td-assist.has-assist { color: #A5B4FC; }
 
 .sstats-table td {
     padding: 12px 14px;
@@ -3373,4 +3377,13 @@
 
 [data-theme="dark"] .sstats-dm-drilldown-row > td {
     background: #0C1022;
+}
+
+/* BUG-274: Mobile touch target >= 44px for Radar scale toggle */
+@media (max-width: 768px) {
+    .sstats-radar-scale-btn {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 8px 14px;
+    }
 }

@@ -2436,9 +2436,9 @@
 }
 
 .surg-proc-class-badge--ii {
-    background: rgba(13, 148, 136, 0.12);
-    color: #0F766E;
-    border-color: rgba(13, 148, 136, 0.28);
+    background: rgba(24, 120, 180, 0.12);
+    color: #006095;
+    border-color: rgba(24, 120, 180, 0.28);
 }
 
 .surg-proc-class-badge--iii {
@@ -2499,9 +2499,9 @@
 }
 
 [data-theme="dark"] .surg-proc-class-badge--ii {
-    background: rgba(45, 212, 191, 0.18);
-    color: #99F6E4;
-    border-color: rgba(45, 212, 191, 0.36);
+    background: rgba(56, 189, 248, 0.18);
+    color: #BAE6FD;
+    border-color: rgba(56, 189, 248, 0.36);
 }
 
 [data-theme="dark"] .surg-proc-class-badge--iii {
@@ -2722,6 +2722,29 @@
     background: #1D4ED8;
     border-color: #60A5FA;
     color: #FFFFFF;
+}
+
+/* BUG-274: Sandbox button WCAG AA Light/Dark + Mobile touch target >= 44px */
+.surg-btn-sandbox {
+    border-color: #D97706;
+    color: #92400E;
+    background: #FDF4E7;
+    font-weight: 600;
+}
+[data-theme="dark"] .surg-btn-sandbox {
+    border-color: #F59E0B;
+    color: #FDE68A;
+    background: #2B200F;
+}
+@media (max-width: 768px) {
+    .surg-day-focus-header .btn-sm {
+        min-height: 44px;
+        min-width: 44px;
+        padding: 8px 14px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
 }
 
 

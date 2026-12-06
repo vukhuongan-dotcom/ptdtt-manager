@@ -380,8 +380,7 @@ const SurgeryPage = {
                     <span aria-hidden="true">${this._showSandboxOnSchedule ? '🙈' : '🧪'}</span> ${this._showSandboxOnSchedule ? 'Ẩn ca [TEST]' : 'Xem ca [TEST]'}
                 </button>` : ''}
                 ${(canEdit && this.canUseSandboxSchedule()) ? `
-                <button type="button" id="surg-create-sandbox-btn" class="btn btn-secondary"
-                    style="border-color:#d97706;color:#b45309;background:rgba(245,158,11,0.1);font-weight:600;"
+                <button type="button" id="surg-create-sandbox-btn" class="btn btn-secondary surg-btn-sandbox"
                     onclick="SurgeryPage.openForm(0, null, { sandbox: true })"
                     aria-label="Tạo ca giả lập từ lịch mổ để thực hành quy trình duyệt mổ">
                     <span aria-hidden="true">🧪</span> Tạo ca giả lập

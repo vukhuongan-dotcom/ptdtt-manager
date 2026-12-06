@@ -106,8 +106,8 @@
 
 #modal.sap-drawer-right > .modal-header .modal-close:hover,
 #modal.sap-drawer-right > .modal-header .modal-close:active {
-    background: var(--danger) !important;
-    border-color: var(--danger) !important;
+    background: var(--danger-fill, var(--state-danger-fill)) !important;
+    border-color: var(--danger-fill, var(--state-danger-fill)) !important;
     color: #FFFFFF !important;
 }
 

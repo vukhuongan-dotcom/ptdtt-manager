@@ -139,10 +139,10 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 .btn-secondary:hover { background: var(--bg-hover); }
 
 .btn-danger {
-    background: var(--danger);
-    color: white;
+    background: var(--danger-fill, var(--state-danger-fill));
+    color: #FFFFFF;
 }
-.btn-danger:hover { background: var(--danger-light); }
+.btn-danger:hover { background: var(--danger-fill-hover, var(--state-danger-fill-hover)); }
 
 .btn-sm { padding: 6px 12px; font-size: 0.8rem; }
 /* U2: Button states — loading, active press, disabled */

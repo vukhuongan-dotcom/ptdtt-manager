@@ -1434,6 +1434,12 @@
         font-size: 0.82rem;
     }
 
+    #robot-schedule-page .rbt-toolbar .btn,
+    #robot-schedule-page .rbt-toolbar__group .btn {
+        min-height: 44px;
+        min-width: 44px;
+    }
+
     /* iOS Safari anti-zoom & touch comfort */
     .rbt-page input,
     .rbt-page select,
@@ -1945,8 +1951,8 @@
 
 .rbt-btn-sandbox {
     border-color: #D97706;
-    color: #B45309;
-    background: rgba(245, 158, 11, 0.1);
+    color: #92400E;
+    background: #FDF4E7;
     font-weight: 600;
 }
 
@@ -1987,7 +1993,7 @@
 [data-theme="dark"] .rbt-btn-sandbox {
     border-color: #F59E0B;
     color: #FDE68A;
-    background: rgba(245, 158, 11, 0.16);
+    background: #2B200F;
 }
 
 [data-theme="dark"] .rbt-sandbox-box {

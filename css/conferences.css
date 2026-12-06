@@ -340,6 +340,23 @@
     background: var(--bg-tertiary);
     border-radius: 8px;
 }
+.cp-empty-add-btn {
+    background: transparent;
+    border: none;
+    color: var(--primary);
+    font-weight: 700;
+    font-family: inherit;
+    font-size: inherit;
+    font-style: normal;
+    cursor: pointer;
+    margin-left: 4px;
+    padding: 4px 8px;
+    border-radius: 6px;
+}
+.cp-empty-add-btn:hover {
+    text-decoration: underline;
+    background: var(--primary-a10);
+}
 
 /* Card footer */
 .cp-card-footer {
@@ -943,5 +960,15 @@
         background: #141B2D;
         border-color: rgba(148, 163, 184, 0.22);
         color: #F1F5F9;
+    }
+
+    /* BUG-274: Mobile touch targets >= 44x44px */
+    .cp-stat-person-btn,
+    .cp-empty-add-btn {
+        min-height: 44px;
+        min-width: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
     }
 }
