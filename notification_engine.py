@@ -214,6 +214,21 @@ def ensure_notif_db(data_dir: str) -> str:
                     ran_at TEXT NOT NULL,
                     status TEXT NOT NULL DEFAULT 'ok'
                 );
+
+                CREATE TABLE IF NOT EXISTS schedule_diff_buffer (
+                    staff_id INTEGER NOT NULL,
+                    week_key TEXT NOT NULL,
+                    actor_staff_id INTEGER,
+                    deltas_json TEXT NOT NULL DEFAULT '[]',
+                    has_urgent INTEGER NOT NULL DEFAULT 0,
+                    first_seen_at TEXT NOT NULL,
+                    flush_after_ts TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY (staff_id, week_key)
+                );
+
+                CREATE INDEX IF NOT EXISTS idx_sched_buf_flush
+                    ON schedule_diff_buffer(flush_after_ts);
                 """
             )
             conn.commit()
@@ -602,6 +617,35 @@ def mirror_legacy_notifications_to_store(
                 pass
 
     return {"insertedIds": inserted_ids, "pendingPushIds": pending_push_ids}
+
+
+def has_reminder_run(data_dir: str, run_key: str) -> bool:
+    key = str(run_key or "").strip()
+    if not key:
+        return False
+    with _connect(data_dir) as conn:
+        row = conn.execute("SELECT 1 FROM reminder_runs WHERE run_key = ? LIMIT 1", (key,)).fetchone()
+        return row is not None
+
+
+def try_claim_reminder_run(
+    data_dir: str,
+    run_key: str,
+    *,
+    ran_at: str | None = None,
+    status: str = "ok",
+) -> bool:
+    key = str(run_key or "").strip()
+    if not key:
+        return False
+    ts = str(ran_at or now_vn_iso())
+    with _connect(data_dir) as conn:
+        cur = conn.execute(
+            "INSERT OR IGNORE INTO reminder_runs (run_key, ran_at, status) VALUES (?, ?, ?)",
+            (key, ts, str(status or "ok")[:32]),
+        )
+        conn.commit()
+        return bool(cur.rowcount and cur.rowcount > 0)
 
 
 # ───────────────────────── Direct Creation, Feed & Read State SSoT ─────────────────────────

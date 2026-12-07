@@ -536,7 +536,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
         p_res = client.patch(
             "/api/robot-assistants",
             headers=self._headers("ptminh"),
-            json={"surgeryId": sid, "assistSurgeon1": 5, "assistSurgeon2": 7, "assistSurgeon3": 10},
+            json={"surgeryId": sid, "assistSurgeon1": 5, "assistSurgeon2": 11, "assistSurgeon3": 10},
         )
         self.assertEqual(p_res.status_code, 200)
 
@@ -557,7 +557,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             },
         )
         self.assertEqual(same_day.status_code, 200, same_day.get_data(as_text=True))
-        self.assertEqual(same_day.get_json()["case"]["assistSurgeon2"], 7)
+        self.assertEqual(same_day.get_json()["case"]["assistSurgeon2"], 11)
         self.assertEqual(same_day.get_json()["case"]["assistSurgeon3"], 10)
 
         # Changing surgeryDate day1 -> day2 resets Phụ 1-3 to None AND sends Zero-PHI notification to staffId=12

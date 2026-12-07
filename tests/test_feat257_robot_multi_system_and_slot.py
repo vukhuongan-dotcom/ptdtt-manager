@@ -266,6 +266,9 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
     def test_tc02_hinotori_soft_warning_and_capacity_4_to_6(self):
         _, db_file, client = self._new_env()
         self._extend_davinci_retire_for_test(db_file)
+        db = json.loads(db_file.read_text(encoding="utf-8"))
+        db.setdefault("robotConfig", {})["hinotoriFull6EffectiveFrom"] = _iso_offset(31)
+        db_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         target_day = _iso_offset(4)
 
         r1 = self._create_robot_case(client, patient="BN H CA MOT A", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)

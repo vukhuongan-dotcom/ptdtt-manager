@@ -134,6 +134,38 @@ const SchedulePage = {
         return this._localDateStr(dates[0]);
     },
 
+    jumpToWeekKey(targetWeekKey, targetDateStr = null) {
+        let baseIso = String(targetWeekKey || '').trim().slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(baseIso) && targetDateStr) {
+            baseIso = String(targetDateStr || '').trim().slice(0, 10);
+        }
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(baseIso)) return;
+        const p = baseIso.split('-').map(Number);
+        const tgt = new Date(p[0], p[1] - 1, p[2]);
+        if (Number.isNaN(tgt.getTime())) return;
+        const tgtDay = tgt.getDay();
+        const tgtMonday = new Date(tgt);
+        tgtMonday.setDate(tgt.getDate() - (tgtDay === 0 ? 6 : tgtDay - 1));
+        tgtMonday.setHours(0, 0, 0, 0);
+
+        const curMonday = this.getWeekDates(0)[0];
+        curMonday.setHours(0, 0, 0, 0);
+        const diffWeeks = Math.round((tgtMonday.getTime() - curMonday.getTime()) / (7 * 24 * 3600 * 1000));
+        this.weekOffset = diffWeeks;
+
+        if (targetDateStr && /^\d{4}-\d{2}-\d{2}$/.test(String(targetDateStr).trim().slice(0, 10))) {
+            const dp = String(targetDateStr).trim().slice(0, 10).split('-').map(Number);
+            const dt = new Date(dp[0], dp[1] - 1, dp[2]);
+            if (!Number.isNaN(dt.getTime())) {
+                const d = dt.getDay();
+                this._selectedMobileDayIdx = (d === 0 ? 6 : d - 1);
+            }
+        }
+        if (typeof App !== 'undefined' && App.renderCurrentPage) {
+            App.renderCurrentPage();
+        }
+    },
+
     getScheduleData(weekKey) {
         const all = Store.getAll('schedules');
         if (!Array.isArray(all)) return null;

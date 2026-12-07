@@ -1,0 +1,13 @@
+[Unit]
+Description=PTDTT Manager Scheduled Notification Reminders (FEAT-288)
+After=network.target ptdtt.service
+
+[Service]
+Type=oneshot
+User=ptdtt
+Group=www-data
+WorkingDirectory=/var/www/ptdtt-manager
+EnvironmentFile=-/etc/default/ptdtt
+ExecStart=/var/www/ptdtt-manager/venv/bin/python3 /var/www/ptdtt-manager/scripts/run_notification_reminders.py
+StandardOutput=append:/var/log/ptdtt/reminders.log
+StandardError=append:/var/log/ptdtt/reminders.log

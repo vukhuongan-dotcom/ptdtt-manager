@@ -24,6 +24,20 @@ const PlansPage = {
         App.renderCurrentPage();
     },
 
+    jumpToDate(isoDateStr) {
+        const clean = String(isoDateStr || '').trim().slice(0, 10);
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return;
+        const p = clean.split('-').map(Number);
+        const dt = new Date(p[0], p[1] - 1, 1);
+        if (Number.isNaN(dt.getTime())) return;
+        this.currentDate = dt;
+        this.selectedDate = clean;
+        this.viewMode = 'agenda';
+        if (typeof App !== 'undefined' && App.renderCurrentPage) {
+            App.renderCurrentPage();
+        }
+    },
+
     render() {
         const isAdmin = Auth.getSession()?.isAdmin;
         const allMonthPlans = Store.getPlansByMonth(this.currentDate.getFullYear(), this.currentDate.getMonth());

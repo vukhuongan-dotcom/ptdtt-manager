@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612062240`
+> 📌 **Current Build Stamp:** `2612070949`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- BUG-289 (v2612070949): Cố định mốc ngày fixture cho 3 bài test Robot (test_feat257, test_feat258, test_feat263) khi hệ thống bước qua mốc ngày 2026-12-07 (`[BUG-289]`, build `v2612070949`).
 - BUG-287 Fix thanh tiêu đề trên cùng bị khuất sau Dynamic Island trên iPhone Air PWA (safe-area-inset-top, v2612062240) (`[BUG-287]`, build `v2612062240`).
 - **BUG-287 (`v2612062240`):** Khắc phục triệt để lỗi mất thanh tiêu đề trên cùng (`.mobile-header`: logo, tiêu đề trang, tìm kiếm, theme, chuông thông báo, avatar, đăng xuất) khi mở ứng dụng PWA *Thêm vào Màn hình chính* trên iPhone Air (`viewport-fit=cover` + `black-translucent`): bổ sung `--safe-top`/`--safe-bottom`/`--safe-left`/`--safe-right` từ `env(safe-area-inset-*)` trong `css/variables.css`, mở rộng chiều cao `.mobile-header` thành `calc(52px + var(--safe-top, 0px))` kèm `padding-top: var(--safe-top, 0px)` và dải nền tương phản `.mobile-header::before` (`#1D2357` Light / `#0C1022` Dark) để chữ trắng thanh trạng thái iOS luôn rõ nét; cộng `var(--safe-top, 0px)` đồng bộ vào `.main-content` và các overlay neo trên (`.notif-panel`, `.network-status-banner`, `#idle-warning-bar`, `#offline-banner`, `.login-theme-toggle`, `.search-overlay`, `.toast-container`).
 - BUG-285 Chuẩn hóa ICD-10 WHO & ranh giới Ác tính / Nghi ác (taxonomy v2026.5, v2612062215) (`[BUG-285]`, build `v2612062215`).
@@ -64,6 +65,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-288 (v2612070949): Mở rộng hệ thống thông báo SQLite WAL & Web Push sang Phân công tuần (debounce 120s), Danh sách ca mổ tuần (Zero-PHI tách Robot), SHCM & Kế hoạch tháng (phân tầng 19 BS / 38 NV), kèm script nhắc tự động systemd timer (19:00, 08:00 7d/2d, 07:30, T-60p) và Deep Link trong Drawer v2 (`[FEAT-288]`, build `v2612070949`).
 - FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
 - **FEAT-286 (`v2612062150`):** Chuyển đổi toàn bộ ghi chú tự do tuần `2026-11-30` (`7` thẻ `noteItems`) và tuần `2026-12-07` (`11` thẻ `noteItems`) trên máy chủ sang thẻ ghi chú có cấu trúc; xoá hoàn toàn khu vực `#schedule-notes-section` (*Ghi chú & Lịch vắng tuần này* + *Ghi chú bổ sung tự do*) ở dưới bảng đối với `weekKey >= '2026-11-30'` trong khi giữ nguyên `100%` cho các tuần lịch sử `< '2026-11-30'`; tích hợp hiển thị chi tiết `: detail` trên từng chip và nút `📋 Chép` trên dải `#sched-notes-strip`, bổ sung nút `🗑️ Xoá thẻ` trong Modal Sửa thẻ (hỗ trợ `Undo`).
 - FEAT-284 Pha 1a Pilot Hệ thống Thông báo SQLite WAL & Web Push PWA (v2612062100) (`[FEAT-284]`, build `v2612062100`).

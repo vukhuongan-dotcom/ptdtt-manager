@@ -1659,6 +1659,8 @@ def put_collection(collection):
     parsed_base_rev = _parse_int_rev(base_revision)
     parsed_force_rev = _parse_int_rev(force_overwrite_revision)
 
+    old_items_for_notif = None
+    new_items_for_notif = None
     try:
         with atomic_update() as data:
             reconcile_journal_and_db(data, get_journal_path(DATA_DIR))
@@ -1678,6 +1680,8 @@ def put_collection(collection):
             old_items = data.get(collection, [])
             if not isinstance(old_items, list):
                 old_items = []
+            if collection in ('schedules', 'surgeries', 'shcmSchedule', 'plans'):
+                old_items_for_notif = copy.deepcopy(old_items)
             revs = data.setdefault('_revisions', {})
             server_rev = int(revs.get(collection, 1))
 
@@ -1786,6 +1790,8 @@ def put_collection(collection):
             if final_auth_diff['has_changes']:
                 new_rev = server_rev + 1
                 revs[collection] = new_rev
+                if collection in ('schedules', 'surgeries', 'shcmSchedule', 'plans'):
+                    new_items_for_notif = copy.deepcopy(effective_items)
             else:
                 new_rev = server_rev
                 revs[collection] = server_rev
@@ -1896,6 +1902,22 @@ def put_collection(collection):
             mirror_legacy_notifications_to_store(DATA_DIR, data, enqueue_push=True, push_enqueuer=enqueue_push)
         except Exception as exc_notif:
             print(f'[Notif] ⚠️ put_collection mirror warning: {exc_notif}')
+
+    if final_auth_diff['has_changes'] and collection in ('schedules', 'surgeries', 'shcmSchedule', 'plans'):
+        try:
+            from notification_diff_engine import dispatch_collection_diff_notifications
+            dispatch_collection_diff_notifications(
+                DATA_DIR,
+                data,
+                collection=collection,
+                old_items=old_items_for_notif or [],
+                new_items=new_items_for_notif or [],
+                actor_staff_id=user_obj.get('staffId'),
+                enqueue_push=True,
+                push_enqueuer=enqueue_push,
+            )
+        except Exception as exc_diff_notif:
+            print(f'[Notif] ⚠️ put_collection diff warning ({collection}): {exc_diff_notif}')
 
     audit_log(username, f'collection.put.{collection}', diff_detail)
     return jsonify({

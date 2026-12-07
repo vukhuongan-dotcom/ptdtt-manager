@@ -299,7 +299,10 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
             self.assertEqual(second["total_changed"], 0)
 
     def test_02_hinotori_parallel_2_slots_per_ca_and_4_to_6_capacity(self):
-        _, _, client = self._new_env()
+        _, db_file, client = self._new_env()
+        db = json.loads(db_file.read_text(encoding="utf-8"))
+        db.setdefault("robotConfig", {})["hinotoriFull6EffectiveFrom"] = _iso_offset(30)
+        db_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         target_day = _iso_offset(4)
 
         # Ca 1 accepts 2 different surgeons on H

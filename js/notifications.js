@@ -649,6 +649,21 @@ const Notifications = {
             if (n.type === 'task_accepted') return '✅';
             return '📋';
         }
+        if (n.module === 'schedule') {
+            return n.type === 'reminder_tomorrow_digest' ? '🌙' : '📅';
+        }
+        if (n.module === 'surgery') {
+            if (n.type === 'surgery_case_cancelled') return '❌';
+            if (n.type === 'surgery_case_restored') return '♻️';
+            if (n.type === 'surgery_case_unassigned') return '🔄';
+            return '🔪';
+        }
+        if (n.module === 'shcm_plan') {
+            if (String(n.type || '').includes('t60')) return '⏰';
+            if (String(n.type || '').startsWith('shcm_') || String(n.type || '').startsWith('reminder_shcm')) return '🎓';
+            if (String(n.type || '').includes('cancelled')) return '🚫';
+            return '🗓️';
+        }
         return '🔔';
     },
 
@@ -680,7 +695,7 @@ const Notifications = {
             if (!n) return false;
             if (f === 'unread') return !n.read;
             if (f === 'urgent') return n.priority === 'urgent';
-            if (f === 'approval' || f === 'robot' || f === 'task') return n.module === f;
+            if (f === 'approval' || f === 'robot' || f === 'schedule' || f === 'surgery' || f === 'shcm_plan' || f === 'task') return n.module === f;
             return true;
         });
 
@@ -691,6 +706,9 @@ const Notifications = {
             ['urgent', '🔴 Khẩn'],
             ['approval', 'Duyệt mổ'],
             ['robot', 'Robot'],
+            ['schedule', 'Lịch tuần'],
+            ['surgery', 'Lịch mổ'],
+            ['shcm_plan', 'SHCM & KH'],
             ['task', 'Công việc'],
         ];
 
@@ -741,7 +759,15 @@ const Notifications = {
         const unreadClass = n.read ? '' : 'unread';
         const prioClass = n.priority === 'urgent' ? 'is-urgent' : '';
         const phiBadge = this._composeAuthorizedPatientLabel(n);
-        const modMap = { approval: 'Duyệt mổ', robot: 'Robot', task: 'Công việc', system: 'Hệ thống' };
+        const modMap = {
+            approval: 'Duyệt mổ',
+            robot: 'Robot',
+            schedule: 'Lịch tuần',
+            surgery: 'Lịch mổ',
+            shcm_plan: 'SHCM & KH',
+            task: 'Công việc',
+            system: 'Hệ thống',
+        };
         const modLabel = modMap[n.module] || 'Thông báo';
         const canAcceptTask = n.module === 'task' && n.type === 'task_assigned' && !n.read;
         const escMsg = Utils.escapeHtml(n.message || n.title || '');
@@ -794,7 +820,7 @@ const Notifications = {
             quietEnabled: true,
             quietStart: '22:00',
             quietEnd: '06:30',
-            modules: { approval: true, robot: true, task: true },
+            modules: { approval: true, robot: true, schedule: true, surgery: true, shcm_plan: true, task: true },
         };
         const subs = this._pilotSubscriptions || [];
         const needIosInstall = info.isIOS && !info.isStandalone;
@@ -835,6 +861,9 @@ const Notifications = {
         const modRows = [
             ['approval', '📋 Duyệt mổ tại khoa'],
             ['robot', '🤖 Điều phối Robot & Phụ mổ'],
+            ['schedule', '📅 Lịch phân công tuần'],
+            ['surgery', '🔪 Danh sách ca mổ tuần'],
+            ['shcm_plan', '🎓 SHCM & Kế hoạch tháng'],
             ['task', '✅ Công việc được giao'],
         ];
 
@@ -1039,7 +1068,7 @@ const Notifications = {
     },
 
     async updatePilotModulePref(modKey, value) {
-        const curMods = Object.assign({}, (this._pilotPrefs && this._pilotPrefs.modules) || { approval: true, robot: true, task: true });
+        const curMods = Object.assign({}, (this._pilotPrefs && this._pilotPrefs.modules) || { approval: true, robot: true, schedule: true, surgery: true, shcm_plan: true, task: true });
         curMods[modKey] = Boolean(value);
         const res = await this._apiJson('/api/notifications/prefs', { method: 'PUT', body: { modules: curMods } });
         if (res && res.ok && res.data?.prefs) {
@@ -1179,6 +1208,49 @@ const Notifications = {
                     </div>
                 </div>
             `);
+            return;
+        }
+        const ref = notif.deepLinkRef || {};
+        if (notif.module === 'schedule') {
+            if (typeof App !== 'undefined' && typeof App.navigate === 'function') {
+                Promise.resolve(App.navigate('schedule')).then(() => {
+                    if (typeof SchedulePage !== 'undefined' && typeof SchedulePage.jumpToWeekKey === 'function') {
+                        SchedulePage.jumpToWeekKey(ref.weekKey || ref.date || '', ref.date || null);
+                    }
+                });
+            }
+            return;
+        }
+        if (notif.module === 'surgery') {
+            if (typeof App !== 'undefined' && typeof App.navigate === 'function') {
+                Promise.resolve(App.navigate('surgery')).then(() => {
+                    const dStr = ref.surgeryDate || ref.date || '';
+                    if (typeof SurgeryPage !== 'undefined') {
+                        if (typeof SurgeryPage.jumpToDate === 'function' && dStr) {
+                            SurgeryPage.jumpToDate(dStr);
+                        } else if (typeof SurgeryPage._jumpToDate === 'function' && dStr) {
+                            SurgeryPage._jumpToDate(dStr);
+                        }
+                    }
+                });
+            }
+            return;
+        }
+        if (notif.module === 'shcm_plan') {
+            const nt = String(notif.type || ref.notifType || '');
+            const isShcm = nt.startsWith('shcm_') || nt.startsWith('reminder_shcm') || Boolean(ref.shcmId);
+            if (typeof App !== 'undefined' && typeof App.navigate === 'function') {
+                if (isShcm) {
+                    Promise.resolve(App.navigate('research'));
+                } else {
+                    Promise.resolve(App.navigate('plans')).then(() => {
+                        const dStr = ref.date || '';
+                        if (typeof PlansPage !== 'undefined' && typeof PlansPage.jumpToDate === 'function' && dStr) {
+                            PlansPage.jumpToDate(dStr);
+                        }
+                    });
+                }
+            }
             return;
         }
         const targetTab = notif.deepLinkTab || (notif.module === 'task' ? 'dashboard' : 'plans');

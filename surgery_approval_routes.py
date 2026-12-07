@@ -477,6 +477,23 @@ def register_surgery_approval_routes(app, sf_mod):
                 mirror_legacy_notifications_to_store(sf_mod.DATA_DIR, db, enqueue_push=True, push_enqueuer=enqueue_push)
             except Exception as exc_notif:
                 print(f"[Notif] ⚠️ Mirror post-WAL warning: {exc_notif}")
+            post_surg_notif = tx_out.get("postCommitSurgeryNotif")
+            if isinstance(post_surg_notif, dict):
+                try:
+                    from notification_diff_engine import process_surgery_record_change
+                    from notification_push import enqueue_push
+                    process_surgery_record_change(
+                        sf_mod.DATA_DIR,
+                        db,
+                        action=post_surg_notif.get("op", "patch"),
+                        old_rec=post_surg_notif.get("old"),
+                        new_rec=post_surg_notif.get("new"),
+                        actor_staff_id=post_surg_notif.get("actorStaffId"),
+                        enqueue_push=True,
+                        push_enqueuer=enqueue_push,
+                    )
+                except Exception as exc_sdiff:
+                    print(f"[Notif] ⚠️ Post-WAL surgery diff warning: {exc_sdiff}")
             resp_payload["version"] = sf_mod._get_file_version()
             out_resp = response_post_serializer(copy.deepcopy(resp_payload), real_user, db) if callable(response_post_serializer) else resp_payload
             return jsonify(out_resp), http_status
@@ -2390,6 +2407,12 @@ def register_surgery_approval_routes(app, sf_mod):
                     "schedulesRevision": int(revs.get("schedules", 1)),
                 },
                 "wal": wal_spec,
+                "postCommitSurgeryNotif": {
+                    "op": "create",
+                    "old": None,
+                    "new": copy.deepcopy(fresh),
+                    "actorStaffId": real_user.get("staffId"),
+                },
             }
 
         return _run_wal_tx(
@@ -2425,6 +2448,7 @@ def register_surgery_approval_routes(app, sf_mod):
                 raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", f"Không tìm thấy ca mổ #{sid}.")
 
             old_r = surgeries[idx]
+            old_r_snap = copy.deepcopy(old_r)
             if old_r.get("isTestSandboxCase") is True and not can_user_access_sandbox(real_user, db):
                 raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", f"Không tìm thấy ca mổ #{sid}.")
 
@@ -2507,6 +2531,12 @@ def register_surgery_approval_routes(app, sf_mod):
                     "schedulesRevision": int(revs.get("schedules", 1)),
                 },
                 "wal": wal_spec,
+                "postCommitSurgeryNotif": {
+                    "op": "patch",
+                    "old": old_r_snap,
+                    "new": copy.deepcopy(merged),
+                    "actorStaffId": real_user.get("staffId"),
+                },
             }
 
         return _run_wal_tx(
@@ -2533,6 +2563,7 @@ def register_surgery_approval_routes(app, sf_mod):
                 raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", f"Không tìm thấy ca mổ #{sid}.")
 
             rec = copy.deepcopy(surgeries[idx])
+            old_r_snap = copy.deepcopy(rec)
             if rec.get("isTestSandboxCase") is True and not can_user_access_sandbox(real_user, db):
                 raise ApprovalEngineError(404, "SURGERY_NOT_FOUND", f"Không tìm thấy ca mổ #{sid}.")
             if rec.get("robotCaseId"):
@@ -2570,6 +2601,12 @@ def register_surgery_approval_routes(app, sf_mod):
                         "surgeriesTrashRevision": revs["surgeriesTrash"],
                     },
                     "wal": None,
+                    "postCommitSurgeryNotif": {
+                        "op": "trash",
+                        "old": old_r_snap,
+                        "new": None,
+                        "actorStaffId": real_user.get("staffId"),
+                    },
                 }
 
             rev_before = int(rec.get("caseRevision", 1) or 1)
@@ -2611,6 +2648,12 @@ def register_surgery_approval_routes(app, sf_mod):
             return {
                 "httpStatus": 200,
                 "response": resp,
+                "postCommitSurgeryNotif": {
+                    "op": "trash",
+                    "old": old_r_snap,
+                    "new": None,
+                    "actorStaffId": real_user.get("staffId"),
+                },
                 "wal": {
                     "action": "move_to_trash",
                     "surgeryId": sid,
@@ -2673,6 +2716,12 @@ def register_surgery_approval_routes(app, sf_mod):
                         "surgeriesTrashRevision": revs["surgeriesTrash"],
                     },
                     "wal": None,
+                    "postCommitSurgeryNotif": {
+                        "op": "restore",
+                        "old": None,
+                        "new": copy.deepcopy(rec),
+                        "actorStaffId": real_user.get("staffId"),
+                    },
                 }
 
             rev_before = int(rec.get("caseRevision", 1) or 1)
@@ -2737,6 +2786,12 @@ def register_surgery_approval_routes(app, sf_mod):
             return {
                 "httpStatus": 200,
                 "response": resp,
+                "postCommitSurgeryNotif": {
+                    "op": "restore",
+                    "old": None,
+                    "new": copy.deepcopy(rec),
+                    "actorStaffId": real_user.get("staffId"),
+                },
                 "wal": {
                     "action": "restore_from_trash",
                     "surgeryId": sid,

@@ -241,6 +241,10 @@ const SurgeryPage = {
         }
     },
 
+    jumpToDate(isoDateStr) {
+        return this._jumpToDate(isoDateStr);
+    },
+
     getWeekDates() {
         if (!this.currentWeekStart) this.init();
         return Array.from({ length: 7 }, (_, i) => {

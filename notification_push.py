@@ -258,10 +258,25 @@ def wait_for_push_idle(timeout: float = 5.0) -> None:
 
 def recover_pending_pushes_on_startup(data_dir: str, *, now_dt: datetime | None = None, enqueue: bool = True) -> dict:
     """
-    C1: Survives `systemctl restart ptdtt`.
+    C1 & FEAT-288: Survives `systemctl restart ptdtt`.
+    - Flushes any coalesced `schedule_diff_buffer` entries before recovering pending pushes.
     - `push_status = 'pending'` created < 30 minutes ago -> re-enqueued (or `skipped_non_pilot` if removed from pilot).
     - `push_status = 'pending'` created >= 30 minutes ago -> marked `expired`.
     """
+    flushed_buffers = 0
+    try:
+        from notification_diff_engine import flush_due_schedule_buffers
+        f_res = flush_due_schedule_buffers(
+            data_dir,
+            force_all=True,
+            now_dt=now_dt,
+            enqueue_push=enqueue,
+            push_enqueuer=(enqueue_push if enqueue else None),
+        )
+        flushed_buffers = int(f_res.get("count") or 0)
+    except Exception:
+        flushed_buffers = 0
+
     ref_dt = (now_dt.astimezone(VN_TZ) if (now_dt and now_dt.tzinfo) else (now_dt or now_vn_dt()))
     cutoff = ref_dt - timedelta(minutes=30)
     requeued: list[int] = []
@@ -294,4 +309,5 @@ def recover_pending_pushes_on_startup(data_dir: str, *, now_dt: datetime | None 
         "requeued": requeued,
         "expired": expired_ids,
         "skippedNonPilot": skipped_non_pilot,
+        "flushedBuffers": flushed_buffers,
     }
