@@ -2020,6 +2020,13 @@
     gap: 8px;
 }
 
+.surg-col-hint[hidden],
+.surg-assist-toggle-btn[hidden],
+.surg-robot-extra-assists[hidden],
+.surg-robot-slot-group[hidden] {
+    display: none !important;
+}
+
 .surg-col-hint.is-ok {
     background: rgba(21, 128, 61, 0.10);
     border: 1px solid rgba(21, 128, 61, 0.30);

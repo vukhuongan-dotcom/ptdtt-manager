@@ -8,10 +8,10 @@
 
 ## 📊 TỔNG QUAN THỐNG KÊ LỖI & TÍNH NĂNG ĐÃ KHẮC PHỤC (SCHEMA V3.1)
 
-- **Tổng số sự cố & tính năng ghi nhận:** **294 mục** (222 BUG, 72 FEAT).
+- **Tổng số sự cố & tính năng ghi nhận:** **295 mục** (223 BUG, 72 FEAT).
 - **Lịch sử kế thừa chưa thẩm tra (`UNVERIFIED_HISTORICAL`):** **153 mục** (Kế thừa bảng cũ, chưa có sign-off riêng).
 - **Đã sửa, chờ kiểm chứng độc lập (`FIXED_PENDING_VERIFY`):** **11 mục** (BUG-154 đến FEAT-164).
-- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **129 mục** (BUG-163 đến FEAT-290 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
+- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **130 mục** (BUG-163 đến BUG-291 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
 - **Đang xử lý (`OPEN`):** 0
 - **Đã phong tỏa an toàn (`CONTAINED`):** 0
 - **Mở lại sau đóng (`REOPENED`):** 0
@@ -131,7 +131,7 @@
 
 ---
 
-## 📋 PHẦN II: MA TRẬN TOÀN BỘ 294 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
+## 📋 PHẦN II: MA TRẬN TOÀN BỘ 295 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
 
 | STT | Mã định danh | Ngày ghi nhận | Commit Link | Phân hệ ảnh hưởng | Tiêu đề tóm tắt | Hiện tượng / Bối cảnh | Mức độ | Trạng thái RCA | Giải pháp & Build | Trạng thái kỹ thuật | Biên lai xác minh | Rủi ro tồn dư | Ngày đóng & Người duyệt |
 |:---:|:---:|:---:|:---:|:---:|---|---|:---:|:---:|---|:---:|---|---|:---:|
@@ -429,6 +429,7 @@
 | 292 | `FEAT-288` | 2026-12-07 | [`50ccc2c`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/50ccc2c) | **Notifications / Schedule / Surgery / SHCM & Plans** | Mở rộng thông báo & Web Push cho Xếp lịch mổ tuần, SHCM và Kế hoạch tháng | Hệ thống thông báo hiện mới phủ 3 phân hệ (Duyệt mổ, Robot, Công việc) và Push Test; chưa có thông báo thay đổi/nhắc lịch cho Phân công tuần, Danh sách ca mổ tuần, SHCM và Kế hoạch làm việc tháng. | N/A | N/A | Bổ sung notification_diff_engine.py (SQLite schedule_diff_buffer debounce 120s cho Phân công tuần; diff ca mổ atomic + collection tách biệt Robot; diff SHCM & Plans phân tầng Báo cáo viên / Khối BS 19 / Toàn khoa 38), script nhắc tự động systemd timer (19:00, 08:00 7d/2d, 07:30, T-60p) và cập nhật chip lọc + Deep Link trong Drawer v2. (`v2612070949`) | VERIFIED_CLOSED | `RCPT-20261207T031509Z-FEAT-288-196dc70e` (exit=0, src=`bacd3411`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests -q`) | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — BSCKII. Vũ Khương An |
 | 293 | `BUG-289` | 2026-12-07 | [`50ccc2c`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/50ccc2c) | **Test Suite / Robot Calendar Drift** | Cố định mốc ngày fixture cho 3 test Robot khi đồng hồ qua mốc 2026-12-07 | Khi ngày thực tế chuyển sang 2026-12-07, _iso_offset(4) rơi đúng 2026-12-11 (HINOTORI_FULL_6_EFFECTIVE_FROM) khiến test_feat257/test_feat258 không phát cảnh báo HINOTORI_OVER_STANDARD_SLOTS, và _iso_offset(3) rơi vào Thứ 5 (2026-12-10) trùng lịch Trực khoa cố định của staffId=7 trong test_feat263. | P2 - Medium | VERIFIED_ROOT_CAUSE | Trong 2 test chuyển tiếp định mức 4->6 (test_feat257, test_feat258), thiết lập hinotoriFull6EffectiveFrom tương đối (_iso_offset(31)/_iso_offset(30)) trong fixture db_file riêng; trong test_feat263 đổi assistSurgeon2 từ 7 sang 11 (không trùng trực khoa cố định T2-CN). (`v2612070949`) | VERIFIED_CLOSED | `RCPT-20261207T030826Z-BUG-289-73470039` (exit=0, src=`4231539a`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_feat257_robot_multi_system_and_slot.py tests/test_feat258_hinotori_pool_and_surgeon_conflict.py tests/test_feat263_robot_3tab_sync.py`) | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — BSCKII. Vũ Khương An |
 | 294 | `FEAT-290` | 2026-12-07 | [`60e1cee`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/60e1cee) | **Surgery / Robot Schedule / Schedule / Backend** | Cảnh báo mềm trùng lịch Trực BV khi xếp Phụ mổ Robot Ca 2–3 (vẫn cho lưu, đồng bộ 3 tab) | Hiện tại xếp BS Phụ mổ Robot (Phụ 1–3) bị chặn cứng (HTTP 422 + disabled) nếu BS đó có lịch Trực BV (trucBV) trong ngày, kể cả ở Ca 2 hoặc Ca 3. | N/A | N/A | Chuyển quy tắc Trực BV của BS Phụ mổ Robot từ chặn cứng sang cho phép lưu đồng bộ trên cả 3 tab (Lịch mổ tuần, Điều phối Robot, Phân công tuần) và Backend API: giữ chặn cứng Trực khoa ở cả 3 ca; Ca 1 Trực BV lưu êm không cảnh báo; Ca 2–3 Trực BV hiện cảnh báo mềm trong form, gắn badge cảnh báo trên thẻ ca mổ, vẫn cho bấm Lưu ngay kèm Toast warning và trả dutyWarnings từ API. (`v2612071040`) | VERIFIED_CLOSED | `RCPT-20261207T040042Z-FEAT-290-e91d9f89` (exit=0, src=`0bed3746`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests -q`) | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — 2026-12-07 — BSCKII. Vũ Khương An |
+| 295 | `BUG-291` | 2026-12-07 | `v2612071115` | **PWA Service Worker / Surgery Form CSS** | PWA mở sẵn không báo có bản cập nhật mới và CSS đè thuộc tính [hidden] hộp khóa Phụ 1–3 Robot | Cửa sổ PWA mở sẵn từ bản cũ không hiện banner Tải lại sau khi server deploy nên tiếp tục chạy JS cũ; đồng thời hộp thông báo khóa #surg-assist-robot-lock-note vẫn hiển thị trên form ca Robot của BCN/BS Minh. | HIGH | VERIFIED_ROOT_CAUSE | Thêm quy tắc CSS [hidden] { display: none !important } cho .surg-col-hint, .surg-assist-toggle-btn, .surg-robot-extra-assists, .surg-robot-slot-group; nâng cấp Smart SW registration trong index.html để phát hiện reg.waiting (build !== expectedBuild) qua updatefound, visibilitychange và window focus (throttle 60s), hiện banner #sw-reload-banner kèm gửi SKIP_WAITING khi user bấm Tải lại. (`v2612071115`) | VERIFIED_CLOSED | `RCPT-20261207T042602Z-BUG-291-cac37515` (exit=0, src=`916a9eab`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests -q`) | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — 2026-12-07 — BSCKII. Vũ Khương An |
 
 ---
 

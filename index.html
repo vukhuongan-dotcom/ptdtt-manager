@@ -6,7 +6,7 @@
     <script>
         (function () {
             var SCHEMA_MIGRATION_VER = '2609281105';
-            var SW_BUILD_VER = '2612071040';
+            var SW_BUILD_VER = '2612071115';
             var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
             var ATTEMPT_KEY = 'ptdtt_sw_transition_attempt';
             window.SW_BUILD_VER = SW_BUILD_VER;
@@ -133,7 +133,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
     <!-- P2.1: CSS bundle (26 files → 1 request). Build: bash build-css.sh -->
-    <link rel="stylesheet" href="css/app.bundle.css?v=2612071040">
+    <link rel="stylesheet" href="css/app.bundle.css?v=2612071115">
     <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
     <!-- U0 Dark mode: set theme trước CSS bundle để tránh flash. Tôn trọng OS preference nếu chưa có saved theme -->
     <script>
@@ -380,31 +380,31 @@
     <div id="robot-pctxh-print-root" aria-hidden="true"></div>
 
     <!-- Core: defer — execute in order after DOM parsed -->
-    <script defer src="js/data.js?v=2612071040"></script>
-    <script defer src="js/store.js?v=2612071040"></script>
-    <script defer src="js/auth.js?v=2612071040"></script>
-    <script defer src="js/staff-photos.js?v=2612071040"></script>
-    <script defer src="js/utils.js?v=2612071040"></script>
-    <script defer src="js/telemetry.js?v=2612071040"></script>
+    <script defer src="js/data.js?v=2612071115"></script>
+    <script defer src="js/store.js?v=2612071115"></script>
+    <script defer src="js/auth.js?v=2612071115"></script>
+    <script defer src="js/staff-photos.js?v=2612071115"></script>
+    <script defer src="js/utils.js?v=2612071115"></script>
+    <script defer src="js/telemetry.js?v=2612071115"></script>
 
     <!-- Core page & clinical modules: defer — lazy tabs loaded on demand via App.ensureModule() -->
     <script>
-        var REQUIRED_VER = '2612071040';
+        var REQUIRED_VER = '2612071115';
         if (typeof window !== 'undefined') window.REQUIRED_VER = REQUIRED_VER;
     </script>
-    <script defer src="js/surgery-metrics.js?v=2612071040"></script>
-    <script defer src="js/dashboard.js?v=2612071040"></script>
-    <script defer src="js/staff.js?v=2612071040"></script>
-    <script defer src="js/schedule.js?v=2612071040"></script>
-    <script defer src="js/surgery.js?v=2612071040"></script>
-    <script defer src="js/robot-schedule.js?v=2612071040"></script>
-    <script defer src="js/surgery-approval.js?v=2612071040"></script>
-    <script defer src="js/emr.js?v=2612071040"></script>
-    <script defer src="js/notifications.js?v=2612071040"></script>
-    <script defer src="js/search.js?v=2612071040"></script>
-    <script defer src="js/onboarding.js?v=2612071040"></script>
+    <script defer src="js/surgery-metrics.js?v=2612071115"></script>
+    <script defer src="js/dashboard.js?v=2612071115"></script>
+    <script defer src="js/staff.js?v=2612071115"></script>
+    <script defer src="js/schedule.js?v=2612071115"></script>
+    <script defer src="js/surgery.js?v=2612071115"></script>
+    <script defer src="js/robot-schedule.js?v=2612071115"></script>
+    <script defer src="js/surgery-approval.js?v=2612071115"></script>
+    <script defer src="js/emr.js?v=2612071115"></script>
+    <script defer src="js/notifications.js?v=2612071115"></script>
+    <script defer src="js/search.js?v=2612071115"></script>
+    <script defer src="js/onboarding.js?v=2612071115"></script>
     <!-- app.js must be last — initializes after all eager modules -->
-    <script defer src="js/app.js?v=2612071040"></script>
+    <script defer src="js/app.js?v=2612071115"></script>
 
     <!-- Offline Banner -->
     <div id="offline-banner"
@@ -415,9 +415,20 @@
     <!-- PWA Service Worker Registration (deferred to idle; controller-verified marker) -->
     <script>
         (function () {
-            function showReloadBanner(text) {
+            function showReloadBanner(text, onReload) {
                 var existing = document.getElementById('sw-reload-banner');
-                if (existing) return;
+                if (existing) {
+                    if (typeof onReload === 'function') {
+                        var existingBtn = existing.querySelector('button');
+                        if (existingBtn) {
+                            existingBtn.onclick = function () {
+                                try { sessionStorage.removeItem('ptdtt_sw_transition_attempt'); } catch (_) {}
+                                onReload();
+                            };
+                        }
+                    }
+                    return;
+                }
                 var b = document.createElement('div');
                 b.id = 'sw-reload-banner';
                 b.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10050;background:#1D2357;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;font-size:0.85rem;font-family:\'Noto Sans\',system-ui,sans-serif;max-width:calc(100vw - 24px);';
@@ -429,6 +440,10 @@
                 btn.style.cssText = 'background:#54A83C;color:#fff;border:none;border-radius:6px;padding:6px 12px;font-weight:700;cursor:pointer;white-space:nowrap;';
                 btn.onclick = function () {
                     try { sessionStorage.removeItem('ptdtt_sw_transition_attempt'); } catch (_) {}
+                    if (typeof onReload === 'function') {
+                        onReload();
+                        return;
+                    }
                     location.reload();
                 };
                 b.appendChild(span);
@@ -450,6 +465,80 @@
             if ('serviceWorker' in navigator) {
                 var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
                 var expectedBuild = window.SW_BUILD_VER || '';
+                var reloadTriggered = false;
+                var lastSwUpdateCheckAt = 0;
+
+                function activateWaitingAndReload(waitingSw) {
+                    if (reloadTriggered) return;
+                    reloadTriggered = true;
+                    if (waitingSw) {
+                        var onCtrlChange = function () {
+                            navigator.serviceWorker.removeEventListener('controllerchange', onCtrlChange);
+                            location.reload();
+                        };
+                        navigator.serviceWorker.addEventListener('controllerchange', onCtrlChange);
+                        try {
+                            waitingSw.postMessage({ type: 'SKIP_WAITING' });
+                        } catch (_) {
+                            location.reload();
+                            return;
+                        }
+                        setTimeout(function () {
+                            location.reload();
+                        }, 700);
+                    } else {
+                        location.reload();
+                    }
+                }
+
+                function checkWaitingWorker(reg) {
+                    if (!reg || !reg.waiting || typeof window.__ptdttPingSw !== 'function') {
+                        return Promise.resolve(false);
+                    }
+                    var w = reg.waiting;
+                    return window.__ptdttPingSw(w, 400).then(function (meta) {
+                        if (meta && meta.build && expectedBuild && meta.build !== expectedBuild) {
+                            showReloadBanner('Đã có phiên bản mới trên máy chủ. Bấm Tải lại để áp dụng.', function () {
+                                activateWaitingAndReload(w);
+                            });
+                            return true;
+                        }
+                        return false;
+                    }).catch(function () { return false; });
+                }
+
+                function watchUpdates(reg) {
+                    if (!reg) return;
+                    checkWaitingWorker(reg);
+                    if (!reg.__ptdttUpdateWatched) {
+                        reg.__ptdttUpdateWatched = true;
+                        reg.addEventListener('updatefound', function () {
+                            var sw = reg.installing;
+                            if (!sw) return;
+                            sw.addEventListener('statechange', function () {
+                                if (sw.state === 'installed' && navigator.serviceWorker.controller) {
+                                    checkWaitingWorker(reg);
+                                }
+                            });
+                        });
+                    }
+                    if (!window.__ptdttSwVisBound) {
+                        window.__ptdttSwVisBound = true;
+                        var triggerSwUpdateCheck = function () {
+                            if (document.visibilityState === 'hidden') return;
+                            var now = Date.now();
+                            if (now - lastSwUpdateCheckAt < 60000) return;
+                            lastSwUpdateCheckAt = now;
+                            if (typeof reg.update === 'function') {
+                                reg.update().then(function () {
+                                    return checkWaitingWorker(reg);
+                                }).catch(function () {});
+                            }
+                        };
+                        document.addEventListener('visibilitychange', triggerSwUpdateCheck);
+                        window.addEventListener('focus', triggerSwUpdateCheck);
+                    }
+                }
 
                 function confirmSmartController(ctrl) {
                     if (!ctrl || typeof window.__ptdttPingSw !== 'function') return Promise.resolve(false);
@@ -476,11 +565,15 @@
 
                 function registerSw() {
                     navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then(function (reg) {
+                        watchUpdates(reg);
                         if (reg && typeof reg.update === 'function') {
-                            reg.update().catch(function () {});
+                            reg.update().then(function () {
+                                return checkWaitingWorker(reg);
+                            }).catch(function () {});
                         }
                         if (navigator.serviceWorker.ready) {
                             navigator.serviceWorker.ready.then(function (readyReg) {
+                                watchUpdates(readyReg);
                                 var ctrl = navigator.serviceWorker.controller || (readyReg && readyReg.active);
                                 confirmSmartController(ctrl);
                             }).catch(function () {});
