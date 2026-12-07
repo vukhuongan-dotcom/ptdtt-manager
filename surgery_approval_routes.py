@@ -47,6 +47,7 @@ from surgery_approval_engine import (
     compute_dual_approval_kpis,
     compute_journal_entry_hash,
     compute_recursive_changed_fields,
+    compute_robot_assist_truc_bv_warnings,
     compute_sla_status,
     evaluate_column_compliance,
     evaluate_tnm_assessment,
@@ -85,6 +86,7 @@ from surgery_approval_engine import (
     resolve_surgical_columns_for_year,
     resolve_effective_actor,
     resolve_live_user_fail_closed,
+    resolve_robot_case_slot,
     resolve_submit_authorization,
     run_surgery_approval_migration,
     serialize_robot_case_for_user,
@@ -98,6 +100,19 @@ from surgery_approval_engine import (
     verify_approval_journal_chain,
     verify_journal_stream_streaming,
 )
+
+
+def _surgery_duty_warnings(db: dict, rec: dict) -> list:
+    if not isinstance(rec, dict):
+        return []
+    if rec.get("approachType") != "robot" and rec.get("surgeryType") != "robot":
+        return []
+    return compute_robot_assist_truc_bv_warnings(
+        db,
+        surgery_date=str(rec.get("date") or "").strip(),
+        case_slot=resolve_robot_case_slot(rec),
+        assist_ids=[rec.get("assistSurgeon1"), rec.get("assistSurgeon2"), rec.get("assistSurgeon3")],
+    )
 
 
 def _atomic_write_json(path: str, payload: dict, *, compact: bool = False):
@@ -2398,6 +2413,7 @@ def register_surgery_approval_routes(app, sf_mod):
                     "updatedSurgeries": res.get("updatedPeers") or [],
                     "case": None,
                     "scheduleWeeks": schedule_weeks,
+                    "dutyWarnings": _surgery_duty_warnings(db, fresh),
                     "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                     "nextIds": {
                         "surgeries": safe_next_id,
@@ -2521,6 +2537,7 @@ def register_surgery_approval_routes(app, sf_mod):
                     "updatedSurgeries": res.get("updatedPeers") or [],
                     "case": copy.deepcopy(live_rc) if isinstance(live_rc, dict) else None,
                     "scheduleWeeks": schedule_weeks,
+                    "dutyWarnings": _surgery_duty_warnings(db, merged),
                     "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
                     "nextIds": {
                         "surgeries": safe_next_id,

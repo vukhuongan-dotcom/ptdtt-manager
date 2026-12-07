@@ -578,6 +578,7 @@ const SurgeryPage = {
                                         <span class="surgery-card-order">${idx + 1}</span>
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
                                         ${robotSysBadge}
+                                        ${SurgeryPage._renderRobotTrucBvWarningBadge(s)}
                                         ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                     </div>
                                     ${showCaseApproval ? `<div class="surg-mc-top-right">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
@@ -619,6 +620,7 @@ const SurgeryPage = {
                 const showCaseApproval = showApproval && SurgeryApprovalPage.isCaseApprovalEnabled(s);
                 const isCardExpanded = Boolean(this._allExpanded || (this._expandedCardIds && this._expandedCardIds.has(String(s.id))));
                 const desktopRobotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
+                const desktopTrucBvBadge = SurgeryPage._renderRobotTrucBvWarningBadge(s);
                 return `
                             <div class="surgery-card ${isCardExpanded ? 'surgery-expanded' : 'surgery-compact'}" data-surgery-id="${s.id}" role="button" tabindex="0" onclick="SurgeryPage.toggleCard(this, event)">
                                 <div class="surgery-card-compact-row">
@@ -629,7 +631,7 @@ const SurgeryPage = {
                                     ${SurgeryPage._renderOverColumnWarningBadge(s)}
                                     ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                 </div>
-                                ${desktopRobotSysBadge ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}</div>` : ''}
+                                ${(desktopRobotSysBadge || desktopTrucBvBadge) ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}${desktopTrucBvBadge ? ` ${desktopTrucBvBadge}` : ''}</div>` : ''}
                                 ${s.robotCaseId ? (() => {
                                     const isNsSync = (s.robotSyncMeta && s.robotSyncMeta.scheduledApproach === 'noisoi') || s.approachType === 'noisoi';
                                     const isXvWait = s.robotSyncMeta && s.robotSyncMeta.inpatientState === 'xuat_vien_cho';
@@ -830,7 +832,17 @@ const SurgeryPage = {
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">BS phụ 3</div>
                     <div class="surgery-detail-value">${s.assistSurgeon3 ? Utils.getStaffName(s.assistSurgeon3) : '—'}</div>
-                </div>` : ''}
+                </div>
+                ${(() => {
+                    const rSlot = String(s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : '')).trim();
+                    const bvWarns = SurgeryPage._getRobotAssistTrucBvWarnings(s.date, rSlot, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]);
+                    if (!bvWarns.length) return '';
+                    const txt = bvWarns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
+                    return `<div class="surgery-detail-row surgery-detail-row--warn">
+                        <div class="surgery-detail-label">Cảnh báo Trực BV</div>
+                        <div class="surgery-detail-value"><span class="surg-robot-trucbv-badge">⚠️ Trực BV (${Utils.escapeHtml(rSlot)})</span> <span style="margin-left:6px;">${Utils.escapeHtml(txt)} đang có lịch Trực BV cùng ngày.</span></div>
+                    </div>`;
+                })()}` : ''}
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Loại phẫu thuật</div>
                     <div class="surgery-detail-value"><span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span></div>
@@ -1329,11 +1341,38 @@ const SurgeryPage = {
             chipsWrap.innerHTML = `<div class="surg-doc-empty">Không tìm thấy bác sĩ phù hợp</div>`;
             return;
         }
+        const isRobotAssistPicker = fieldName === 'assistSurgeon1'
+            && form
+            && (form.querySelector('select[name="surgeryType"]')?.value === 'robot' || document.getElementById('surgery-approach')?.value === 'robot');
+        const pickerDate = isRobotAssistPicker ? String(form.querySelector('input[name="date"]')?.value || '').trim() : '';
+        const pickerMainId = isRobotAssistPicker ? parseInt(form.querySelector('select[name="mainSurgeon"]')?.value || '0', 10) : 0;
+        const pickerSlot = isRobotAssistPicker
+            ? String(document.getElementById('surg-inp-robot-slot')?.value || (document.getElementById('is-first-case')?.checked ? 'Ca 1' : '')).trim()
+            : '';
+        const pickerConflicts = (isRobotAssistPicker && typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
+            ? SchedulePage._getDutyConflictsForDate(pickerDate)
+            : { trucKhoa: new Set(), trucBV: new Set() };
+
         chipsWrap.innerHTML = listDocs.map(doc => {
             const isSel = selectedVal && String(doc.id) === selectedVal;
-            const fullName = Utils.escapeHtml(`${doc.title ? doc.title + ' ' : ''}${doc.name || ''}`.trim());
-            const shortLabel = Utils.escapeHtml(this._shortDocLabel(doc, allDocs));
-            return `<button type="button" class="surg-doc-chip ${isSel ? 'active' : ''}" data-doc-id="${doc.id}" aria-pressed="${isSel ? 'true' : 'false'}" title="${fullName}" onclick="SurgeryPage._selectDocChip('${fieldName}', ${doc.id})">${shortLabel}</button>`;
+            const oid = parseInt(doc.id, 10);
+            let fullName = `${doc.title ? doc.title + ' ' : ''}${doc.name || ''}`.trim();
+            let shortLabel = this._shortDocLabel(doc, allDocs);
+            let chipDisabled = false;
+            if (isRobotAssistPicker) {
+                const hardReasons = [];
+                if (pickerMainId && oid === pickerMainId) hardReasons.push('PTV chính');
+                if (pickerConflicts.trucKhoa.has(oid)) hardReasons.push('Đang trực khoa');
+                if (hardReasons.length && !isSel) {
+                    chipDisabled = true;
+                    fullName += ` (${hardReasons.join(' · ')})`;
+                } else if (pickerConflicts.trucBV.has(oid)) {
+                    const isWarnSlot = (pickerSlot === 'Ca 2' || pickerSlot === 'Ca 3');
+                    fullName += isWarnSlot ? ` (⚠️ Đang Trực BV · ${pickerSlot})` : ' (Trực BV)';
+                    if (isWarnSlot) shortLabel += ' ⚠️';
+                }
+            }
+            return `<button type="button" class="surg-doc-chip ${isSel ? 'active' : ''}" data-doc-id="${doc.id}" aria-pressed="${isSel ? 'true' : 'false'}" ${chipDisabled ? 'disabled' : ''} title="${Utils.escapeHtml(fullName)}" onclick="SurgeryPage._selectDocChip('${fieldName}', ${doc.id})">${Utils.escapeHtml(shortLabel)}</button>`;
         }).join('');
     },
 
@@ -1362,9 +1401,15 @@ const SurgeryPage = {
         selectEl.value = (String(selectEl.value) === targetVal) ? '' : targetVal;
         selectEl.dispatchEvent(new Event('change', { bubbles: true }));
         this._renderDocPickerChips(fieldName);
-        if (fieldName === 'mainSurgeon') this._updateColumnHint();
-        if (fieldName === 'assistSurgeon1' && selectEl.value) {
-            this._toggleAssistPicker(false);
+        if (fieldName === 'mainSurgeon') {
+            this._updateColumnHint();
+            this._refreshRobotExtraAssistOptions();
+            this._updateRobotLiveAlerts();
+        }
+        if (fieldName === 'assistSurgeon1') {
+            this._refreshRobotExtraAssistOptions();
+            this._updateRobotLiveAlerts();
+            if (selectEl.value) this._toggleAssistPicker(false);
         }
     },
 
@@ -1376,7 +1421,15 @@ const SurgeryPage = {
         selectEl.value = '';
         selectEl.dispatchEvent(new Event('change', { bubbles: true }));
         this._renderDocPickerChips(fieldName);
-        if (fieldName === 'mainSurgeon') this._updateColumnHint();
+        if (fieldName === 'mainSurgeon') {
+            this._updateColumnHint();
+            this._refreshRobotExtraAssistOptions();
+            this._updateRobotLiveAlerts();
+        }
+        if (fieldName === 'assistSurgeon1') {
+            this._refreshRobotExtraAssistOptions();
+            this._updateRobotLiveAlerts();
+        }
     },
 
     _syncAssistToggleLabel(isExpanded) {
@@ -1495,29 +1548,80 @@ const SurgeryPage = {
         return Number(hMeta.standardDailySlots || 4) === 6 ? 6 : 4;
     },
 
-    _refreshRobotExtraAssistOptions() {
-        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
-        if (!form) return;
-        const dateIso = String(form.querySelector('input[name="date"]')?.value || '').trim();
-        const mainId = parseInt(form.querySelector('select[name="mainSurgeon"]')?.value || '0', 10);
+    _getRobotAssistTrucBvWarnings(dateIso, slotVal, assistIds) {
+        const slotNorm = String(slotVal || '').trim();
+        if (slotNorm !== 'Ca 2' && slotNorm !== 'Ca 3') return [];
+        if (typeof SchedulePage !== 'undefined' && typeof SchedulePage.getRobotAssistTrucBvWarnings === 'function') {
+            return SchedulePage.getRobotAssistTrucBvWarnings(dateIso, slotNorm, assistIds);
+        }
         const conflicts = (typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
             ? SchedulePage._getDutyConflictsForDate(dateIso)
             : { trucKhoa: new Set(), trucBV: new Set() };
-        ['assistSurgeon2', 'assistSurgeon3'].forEach(fname => {
+        const res = [];
+        (Array.isArray(assistIds) ? assistIds.slice(0, 3) : []).forEach((aid, idx) => {
+            const nid = parseInt(aid, 10);
+            if (!(nid > 0)) return;
+            if (conflicts.trucKhoa.has(nid) || !conflicts.trucBV.has(nid)) return;
+            const fullName = (typeof Utils !== 'undefined' && Utils.getStaffName) ? Utils.getStaffName(nid) : `BS #${nid}`;
+            res.push({ slot: idx + 1, staffId: nid, shortName: fullName, fullName, dutyType: 'Trực BV', caseSlot: slotNorm });
+        });
+        return res;
+    },
+
+    _renderRobotTrucBvWarningBadge(s) {
+        if (!s || (s.approachType !== 'robot' && s.surgeryType !== 'robot')) return '';
+        const slotStr = String(s.robotCaseSlot || (s.robotSyncMeta && s.robotSyncMeta.caseSlot) || (s.isFirstCase ? 'Ca 1' : '')).trim();
+        const warns = this._getRobotAssistTrucBvWarnings(s.date, slotStr, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]);
+        if (!warns.length) return '';
+        const titleTxt = `Lưu ý trùng Trực BV (${slotStr}): ` + warns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
+        const chipTxt = warns.map(w => `P${w.slot}: ${w.shortName || w.fullName}`).join(', ');
+        return `<span class="surg-robot-trucbv-badge" title="${Utils.escapeHtml(titleTxt)}" aria-label="${Utils.escapeHtml(titleTxt)}">⚠️ Trực BV (${Utils.escapeHtml(chipTxt)})</span>`;
+    },
+
+    _refreshRobotExtraAssistOptions() {
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        if (!form) return;
+        const stype = form.querySelector('select[name="surgeryType"]')?.value || '';
+        const ap = document.getElementById('surgery-approach')?.value || '';
+        const isRobot = (stype === 'robot' || ap === 'robot');
+        const dateIso = String(form.querySelector('input[name="date"]')?.value || '').trim();
+        const mainId = parseInt(form.querySelector('select[name="mainSurgeon"]')?.value || '0', 10);
+        const curSlot = String(document.getElementById('surg-inp-robot-slot')?.value || (document.getElementById('is-first-case')?.checked ? 'Ca 1' : '')).trim();
+        const isSoftWarnSlot = (curSlot === 'Ca 2' || curSlot === 'Ca 3');
+        const conflicts = (isRobot && typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
+            ? SchedulePage._getDutyConflictsForDate(dateIso)
+            : { trucKhoa: new Set(), trucBV: new Set() };
+        ['assistSurgeon1', 'assistSurgeon2', 'assistSurgeon3'].forEach(fname => {
             const sel = form.querySelector(`select[name="${fname}"]`);
             if (!sel) return;
             Array.from(sel.options).forEach(opt => {
                 if (!opt.value) return;
                 const oid = parseInt(opt.value, 10);
                 if (!opt.dataset.baseLabel) opt.dataset.baseLabel = opt.textContent;
-                const reasons = [];
-                if (mainId && oid === mainId) reasons.push('PTV chính');
-                if (conflicts.trucKhoa.has(oid)) reasons.push('Đang trực khoa');
-                if (conflicts.trucBV.has(oid)) reasons.push('Đang trực BV');
-                opt.disabled = reasons.length > 0 && !opt.selected;
-                opt.textContent = reasons.length ? `${opt.dataset.baseLabel} (${reasons.join(' · ')})` : opt.dataset.baseLabel;
+                if (!isRobot) {
+                    opt.disabled = false;
+                    opt.textContent = opt.dataset.baseLabel;
+                    return;
+                }
+                const hardReasons = [];
+                if (mainId && oid === mainId) hardReasons.push('PTV chính');
+                if (conflicts.trucKhoa.has(oid)) hardReasons.push('Đang trực khoa');
+                const softTags = [];
+                if (conflicts.trucBV.has(oid)) {
+                    softTags.push(isSoftWarnSlot ? `⚠️ Trực BV · ${curSlot}` : 'Trực BV');
+                }
+                opt.disabled = hardReasons.length > 0 && !opt.selected;
+                const allTags = [...hardReasons, ...softTags];
+                opt.textContent = allTags.length ? `${opt.dataset.baseLabel} (${allTags.join(' · ')})` : opt.dataset.baseLabel;
             });
         });
+        if (isRobot) {
+            this._renderDocPickerChips('assistSurgeon1');
+        }
+    },
+
+    _onRobotAssistSelectChange() {
+        this._updateRobotLiveAlerts();
     },
 
     _renderFormRobotSystemSlotHtml(existingRec, initSys = '', initSlot = '', targetDate = '') {
@@ -1633,16 +1737,17 @@ const SurgeryPage = {
             const firstChk = document.getElementById('is-first-case');
             if (firstChk && !firstChk.disabled) firstChk.checked = true;
         }
+        this._refreshRobotExtraAssistOptions();
         this._updateRobotLiveAlerts();
     },
 
     _evaluateRobotLiveAlerts() {
         const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
-        if (!form) return { hardMsg: '', hinotoriWarn: '', firstCaseWarn: '' };
+        if (!form) return { hardMsg: '', hinotoriWarn: '', firstCaseWarn: '', trucBvWarn: '' };
         const stype = form.querySelector('select[name="surgeryType"]')?.value || '';
         const ap = document.getElementById('surgery-approach')?.value || '';
         const isRobot = (stype === 'robot' || ap === 'robot');
-        if (!isRobot) return { hardMsg: '', hinotoriWarn: '', firstCaseWarn: '' };
+        if (!isRobot) return { hardMsg: '', hinotoriWarn: '', firstCaseWarn: '', trucBvWarn: '' };
 
         const keyAttr = form.getAttribute('data-autosave-key') || '';
         const editingId = keyAttr.startsWith('surgery-') && !keyAttr.startsWith('surgery-new')
@@ -1726,11 +1831,21 @@ const SurgeryPage = {
             }
         }
 
-        return { hardMsg, hinotoriWarn, firstCaseWarn };
+        const a1Val = form.querySelector('select[name="assistSurgeon1"]')?.value || null;
+        const a2Val = form.querySelector('select[name="assistSurgeon2"]')?.value || null;
+        const a3Val = form.querySelector('select[name="assistSurgeon3"]')?.value || null;
+        const trucBvWarns = this._getRobotAssistTrucBvWarnings(dateIso, slotVal, [a1Val, a2Val, a3Val]);
+        const trucBvWarn = trucBvWarns.length
+            ? (typeof SchedulePage !== 'undefined' && SchedulePage.formatRobotTrucBvWarningText
+                ? SchedulePage.formatRobotTrucBvWarningText(trucBvWarns, slotVal)
+                : `⚠️ <span><strong>Lưu ý trùng lịch Trực BV (${Utils.escapeHtml(slotVal)}):</strong> ${trucBvWarns.map(w => `Phụ ${w.slot} (${Utils.escapeHtml(w.fullName || w.shortName)})`).join(', ')} đang có lịch Trực BV trong ngày — vẫn được phép lưu phân công.</span>`)
+            : '';
+
+        return { hardMsg, hinotoriWarn, firstCaseWarn, trucBvWarn };
     },
 
     _updateRobotLiveAlerts() {
-        const { hardMsg, hinotoriWarn, firstCaseWarn } = this._evaluateRobotLiveAlerts();
+        const { hardMsg, hinotoriWarn, firstCaseWarn, trucBvWarn } = this._evaluateRobotLiveAlerts();
         this._robotHardBlocked = Boolean(hardMsg);
 
         const warnEl = document.getElementById('surg-robot-hinotori-warn');
@@ -1742,6 +1857,11 @@ const SurgeryPage = {
         if (fcEl) {
             fcEl.innerHTML = firstCaseWarn;
             fcEl.style.display = firstCaseWarn ? '' : 'none';
+        }
+        const tbvEl = document.getElementById('surg-robot-trucbv-warn');
+        if (tbvEl) {
+            tbvEl.innerHTML = trucBvWarn;
+            tbvEl.style.display = trucBvWarn ? '' : 'none';
         }
         const hardEl = document.getElementById('surg-robot-hard-block');
         if (hardEl) {
@@ -1807,13 +1927,13 @@ const SurgeryPage = {
         const hasChip = dateVal && Boolean(wrap.querySelector(`.surg-day-chip[data-date="${dateVal}"]`));
         if (dateVal && !hasChip) {
             this._renderDayChipsForDate(dateVal);
-            return;
+        } else {
+            wrap.querySelectorAll('.surg-day-chip').forEach(btn => {
+                const active = btn.dataset.date === dateVal;
+                btn.classList.toggle('active', active);
+                btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
         }
-        wrap.querySelectorAll('.surg-day-chip').forEach(btn => {
-            const active = btn.dataset.date === dateVal;
-            btn.classList.toggle('active', active);
-            btn.setAttribute('aria-pressed', active ? 'true' : 'false');
-        });
         const keyAttr = form.getAttribute('data-autosave-key') || '';
         const editingId = keyAttr.startsWith('surgery-') && !keyAttr.startsWith('surgery-new')
             ? Number(keyAttr.replace('surgery-', '')) || 0
@@ -3049,7 +3169,7 @@ const SurgeryPage = {
                                     ${this._formAssistExpanded ? '▾ Thu gọn BS phụ 1' : (defaultAssistSurgeonId ? '✎ Đổi BS phụ 1' : '＋ Chọn BS phụ 1 (tùy chọn)')}
                                 </button>
                             </div>
-                            <select class="surg-sr-select" name="assistSurgeon1" aria-hidden="true" tabindex="-1" onchange="SurgeryPage._renderDocPickerChips('assistSurgeon1');">
+                            <select class="surg-sr-select" name="assistSurgeon1" aria-hidden="true" tabindex="-1" onchange="SurgeryPage._renderDocPickerChips('assistSurgeon1'); SurgeryPage._updateRobotLiveAlerts();">
                                 <option value="">— Chọn —</option>
                                 <optgroup label="BS trong khoa">
                                 ${staff.map(st => `<option value="${st.id}" ${defaultAssistSurgeonId == st.id ? 'selected' : ''}>${st.title} ${st.name}</option>`).join('')}
@@ -3076,20 +3196,21 @@ const SurgeryPage = {
                                 <div class="grid grid-2 gap-12" style="margin-top:10px">
                                     <div class="form-group" style="margin-bottom:0">
                                         <label class="form-label" style="font-size:0.84rem">BS phụ 2 (Robot)</label>
-                                        <select class="form-select" name="assistSurgeon2">
+                                        <select class="form-select" name="assistSurgeon2" onchange="SurgeryPage._onRobotAssistSelectChange()">
                                             <option value="">— Chọn —</option>
                                             ${staff.map(st => `<option value="${st.id}" ${(s?.assistSurgeon2 || '') == st.id ? 'selected' : ''}>${Utils.escapeHtml([st.title, st.name].filter(Boolean).join(' '))}</option>`).join('')}
                                         </select>
                                     </div>
                                     <div class="form-group" style="margin-bottom:0">
                                         <label class="form-label" style="font-size:0.84rem">BS phụ 3 (Robot)</label>
-                                        <select class="form-select" name="assistSurgeon3">
+                                        <select class="form-select" name="assistSurgeon3" onchange="SurgeryPage._onRobotAssistSelectChange()">
                                             <option value="">— Chọn —</option>
                                             ${staff.map(st => `<option value="${st.id}" ${(s?.assistSurgeon3 || '') == st.id ? 'selected' : ''}>${Utils.escapeHtml([st.title, st.name].filter(Boolean).join(' '))}</option>`).join('')}
                                         </select>
                                     </div>
                                 </div>
                             </div>
+                            <div id="surg-robot-trucbv-warn" class="surg-col-hint is-warn" role="status" style="margin-top:8px;display:none;"></div>
                         </div>
                     </div>
                     <div id="surg-column-hint" class="surg-col-hint" aria-live="polite" style="display:none;"></div>
@@ -4001,15 +4122,21 @@ const SurgeryPage = {
                     const dutyConflicts = (typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
                         ? SchedulePage._getDutyConflictsForDate(surgeryDate)
                         : { trucKhoa: new Set(), trucBV: new Set() };
-                    const hit = chosenAssists.find(aid => dutyConflicts.trucKhoa.has(aid) || dutyConflicts.trucBV.has(aid));
-                    if (hit) {
-                        const dutyLbl = dutyConflicts.trucKhoa.has(hit) ? 'Trực khoa' : 'Trực BV';
-                        Toast.error(`${Utils.getStaffName(hit)} đang có lịch ${dutyLbl} ngày ${Utils.formatDate(surgeryDate)} — không thể xếp Phụ mổ Robot.`);
+                    const hitTK = chosenAssists.find(aid => dutyConflicts.trucKhoa.has(aid));
+                    if (hitTK) {
+                        Toast.error(`${Utils.getStaffName(hitTK)} đang có lịch Trực khoa ngày ${Utils.formatDate(surgeryDate)} — không thể xếp Phụ mổ Robot.`);
                         restoreBtn();
                         return;
                     }
                 }
             }
+            const trucBvSaveWarns = (approachType === 'robot')
+                ? this._getRobotAssistTrucBvWarnings(
+                    surgeryDate,
+                    robotCaseSlotVal || (!!f.get('isFirstCase') ? 'Ca 1' : ''),
+                    [assist1Val, assist2Val, assist3Val]
+                )
+                : [];
 
             const candidateData = {
                 patientName: normalizedPatientName,
@@ -4226,6 +4353,12 @@ const SurgeryPage = {
                 } else {
                     Toast.success(id ? 'Đã cập nhật ca mổ' : 'Đã thêm ca mổ');
                 }
+            }
+            const srvDutyWarns = Array.isArray(syncRes?.result?.dutyWarnings) ? syncRes.result.dutyWarnings : [];
+            const effectiveBvWarns = srvDutyWarns.length ? srvDutyWarns : trucBvSaveWarns;
+            if (effectiveBvWarns.length) {
+                const slotLbl = robotCaseSlotVal || 'Ca 2/3';
+                Toast.warning(`⚠️ Đã lưu ca Robot (${slotLbl}) kèm lưu ý trùng lịch Trực BV ngày ${Utils.formatDate(surgeryDate)}.`, 'Trực BV');
             }
         } catch (err) {
             console.error('[SurgeryPage] save error:', err);

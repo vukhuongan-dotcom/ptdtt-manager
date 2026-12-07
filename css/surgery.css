@@ -2602,6 +2602,38 @@
     color: #FFFFFF;
 }
 
+/* FEAT-290: Soft warning badge for Robot assistant overlapping Trực BV on Ca 2–3 */
+.surg-robot-trucbv-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.35;
+    background: rgba(217, 119, 6, 0.14);
+    border: 1px solid rgba(217, 119, 6, 0.42);
+    color: #92400E;
+    white-space: nowrap;
+}
+
+[data-theme="dark"] .surg-robot-trucbv-badge {
+    background: rgba(251, 191, 36, 0.16);
+    border-color: rgba(251, 191, 36, 0.42);
+    color: #FDE68A;
+}
+
+.surgery-detail-row--warn {
+    background: rgba(217, 119, 6, 0.08);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+[data-theme="dark"] .surgery-detail-row--warn {
+    background: rgba(251, 191, 36, 0.10);
+}
+
 [data-theme="dark"] .surg-proc-class-badge--db {
     background: rgba(167, 139, 250, 0.20);
     color: #DDD6FE;

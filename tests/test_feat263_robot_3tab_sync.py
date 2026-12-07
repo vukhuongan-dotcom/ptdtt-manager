@@ -501,10 +501,10 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
         self.assertEqual(c_tk.status_code, 422)
         self.assertEqual(c_tk.get_json().get("errorCode"), "ROBOT_ASSIST_DUTY_CONFLICT")
 
-        # Assign 10 in Phụ 2 (trucBV) -> 422
+        # Assign 10 in Phụ 2 (trucBV) on Ca 1 -> FEAT-290 allows save (200) with no warning on Ca 1
         c_tbv = client.patch("/api/robot-assistants", headers=self._headers("ptminh"), json={"surgeryId": sid, "assistSurgeon1": 5, "assistSurgeon2": 10})
-        self.assertEqual(c_tbv.status_code, 422)
-        self.assertEqual(c_tbv.get_json().get("errorCode"), "ROBOT_ASSIST_DUTY_CONFLICT")
+        self.assertEqual(c_tbv.status_code, 200, c_tbv.get_data(as_text=True))
+        self.assertEqual(c_tbv.get_json().get("dutyWarnings"), [])
 
         # Duplicate surgeon (1 == mainSurgeon, or 5 == 5) -> 422 DUPLICATE_SURGEON_IN_CASE
         c_dup = client.patch("/api/robot-assistants", headers=self._headers("ptminh"), json={"surgeryId": sid, "assistSurgeon1": 1})
@@ -900,12 +900,13 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             self.assertEqual(page.locator('button:has-text("Gộp ca")').count(), 0)
             self.assertEqual(page.locator(".sched-rbt-ph-tag").count(), 0)
 
-            # Open Phụ 1-3 modal on /schedule -> check trucKhoa (7) & trucBV (10) & mainSurgeon (1) disabled, select 5, 8, 12
+            # Open Phụ 1-3 modal on /schedule -> check trucKhoa (7) disabled, trucBV (10) enabled per FEAT-290, select 5, 8, 12
             page.click(f'tr[data-robot-entry-id="surg-{sid}"] .sched-rbt-assist-btn')
             page.wait_for_selector("#robot-assist-form", timeout=5000)
             is_tk_dis = page.eval_on_selector('#robot-doc-0 option[value="7"]', "o => o.disabled")
             is_tbv_dis = page.eval_on_selector('#robot-doc-0 option[value="10"]', "o => o.disabled")
-            self.assertTrue(is_tk_dis and is_tbv_dis, "trucKhoa (7) and trucBV (10) must be disabled in dropdown")
+            self.assertTrue(is_tk_dis, "trucKhoa (7) must remain disabled in dropdown")
+            self.assertFalse(is_tbv_dis, "trucBV (10) must be selectable (not disabled) per FEAT-290")
             page.select_option("#robot-doc-0", "5")
             page.select_option("#robot-doc-1", "8")
             page.select_option("#robot-doc-2", "12")

@@ -1231,19 +1231,12 @@ def validate_robot_assistants_and_conflicts(
         for idx, aid in enumerate(norm_ids, start=1):
             if aid is None:
                 continue
-            in_tk = aid in duty["trucKhoa"]
-            in_tbv = aid in duty["trucBV"]
-            if in_tk or in_tbv:
-                duty_types = []
-                if in_tk:
-                    duty_types.append("Trực khoa")
-                if in_tbv:
-                    duty_types.append("Trực BV")
+            if aid in duty["trucKhoa"]:
                 conflicts.append({
                     "slot": idx,
                     "staffId": aid,
                     "staffName": resolve_staff_name_by_id(db, aid) or f"BS #{aid}",
-                    "dutyType": " & ".join(duty_types),
+                    "dutyType": "Trực khoa",
                     "date": surgery_date,
                     "dayKey": duty["dayKey"],
                 })
@@ -1257,6 +1250,56 @@ def validate_robot_assistants_and_conflicts(
             )
 
     return norm_ids
+
+
+def resolve_robot_case_slot(rec: dict | None, *, fallback_first_case: bool = True) -> str:
+    """Resolve effective Robot slot ('Ca 1', 'Ca 2', 'Ca 3', or '') from surgery/robotCase record."""
+    if not isinstance(rec, dict):
+        return ""
+    sync_meta = rec.get("robotSyncMeta") if isinstance(rec.get("robotSyncMeta"), dict) else {}
+    raw = rec.get("robotCaseSlot") or sync_meta.get("caseSlot") or rec.get("caseSlot") or ""
+    slot = str(raw).strip()
+    if not slot and fallback_first_case and rec.get("isFirstCase") is True:
+        return "Ca 1"
+    return slot
+
+
+def compute_robot_assist_truc_bv_warnings(
+    db: dict,
+    *,
+    surgery_date: str,
+    case_slot: str,
+    assist_ids: list,
+    schedule_override: dict = None,
+) -> list:
+    """Return soft warnings when a Robot assistant on Ca 2 or Ca 3 is also on Trực BV that day."""
+    slot_norm = str(case_slot or "").strip()
+    if slot_norm not in ("Ca 2", "Ca 3") or not is_valid_iso_date(surgery_date):
+        return []
+    norm_ids = [
+        int(aid) if is_pos_int(aid) else (int(str(aid).strip()) if isinstance(aid, str) and aid.strip().isdigit() and int(aid.strip()) > 0 else None)
+        for aid in (assist_ids or [])[:3]
+    ]
+    if not any(norm_ids):
+        return []
+    duty = get_duty_staff_for_date(db, surgery_date, schedule_override=schedule_override)
+    warnings = []
+    for idx, aid in enumerate(norm_ids, start=1):
+        if aid is None or aid in duty["trucKhoa"] or aid not in duty["trucBV"]:
+            continue
+        staff_name = resolve_staff_name_by_id(db, aid) or f"BS #{aid}"
+        warnings.append({
+            "warningType": "ROBOT_ASSIST_TRUC_BV_WARN",
+            "slot": idx,
+            "staffId": aid,
+            "staffName": staff_name,
+            "dutyType": "Trực BV",
+            "caseSlot": slot_norm,
+            "date": surgery_date,
+            "dayKey": duty["dayKey"],
+            "message": f"Phụ {idx} ({staff_name}) đang có lịch Trực BV ngày {surgery_date} ({slot_norm}).",
+        })
+    return warnings
 
 
 def notify_robot_assistants_cleared(db: dict, *, old_date: str, new_date: str, robot_code: str = "", surgery_id: int = None) -> None:

@@ -2309,6 +2309,37 @@ const SchedulePage = {
         return res;
     },
 
+    getRobotAssistTrucBvWarnings(dateIso, caseSlot, assistIds) {
+        const slotNorm = String(caseSlot || '').trim();
+        if (slotNorm !== 'Ca 2' && slotNorm !== 'Ca 3') return [];
+        const conflicts = this._getDutyConflictsForDate(dateIso);
+        const list = Array.isArray(assistIds) ? assistIds.slice(0, 3) : [];
+        const warnings = [];
+        list.forEach((aid, idx) => {
+            const nid = parseInt(aid, 10);
+            if (!(nid > 0)) return;
+            if (conflicts.trucKhoa.has(nid) || !conflicts.trucBV.has(nid)) return;
+            const shortName = this.getShortName(nid);
+            const fullName = (typeof Utils !== 'undefined' && Utils.getStaffName) ? Utils.getStaffName(nid) : shortName;
+            warnings.push({
+                slot: idx + 1,
+                staffId: nid,
+                shortName,
+                fullName,
+                dutyType: 'Trực BV',
+                caseSlot: slotNorm
+            });
+        });
+        return warnings;
+    },
+
+    formatRobotTrucBvWarningText(warnings, caseSlot) {
+        if (!Array.isArray(warnings) || !warnings.length) return '';
+        const slotNorm = String(caseSlot || '').trim() || 'Ca 2/3';
+        const items = warnings.map(w => `Phụ ${w.slot} (${Utils.escapeHtml(w.fullName || w.shortName)})`).join(', ');
+        return `⚠️ <span><strong>Lưu ý trùng lịch Trực BV (${Utils.escapeHtml(slotNorm)}):</strong> ${items} đang có lịch <strong>Trực BV</strong> trong ngày — vẫn được phép lưu phân công.</span>`;
+    },
+
     _isDavinciAvailableOnDate(dateIso) {
         const dIso = String(dateIso || '').trim();
         if (dIso && dIso > '2026-12-11') return false;
@@ -2483,11 +2514,19 @@ const SchedulePage = {
                             <div class="sched-rbt-mobile-sub">PTV: <strong>${entry.mainSurgeon ? Utils.escapeHtml(this.getShortName(entry.mainSurgeon)) : '—'}</strong></div>
                         </div>`;
 
+                    const trucBvWarns = !resolved.isLegacy
+                        ? this.getRobotAssistTrucBvWarnings(entry.day, entry.caseSlot || `Ca ${entry.session || 1}`, entry.doctors || [])
+                        : [];
+                    const trucBvBadge = trucBvWarns.length
+                        ? `<span class="surg-robot-trucbv-badge" title="${Utils.escapeHtml(`Trực BV (${entry.caseSlot || 'Ca ' + entry.session}): ` + trucBvWarns.map(w => `Phụ ${w.slot}: ${w.fullName}`).join(', '))}">⚠️ Trực BV</span>`
+                        : '';
+
                     return `
                     <div class="robot-card-item">
                         <div class="robot-card-top">
                             <div class="flex items-center gap-8 flex-wrap">
                                 ${fmtSysCaBadge(entry)}
+                                ${trucBvBadge}
                                 <span class="robot-card-date">📅 <strong>${dateFormatted}</strong></span>
                             </div>
                             ${canEditRobot ? `<div class="robot-card-actions">${renderEntryActions(entry)}</div>` : ''}
@@ -2586,9 +2625,13 @@ const SchedulePage = {
                             const assistTdAttrs = canEditRobot
                                 ? `class="sched-rbt-assist-cell is-editable" role="button" tabindex="0" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Bấm để phân công BS phụ 1–3"`
                                 : '';
+                            const rowTrucBvWarns = this.getRobotAssistTrucBvWarnings(entry.day, entry.caseSlot || `Ca ${entry.session || 1}`, entry.doctors || []);
+                            const rowTrucBvBadge = rowTrucBvWarns.length
+                                ? `<div style="margin-top:4px;"><span class="surg-robot-trucbv-badge" title="${Utils.escapeHtml(`Trực BV (${entry.caseSlot || 'Ca ' + entry.session}): ` + rowTrucBvWarns.map(w => `Phụ ${w.slot}: ${w.fullName}`).join(', '))}">⚠️ Trực BV (${Utils.escapeHtml(rowTrucBvWarns.map(w => `P${w.slot}: ${w.shortName}`).join(', '))})</span></div>`
+                                : '';
                             return `<tr class="sched-rbt-row--linked" data-robot-entry-id="${Utils.escapeHtml(entry.entryId)}">
                                 <td><strong>${dateFormatted}</strong></td>
-                                <td>${fmtSysCaBadge(entry)}</td>
+                                <td>${fmtSysCaBadge(entry)}${rowTrucBvBadge}</td>
                                 <td>${patCell}</td>
                                 <td>${clinCell}</td>
                                 <td>${mainCell}</td>
@@ -2636,21 +2679,37 @@ const SchedulePage = {
         </div>`;
     },
 
-    _buildRobotDoctorOptionsHtml(dateIso, mainSurgeonId, selectedVal) {
+    _buildRobotDoctorOptionsHtml(dateIso, mainSurgeonId, selectedVal, caseSlot = '') {
         const bsOptions = this.getStaffOptions('bs');
         const conflicts = this._getDutyConflictsForDate(dateIso);
         const mainInt = mainSurgeonId ? parseInt(mainSurgeonId, 10) : 0;
+        const slotNorm = String(caseSlot || '').trim();
+        const isSoftWarnSlot = (slotNorm === 'Ca 2' || slotNorm === 'Ca 3');
         return `<option value="">— Chọn bác sĩ phụ mổ —</option>` + bsOptions.map(s => {
             const sid = parseInt(s.id, 10);
-            const reasons = [];
-            if (mainInt && sid === mainInt) reasons.push('PTV chính');
-            if (conflicts.trucKhoa.has(sid)) reasons.push('Đang trực khoa');
-            if (conflicts.trucBV.has(sid)) reasons.push('Đang trực BV');
+            const hardReasons = [];
+            if (mainInt && sid === mainInt) hardReasons.push('PTV chính');
+            if (conflicts.trucKhoa.has(sid)) hardReasons.push('Đang trực khoa');
+            const softTags = [];
+            if (conflicts.trucBV.has(sid)) {
+                softTags.push(isSoftWarnSlot ? `⚠️ Trực BV · ${slotNorm}` : 'Trực BV');
+            }
             const isSelected = String(selectedVal || '') === String(s.id);
-            const disabledAttr = (reasons.length && !isSelected) ? 'disabled' : '';
-            const suffix = reasons.length ? ` (${reasons.join(' · ')})` : '';
+            const disabledAttr = (hardReasons.length && !isSelected) ? 'disabled' : '';
+            const allTags = [...hardReasons, ...softTags];
+            const suffix = allTags.length ? ` (${allTags.join(' · ')})` : '';
             return `<option value="${s.id}" ${isSelected ? 'selected' : ''} ${disabledAttr}>${this.getShortName(s.id)} — ${s.name}${suffix}</option>`;
         }).join('');
+    },
+
+    _updateScheduleRobotAssistWarn(dateIso, caseSlot) {
+        const box = document.getElementById('sched-rbt-ast-trucbv-warn');
+        if (!box) return;
+        const ids = [0, 1, 2].map(i => document.getElementById(`robot-doc-${i}`)?.value || null);
+        const warns = this.getRobotAssistTrucBvWarnings(dateIso, caseSlot, ids);
+        const msg = this.formatRobotTrucBvWarningText(warns, caseSlot);
+        box.innerHTML = msg;
+        box.style.display = msg ? '' : 'none';
     },
 
     _refreshRobotAssistSelectsForDay(dayIso, mainSurgeonId = null) {
@@ -2700,8 +2759,8 @@ const SchedulePage = {
             const curVal = s[fieldKey] || '';
             return `<div class="form-group mb-12">
                 <label class="form-label" style="font-weight:600;font-size:0.85rem">${label}</label>
-                <select class="form-select" id="robot-doc-${slotIdx}">
-                    ${this._buildRobotDoctorOptionsHtml(s.date, s.mainSurgeon, curVal)}
+                <select class="form-select" id="robot-doc-${slotIdx}" onchange="SchedulePage._updateScheduleRobotAssistWarn('${Utils.escapeHtml(s.date || '')}', '${Utils.escapeHtml(slotStr)}')">
+                    ${this._buildRobotDoctorOptionsHtml(s.date, s.mainSurgeon, curVal, slotStr)}
                 </select>
             </div>`;
         };
@@ -2714,10 +2773,11 @@ const SchedulePage = {
                     <div style="font-size:0.84rem;margin-top:6px">📅 ${Utils.formatDate(s.date)} · <strong>${rSys} · ${Utils.escapeHtml(slotStr)}</strong> · PTV: <strong>${Utils.escapeHtml(mainName)}</strong></div>
                 </div>
                 <div class="card p-12 bg-subtle mb-16" style="border:1px solid var(--border);border-radius:10px">
-                    <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">👨‍⚕️ Phân công Ê-kíp Phụ 1–3 (tự chặn trùng Trực khoa / Trực BV)</div>
+                    <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">👨‍⚕️ Phân công Ê-kíp Phụ 1–3 (chặn Trực khoa · cảnh báo Trực BV Ca 2–3)</div>
                     ${renderSelect(0, 'assistSurgeon1', 'Bác sĩ phụ 1')}
                     ${renderSelect(1, 'assistSurgeon2', 'Bác sĩ phụ 2')}
                     ${renderSelect(2, 'assistSurgeon3', 'Bác sĩ phụ 3')}
+                    <div id="sched-rbt-ast-trucbv-warn" class="surg-col-hint is-warn" role="status" style="margin-top:10px;display:none;"></div>
                 </div>
                 <div class="modal-footer flex justify-end gap-8">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
@@ -2725,6 +2785,7 @@ const SchedulePage = {
                 </div>
             </form>`;
         Modal.open('🤖 Phân công BS Phụ mổ Robot', html);
+        this._updateScheduleRobotAssistWarn(s.date || '', slotStr);
     },
 
     async saveRobotAssistModal(e, surgeryId) {
@@ -2742,7 +2803,7 @@ const SchedulePage = {
         const btn = document.getElementById('robot-assist-save-btn');
         if (btn) btn.disabled = true;
         try {
-            await Store.patchRobotAssistants({
+            const res = await Store.patchRobotAssistants({
                 surgeryId: s.id,
                 robotCaseCode: s.robotCaseId || '',
                 assistSurgeon1: d0,
@@ -2750,8 +2811,15 @@ const SchedulePage = {
                 assistSurgeon3: d2,
                 expectedCaseRevision: Number(s.caseRevision || 1)
             });
+            const slotStr = s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : '');
+            const bvWarns = (Array.isArray(res?.dutyWarnings) && res.dutyWarnings.length)
+                ? res.dutyWarnings
+                : this.getRobotAssistTrucBvWarnings(s.date, slotStr, [d0, d1, d2]);
             Modal.close();
             Toast.success('Đã cập nhật Phụ 1–3 đồng bộ cả 3 tab!', 'Lịch Robot');
+            if (bvWarns.length) {
+                Toast.warning(`⚠️ Lưu ý (${slotStr}): có BS phụ đang trùng lịch Trực BV ngày ${Utils.formatDate(s.date)}.`, 'Trực BV');
+            }
             App.renderCurrentPage();
         } catch (err) {
             if (err?.status === 409 || err?.code === 'CASE_REVISION_MISMATCH' || err?.errorCode === 'CASE_REVISION_MISMATCH') {
