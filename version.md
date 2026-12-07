@@ -67,7 +67,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Chuyển màu nhóm Nghi ác – chưa GPB sang màu vàng cảnh báo (#EAB308 / #FACC15) (`[FEAT-293]`, build `v2612071135`).
+- Chuyển màu nhóm Nghi ác – chưa GPB sang màu vàng cảnh báo (#EAB308 / #FACC15) (`[FEAT-293]`, commit `6221f24`, build `v2612071135`).
 - Cảnh báo mềm trùng lịch Trực BV khi xếp Phụ mổ Robot Ca 2–3 (vẫn cho lưu, đồng bộ 3 tab) (`[FEAT-290]`, commit `60e1cee`, build `v2612071040`).
 - FEAT-288 (v2612070949): Mở rộng hệ thống thông báo SQLite WAL & Web Push sang Phân công tuần (debounce 120s), Danh sách ca mổ tuần (Zero-PHI tách Robot), SHCM & Kế hoạch tháng (phân tầng 19 BS / 38 NV), kèm script nhắc tự động systemd timer (19:00, 08:00 7d/2d, 07:30, T-60p) và Deep Link trong Drawer v2 (`[FEAT-288]`, commit `50ccc2c`, build `v2612070949`).
 - FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
