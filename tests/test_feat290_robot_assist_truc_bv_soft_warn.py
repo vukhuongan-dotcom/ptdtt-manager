@@ -339,15 +339,17 @@ class TestFeat290RobotAssistTrucBvSoftWarn(unittest.TestCase):
                 "role": uinfo["role"], "title": uinfo["title"], "isAdmin": False, "isSuperAdmin": False, "token": tok,
             }
             page.add_init_script(f"""
-                localStorage.setItem('ptdtt_token', {json.dumps(tok)});
+                sessionStorage.setItem('ptdtt_jwt', {json.dumps(tok)});
+                sessionStorage.setItem('ptdtt_session', {json.dumps(json.dumps(sess_obj, ensure_ascii=False))});
+                localStorage.setItem('ptdtt_jwt', {json.dumps(tok)});
                 localStorage.setItem('ptdtt_session', {json.dumps(json.dumps(sess_obj, ensure_ascii=False))});
                 localStorage.setItem('ptdtt_onboarding_done', 'true');
                 localStorage.setItem('ptdtt_disable_tutorials', '1');
                 localStorage.setItem('ptdtt_theme', {json.dumps('dark' if dark else 'light')});
             """)
-            page.goto(f"{base_url}/?noTutorial=1", wait_until="domcontentloaded")
-            page.wait_for_function("() => typeof Store !== 'undefined' && typeof App !== 'undefined' && Store._initialSyncPromise", timeout=10000)
-            page.evaluate("() => Store._initialSyncPromise")
+            page.goto(f"{base_url}/?noTutorial=1", wait_until="load")
+            page.wait_for_function("() => Boolean(typeof Store !== 'undefined' && Store._hasLoadedServerOnce === true && typeof App !== 'undefined')", timeout=15000)
+            self.assertEqual(page.evaluate("() => Auth.getSession()?.username"), "ptminh")
             return ctx, page, errs
 
         try:

@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Sửa fixture auth ptdtt_jwt và đợi đồng bộ server trong E2E FEAT-290 (`[BUG-292]`, build `v2612071115`).
 - PWA mở sẵn không báo có bản cập nhật mới và CSS đè thuộc tính [hidden] hộp khóa Phụ 1–3 Robot (`[BUG-291]`, commit `1376e5b`, build `v2612071115`).
 - BUG-289 (v2612070949): Cố định mốc ngày fixture cho 3 bài test Robot (test_feat257, test_feat258, test_feat263) khi hệ thống bước qua mốc ngày 2026-12-07 (`[BUG-289]`, commit `50ccc2c`, build `v2612070949`).
 - BUG-287 Fix thanh tiêu đề trên cùng bị khuất sau Dynamic Island trên iPhone Air PWA (safe-area-inset-top, v2612062240) (`[BUG-287]`, build `v2612062240`).
