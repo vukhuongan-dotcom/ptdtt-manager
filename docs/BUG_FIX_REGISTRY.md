@@ -8,10 +8,10 @@
 
 ## 📊 TỔNG QUAN THỐNG KÊ LỖI & TÍNH NĂNG ĐÃ KHẮC PHỤC (SCHEMA V3.1)
 
-- **Tổng số sự cố & tính năng ghi nhận:** **296 mục** (224 BUG, 72 FEAT).
+- **Tổng số sự cố & tính năng ghi nhận:** **297 mục** (224 BUG, 73 FEAT).
 - **Lịch sử kế thừa chưa thẩm tra (`UNVERIFIED_HISTORICAL`):** **153 mục** (Kế thừa bảng cũ, chưa có sign-off riêng).
 - **Đã sửa, chờ kiểm chứng độc lập (`FIXED_PENDING_VERIFY`):** **11 mục** (BUG-154 đến FEAT-164).
-- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **131 mục** (BUG-163 đến BUG-292 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
+- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **132 mục** (BUG-163 đến FEAT-293 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
 - **Đang xử lý (`OPEN`):** 0
 - **Đã phong tỏa an toàn (`CONTAINED`):** 0
 - **Mở lại sau đóng (`REOPENED`):** 0
@@ -131,7 +131,7 @@
 
 ---
 
-## 📋 PHẦN II: MA TRẬN TOÀN BỘ 296 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
+## 📋 PHẦN II: MA TRẬN TOÀN BỘ 297 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
 
 | STT | Mã định danh | Ngày ghi nhận | Commit Link | Phân hệ ảnh hưởng | Tiêu đề tóm tắt | Hiện tượng / Bối cảnh | Mức độ | Trạng thái RCA | Giải pháp & Build | Trạng thái kỹ thuật | Biên lai xác minh | Rủi ro tồn dư | Ngày đóng & Người duyệt |
 |:---:|:---:|:---:|:---:|:---:|---|---|:---:|:---:|---|:---:|---|---|:---:|
@@ -431,6 +431,7 @@
 | 294 | `FEAT-290` | 2026-12-07 | [`60e1cee`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/60e1cee) | **Surgery / Robot Schedule / Schedule / Backend** | Cảnh báo mềm trùng lịch Trực BV khi xếp Phụ mổ Robot Ca 2–3 (vẫn cho lưu, đồng bộ 3 tab) | Hiện tại xếp BS Phụ mổ Robot (Phụ 1–3) bị chặn cứng (HTTP 422 + disabled) nếu BS đó có lịch Trực BV (trucBV) trong ngày, kể cả ở Ca 2 hoặc Ca 3. | N/A | N/A | Chuyển quy tắc Trực BV của BS Phụ mổ Robot từ chặn cứng sang cho phép lưu đồng bộ trên cả 3 tab (Lịch mổ tuần, Điều phối Robot, Phân công tuần) và Backend API: giữ chặn cứng Trực khoa ở cả 3 ca; Ca 1 Trực BV lưu êm không cảnh báo; Ca 2–3 Trực BV hiện cảnh báo mềm trong form, gắn badge cảnh báo trên thẻ ca mổ, vẫn cho bấm Lưu ngay kèm Toast warning và trả dutyWarnings từ API. (`v2612071040`) | VERIFIED_CLOSED | `RCPT-20261207T040042Z-FEAT-290-e91d9f89` (exit=0, src=`0bed3746`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests -q`) | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — 2026-12-07 — BSCKII. Vũ Khương An |
 | 295 | `BUG-291` | 2026-12-07 | [`1376e5b`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/1376e5b) | **PWA Service Worker / Surgery Form CSS** | PWA mở sẵn không báo có bản cập nhật mới và CSS đè thuộc tính [hidden] hộp khóa Phụ 1–3 Robot | Cửa sổ PWA mở sẵn từ bản cũ không hiện banner Tải lại sau khi server deploy nên tiếp tục chạy JS cũ; đồng thời hộp thông báo khóa #surg-assist-robot-lock-note vẫn hiển thị trên form ca Robot của BCN/BS Minh. | HIGH | VERIFIED_ROOT_CAUSE | Thêm quy tắc CSS [hidden] { display: none !important } cho .surg-col-hint, .surg-assist-toggle-btn, .surg-robot-extra-assists, .surg-robot-slot-group; nâng cấp Smart SW registration trong index.html để phát hiện reg.waiting (build !== expectedBuild) qua updatefound, visibilitychange và window focus (throttle 60s), hiện banner #sw-reload-banner kèm gửi SKIP_WAITING khi user bấm Tải lại. (`v2612071115`) | VERIFIED_CLOSED | `RCPT-20261207T042602Z-BUG-291-cac37515` (exit=0, src=`916a9eab`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests -q`) | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — 2026-12-07 — BSCKII. Vũ Khương An |
 | 296 | `BUG-292` | 2026-12-07 | [`b064656`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/b064656) | **Test E2E FEAT-290** | Sửa fixture auth ptdtt_jwt và đợi đồng bộ server trong E2E FEAT-290 | Fixture Playwright trong tests/test_feat290_robot_assist_truc_bv_soft_warn.py dùng khóa ptdtt_token cũ và đợi _initialSyncPromise nên rơi về fallback vkan thay vì đăng nhập ptminh. | Low | VERIFIED_ROOT_CAUSE | Chuyển sang inject ptdtt_jwt + ptdtt_session vào sessionStorage và localStorage, đợi Store._hasLoadedServerOnce === true và assert username ptminh. (`v2612071115`) | VERIFIED_CLOSED | `RCPT-20261207T042854Z-BUG-292-655d84f8` (exit=0, src=`829618be`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_feat290_robot_assist_truc_bv_soft_warn.py -v`) — pytest tests/test_feat290_robot_assist_truc_bv_soft_warn.py -v passed (exit_code=0, RCPT-20261207T042854Z-BUG-292-655d84f8). | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — BSCKII. Vũ Khương An |
+| 297 | `FEAT-293` | 2026-12-07 | `UNCOMMITTED` | **Mô hình bệnh tật — Màu cảnh báo Nghi ác** | Chuyển màu nhóm Nghi ác – chưa GPB sang màu vàng cảnh báo (#EAB308 / #FACC15) | Nhóm Nghi ác – chưa GPB (D37–D48) đang hiển thị màu cam nâu đậm (#B45309 / #D97706), chưa nổi bật sắc thái vàng cảnh báo trực quan. | Low | N/A | Đổi màu chấm chú giải, thanh biểu đồ, dải phân bố tuổi/tháng và viền thẻ mobile của nhóm Nghi ác sang vàng cảnh báo (#EAB308 ở Light Mode, #FACC15 ở Dark Mode); đồng bộ nền/chữ badge và chip mobile (#FEF9C3/#854D0E sáng, rgba(250,204,21,0.20)/#FEF08A tối) đảm bảo WCAG AA >= 4.5:1. (`v2612071135`) | VERIFIED_CLOSED | `RCPT-20261207T043259Z-FEAT-293-a4eb2ac2` (exit=0, src=`dc589634`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_feat261_disease_model_tab.py -v`) — pytest tests/test_feat261_disease_model_tab.py -v: 8 passed, 52 subtests passed in 7.81s (Light/Dark Desktop/Mobile, WCAG AA >= 4.5:1, rgb(234,179,8)/rgb(250,204,21)). | Đang theo dõi (chưa đóng lỗi) | 2026-12-07 — BSCKII. Vũ Khương An |
 
 ---
 

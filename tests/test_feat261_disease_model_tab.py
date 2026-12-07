@@ -381,6 +381,19 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         }""")
                         self.assertGreaterEqual(contrast_ratio, 4.5, f"WCAG AA contrast too low in {label}: {contrast_ratio:.2f}")
 
+                        # FEAT-293: Warning-yellow palette for Nghi ác – chưa GPB
+                        expected_sus_rgb = "rgb(250, 204, 21)" if dark else "rgb(234, 179, 8)"
+                        sus_colors = page.evaluate("""() => {
+                            const dot = [...document.querySelectorAll('.sstats-dm-dot.is-suspected')].find(el => el.offsetParent !== null) || document.querySelector('.sstats-dm-dot.is-suspected');
+                            const bar = [...document.querySelectorAll('.sstats-dm-bar-fill.is-suspected')].find(el => el.offsetParent !== null) || document.querySelector('.sstats-dm-bar-fill.is-suspected');
+                            return {
+                                dot: dot ? getComputedStyle(dot).backgroundColor : null,
+                                bar: bar ? getComputedStyle(bar).backgroundColor : null,
+                            };
+                        }""")
+                        self.assertEqual(sus_colors["dot"], expected_sus_rgb)
+                        self.assertEqual(sus_colors["bar"], expected_sus_rgb)
+
                         # Reset filter back to all
                         page.click('.sstats-dm-pill[data-dm-filter="all"]')
                         page.wait_for_timeout(120)
