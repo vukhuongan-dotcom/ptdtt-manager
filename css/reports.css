@@ -761,6 +761,55 @@
     color: var(--primary);
 }
 
+/* Prefill banner (shared Desktop + Mobile) */
+.rpt-prefill-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-radius: 10px;
+    background: rgba(24, 120, 180, 0.10);
+    border: 1px solid rgba(24, 120, 180, 0.28);
+    color: var(--text-primary);
+    font-size: 0.85rem;
+    line-height: 1.35;
+}
+
+.rpt-prefill-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.rpt-prefill-action-btn {
+    min-height: 36px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--bg-primary, #ffffff);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+[data-theme="dark"] .rpt-prefill-banner {
+    background: rgba(59, 130, 246, 0.16);
+    border-color: rgba(147, 197, 253, 0.30);
+}
+
+[data-theme="dark"] .rpt-prefill-action-btn {
+    background: #0C1022;
+    border-color: rgba(178, 193, 253, 0.25);
+    color: #E2E8F0;
+}
+
 @media (max-width: 768px) {
     #reports-page {
         display: flex;
@@ -1053,35 +1102,40 @@
     .rpt-hc-chip.is-blue { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
     .rpt-hc-chip.is-purple { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
 
-    /* 1-Handed Mobile 16h/7h Form */
-    .rpt-mobile-form .rpt-form-2col {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-    }
-
-    .rpt-mobile-form .rpt-form-3col {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 8px;
-    }
-
-    .rpt-mobile-form .rpt-form-3col > div:last-child {
-        grid-column: 1 / -1;
-    }
-
+    /* 1-Handed 1-Column Dawn Form on Mobile (<= 768px) */
+    .rpt-mobile-form .rpt-form-2col,
+    .rpt-mobile-form .rpt-form-3col,
     .rpt-mobile-form .rpt-form-4col-surgery,
     .rpt-mobile-form .rpt-form-4col-surgery-mb {
-        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-        gap: 8px !important;
+        display: grid;
+        grid-template-columns: 1fr !important;
+        gap: 10px !important;
+    }
+
+    .rpt-mobile-form .rpt-summary-cell,
+    .rpt-mobile-form .rpt-7h-source-cell {
+        display: flex !important;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 12px !important;
+        text-align: left !important;
+    }
+
+    .rpt-mobile-form .rpt-summary-label,
+    .rpt-mobile-form .rpt-7h-source-lbl {
+        font-size: 0.95rem !important;
+        font-weight: 700;
+        margin-bottom: 0 !important;
+        text-align: left;
     }
 
     .rpt-mobile-form .rpt-stepper-btn {
-        width: 44px !important;
-        height: 44px !important;
-        min-width: 44px;
-        min-height: 44px;
-        font-size: 20px;
+        width: 48px !important;
+        height: 48px !important;
+        min-width: 48px;
+        min-height: 48px;
+        font-size: 22px;
         border-radius: 10px;
     }
 
@@ -1090,12 +1144,23 @@
     .rpt-mobile-form .rpt-input-amber,
     .rpt-mobile-form .rpt-form-detail-input,
     .rpt-mobile-form .rpt-form-textarea {
-        font-size: 16px !important;
-        min-height: 44px;
+        font-size: 20px !important;
+        min-height: 48px;
+    }
+
+    .rpt-mobile-form .rpt-stepper-input-lg {
+        font-size: 1.75rem !important;
+        width: 80px !important;
     }
 
     .rpt-mobile-form .rpt-stepper-input {
-        width: 52px;
+        width: 64px;
+        font-weight: 800;
+    }
+
+    .rpt-mobile-form .rpt-prefill-action-btn {
+        min-height: 44px;
+        padding: 6px 12px;
     }
 
     .rpt-mobile-form .report-chip {
@@ -1103,6 +1168,7 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        font-size: 0.88rem !important;
     }
 
     .rpt-mobile-form .report-chip.is-self:not(.active) {
@@ -1120,7 +1186,8 @@
     }
 
     .rpt-modal-footer-sticky .btn {
-        min-height: 44px;
+        min-height: 48px;
+        font-size: 1rem;
         flex: 1 1 auto;
     }
 

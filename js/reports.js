@@ -260,6 +260,74 @@ const ReportsPage = {
         return [...reports].sort((a, b) => b.date.localeCompare(a.date))[0] || null;
     },
 
+    _getPreviousReport(reports, targetDate) {
+        if (!Array.isArray(reports) || !reports.length || !targetDate) return null;
+        const earlier = reports.filter(r => r && r.date && r.date < targetDate);
+        if (!earlier.length) return null;
+        return [...earlier].sort((a, b) => b.date.localeCompare(a.date))[0] || null;
+    },
+
+    _countSurgeriesForReportDate(dateStr) {
+        const out = { ct: 0, yc: 0, robot: 0, total: 0 };
+        if (!dateStr || typeof Store === 'undefined' || !Store.getAll) return out;
+        const list = Store.getAll('surgeries') || [];
+        list.forEach(s => {
+            if (!s || s.isTestSandboxCase) return;
+            const sd = String(s.date || '').slice(0, 10);
+            if (sd !== dateStr) return;
+            const st = String(s.surgeryType || '').toLowerCase();
+            const ap = String(s.approachType || '').toLowerCase();
+            if (st === 'robot' || ap === 'robot') out.robot++;
+            else if (st === 'yeucau') out.yc++;
+            else if (st === 'chuongtrinh') out.ct++;
+        });
+        out.total = out.ct + out.yc + out.robot;
+        return out;
+    },
+
+    _resetReport16hFormToZero() {
+        const fields = ['postOpNotReturned', 'admissions', 'discharges', 'severePatients', 'surgeryCT', 'surgeryYC', 'surgeryRobot', 'surgery2CT', 'surgery2YC', 'surgery2Robot'];
+        fields.forEach(name => {
+            const inp = document.querySelector(`#modal .rpt-mobile-form input[name="${name}"]`);
+            if (inp) inp.value = 0;
+        });
+        this._autoSumSurgery('surgery');
+        this._autoSumSurgery('surgery2');
+    },
+
+    _resetReport7hFormToZero() {
+        const fields = ['fromHSCC', 'fromHoiTinh', 'fromICU', 'fromGiaiAp'];
+        fields.forEach(name => {
+            const inp = document.querySelector(`#modal .rpt-mobile-form input[name="${name}"]`);
+            if (inp) {
+                inp.value = 0;
+                this._toggle7hDetail(name, 0);
+            }
+            const detInp = document.querySelector(`#modal .rpt-mobile-form input[name="${name}Detail"]`);
+            if (detInp) detInp.value = '';
+        });
+    },
+
+    _copyPrev7hDetails() {
+        const prev = this._lastPrev7hReport;
+        if (!prev) return;
+        const pairs = [
+            ['fromHSCC', 'fromHSCCDetail'],
+            ['fromHoiTinh', 'fromHoiTinhDetail'],
+            ['fromICU', 'fromICUDetail'],
+            ['fromGiaiAp', 'fromGiaiApDetail'],
+        ];
+        pairs.forEach(([cntField, detField]) => {
+            const val = prev[detField] || '';
+            const detInp = document.querySelector(`#modal .rpt-mobile-form input[name="${detField}"]`);
+            if (detInp && val) {
+                detInp.value = val;
+                const box = document.getElementById('detail-' + cntField);
+                if (box) box.style.display = 'block';
+            }
+        });
+    },
+
     _renderHistoryRows(items) {
         return items.map(r => `<tr onclick="ReportsPage.viewDate('${r.date}')" class="rpt-tr-clickable ${r.date === this.selectedDate ? 'report-row-active' : ''}">
             <td><strong>${this.formatDateShort(r.date)}</strong><br><span class="rpt-td-date-muted">${this.getDayOfWeek(r.date)}</span></td>
@@ -392,9 +460,39 @@ const ReportsPage = {
             s.role.includes('Bác sĩ') && !s.role.includes('Trưởng khoa') && !s.role.includes('Phó trưởng khoa')
         );
 
+        const nextDay = this._getNextSurgeryDay(date);
+        const nextDayLabel = `${this.getDayOfWeek(nextDay)} (${this.formatDateShort(nextDay)})`;
+        const isFri = this._isFriday(date);
+
         const e = existing || {};
-        const defaultPatients = e.totalPatients || (autoPatients > 0 ? autoPatients : '');
+        const prev16 = !existing ? this._getPreviousReport(reports, date) : null;
+        const sched1 = !existing ? this._countSurgeriesForReportDate(nextDay) : { ct: 0, yc: 0, robot: 0, total: 0 };
+        const useSched1 = !existing && sched1.total > 0;
+        const monDate = isFri ? this._getNextDay(date, 3) : null;
+        const sched2 = (!existing && isFri && monDate) ? this._countSurgeriesForReportDate(monDate) : { ct: 0, yc: 0, robot: 0, total: 0 };
+        const useSched2 = !existing && isFri && sched2.total > 0;
+
+        const defaultPatients = existing ? (e.totalPatients || '') : (autoPatients > 0 ? autoPatients : '');
         const defaultReporter = e.reporterName || session?.name || '';
+        const valPostOp = existing ? (e.postOpNotReturned || 0) : (Number(prev16?.postOpNotReturned) || 0);
+        const valAdm = existing ? (e.admissions || 0) : (Number(prev16?.admissions) || 0);
+        const valDis = existing ? (e.discharges || 0) : (Number(prev16?.discharges) || 0);
+        const valSev = existing ? (e.severePatients || 0) : (Number(prev16?.severePatients) || 0);
+        const valCT = existing ? (e.surgeryCT || 0) : (useSched1 ? sched1.ct : (Number(prev16?.surgeryCT) || 0));
+        const valYC = existing ? (e.surgeryYC || 0) : (useSched1 ? sched1.yc : (Number(prev16?.surgeryYC) || 0));
+        const valRobot = existing ? (e.surgeryRobot || 0) : (useSched1 ? sched1.robot : (Number(prev16?.surgeryRobot) || 0));
+        const val2CT = existing ? (e.surgery2CT || 0) : (useSched2 ? sched2.ct : (Number(prev16?.surgery2CT) || 0));
+        const val2YC = existing ? (e.surgery2YC || 0) : (useSched2 ? sched2.yc : (Number(prev16?.surgery2YC) || 0));
+        const val2Robot = existing ? (e.surgery2Robot || 0) : (useSched2 ? sched2.robot : (Number(prev16?.surgery2Robot) || 0));
+
+        const prefillSources = [];
+        if (prev16) prefillSources.push(`báo cáo ${this.formatDateShort(prev16.date)}`);
+        if (useSched1 || useSched2) prefillSources.push('Lịch mổ tuần');
+        const prefillBanner16 = (!existing && prefillSources.length > 0) ? `
+            <div class="rpt-prefill-banner" id="rpt-16h-prefill-banner">
+                <span>✨ Đã điền sẵn số liệu từ <strong>${prefillSources.join(' & ')}</strong></span>
+                <button type="button" class="rpt-prefill-action-btn" id="rpt-16h-reset-btn" onclick="ReportsPage._resetReport16hFormToZero()">↺ Đặt về 0</button>
+            </div>` : '';
 
         // Stepper helper
         const stepper16 = (name, val, color, label) => `
@@ -430,27 +528,24 @@ const ReportsPage = {
                 class="r16h-chip report-chip ${isSelf ? 'is-self' : ''} ${isSelected ? 'active' : ''}" style="padding:6px 6px;border-radius:6px;border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border,#cbd5e1)'};background:${isSelected ? 'var(--primary)' : 'var(--bg-tertiary,#f1f5f9)'};color:${isSelected ? '#fff' : 'var(--text-secondary,#334155)'};font-size:0.8rem;cursor:pointer;transition:all .15s;text-align:center">${isSelf ? '★ ' : ''}${d.name}</button>`;
         }).join('');
 
-        const nextDay = this._getNextSurgeryDay(date);
-        const nextDayLabel = `${this.getDayOfWeek(nextDay)} (${this.formatDateShort(nextDay)})`;
-        const isFri = this._isFriday(date);
-
         Modal.open(`🩺 Báo cáo 16h — ${this.getDayOfWeek(date)}, ${this.formatDateVN(date)}`, `
             <form class="rpt-mobile-form" onsubmit="ReportsPage.saveReport16h(event, '${date}')">
+                ${prefillBanner16}
 
                 <!-- Row 1: Tổng BN + Mổ chưa về -->
                 <div class="rpt-form-2col">
-                    <div style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#0f172a,#1e3a5f);border-radius:10px">
+                    <div class="rpt-hero-total-box" style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#0f172a,#1e3a5f);border-radius:10px">
                         <div style="flex:1;color:#fff">
-                            <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1.5px;color:#94a3b8;font-weight:600">TỔNG BN</div>
+                            <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:1.2px;color:#cbd5e1;font-weight:700">TỔNG BN</div>
                         </div>
                         <input type="number" class="rpt-stepper-input-lg" inputmode="numeric" pattern="[0-9]*" name="totalPatients" value="${defaultPatients}" required min="0"
-                            style="width:66px;text-align:center;font-size:1.5rem;font-weight:800;border:none;border-radius:8px;padding:4px;background:rgba(255,255,255,0.12);color:#fff">
+                            style="width:72px;text-align:center;font-size:1.5rem;font-weight:800;border:none;border-radius:8px;padding:4px;background:rgba(255,255,255,0.14);color:#fff">
                     </div>
-                    <div style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fef3c7;border-radius:10px;border:1px solid #fbbf24">
+                    <div class="rpt-postop-box" style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fef3c7;border-radius:10px;border:1px solid #fbbf24">
                         <div class="rpt-form-half">
-                            <div style="font-size:0.65rem;text-transform:uppercase;letter-spacing:1px;color:#92400e;font-weight:600">MỔ CHƯA VỀ</div>
+                            <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.6px;color:#92400e;font-weight:700">MỔ CHƯA VỀ</div>
                         </div>
-                        <input type="number" inputmode="numeric" pattern="[0-9]*" name="postOpNotReturned" value="${e.postOpNotReturned || 0}" min="0"
+                        <input type="number" inputmode="numeric" pattern="[0-9]*" name="postOpNotReturned" value="${valPostOp}" min="0"
                             class="rpt-input-amber">
                     </div>
                 </div>
@@ -458,35 +553,35 @@ const ReportsPage = {
                 <!-- Row 2: 3 steppers inline -->
                 <div class="rpt-form-3col">
                     <div class="rpt-stepper-green">
-                        ${stepper16('admissions', e.admissions || 0, '#059669', '🏥 Nhập viện')}
+                        ${stepper16('admissions', valAdm, '#059669', '🏥 Nhập viện')}
                     </div>
                     <div class="rpt-stepper-red">
-                        ${stepper16('discharges', e.discharges || 0, '#dc2626', '📤 Xuất viện')}
+                        ${stepper16('discharges', valDis, '#dc2626', '📤 Xuất viện')}
                     </div>
                     <div class="rpt-stepper-purple">
-                        ${stepper16('severePatients', e.severePatients || 0, '#7c3aed', '⚠️ BN nặng')}
+                        ${stepper16('severePatients', valSev, '#7c3aed', '⚠️ BN nặng')}
                     </div>
                 </div>
 
                 <!-- Row 3: Surgery next day -->
                 <div class="rpt-stepper-blue">
-                    <div style="font-size:0.72rem;font-weight:700;color:#1d4ed8;margin-bottom:5px">🔪 Bệnh mổ ${nextDayLabel}</div>
+                    <div style="font-size:0.85rem;font-weight:700;color:#1d4ed8;margin-bottom:6px">🔪 Bệnh mổ ${nextDayLabel}</div>
                     <div class="rpt-form-4col-surgery" oninput="${autoSumSurgery('surgery')}">
-                        ${readonlyTotal('surgeryTotal', (e.surgeryCT || 0) + (e.surgeryYC || 0) + (e.surgeryRobot || 0), '#1d4ed8', 'Tổng')}
-                        ${stepper16('surgeryCT', e.surgeryCT || 0, '#1878B4', 'CT')}
-                        ${stepper16('surgeryYC', e.surgeryYC || 0, '#6366f1', 'Yêu cầu')}
-                        ${stepper16('surgeryRobot', e.surgeryRobot || 0, '#0d9488', 'Robot')}
+                        ${readonlyTotal('surgeryTotal', valCT + valYC + valRobot, '#1d4ed8', 'Tổng')}
+                        ${stepper16('surgeryCT', valCT, '#1878B4', 'CT')}
+                        ${stepper16('surgeryYC', valYC, '#6366f1', 'Yêu cầu')}
+                        ${stepper16('surgeryRobot', valRobot, '#0d9488', 'Robot')}
                     </div>
                 </div>
 
                 ${isFri ? `
                 <div class="rpt-stepper-green2">
-                    <div style="font-size:0.72rem;font-weight:700;color:#15803d;margin-bottom:5px">🔪 Bệnh mổ ${this.getDayOfWeek(this._getNextDay(date, 3))} (${this.formatDateShort(this._getNextDay(date, 3))})</div>
+                    <div style="font-size:0.85rem;font-weight:700;color:#15803d;margin-bottom:6px">🔪 Bệnh mổ ${this.getDayOfWeek(this._getNextDay(date, 3))} (${this.formatDateShort(this._getNextDay(date, 3))})</div>
                     <div class="rpt-form-4col-surgery" oninput="${autoSumSurgery('surgery2')}">
-                        ${readonlyTotal('surgery2Total', (e.surgery2CT || 0) + (e.surgery2YC || 0) + (e.surgery2Robot || 0), '#15803d', 'Tổng')}
-                        ${stepper16('surgery2CT', e.surgery2CT || 0, '#059669', 'CT')}
-                        ${stepper16('surgery2YC', e.surgery2YC || 0, '#10b981', 'Yêu cầu')}
-                        ${stepper16('surgery2Robot', e.surgery2Robot || 0, '#0d9488', 'Robot')}
+                        ${readonlyTotal('surgery2Total', val2CT + val2YC + val2Robot, '#15803d', 'Tổng')}
+                        ${stepper16('surgery2CT', val2CT, '#059669', 'CT')}
+                        ${stepper16('surgery2YC', val2YC, '#10b981', 'Yêu cầu')}
+                        ${stepper16('surgery2Robot', val2Robot, '#0d9488', 'Robot')}
                     </div>
                 </div>` : ''}
 
@@ -976,8 +1071,30 @@ const ReportsPage = {
         const nurses = allStaff.filter(s => s.role.includes('Điều dưỡng') && !s.name.includes('Thùy'));
 
         const e = existing || {};
-        const defaultPatients = e.totalPatients || (autoPatients > 0 ? autoPatients : '');
+        const prev7 = !existing ? this._getPreviousReport(reports, date) : null;
+        this._lastPrev7hReport = prev7 || null;
+        const defaultPatients = existing ? (e.totalPatients || '') : (autoPatients > 0 ? autoPatients : '');
         const defaultReporter = e.reporterName || session?.name || '';
+
+        const valHSCC = existing ? (e.fromHSCC || 0) : (Number(prev7?.fromHSCC) || 0);
+        const valHT = existing ? (e.fromHoiTinh || 0) : (Number(prev7?.fromHoiTinh) || 0);
+        const valICU = existing ? (e.fromICU || 0) : (Number(prev7?.fromICU) || 0);
+        const valGA = existing ? (e.fromGiaiAp || 0) : (Number(prev7?.fromGiaiAp) || 0);
+
+        const detHSCC = existing ? (e.fromHSCCDetail || '') : '';
+        const detHT = existing ? (e.fromHoiTinhDetail || '') : '';
+        const detICU = existing ? (e.fromICUDetail || '') : '';
+        const detGA = existing ? (e.fromGiaiApDetail || '') : '';
+
+        const hasPrevDetails = Boolean(prev7 && (prev7.fromHSCCDetail || prev7.fromHoiTinhDetail || prev7.fromICUDetail || prev7.fromGiaiApDetail));
+        const prefillBanner7 = (!existing && prev7) ? `
+            <div class="rpt-prefill-banner" id="rpt-7h-prefill-banner">
+                <span>✨ Đã điền sẵn số liệu từ báo cáo <strong>${this.formatDateShort(prev7.date)}</strong> (tên BN để trống để tránh nhầm ca)</span>
+                <div class="rpt-prefill-actions">
+                    ${hasPrevDetails ? `<button type="button" class="rpt-prefill-action-btn" id="rpt-7h-copy-details-btn" onclick="ReportsPage._copyPrev7hDetails()">📋 Chép chi tiết hôm trước</button>` : ''}
+                    <button type="button" class="rpt-prefill-action-btn" id="rpt-7h-reset-btn" onclick="ReportsPage._resetReport7hFormToZero()">↺ Đặt về 0</button>
+                </div>
+            </div>` : '';
 
         // Stepper helper
         const stepper = (name, val, color) => `
@@ -1000,52 +1117,53 @@ const ReportsPage = {
 
         Modal.open(`👩‍⚕️ Báo cáo 7h — ${this.getDayOfWeek(date)}, ${this.formatDateVN(date)}`, `
             <form class="rpt-mobile-form" onsubmit="ReportsPage.saveReport7h(event, '${date}')">
+                ${prefillBanner7}
 
                 <!-- Row 1: Tổng BN -->
                 <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#1D2357,#1878B4);border-radius:10px;margin-bottom:10px">
                     <div style="flex:1;color:#fff">
-                        <div style="font-size:0.78rem;text-transform:uppercase;letter-spacing:1.5px;color:rgba(255,255,255,0.85);font-weight:600">TỔNG SỐ BỆNH NHÂN</div>
-                        <div style="font-size:0.85rem;color:rgba(255,255,255,0.9);margin-top:2px">${this.getDayOfWeek(date)} — ${this.formatDateVN(date)}</div>
+                        <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:1.2px;color:rgba(255,255,255,0.9);font-weight:700">TỔNG SỐ BỆNH NHÂN</div>
+                        <div style="font-size:0.85rem;color:rgba(255,255,255,0.92);margin-top:2px">${this.getDayOfWeek(date)} — ${this.formatDateVN(date)}</div>
                     </div>
                     <input type="number" class="rpt-stepper-input-lg" inputmode="numeric" pattern="[0-9]*" name="totalPatients" value="${defaultPatients}" required min="0"
-                        style="width:72px;text-align:center;font-size:1.6rem;font-weight:800;border:none;border-radius:10px;padding:6px;background:rgba(255,255,255,0.15);color:#fff;backdrop-filter:blur(4px)">
+                        style="width:76px;text-align:center;font-size:1.6rem;font-weight:800;border:none;border-radius:10px;padding:6px;background:rgba(255,255,255,0.16);color:#fff;backdrop-filter:blur(4px)">
                 </div>
 
-                <!-- Row 2: 4 sources inline compact -->
+                <!-- Row 2: 4 sources inline compact (1-column large rows on mobile) -->
                 <div class="rpt-form-4col-surgery-mb">
-                    <div class="rpt-stepper-red" style="text-align:center">
-                        <div style="font-size:0.78rem;font-weight:700;color:#dc2626;margin-bottom:4px">🚑 HSCC</div>
-                        ${stepper('fromHSCC', e.fromHSCC || 0, '#dc2626')}
+                    <div class="rpt-stepper-red rpt-7h-source-cell" style="text-align:center">
+                        <div class="rpt-7h-source-lbl" style="font-size:0.85rem;font-weight:700;color:#dc2626;margin-bottom:4px">🚑 HSCC</div>
+                        ${stepper('fromHSCC', valHSCC, '#dc2626')}
                     </div>
-                    <div class="rpt-stepper-blue" style="text-align:center">
-                        <div style="font-size:0.78rem;font-weight:700;color:#2563eb;margin-bottom:4px">🏥 Hồi tỉnh</div>
-                        ${stepper('fromHoiTinh', e.fromHoiTinh || 0, '#2563eb')}
+                    <div class="rpt-stepper-blue rpt-7h-source-cell" style="text-align:center">
+                        <div class="rpt-7h-source-lbl" style="font-size:0.85rem;font-weight:700;color:#2563eb;margin-bottom:4px">🏥 Hồi tỉnh</div>
+                        ${stepper('fromHoiTinh', valHT, '#2563eb')}
                     </div>
-                    <div class="rpt-stepper-purple" style="text-align:center">
-                        <div style="font-size:0.78rem;font-weight:700;color:#7c3aed;margin-bottom:4px">🏨 ICU</div>
-                        ${stepper('fromICU', e.fromICU || 0, '#7c3aed')}
+                    <div class="rpt-stepper-purple rpt-7h-source-cell" style="text-align:center">
+                        <div class="rpt-7h-source-lbl" style="font-size:0.85rem;font-weight:700;color:#7c3aed;margin-bottom:4px">🏨 ICU</div>
+                        ${stepper('fromICU', valICU, '#7c3aed')}
                     </div>
-                    <div class="rpt-stepper-green2" style="text-align:center">
-                        <div style="font-size:0.78rem;font-weight:700;color:#16a34a;margin-bottom:4px">🔄 Giải áp</div>
-                        ${stepper('fromGiaiAp', e.fromGiaiAp || 0, '#16a34a')}
+                    <div class="rpt-stepper-green2 rpt-7h-source-cell" style="text-align:center">
+                        <div class="rpt-7h-source-lbl" style="font-size:0.85rem;font-weight:700;color:#16a34a;margin-bottom:4px">🔄 Giải áp</div>
+                        ${stepper('fromGiaiAp', valGA, '#16a34a')}
                     </div>
                 </div>
 
                 <!-- Row 3: Auto-expand detail fields (hidden by default when count=0) -->
-                <div id="detail-fromHSCC" style="display:${(e.fromHSCC > 0) ? 'block' : 'none'};margin-bottom:6px">
-                    <input type="text" class="rpt-form-detail-input" name="fromHSCCDetail" value="${e.fromHSCCDetail || ''}" autocorrect="off" autocapitalize="words" placeholder="🚑 Chi tiết HSCC: tên BN / phòng..."
+                <div id="detail-fromHSCC" style="display:${(valHSCC > 0 || detHSCC) ? 'block' : 'none'};margin-bottom:6px">
+                    <input type="text" class="rpt-form-detail-input" name="fromHSCCDetail" value="${detHSCC}" autocorrect="off" autocapitalize="words" placeholder="🚑 Chi tiết HSCC: tên BN / phòng..."
                         style="width:100%;padding:8px 10px;border:1px solid #fca5a5;border-radius:6px;font-size:0.88rem;background:#fff5f5">
                 </div>
-                <div id="detail-fromHoiTinh" style="display:${(e.fromHoiTinh > 0) ? 'block' : 'none'};margin-bottom:6px">
-                    <input type="text" class="rpt-form-detail-input" name="fromHoiTinhDetail" value="${e.fromHoiTinhDetail || ''}" autocorrect="off" autocapitalize="words" placeholder="🏥 Chi tiết Hồi tỉnh: tên BN / phòng..."
+                <div id="detail-fromHoiTinh" style="display:${(valHT > 0 || detHT) ? 'block' : 'none'};margin-bottom:6px">
+                    <input type="text" class="rpt-form-detail-input" name="fromHoiTinhDetail" value="${detHT}" autocorrect="off" autocapitalize="words" placeholder="🏥 Chi tiết Hồi tỉnh: tên BN / phòng..."
                         style="width:100%;padding:8px 10px;border:1px solid var(--primary-dark,#93c5fd);border-radius:6px;font-size:0.88rem;background:var(--bg-tertiary)">
                 </div>
-                <div id="detail-fromICU" style="display:${(e.fromICU > 0) ? 'block' : 'none'};margin-bottom:6px">
-                    <input type="text" class="rpt-form-detail-input" name="fromICUDetail" value="${e.fromICUDetail || ''}" autocorrect="off" autocapitalize="words" placeholder="🏨 Chi tiết ICU: tên BN / phòng..."
+                <div id="detail-fromICU" style="display:${(valICU > 0 || detICU) ? 'block' : 'none'};margin-bottom:6px">
+                    <input type="text" class="rpt-form-detail-input" name="fromICUDetail" value="${detICU}" autocorrect="off" autocapitalize="words" placeholder="🏨 Chi tiết ICU: tên BN / phòng..."
                         style="width:100%;padding:8px 10px;border:1px solid #c4b5fd;border-radius:6px;font-size:0.88rem;background:var(--bg-tertiary)">
                 </div>
-                <div id="detail-fromGiaiAp" style="display:${(e.fromGiaiAp > 0) ? 'block' : 'none'};margin-bottom:6px">
-                    <input type="text" class="rpt-form-detail-input" name="fromGiaiApDetail" value="${e.fromGiaiApDetail || ''}" autocorrect="off" autocapitalize="words" placeholder="🔄 Chi tiết Giải áp: tên khoa / số ca..."
+                <div id="detail-fromGiaiAp" style="display:${(valGA > 0 || detGA) ? 'block' : 'none'};margin-bottom:6px">
+                    <input type="text" class="rpt-form-detail-input" name="fromGiaiApDetail" value="${detGA}" autocorrect="off" autocapitalize="words" placeholder="🔄 Chi tiết Giải áp: tên khoa / số ca..."
                         style="width:100%;padding:8px 10px;border:1px solid #86efac;border-radius:6px;font-size:0.88rem;background:var(--bg-tertiary)">
                 </div>
 

@@ -1424,6 +1424,138 @@ def get_data():
     resp.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
     return resp
 
+
+def _classify_dashboard_role_group(staff_id, role_str):
+    """Map clinical role into 1 of 4+1 Trang chủ 'Việc của tôi' groups; BCN keeps BS chính role too."""
+    try:
+        sid = int(staff_id or 0)
+    except (TypeError, ValueError):
+        sid = 0
+    r = str(role_str or '').strip().lower()
+    if sid in (1, 2) or 'trưởng khoa' in r or 'phó trưởng khoa' in r or 'ban chủ nhiệm' in r:
+        return 'bcn_surgeon'
+    if 'điều dưỡng' in r or 'đdt' in r or sid == 3:
+        return 'nurse'
+    if 'học viên' in r or 'nội trú' in r or 'bsnt' in r:
+        return 'trainee'
+    if 'bác sĩ' in r or re.search(r'\bbs\b', r):
+        return 'surgeon'
+    return 'support'
+
+
+@app.route('/api/dashboard/my-work', methods=['GET'])
+@require_auth
+def get_dashboard_my_work():
+    """Return Zero-PHI numeric/boolean task summary for the current authenticated user's role group."""
+    data = load_data()
+    try:
+        live_user = resolve_live_user_fail_closed(
+            request.headers.get('Authorization', ''),
+            _verify_jwt,
+            AUTH_FILE,
+            data,
+            _save_auth,
+        )
+    except ApprovalEngineError as e:
+        return jsonify(e.to_dict()), e.status_code
+
+    def _to_pos_int(val):
+        try:
+            iv = int(val)
+            return iv if iv > 0 else 0
+        except (TypeError, ValueError):
+            return 0
+
+    now_vn = datetime.now(VN_TZ)
+    today_vn = now_vn.date()
+    today_str = today_vn.strftime('%Y-%m-%d')
+    monday_vn = today_vn - timedelta(days=today_vn.weekday())
+    sunday_vn = monday_vn + timedelta(days=6)
+    monday_str = monday_vn.strftime('%Y-%m-%d')
+    sunday_str = sunday_vn.strftime('%Y-%m-%d')
+
+    staff_id = _to_pos_int(live_user.get('staffId'))
+    role_str = live_user.get('role') or ''
+    if not role_str and staff_id > 0:
+        for st in (data.get('staff') or []):
+            if isinstance(st, dict) and _to_pos_int(st.get('id')) == staff_id:
+                role_str = st.get('role') or ''
+                break
+    role_group = _classify_dashboard_role_group(staff_id, role_str)
+
+    my_surgeries_today = 0
+    my_surgeries_week = 0
+    pending_approval_count = 0
+    for s in (data.get('surgeries') or []):
+        if not isinstance(s, dict) or s.get('isTestSandboxCase'):
+            continue
+        appr = s.get('approval')
+        if isinstance(appr, dict) and appr.get('status') in ('submitted', 'emergency_exception_pending_ack', 'reapproval_required', 'preapproved'):
+            pending_approval_count += 1
+        s_date = str(s.get('date') or '')[:10]
+        if staff_id > 0 and staff_id in (
+            _to_pos_int(s.get('mainSurgeon')),
+            _to_pos_int(s.get('assistSurgeon1')),
+            _to_pos_int(s.get('assistSurgeon2')),
+            _to_pos_int(s.get('assistSurgeon3')),
+        ):
+            if s_date == today_str:
+                my_surgeries_today += 1
+            if monday_str <= s_date <= sunday_str:
+                my_surgeries_week += 1
+
+    robot_consult_queue = 0
+    robot_my_consult = 0
+    robot_my_scheduled_week = 0
+    for rc in (data.get('robotCases') or []):
+        if not isinstance(rc, dict) or rc.get('isTestSandboxCase') or rc.get('deletedAt'):
+            continue
+        st_val = str(rc.get('status') or '')
+        cons_id = _to_pos_int(rc.get('consultedByStaffId') or rc.get('consultantStaffId'))
+        if st_val in ('cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'):
+            robot_consult_queue += 1
+            if staff_id > 0 and cons_id == staff_id:
+                robot_my_consult += 1
+        elif st_val in ('da_xep_robot', 'da_xep_noisoi'):
+            rc_date = str(rc.get('surgeryDate') or '')[:10]
+            if staff_id > 0 and monday_str <= rc_date <= sunday_str and staff_id in (
+                _to_pos_int(rc.get('mainSurgeonId') or rc.get('mainSurgeon')),
+                _to_pos_int(rc.get('assistSurgeon1')),
+                _to_pos_int(rc.get('assistSurgeon2')),
+                _to_pos_int(rc.get('assistSurgeon3')),
+                cons_id,
+            ):
+                robot_my_scheduled_week += 1
+
+    report7h_done = any(
+        isinstance(r, dict) and str(r.get('date') or '')[:10] == today_str
+        for r in (data.get('reports7h') or [])
+    )
+    report16h_done = any(
+        isinstance(r, dict) and str(r.get('date') or '')[:10] == today_str
+        for r in (data.get('reports16h') or [])
+    )
+
+    resp = jsonify({
+        'today': today_str,
+        'weekStart': monday_str,
+        'weekEnd': sunday_str,
+        'roleGroup': role_group,
+        'isMondayMorning': bool(today_vn.weekday() == 0 and 6 <= now_vn.hour < 12),
+        'isRobotAssistEditor': bool(staff_id in (1, 2, 12)),
+        'mySurgeriesToday': my_surgeries_today,
+        'mySurgeriesWeek': my_surgeries_week,
+        'robotConsultQueueCount': robot_consult_queue,
+        'robotMyConsultCount': robot_my_consult,
+        'robotMyScheduledWeekCount': robot_my_scheduled_week,
+        'pendingApprovalCount': pending_approval_count,
+        'report7hDoneToday': bool(report7h_done),
+        'report16hDoneToday': bool(report16h_done),
+    })
+    resp.headers['Vary'] = 'Authorization'
+    resp.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
+    return resp
+
 @app.route('/api/data', methods=['PUT'])
 @require_superadmin
 def put_data():

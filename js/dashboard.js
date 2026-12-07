@@ -5,6 +5,8 @@ const DashboardPage = {
     _mobileTab: 'today', // 'today' | 'analytics' (Mobile <= 768px)
     _activeTouchBarIndex: -1,
     _tooltipPinnedByTap: false,
+    _myWorkSummary: null,
+    _myWorkLoading: false,
 
     setMobileTab(tab) {
         const next = (tab === 'analytics') ? 'analytics' : 'today';
@@ -202,6 +204,8 @@ const DashboardPage = {
                 <div class="stat-change">📅 Lịch SHCM & công tác khoa</div>
             </div>
         </div>
+
+        ${this.renderMyWorkPanel(surgeries, reports7h, reports16h, today, _now)}
 
         <div class="dash-quick-shortcuts" role="navigation" aria-label="Lối tắt nhanh">
             <button type="button" class="dash-shortcut-pill" data-dash-shortcut="robot-schedule" onclick="App.navigate('robot-schedule')">🤖 Mổ Robot</button>
@@ -453,6 +457,9 @@ const DashboardPage = {
         // Render trend chart
         setTimeout(() => this.renderTrendChart(), 50);
 
+        // Fetch Zero-PHI live summary for My Work cards (robot queue, pending approvals)
+        this._hydrateMyWorkSummary();
+
         // Window resize re-render
         if (!this._resizeHandler) {
             this._resizeHandler = () => {
@@ -500,6 +507,217 @@ const DashboardPage = {
                 el.classList.toggle('inactive', !!this._hiddenSeries[seriesKey]);
             }
         });
+    },
+
+    _classifyRoleGroup(session) {
+        const sid = Number(session?.staffId || 0);
+        const r = String(session?.role || '').trim().toLowerCase();
+        if (sid === 1 || sid === 2 || r.includes('trưởng khoa') || r.includes('phó trưởng khoa') || r.includes('ban chủ nhiệm')) {
+            return 'bcn_surgeon';
+        }
+        if (r.includes('điều dưỡng') || r.includes('đdt') || sid === 3) {
+            return 'nurse';
+        }
+        if (r.includes('học viên') || r.includes('nội trú') || r.includes('bsnt')) {
+            return 'trainee';
+        }
+        if (r.includes('bác sĩ') || /\bbs\b/.test(r)) {
+            return 'surgeon';
+        }
+        return 'support';
+    },
+
+    _buildLocalMyWorkSummary(surgeries, reports7h, reports16h, today, nowDate) {
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') ? Auth.getSession() : null;
+        const sid = Number(session?.staffId || 0);
+        const d = (nowDate instanceof Date) ? nowDate : new Date();
+        const day = d.getDay();
+        const diffMon = (day === 0 ? -6 : 1 - day);
+        const mon = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffMon);
+        const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+        const fmt = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+        const monStr = fmt(mon);
+        const sunStr = fmt(sun);
+
+        let myToday = 0;
+        let myWeek = 0;
+        let pendingApprovals = 0;
+        (surgeries || []).forEach(s => {
+            if (!s || s.isTestSandboxCase) return;
+            const st = s.approval && s.approval.status;
+            if (['submitted', 'emergency_exception_pending_ack', 'reapproval_required', 'preapproved'].includes(st)) pendingApprovals++;
+            const sd = String(s.date || '').slice(0, 10);
+            if (sid > 0 && [s.mainSurgeon, s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3].some(x => Number(x) === sid)) {
+                if (sd === today) myToday++;
+                if (sd >= monStr && sd <= sunStr) myWeek++;
+            }
+        });
+
+        const base = {
+            today,
+            roleGroup: this._classifyRoleGroup(session),
+            isMondayMorning: (d.getDay() === 1 && d.getHours() >= 6 && d.getHours() < 12),
+            isRobotAssistEditor: (sid === 1 || sid === 2 || sid === 12),
+            mySurgeriesToday: myToday,
+            mySurgeriesWeek: myWeek,
+            robotConsultQueueCount: 0,
+            robotMyConsultCount: 0,
+            robotMyScheduledWeekCount: 0,
+            pendingApprovalCount: pendingApprovals,
+            report7hDoneToday: (reports7h || []).some(r => r && String(r.date || '').slice(0, 10) === today),
+            report16hDoneToday: (reports16h || []).some(r => r && String(r.date || '').slice(0, 10) === today),
+        };
+        const cached = this._myWorkSummary;
+        if (cached && cached.today === today && cached.roleGroup === base.roleGroup) {
+            return { ...base, ...cached, report7hDoneToday: base.report7hDoneToday, report16hDoneToday: base.report16hDoneToday };
+        }
+        return base;
+    },
+
+    async openReportShortcut(tab, openForm) {
+        if (typeof App === 'undefined' || !App.navigate) return;
+        await App.navigate('reports');
+        if (typeof ReportsPage !== 'undefined') {
+            if (typeof ReportsPage.switchTab === 'function') {
+                ReportsPage.switchTab(tab);
+            }
+            if (openForm) {
+                if (tab === 'report7h' && typeof ReportsPage.openReport7hForm === 'function') {
+                    ReportsPage.openReport7hForm(ReportsPage.selectedDate);
+                } else if (tab === 'report16h' && typeof ReportsPage.openReport16hForm === 'function') {
+                    ReportsPage.openReport16hForm(ReportsPage.selectedDate);
+                }
+            }
+        }
+    },
+
+    renderMyWorkPanel(surgeries, reports7h, reports16h, today, nowDate) {
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') ? Auth.getSession() : null;
+        if (!session) return '';
+        const mw = this._buildLocalMyWorkSummary(surgeries, reports7h, reports16h, today, nowDate);
+        const sid = Number(session.staffId || 0);
+        const canSeeApproval = (typeof SurgeryApprovalPage !== 'undefined' && typeof SurgeryApprovalPage.isFeatureVisibleForCurrentUser === 'function' && SurgeryApprovalPage.isFeatureVisibleForCurrentUser());
+        const rpt7Txt = mw.report7hDoneToday ? '✓ Đã nộp' : 'Chưa nộp';
+        const rpt16Txt = mw.report16hDoneToday ? '✓ Đã nộp' : 'Chưa nộp';
+        const card = (id, icon, title, sub, badgeHtml, onclickJs, extraCls = '') => `
+            <button type="button" class="dash-mw-card ${extraCls}" data-mw-card="${id}" onclick="${onclickJs}">
+                <span class="dash-mw-icon" aria-hidden="true">${icon}</span>
+                <span class="dash-mw-body">
+                    <span class="dash-mw-title-row">
+                        <strong class="dash-mw-card-title">${title}</strong>
+                        ${badgeHtml || ''}
+                    </span>
+                    <span class="dash-mw-card-sub">${sub}</span>
+                </span>
+                <span class="dash-mw-arrow" aria-hidden="true">→</span>
+            </button>`;
+
+        let roleLabel = 'Theo dõi công tác khoa';
+        let bodyHtml = '';
+
+        if (mw.roleGroup === 'bcn_surgeon') {
+            roleLabel = 'Ban Chủ nhiệm & Bác sĩ chính';
+            const urgentBadge = (mw.isMondayMorning && mw.pendingApprovalCount > 0)
+                ? `<span class="dash-mw-badge is-warn">Ưu tiên sáng thứ 2 (${mw.pendingApprovalCount})</span>`
+                : (mw.pendingApprovalCount > 0 ? `<span class="dash-mw-badge is-warn">${mw.pendingApprovalCount} chờ</span>` : `<span class="dash-mw-badge is-ok">Đã xử lý</span>`);
+            const apprTarget = canSeeApproval ? `App.navigate('surgery-approval')` : `App.navigate('surgery')`;
+            bodyHtml = `
+                <div class="dash-mw-branch">
+                    <div class="dash-mw-section-lbl" data-mw-branch="surgeon">🩺 Vai trò Bác sĩ chính</div>
+                    <div class="dash-mw-grid">
+                        ${card('my-surgeries', '🔪', 'Ca mổ của tôi', `Hôm nay: <strong>${mw.mySurgeriesToday}</strong> · Tuần này: <strong>${mw.mySurgeriesWeek}</strong>`, `<span class="dash-mw-badge is-info">${mw.mySurgeriesToday} hôm nay</span>`, `App.navigate('surgery')`)}
+                        ${card('my-robot', '🤖', 'Tư vấn & lịch mổ Robot', `Chờ/lịch TV: <strong>${mw.robotConsultQueueCount}</strong> · Ca của tôi tuần: <strong>${mw.robotMyScheduledWeekCount}</strong>`, mw.robotConsultQueueCount > 0 ? `<span class="dash-mw-badge is-warn">${mw.robotConsultQueueCount} chờ TV</span>` : `<span class="dash-mw-badge is-neutral">Ổn định</span>`, `App.navigate('robot-schedule')`)}
+                    </div>
+                </div>
+                <div class="dash-mw-branch">
+                    <div class="dash-mw-section-lbl" data-mw-branch="bcn">🏛️ Vai trò Ban Chủ nhiệm</div>
+                    <div class="dash-mw-grid">
+                        ${card('bcn-approvals', '✅', 'Duyệt mổ chờ phê duyệt', mw.pendingApprovalCount > 0 ? `Có <strong>${mw.pendingApprovalCount}</strong> hồ sơ chờ BCN duyệt` : 'Không có hồ sơ tồn đọng chờ duyệt', urgentBadge, apprTarget, (mw.isMondayMorning && mw.pendingApprovalCount > 0) ? 'is-urgent' : '')}
+                        ${card('bcn-reports', '📋', 'Báo cáo 7h/16h & Số liệu', `7h: <strong>${rpt7Txt}</strong> · 16h: <strong>${rpt16Txt}</strong>`, `<span class="dash-mw-badge is-neutral">Thống kê PT →</span>`, `DashboardPage.openReportShortcut('report16h', false)`)}
+                    </div>
+                </div>`;
+        } else if (mw.roleGroup === 'surgeon') {
+            roleLabel = 'Bác sĩ chính';
+            const thirdCard = sid === 12
+                ? card('robot-assist', '🤝', 'Phân công Phụ 1–3 Robot', 'Mở bảng Robot chính thức trong Phân công tuần', `<span class="dash-mw-badge is-info">BS Minh</span>`, `App.navigate('schedule')`)
+                : card('my-schedule', '📅', 'Phân công trực & lịch tuần', 'Xem lịch Trực khoa, Trực BV & Phòng khám', '', `App.navigate('schedule')`);
+            bodyHtml = `
+                <div class="dash-mw-grid">
+                    ${card('my-surgeries', '🔪', 'Ca mổ của tôi', `Hôm nay: <strong>${mw.mySurgeriesToday}</strong> · Tuần này: <strong>${mw.mySurgeriesWeek}</strong>`, `<span class="dash-mw-badge is-info">${mw.mySurgeriesToday} hôm nay</span>`, `App.navigate('surgery')`)}
+                    ${card('my-robot', '🤖', 'Tư vấn & lịch mổ Robot', `Chờ/lịch TV: <strong>${mw.robotConsultQueueCount}</strong> · Ca của tôi tuần: <strong>${mw.robotMyScheduledWeekCount}</strong>`, mw.robotMyConsultCount > 0 ? `<span class="dash-mw-badge is-warn">${mw.robotMyConsultCount} ca TV</span>` : '', `App.navigate('robot-schedule')`)}
+                    ${thirdCard}
+                </div>`;
+        } else if (mw.roleGroup === 'trainee') {
+            roleLabel = 'Bác sĩ học viên / Nội trú';
+            bodyHtml = `
+                <div class="dash-mw-grid">
+                    ${card('trainee-surgery', '➕', 'Nhập ca Lịch mổ tuần', `Hôm nay bạn tham gia <strong>${mw.mySurgeriesToday}</strong> ca · Bấm thêm hoặc cập nhật ca`, `<span class="dash-mw-badge is-info">Lịch mổ</span>`, `App.navigate('surgery')`)}
+                    ${card('trainee-report16', '🩺', 'Báo cáo 16h hôm nay', mw.report16hDoneToday ? 'Đã nộp báo cáo 16h hôm nay — Bấm để xem hoặc sửa' : 'Chưa nộp báo cáo 16h — Bấm để tạo nhanh (tự điền số liệu)', `<span class="dash-mw-badge ${mw.report16hDoneToday ? 'is-ok' : 'is-warn'}">${rpt16Txt}</span>`, `DashboardPage.openReportShortcut('report16h', ${!mw.report16hDoneToday})`, !mw.report16hDoneToday ? 'is-urgent' : '')}
+                </div>`;
+        } else if (mw.roleGroup === 'nurse') {
+            roleLabel = 'Điều dưỡng / ĐD Trưởng';
+            bodyHtml = `
+                <div class="dash-mw-grid">
+                    ${card('nurse-report7', '👩‍⚕️', 'Báo cáo 7h hôm nay', mw.report7hDoneToday ? 'Đã nộp báo cáo 7h sáng nay — Bấm để xem hoặc sửa' : 'Chưa nộp báo cáo 7h — Bấm tạo nhanh (1 cột chữ lớn)', `<span class="dash-mw-badge ${mw.report7hDoneToday ? 'is-ok' : 'is-warn'}">${rpt7Txt}</span>`, `DashboardPage.openReportShortcut('report7h', ${!mw.report7hDoneToday})`, !mw.report7hDoneToday ? 'is-urgent' : '')}
+                    ${card('nurse-rooms', '🏥', 'Phòng bệnh & Trực ĐD', 'Xem sơ đồ 11 phòng (3 POD) & lịch trực Điều dưỡng', `<span class="dash-mw-badge is-neutral">Buồng bệnh</span>`, `App.navigate('rooms')`)}
+                </div>`;
+        } else {
+            roleLabel = session.role || 'Nhân sự khoa';
+            bodyHtml = `
+                <div class="dash-mw-grid">
+                    ${card('sup-surgery', '🔪', 'Lịch mổ tuần hôm nay', 'Theo dõi danh sách ca phẫu thuật trong ngày', '', `App.navigate('surgery')`)}
+                    ${card('sup-rooms', '🏥', 'Sơ đồ Phòng bệnh', 'Tra cứu 11 phòng Tầng 7 Tòa B & bác sĩ phụ trách', '', `App.navigate('rooms')`)}
+                    ${card('sup-plans', '📅', 'Kế hoạch tháng', 'Xem lịch sinh hoạt chuyên môn & công tác khoa', '', `App.navigate('plans')`)}
+                </div>`;
+        }
+
+        return `
+        <section id="dash-my-work-panel" class="widget-card dash-my-work-panel slide-up" data-role-group="${mw.roleGroup}" aria-label="Việc của tôi theo vai trò">
+            <div class="dash-mw-header">
+                <div class="dash-mw-hdr-left">
+                    <span class="dash-mw-kicker">📌 Việc của tôi</span>
+                    <span class="dash-mw-role-pill">${Utils.escapeHtml(roleLabel)}</span>
+                </div>
+                <span class="dash-mw-hint">Chạm thẻ để mở nhanh</span>
+            </div>
+            ${bodyHtml}
+        </section>`;
+    },
+
+    async _hydrateMyWorkSummary() {
+        if (this._myWorkLoading) return;
+        const token = (typeof Auth !== 'undefined' && typeof Auth.getToken === 'function') ? Auth.getToken() : null;
+        if (!token) return;
+        this._myWorkLoading = true;
+        try {
+            const res = await fetch('/api/dashboard/my-work', {
+                headers: { 'Authorization': 'Bearer ' + token },
+                cache: 'no-store',
+            });
+            if (!res.ok) return;
+            const summary = await res.json();
+            if (!summary || !summary.roleGroup) return;
+            this._myWorkSummary = summary;
+            if (typeof App !== 'undefined' && App.currentPage === 'dashboard') {
+                const el = document.getElementById('dash-my-work-panel');
+                if (el) {
+                    const tmp = document.createElement('div');
+                    tmp.innerHTML = this.renderMyWorkPanel(
+                        Store.getAll('surgeries') || [],
+                        Store.getAll('reports7h') || [],
+                        Store.getAll('reports16h') || [],
+                        summary.today || (typeof Utils !== 'undefined' && Utils.localDateStr ? Utils.localDateStr(new Date()) : ''),
+                        new Date()
+                    );
+                    const nextEl = tmp.firstElementChild;
+                    if (nextEl) el.replaceWith(nextEl);
+                }
+            }
+        } catch (_) {
+            // Keep Store-computed fallback quietly on network/offline edge
+        } finally {
+            this._myWorkLoading = false;
+        }
     },
 
     // RENDER ADVANCED COMBO STACKED BAR + SPLINE TREND CHART
