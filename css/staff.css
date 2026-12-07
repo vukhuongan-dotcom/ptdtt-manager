@@ -38,7 +38,7 @@
     background: rgba(255,255,255,0.2);
     padding: 1px 8px;
     border-radius: 10px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 700;
 }
 .staff-subtab:not(.active) .staff-subtab-count {
@@ -99,7 +99,7 @@
     background: none;
     border: none;
     color: var(--text-muted);
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     cursor: pointer;
     padding: 4px;
 }
@@ -150,7 +150,7 @@
 
 /* Status tags */
 .staff-status-inline-tag {
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     font-weight: 700;
     padding: 1px 5px;
     border-radius: 4px;
@@ -197,7 +197,7 @@
     width: 34px; height: 34px; border-radius: 50%;
     background: var(--primary-fill, #1D2357);
     display: flex; align-items: center; justify-content: center;
-    font-weight: 700; font-size: 0.72rem; color: white; flex-shrink: 0;
+    font-weight: 700; font-size: 0.8rem; color: white; flex-shrink: 0;
     box-shadow: 0 1px 4px rgba(0,0,0,0.15);
 }
 .staff-avatar-md {
@@ -503,7 +503,7 @@
     text-overflow: ellipsis;
 }
 .staff-card-status-badge {
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     font-weight: 700;
     padding: 1px 6px;
     border-radius: 4px;
@@ -525,7 +525,7 @@
     flex-wrap: wrap;
 }
 .staff-card-title-pill {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
     font-weight: 600;
 }
@@ -565,7 +565,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
 }
 .staff-card-detail-item {
@@ -585,7 +585,7 @@
     gap: 5px;
     padding: 5px 10px;
     border-radius: 20px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 600;
     text-decoration: none;
     border: 1px solid var(--border);
@@ -673,14 +673,14 @@
     background: var(--success-fill, var(--state-success-fill));
     color: #FFFFFF;
     border: none;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     cursor: pointer;
 }
 .btn-delete-perm {
     background: var(--danger-fill, var(--state-danger-fill));
     color: #FFFFFF;
     border: none;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     cursor: pointer;
 }
 /* Departed badge */
@@ -775,7 +775,7 @@
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: white;
     flex-shrink: 0;
     box-shadow: 0 1px 4px rgba(0,0,0,0.12);
@@ -792,7 +792,7 @@
     line-height: 1.3;
 }
 .team-member-title {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     line-height: 1.2;
 }
@@ -838,7 +838,7 @@
 
 .stf-sheet-subnote {
     margin-top: 4px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--text-secondary);
 }
@@ -871,7 +871,7 @@
 }
 
 .stf-sheet-btn span:last-child {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     flex-shrink: 0;
 }
@@ -943,7 +943,7 @@
 
     #staff-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
         white-space: nowrap;
         overflow: hidden;
@@ -1151,7 +1151,7 @@
 
     #staff-page .stf-dir-title,
     #staff-page .stf-dir-subtxt {
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         color: var(--text-secondary);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -1220,7 +1220,7 @@
 /* ===== FEAT-255: Annual Surgical Privilege Columns (116/TB-KHTH) ===== */
 .staff-position-sub {
     display: block;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--text-secondary);
     line-height: 1.25;
@@ -1239,7 +1239,7 @@
 }
 
 .staff-col-year-lbl {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
     white-space: nowrap;
@@ -1257,7 +1257,7 @@
 }
 
 .staff-col-notice-pill {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: #0369a1;
     background: rgba(14, 165, 233, 0.12);
@@ -1269,7 +1269,7 @@
 
 .staff-col-config-btn {
     padding: 4px 9px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     white-space: nowrap;
 }
 
@@ -1284,7 +1284,7 @@
     gap: 4px;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     font-weight: 700;
     line-height: 1.2;
     letter-spacing: 0.01em;
@@ -1294,7 +1294,7 @@
 
 .staff-col-badge.is-compact {
     padding: 2px 7px;
-    font-size: 0.69rem;
+    font-size: 0.8rem;
 }
 
 .staff-col-badge--db {
@@ -1396,7 +1396,7 @@
     padding: 8px 10px;
     text-align: left;
     font-weight: 700;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     z-index: 2;
 }
 
@@ -1412,7 +1412,7 @@
 }
 
 .staff-col-doc-sub {
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
 }
 

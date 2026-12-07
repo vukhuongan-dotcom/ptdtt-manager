@@ -42,7 +42,7 @@
 .cp-stat-upcoming .cp-stat-big  { color: #d97706; }
 
 .cp-stat-label {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -125,7 +125,7 @@
 }
 
 .cp-conf-name-vi {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-style: italic;
     margin-top: 3px;
@@ -157,7 +157,7 @@
 }
 
 .cp-info-chip {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
     background: var(--bg-tertiary);
     border: 1px solid var(--border-light);
@@ -200,7 +200,7 @@
 .cp-stat-lang-vi .cp-stat-num { color: #059669; }
 
 .cp-stat-unit {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-weight: 500;
 }
@@ -214,7 +214,7 @@
 }
 
 .cp-presenter-chip {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     background: var(--bg-tertiary);
     border: 1px solid var(--border);
@@ -237,7 +237,7 @@
 .cp-day-label {
     background: var(--bg-tertiary);
     padding: 6px 14px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--text-secondary);
     text-transform: uppercase;
@@ -259,7 +259,7 @@
 .cp-pres-row:hover { background: var(--bg-tertiary); }
 
 .cp-pres-time {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--primary);
     white-space: nowrap;
@@ -268,7 +268,7 @@
 }
 
 .cp-pres-lang {
-    font-size: 0.62rem;
+    font-size: 0.8rem;
     font-weight: 800;
     padding: 1px 6px;
     border-radius: 6px;
@@ -288,14 +288,14 @@
 }
 
 .cp-pres-who {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
     white-space: nowrap;
     flex-shrink: 0;
 }
 
 .cp-pres-session {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-style: italic;
     white-space: nowrap;
@@ -320,7 +320,7 @@
     background: transparent;
     border: none;
     cursor: pointer;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     padding: 2px 4px;
     border-radius: 4px;
     transition: background 0.15s ease;
@@ -368,7 +368,7 @@
 }
 
 .cp-link {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--primary);
     text-decoration: none;
     font-weight: 500;
@@ -390,7 +390,7 @@
 }
 
 .cp-chip-badge {
-    font-size: 0.62rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: #92400e;
     background: rgba(255,255,255,0.7);
@@ -459,7 +459,7 @@
 }
 
 .cp-pm-badge {
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     font-weight: 700;
     background: linear-gradient(135deg, #d97706, #b45309);
     color: #fff;
@@ -473,7 +473,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     margin-bottom: 6px;
 }
@@ -484,7 +484,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     flex-wrap: wrap;
 }
 
@@ -508,7 +508,7 @@
     }
     .cp-pres-time {
         min-width: 80px;
-        font-size: 0.75rem;
+        font-size: 0.8rem;
         flex-shrink: 0;
     }
     .cp-pres-lang {
@@ -526,7 +526,7 @@
         display: block;           /* hiện lại (thay vì display:none) */
         flex-basis: 100%;
         white-space: normal;      /* cho phép wrap */
-        font-size: 0.75rem;
+        font-size: 0.8rem;
         color: var(--text-muted);
         margin-top: 1px;
         padding-left: 2px;
@@ -547,7 +547,7 @@
     }
     .cp-year-tab {
         padding: 6px 12px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
     }
 }
 
@@ -555,14 +555,14 @@
     .cp-stats-row { grid-template-columns: repeat(2, 1fr); }
     .cp-card      { padding: 12px 10px; }
     .cp-card-head { flex-direction: column; }
-    .cp-pres-time { min-width: 72px; font-size: 0.72rem; }
+    .cp-pres-time { min-width: 72px; font-size: 0.8rem; }
 }
 
 /* ── Refactored from inline styles (Phase U5) ── */
 
 /* cp-lang-count: language count badges in presenter modal stats */
 .cp-lang-count {
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     padding: 1px 6px;
     border-radius: 6px;
 }
@@ -667,7 +667,7 @@
 
 .conf-sheet-subnote {
     margin-top: 4px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--text-secondary);
 }
@@ -700,7 +700,7 @@
 }
 
 .conf-sheet-btn span:last-child {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     flex-shrink: 0;
 }
@@ -763,7 +763,7 @@
 
     #conferences-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
         white-space: nowrap;
         overflow: hidden;

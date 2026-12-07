@@ -20,6 +20,7 @@ textarea:focus-visible,
 
 /* U2: 14px → 15px — cải thiện readability, WCAG 1.4.4 */
 html { font-size: 15px; }
+small { font-size: max(0.85em, 0.8rem); }
 
 body {
     font-family: var(--font-body);
@@ -228,7 +229,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 .form-textarea { resize: vertical; min-height: 80px; }
 .input-patient-name-upper { text-transform: uppercase; }
 .form-help-upper {
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     line-height: 1.35;
     margin-top: 4px;
     color: var(--text-muted);
@@ -243,7 +244,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 .fc-error-msg {
     display: block;
     margin-top: 4px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--danger-light, #f87171);
     font-weight: 500;
 }
@@ -277,7 +278,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
     align-items: center;
     padding: 4px 10px;
     border-radius: 50px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     letter-spacing: 0.3px;
 }
@@ -290,7 +291,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 
 /* Staff Status */
 .staff-status-cell { display: flex; flex-direction: column; gap: 3px; }
-.staff-status-dates { font-size: 0.7rem; color: var(--text-muted); font-style: italic; }
+.staff-status-dates { font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
 
 /* Search */
 .search-box {
@@ -336,7 +337,7 @@ table {
 thead th {
     padding: 12px 16px;
     text-align: left;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -450,16 +451,16 @@ tbody tr:hover { background: rgba(0,0,0,0.02); }
 }
 .sidebar-admin-btns .btn {
     flex: 1;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
 }
 .sidebar-full-btn {
     width: 100%;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     margin: 2px 0;
 }
 .sidebar-full-btn-spaced {
     width: 100%;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     margin: 4px 0;
 }
 /* logout-btn SVG icon */
@@ -503,12 +504,12 @@ tbody tr:hover { background: rgba(0,0,0,0.02); }
 .auth-td-user { padding: 6px 8px; color: var(--text-secondary); font-size: var(--text-sm, 0.8667rem); }
 .auth-td-badge { padding: 6px 8px; }
 .auth-td-actions { padding: 6px 8px; text-align: center; white-space: nowrap; }
-.auth-badge-superadmin { background: #7c3aed; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.6667rem); }
-.auth-badge-admin { background: var(--primary-fill); color: var(--on-primary); padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.6667rem); }
-.auth-badge-user { background: var(--slate-600, #535A6E); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.6667rem); }
-.auth-badge-disabled { background: var(--danger); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.65rem; }
-.auth-btn-mk { font-size: var(--text-xxs, 0.6667rem); }
-.auth-td-self { color: var(--text-secondary); font-size: var(--text-xs, 0.7333rem); }
+.auth-badge-superadmin { background: #7c3aed; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
+.auth-badge-admin { background: var(--primary-fill); color: var(--on-primary); padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
+.auth-badge-user { background: var(--slate-600, #535A6E); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
+.auth-badge-disabled { background: var(--danger); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; }
+.auth-btn-mk { font-size: var(--text-xxs, 0.8rem); }
+.auth-td-self { color: var(--text-secondary); font-size: var(--text-xs, 0.8rem); }
 /* Auth loading/empty states */
 .auth-loading { text-align: center; padding: 40px; }
 .auth-loading-text { margin-top: 12px; color: var(--text-secondary); }

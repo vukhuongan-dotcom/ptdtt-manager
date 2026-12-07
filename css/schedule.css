@@ -30,7 +30,7 @@
 
 .schedule-table thead th {
     padding: 10px 8px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.3px;
@@ -67,7 +67,7 @@
     color: var(--state-danger) !important;
 }
 .schedule-day-name { display: block; font-size: 0.8rem; font-family: 'Be Vietnam Pro', sans-serif; }
-.schedule-day-date { display: block; font-size: 0.7rem; opacity: 0.85; margin-top: 2px; }
+.schedule-day-date { display: block; font-size: 0.8rem; opacity: 0.85; margin-top: 2px; }
 
 /* Position label (sticky left column) */
 .schedule-pos-label {
@@ -86,7 +86,7 @@
     display: block;
 }
 .schedule-pos-slots {
-    font-size: 0.72rem;  /* A: 0.68rem → 0.72rem WCAG 1.4.4 */
+    font-size: 0.8rem;  /* A: 0.68rem → 0.72rem WCAG 1.4.4 */
     color: var(--text-muted);
     margin-top: 2px;
     display: block;
@@ -114,7 +114,7 @@
 
 .schedule-slot-label {
     display: block;
-    font-size: 0.72rem;  /* A: 0.6rem (9px) → 0.72rem WCAG 1.4.4 */
+    font-size: 0.8rem;  /* A: 0.6rem (9px) → 0.72rem WCAG 1.4.4 */
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.3px;
@@ -263,7 +263,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
 /* ===== ROBOT SURGERY MOBILE CARDS & RESPONSIVE LAYOUT ===== */
 .robot-card-header-badge {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     padding: 3px 8px;
     border-radius: 6px;
     font-weight: 600;
@@ -313,7 +313,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 }
 .robot-card-session {
     font-weight: 700;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
 }
 .robot-card-actions {
     display: flex;
@@ -348,7 +348,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     border-color: var(--border-default);
 }
 .robot-slot-role {
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -379,14 +379,14 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     color: var(--text-secondary);
 }
 .sched-robot-consult-chip {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
 }
 .sched-rbt-sys-pill {
     display: inline-block;
     padding: 3px 9px;
     border-radius: 999px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -418,7 +418,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 }
 .sched-rbt-assist-btn {
     min-height: 36px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     white-space: nowrap;
 }
 .sched-rbt-assist-cell.is-editable {
@@ -506,7 +506,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     margin-bottom: 3px;
 }
 .schedule-alert-sub {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-style: italic;
     color: var(--text-muted, #64748b);
 }
@@ -704,12 +704,12 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     font-weight: 700;
 }
 .sched-pill-name {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
 }
 .sched-pill-date {
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
 }
 
@@ -738,7 +738,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     color: var(--text-primary);
 }
 .schedule-day-card-sub {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     margin-top: 2px;
 }
@@ -989,7 +989,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
     #schedule-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
         white-space: nowrap;
         overflow: hidden;
@@ -1073,7 +1073,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
     .sched-view-btn {
         padding: 8px 6px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         min-height: 44px;
         white-space: nowrap;
         overflow: hidden;
@@ -1121,7 +1121,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
     .sched-duty-edit-hint {
         margin-left: auto;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         opacity: 0.7;
     }
 
@@ -1147,7 +1147,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     }
 
     .sched-my-today-badge {
-        font-size: 0.7rem;
+        font-size: 0.8rem;
         font-weight: 700;
         padding: 2px 8px;
         border-radius: 999px;
@@ -1175,7 +1175,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     }
 
     .sched-my-pos-name {
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         font-weight: 700;
         color: var(--text-secondary);
     }
@@ -1212,7 +1212,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     }
 
     .sched-robot-sum-sub {
-        font-size: 0.73rem;
+        font-size: 0.8rem;
         color: var(--text-muted);
     }
 
@@ -1227,7 +1227,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
         min-height: 44px;
         padding: 8px 10px;
         white-space: nowrap;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
     }
 
     .robot-surgery-card.is-mobile-collapsed {
@@ -1342,7 +1342,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     border: 1.5px solid #dc2626;
     background: #ffffff;
     color: #991b1b;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 700;
     cursor: pointer;
     line-height: 1.2;
@@ -1396,7 +1396,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     align-items: center;
     padding: 2px 9px;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     font-weight: 700;
     background: #EFF6FF;
     color: #1E40AF;
@@ -1480,7 +1480,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     border-radius: 999px;
     background: #92400E;
     color: #FFFFFF;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 700;
 }
 .sched-notes-strip-empty,
@@ -1547,7 +1547,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     gap: 4px;
     padding: 2px 9px;
     border-radius: 999px;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     font-weight: 700;
     background: #1D2357;
     color: #FFFFFF;
@@ -1558,14 +1558,14 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 .sched-note-type-pill.is-khth,
 .sched-note-type-pill.is-busy { background: #92400E; color: #FFFFFF; }
 .sched-note-card-when {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
 }
 .sched-note-info-pill {
     padding: 2px 7px;
     border-radius: 999px;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 600;
     background: #E2E8F0;
     color: #1E293B;
@@ -1603,14 +1603,14 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     border-bottom: 1px solid #FDE68A;
 }
 .sched-day-abs-lbl {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: #92400E;
 }
 .sched-day-abs-pill {
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     background: #FEF3C7;
     color: #78350F;
@@ -1694,7 +1694,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 }
 .sched-nm-full-hint {
     font-weight: 400;
-    font-size: 0.74rem;
+    font-size: 0.8rem;
     color: #475569;
 }
 .sched-nm-staff-chip.is-selected {
@@ -1724,7 +1724,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     cursor: pointer;
 }
 .sched-nm-day-btn span {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
 }
 .sched-nm-day-btn.is-selected {

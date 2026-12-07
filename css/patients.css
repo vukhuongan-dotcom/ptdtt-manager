@@ -9,7 +9,7 @@
     text-align: center;
 }
 .patient-stat-value { font-size: 1.5rem; font-weight: 700; }
-.patient-stat-label { font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; }
+.patient-stat-label { font-size: 0.8rem; color: var(--text-muted); margin-top: 4px; }
 .patient-stat-value.cyan { color: var(--primary); }
 .patient-stat-value.green { color: var(--success); }
 .patient-stat-value.purple { color: var(--accent); }
@@ -25,7 +25,7 @@
 
 .patient-min-max-badge {
     display: inline-block;
-    font-size: 0.6rem;
+    font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.5px;

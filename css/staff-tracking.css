@@ -63,7 +63,7 @@
     width: 28px;
     height: 20px;
     border-radius: 4px;
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 800;
     letter-spacing: 0.02em;
 }
@@ -117,7 +117,7 @@
     gap: 4px;
     padding: 4px 12px;
     border-radius: 20px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
 }
 
@@ -187,7 +187,7 @@
 }
 
 .st-day-name {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 0.03em;
 }
@@ -223,7 +223,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: #fff;
     flex-shrink: 0;
@@ -237,7 +237,7 @@
 }
 
 .st-staff-role {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     white-space: nowrap;
 }
@@ -271,7 +271,7 @@
     width: 28px;
     height: 22px;
     border-radius: 4px;
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 800;
     letter-spacing: 0.02em;
 }
@@ -291,7 +291,7 @@
     background: #dcfce7;
     color: #15803d;
     border: 1px solid #86efac;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
 }
 
 /* Leave (Nghỉ phép) — warm yellow */
@@ -378,7 +378,7 @@
     background: var(--bg-secondary);
     color: var(--text-primary);
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
@@ -451,7 +451,7 @@
         align-items: center;
         padding: 2px 8px;
         border-radius: 999px;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 700;
         background: rgba(255, 255, 255, 0.18);
         -webkit-text-fill-color: #FFFFFF;
@@ -634,17 +634,17 @@
     }
 
     .st-day-pill-name {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 700;
     }
 
     .st-day-pill-date {
-        font-size: 0.7rem;
+        font-size: 0.8rem;
         opacity: 0.82;
     }
 
     .st-day-pill-badge {
-        font-size: 0.66rem;
+        font-size: 0.8rem;
         font-weight: 700;
         padding: 1px 6px;
         border-radius: 999px;
@@ -781,12 +781,12 @@
     }
 
     .st-mcard-role {
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         color: var(--text-muted);
     }
 
     .st-mcard-note {
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         color: var(--text-secondary);
         margin-top: 2px;
         word-break: break-word;
@@ -801,7 +801,7 @@
     }
 
     .st-mcard-badge {
-        font-size: 0.75rem;
+        font-size: 0.8rem;
         font-weight: 700;
         padding: 4px 8px;
         border-radius: 999px;
@@ -815,7 +815,7 @@
     .st-mcard-badge-dayoff { background: #dbeafe; color: #1d4ed8; }
 
     .st-mcard-edit-hint {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 600;
         color: var(--accent);
     }
@@ -887,7 +887,7 @@
     .st-status-label {
         width: 24px;
         height: 18px;
-        font-size: 0.6rem;
+        font-size: 0.8rem;
     }
 }
 
@@ -899,7 +899,7 @@
     padding: 6px 10px;
     border-radius: 8px;
 }
-.st-absent-avatar-wrapper { width: 28px; height: 28px; font-size: var(--text-xxs, 0.6667rem); }
+.st-absent-avatar-wrapper { width: 28px; height: 28px; font-size: var(--text-xxs, 0.8rem); }
 .st-absent-info { flex: 1; min-width: 0; }
 .st-absent-name {
     font-size: var(--text-sm, 0.8667rem);
@@ -908,7 +908,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
 }
-.st-absent-role { font-size: var(--text-xxs, 0.6667rem); color: var(--text-muted); }
+.st-absent-role { font-size: var(--text-xxs, 0.8rem); color: var(--text-muted); }
 .st-summary-card { margin-bottom: 16px; padding: 16px; }
 .st-summary-header {
     display: flex;
@@ -920,9 +920,9 @@
     font-weight: 700;
     color: var(--text-primary);
 }
-.st-summary-date { font-size: var(--text-xs, 0.7333rem); color: var(--text-muted); margin-top: 2px; }
+.st-summary-date { font-size: var(--text-xs, 0.8rem); color: var(--text-muted); margin-top: 2px; }
 .st-summary-ratio-right { text-align: right; }
-.st-summary-pct { font-size: var(--text-xs, 0.7333rem); color: var(--text-muted); }
+.st-summary-pct { font-size: var(--text-xs, 0.8rem); color: var(--text-muted); }
 .st-absent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
 .st-warn-low {
     margin-top: 8px;
@@ -930,7 +930,7 @@
     border-radius: 6px;
     background: rgba(239, 68, 68, 0.08);
     color: var(--danger);
-    font-size: var(--text-xs, 0.7333rem);
+    font-size: var(--text-xs, 0.8rem);
     font-weight: 600;
 }
 .st-filter-bar { margin-bottom: 12px; }
@@ -956,7 +956,7 @@
     color: var(--text-primary);
     cursor: pointer;
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     transition: all var(--transition-fast);
 }

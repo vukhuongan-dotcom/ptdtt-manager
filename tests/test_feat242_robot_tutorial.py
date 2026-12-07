@@ -294,41 +294,34 @@ class TestFeat242RobotTutorial(unittest.TestCase):
         )
         return ctx, page, console_errs, page_errs
 
-    def test_01_auto_starts_permanently_and_walks_8_steps(self):
+    def test_01_auto_starts_once_and_walks_3_steps(self):
         ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username="vkan")
         try:
             # Click Robot tab — tutorial MUST open automatically on first visit
             page.click("#nav-robot-schedule")
             page.wait_for_selector("#robot-tutorial-overlay #rbt-tut-card", timeout=8000)
 
-            for step_num in range(1, 9):
+            for step_num in range(1, 4):
                 badge_txt = page.locator("#robot-tutorial-overlay .rbt-tut-badge").inner_text()
-                self.assertIn(f"Bước {step_num}/8", badge_txt)
-                if step_num == 2:
+                self.assertIn(f"Bước {step_num}/3", badge_txt)
+                if step_num == 1:
+                    s1_desc = page.locator("#robot-tutorial-overlay .rbt-tut-desc").inner_text()
+                    self.assertIn("Việc của tôi", s1_desc)
+                    self.assertNotIn("#rbt-my-work-bar", s1_desc)
+                elif step_num == 2:
                     s2_desc = page.locator("#robot-tutorial-overlay .rbt-tut-desc").inner_text()
-                    self.assertIn("Việc của tôi", s2_desc)
-                    self.assertNotIn("#rbt-my-work-bar", s2_desc)
-                elif step_num == 3:
-                    s3_desc = page.locator("#robot-tutorial-overlay .rbt-tut-desc").inner_text()
-                    self.assertIn("11/12", s3_desc)
-                elif step_num == 4:
-                    s4_desc = page.locator("#robot-tutorial-overlay .rbt-tut-desc").inner_text()
-                    self.assertIn("Cấp cứu", s4_desc)
-                    self.assertIn("Phòng khám", s4_desc)
-                    self.assertIn("nhập tay", s4_desc)
-                    self.assertIn("không bắt buộc", s4_desc)
-                elif step_num == 5:
-                    s5_desc = page.locator("#robot-tutorial-overlay .rbt-tut-desc").inner_text()
-                    self.assertIn("Sáng/Chiều", s5_desc)
-                    self.assertIn("Nội soi", s5_desc)
-                    self.assertIn("11/12", s5_desc)
-                elif step_num == 6:
-                    s6_desc = page.locator("#robot-tutorial-overlay .rbt-tut-desc").inner_text()
-                    self.assertIn("Phụ 1–3", s6_desc)
-                    self.assertIn("BS Minh", s6_desc)
+                    self.assertIn("Cấp cứu", s2_desc)
+                    self.assertIn("Phòng khám", s2_desc)
+                    self.assertIn("nhập tay", s2_desc)
+                    self.assertIn("không bắt buộc", s2_desc)
+                    self.assertIn("Sáng/Chiều", s2_desc)
+                    self.assertIn("Nội soi", s2_desc)
+                    self.assertIn("11/12", s2_desc)
+                    self.assertIn("Phụ 1–3", s2_desc)
+                    self.assertIn("BS Minh", s2_desc)
                 spot_visible = page.evaluate("() => getComputedStyle(document.getElementById('rbt-tut-spotlight')).display !== 'none'")
                 self.assertTrue(spot_visible, f"Spotlight hidden at step {step_num}")
-                if step_num < 8:
+                if step_num < 3:
                     page.click("#rbt-tut-next-btn")
                 else:
                     # Last step shows Hoàn tất button
@@ -355,11 +348,11 @@ class TestFeat242RobotTutorial(unittest.TestCase):
             page.click("#nav-robot-schedule")
             page.wait_for_selector("#robot-tutorial-overlay #rbt-tut-card", timeout=8000)
 
-            # Click session-only close ("Đóng")
+            # U2: Clicking close ("Đóng") persists dismissal across future sessions too
             page.click("#rbt-tut-close-btn")
             self.assertEqual(page.locator("#robot-tutorial-overlay").count(), 0)
             self.assertEqual(page.evaluate("() => sessionStorage.getItem('ptdtt_robot_tutorial_v3_session:vnatuan')"), "1")
-            self.assertIsNone(page.evaluate("() => localStorage.getItem('ptdtt_robot_tutorial_v3_dismissed:vnatuan')"))
+            self.assertEqual(page.evaluate("() => localStorage.getItem('ptdtt_robot_tutorial_v3_dismissed:vnatuan')"), "1")
 
             # Navigating away and back inside same session does NOT re-auto-open
             page.evaluate("() => App.navigate('dashboard')")
@@ -432,7 +425,7 @@ class TestFeat242RobotTutorial(unittest.TestCase):
 
                     # Step forward and verify Escape closes cleanly
                     page.click("#rbt-tut-next-btn")
-                    self.assertIn("Bước 2/8", page.locator("#robot-tutorial-overlay .rbt-tut-badge").inner_text())
+                    self.assertIn("Bước 2/3", page.locator("#robot-tutorial-overlay .rbt-tut-badge").inner_text())
                     page.keyboard.press("Escape")
                     self.assertEqual(page.locator("#robot-tutorial-overlay").count(), 0)
 

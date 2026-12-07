@@ -218,7 +218,7 @@
     text-align: center;
     margin-top: 28px;
     color: var(--text-subtle);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
 }
 
 .login-info {
@@ -244,7 +244,7 @@
     border-radius: var(--border-radius-sm);
     color: var(--danger-light);
     font-family: inherit;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     cursor: pointer;
     transition: color var(--transition-fast);
     display: none;

@@ -319,14 +319,14 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
         self.assertEqual(page.evaluate("() => Auth.getSession()?.username"), username)
         return ctx, page, console_errs, page_errs
 
-    def test_01_bs_minh_auto_start_personalized_6_steps_and_dismiss(self):
+    def test_01_bs_minh_auto_start_personalized_3_steps_and_dismiss(self):
         ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username="pttminh")
         try:
             page.click("#nav-schedule")
             page.wait_for_selector("#schedule-tutorial-overlay #sched-tut-card", timeout=6000)
 
             badge1 = page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text()
-            self.assertIn("Bước 1/6", badge1)
+            self.assertIn("Bước 1/3", badge1)
             desc1 = page.locator("#schedule-tutorial-overlay .rbt-tut-desc").inner_text()
             self.assertIn("Tuyết Minh", desc1)
 
@@ -336,18 +336,18 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
 
             # Keyboard ArrowRight & ArrowLeft + step dots
             page.keyboard.press("ArrowRight")
-            self.assertIn("Bước 2/6", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 2/3", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
             page.keyboard.press("ArrowLeft")
-            self.assertIn("Bước 1/6", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
+            self.assertIn("Bước 1/3", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
 
-            # Walk steps 2..6 and verify clinical rules content
+            # Walk steps 2..3 and verify clinical rules content
             expected_keywords = {
-                4: ("chính thức", "11/12", "Tư vấn Robot"),
-                5: ("Phụ 1–3", "Trực khoa"),
+                2: ("chính thức", "11/12", "Tư vấn Robot", "Trực khoa"),
+                3: ("Phụ 1–3",),
             }
-            for step_num in range(2, 7):
+            for step_num in range(2, 4):
                 page.click("#sched-tut-next-btn")
-                self.assertIn(f"Bước {step_num}/6", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
+                self.assertIn(f"Bước {step_num}/3", page.locator("#schedule-tutorial-overlay .rbt-tut-badge").inner_text())
                 spot_visible = page.evaluate("() => getComputedStyle(document.getElementById('sched-tut-spotlight')).display !== 'none'")
                 self.assertTrue(spot_visible, f"Spotlight hidden at step {step_num}")
                 if step_num in expected_keywords:
@@ -406,8 +406,9 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
                 page.evaluate("() => sessionStorage.getItem('ptdtt_schedule_tutorial_v2_session:vkan')"),
                 "1",
             )
-            self.assertIsNone(
-                page.evaluate("() => localStorage.getItem('ptdtt_schedule_tutorial_v2_dismissed:vkan')")
+            self.assertEqual(
+                page.evaluate("() => localStorage.getItem('ptdtt_schedule_tutorial_v2_dismissed:vkan')"),
+                "1",
             )
             self.assertEqual(cerr, [])
             self.assertEqual(perr, [])
@@ -509,9 +510,9 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
                     page.wait_for_selector("#schedule-tutorial-overlay #sched-tut-card", timeout=6000)
                     page.wait_for_timeout(280)
 
-                    # Move to step 5 (Phụ 1-3) on Desktop Light/Dark for screenshot richness, else check step 1 & step 5
+                    # Move to step 3 (Phụ 1-3) on Desktop Light/Dark for screenshot richness
                     if shot_path is not None:
-                        page.click('#schedule-tutorial-overlay [data-sched-tut-dot="4"]')
+                        page.click('#schedule-tutorial-overlay [data-sched-tut-dot="2"]')
                         page.wait_for_timeout(150)
 
                     metrics = page.evaluate(

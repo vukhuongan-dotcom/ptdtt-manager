@@ -89,8 +89,8 @@
     --shadow-glow-accent: 0 2px 8px rgba(0, 96, 149, 0.18);
 
     /* Thang chữ (base 15px) — tối thiểu 11px; 10px chỉ cho nhãn IN HOA */
-    --text-xxs:  0.6667rem; /* 10px */
-    --text-xs:   0.7333rem; /* 11px */
+    --text-xxs:  0.8rem;    /* 12px (at 15px root) */
+    --text-xs:   0.8rem;    /* 12px (at 15px root) */
     --text-sm:   0.8667rem; /* 13px */
     --text-base: 0.9333rem; /* 14px */
     --text-lg:   1.0667rem; /* 16px */

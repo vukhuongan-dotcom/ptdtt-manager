@@ -115,7 +115,7 @@
         align-items: center;
         justify-content: center;
         color: #fff;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 700;
         flex-shrink: 0;
         padding: 0;
@@ -141,7 +141,7 @@
         min-height: 44px;
         padding: 0;
         border-radius: 50%;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 600;
         cursor: pointer;
         display: flex;
@@ -277,7 +277,7 @@
         pointer-events: none;
         padding: 6px 12px;
         border-radius: 999px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         font-weight: 700;
         white-space: nowrap;
         background: #1D2357;
@@ -313,7 +313,7 @@
         margin-bottom: 14px;
     }
     .page-title { font-size: 1.2rem; }
-    .page-subtitle { font-size: 0.78rem; }
+    .page-subtitle { font-size: 0.8rem; }
 
     /* ---- Dashboard Stats ---- */
     .stats-grid {
@@ -323,7 +323,7 @@
     .stat-card { padding: 12px; }
     .stat-card::after { width: 50px; height: 50px; }
     .stat-value { font-size: 1.4rem; }
-    .stat-label { font-size: 0.72rem; } /* fix: 0.68rem → 0.72rem */
+    .stat-label { font-size: 0.8rem; } /* fix: 0.68rem → 0.72rem */
     .stat-icon { width: 30px; height: 30px; }
     .stat-icon svg { width: 14px; height: 14px; }
 
@@ -339,8 +339,8 @@
 
     /* ---- Tables ---- */
     .table-container { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    thead th { padding: 8px 8px; font-size: 0.72rem; white-space: nowrap; } /* fix: 0.68rem → 0.72rem */
-    tbody td { padding: 8px; font-size: 0.78rem; }
+    thead th { padding: 8px 8px; font-size: 0.8rem; white-space: nowrap; } /* fix: 0.68rem → 0.72rem */
+    tbody td { padding: 8px; font-size: 0.8rem; }
 
     /* ---- Search Box ---- */
     .search-box { width: 100%; }
@@ -381,11 +381,11 @@
         max-width: 100% !important;
     }
     .modal-body form { margin-bottom: 0; }
-    .form-label { font-size: 0.72rem; margin-bottom: 4px; }
+    .form-label { font-size: 0.8rem; margin-bottom: 4px; }
 
     /* U0 A1: Xóa override btn-icon 32px — giữ 44x44px từ base.css (WCAG 2.5.5) */
-    .btn { padding: 8px 12px; font-size: 0.78rem; }
-    .btn-sm { padding: 5px 10px; font-size: 0.72rem; }
+    .btn { padding: 8px 12px; font-size: 0.8rem; }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
 
     /* ===== CALENDAR / PLANS ===== */
     .calendar-controls {
@@ -408,7 +408,7 @@
     }
     .view-mode-btn {
         padding: 8px 4px;
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         text-align: center;
         justify-content: center;
     }
@@ -422,7 +422,7 @@
     .cal-filter-pill {
         white-space: nowrap;
         flex-shrink: 0;
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         padding: 5px 10px;
     }
     .cal-agenda-card {
@@ -448,22 +448,22 @@
     }
     .calendar-day-header {
         padding: 8px 2px;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
     }
     .calendar-day {
         min-height: 54px;
         padding: 3px 2px;
     }
     .day-number {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         margin-bottom: 2px;
     }
     .calendar-day.today .day-number {
         width: 22px; height: 22px;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
     }
     .calendar-event {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         padding: 2px 3px;
         margin-bottom: 1px;
         border-radius: 3px;
@@ -481,14 +481,14 @@
     .calendar-columns { border-radius: 8px; }
     .cal-col-header { padding: 8px 4px; }
     /* U0 A2: các giá trị dưới 0.73rem — tăng lên tối thiểu 0.72rem */
-    .cal-col-day { font-size: 0.72rem; }
-    .cal-col-date { font-size: 0.78rem; }
+    .cal-col-day { font-size: 0.8rem; }
+    .cal-col-date { font-size: 0.8rem; }
     .cal-col-date.today-num { width: 24px; height: 24px; }
-    .cal-time-slot { font-size: 0.72rem; padding: 2px 4px; }  /* 0.6rem → 0.72rem */
-    .cal-event { font-size: 0.72rem; padding: 2px 4px; }      /* 0.62rem → 0.72rem */
-    .cal-event-time { font-size: 0.72rem; }                   /* 0.55rem → 0.72rem */
-    .cal-event-title { font-size: 0.72rem; }                  /* 0.62rem → 0.72rem */
-    .cal-event-allday { font-size: 0.72rem; padding: 2px 4px; } /* 0.62rem → 0.72rem */
+    .cal-time-slot { font-size: 0.8rem; padding: 2px 4px; }  /* 0.6rem → 0.72rem */
+    .cal-event { font-size: 0.8rem; padding: 2px 4px; }      /* 0.62rem → 0.72rem */
+    .cal-event-time { font-size: 0.8rem; }                   /* 0.55rem → 0.72rem */
+    .cal-event-title { font-size: 0.8rem; }                  /* 0.62rem → 0.72rem */
+    .cal-event-allday { font-size: 0.8rem; padding: 2px 4px; } /* 0.62rem → 0.72rem */
 
     /* ===== SURGERY SCHEDULE ===== */
     .surgery-controls {
@@ -505,7 +505,7 @@
         gap: 6px;
     }
     .surgery-stat-chip {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         padding: 4px 10px;
     }
     .surgery-week-grid {
@@ -521,9 +521,9 @@
         align-items: flex-start;
     }
     .surgery-summary-chips { gap: 8px; }
-    .surgery-summary-chip { font-size: 0.72rem; }
+    .surgery-summary-chip { font-size: 0.8rem; }
     .surgery-summary-total { padding-left: 0; border-left: none; }
-    .surgery-detail-label { flex: 0 0 100px; font-size: 0.78rem; }
+    .surgery-detail-label { flex: 0 0 100px; font-size: 0.8rem; }
     .surgery-detail-value { font-size: 0.82rem; }
 
     /* ===== STAFF ===== */
@@ -538,7 +538,7 @@
     }
     .staff-subtab {
         padding: 8px 12px;
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         white-space: nowrap;
         flex-shrink: 0;
     }
@@ -561,7 +561,7 @@
     }
     .rsch-stat-card { padding: 10px 12px; }
     .rsch-stat-val { font-size: 1.35rem; }
-    .rsch-stat-lbl { font-size: 0.72rem; }
+    .rsch-stat-lbl { font-size: 0.8rem; }
     .rsch-settings-row {
         flex-direction: row;
         align-items: center;
@@ -603,7 +603,7 @@
     .rsch-pill-btn {
         white-space: nowrap;
         flex-shrink: 0;
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         padding: 5px 10px;
     }
     .rsch-desktop-view {
@@ -615,7 +615,7 @@
         gap: 10px;
     }
     .rsch-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    .rsch-table { min-width: 600px; font-size: 0.75rem; }
+    .rsch-table { min-width: 600px; font-size: 0.8rem; }
     .rsch-table td, .rsch-table th { padding: 6px 4px; }
     .rsch-file-name { max-width: 160px; }
     .rsch-file-item { padding: 8px 10px; gap: 8px; }
@@ -638,7 +638,7 @@
         flex-wrap: wrap;
         gap: 5px;
     }
-    .patient-room-filters .btn { font-size: 0.72rem; padding: 4px 8px; } /* fix: 0.7rem → 0.72rem */
+    .patient-room-filters .btn { font-size: 0.8rem; padding: 4px 8px; } /* fix: 0.7rem → 0.72rem */
 
     /* ===== ROOMS ===== */
     .room-grid {
@@ -759,7 +759,7 @@
     /* ===== STAT CHANGE — Hiển thị gọn trên mobile (BUG-178) ===== */
     .stat-change {
         display: block !important;
-        font-size: 0.7rem;
+        font-size: 0.8rem;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -809,13 +809,13 @@
     .nav-item svg,
     .nav-item svg.nav-icon { width: 22px; height: 22px; }
     .page-title { font-size: 1.05rem; }
-    .page-subtitle { font-size: 0.72rem; }
+    .page-subtitle { font-size: 0.8rem; }
 
     /* Calendar even tighter */
     .calendar-day { min-height: 60px; padding: 2px; }
     /* U0 A2: 0.52rem → 0.72rem */
-    .calendar-event { font-size: 0.72rem; padding: 1px 2px; }
-    .day-number { font-size: 0.72rem; } /* fix: 0.65rem → 0.72rem */
+    .calendar-event { font-size: 0.8rem; padding: 1px 2px; }
+    .day-number { font-size: 0.8rem; } /* fix: 0.65rem → 0.72rem */
 }
 
 /* ===== COMPACT ANDROID PHONES — max-width: 389px (360×800) ===== */
@@ -829,36 +829,38 @@
         height: 22px;
     }
     .mobile-header {
-        padding-left: calc(8px + var(--safe-left, 0px));
-        padding-right: calc(8px + var(--safe-right, 0px));
+        padding-left: calc(6px + var(--safe-left, 0px));
+        padding-right: calc(6px + var(--safe-right, 0px));
         gap: 4px;
     }
     .mobile-header-left {
-        gap: 5px;
+        gap: 4px;
+        min-width: 0;
     }
     .mobile-header-logo {
-        width: 26px;
-        height: 26px;
+        width: 24px;
+        height: 24px;
     }
     .mobile-header-title {
-        font-size: 0.78rem;
+        font-size: 0.8rem;
+        min-width: 0;
     }
     .mobile-header-right {
-        gap: 3px;
+        gap: 2px;
     }
     .mobile-search-btn,
     .mobile-theme-toggle,
     .mobile-header-right .notif-bell-btn,
     .mobile-logout-btn {
-        width: 40px;
-        min-width: 40px;
+        width: 44px;
+        min-width: 44px;
         height: 44px;
         min-height: 44px;
         border-radius: 10px;
     }
     .mobile-user-avatar {
-        width: 40px !important;
-        min-width: 40px;
+        width: 44px !important;
+        min-width: 44px;
         height: 44px !important;
         min-height: 44px;
         border-radius: 10px;
@@ -947,7 +949,7 @@
     transform: translateX(-50%);
     padding: 6px 16px;
     border-radius: 20px;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     z-index: 1002;
     box-shadow: 0 4px 12px rgba(0,0,0,0.15);

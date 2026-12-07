@@ -45,7 +45,7 @@
     line-height: 1.25;
 }
 .logo-subtitle {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     display: block;
     margin-top: 2px;
@@ -156,7 +156,7 @@
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: white;
     flex-shrink: 0;
 }
@@ -168,7 +168,7 @@
     display: block;
 }
 .user-role {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     display: block;
 }

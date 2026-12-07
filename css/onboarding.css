@@ -55,7 +55,7 @@
     margin-bottom: 16px;
 }
 .onb-step-counter {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     margin-bottom: 12px;
     font-weight: 600;
@@ -162,7 +162,7 @@
     display: inline-block;
     padding: 2px 8px;
     border-radius: 999px;
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     background: rgba(255, 255, 255, 0.18);
@@ -180,7 +180,7 @@
 
 .ig-subtitle {
     margin: 4px 0 0;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     line-height: 1.35;
     color: rgba(255, 255, 255, 0.92);
 }
@@ -218,7 +218,7 @@
 }
 
 .ig-group-label {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -280,7 +280,7 @@
 }
 
 .ig-desc {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     line-height: 1.3;
     margin-top: 1px;
@@ -461,7 +461,7 @@
     background: #EFF6FF;
     color: #1D2357;
     border: 1px solid #BFDBFE;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 800;
     letter-spacing: 0.03em;
 }

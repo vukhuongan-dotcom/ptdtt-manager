@@ -45,7 +45,7 @@
     border: 1px solid var(--border);
     background: var(--bg-secondary);
     color: var(--text-secondary);
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s;
@@ -122,7 +122,7 @@
     color: var(--on-primary) !important;
 }
 .cal-mini-day-name {
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -185,7 +185,7 @@
     color: var(--text-primary);
 }
 .cal-group-date {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
     font-weight: 600;
 }
@@ -193,13 +193,13 @@
     padding: 2px 8px;
     background: var(--primary-fill);
     color: var(--on-primary);
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 700;
     border-radius: 12px;
 }
 .cal-group-count {
     margin-left: auto;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-weight: 600;
 }
@@ -243,7 +243,7 @@
     white-space: nowrap;
 }
 .cal-card-duration {
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     margin-top: 2px;
 }
@@ -264,7 +264,7 @@
 .cal-card-type-badge {
     padding: 2px 8px;
     border-radius: 12px;
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     font-weight: 700;
     display: inline-flex;
     align-items: center;
@@ -281,7 +281,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
 }
 .cal-card-meta-item {
@@ -290,7 +290,7 @@
     gap: 4px;
 }
 .cal-card-note {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-style: italic;
     background: var(--bg-secondary);
@@ -351,7 +351,7 @@
 .calendar-day-header {
     padding: 12px 8px;
     text-align: center;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -379,7 +379,7 @@
 
 /* Month event chip */
 .calendar-event {
-    font-size: 0.7rem;
+    font-size: 0.8rem;
     padding: 3px 6px;
     border-radius: 4px;
     margin-bottom: 3px;
@@ -424,7 +424,7 @@
 
 .cal-col-day {
     display: block;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 600;
     text-transform: uppercase;
     color: var(--text-muted);
@@ -465,7 +465,7 @@
 .cal-time-slot {
     height: 52px;
     padding: 4px 6px;
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     text-align: right;
     border-bottom: 1px solid var(--border);
@@ -494,7 +494,7 @@
     right: 3px;
     border-radius: 6px;
     padding: 4px 8px;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     overflow: hidden;
     cursor: pointer;
     z-index: 1;
@@ -515,13 +515,13 @@
 .cal-event.other { background: rgba(100,116,139,0.2); color: var(--text-secondary); border-left: 3px solid var(--text-muted); }
 
 .cal-event-time {
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     font-weight: 600;
     opacity: 0.85;
 }
 .cal-event-title {
     font-weight: 600;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -548,7 +548,7 @@
     border-radius: 0 4px 4px 0;
 }
 .calendar-event.multi-mid {
-    font-size: 0.65rem;
+    font-size: 0.8rem;
     opacity: 0.7;
 }
 
@@ -561,7 +561,7 @@
     margin: 2px 0;
     border-radius: 4px;
     padding: 3px 6px;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
     z-index: 2;
@@ -680,7 +680,7 @@
 
 .pln-sheet-subnote {
     margin-top: 4px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 500;
     color: var(--text-secondary);
 }
@@ -712,7 +712,7 @@
 }
 
 .pln-sheet-btn span:last-child {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     flex-shrink: 0;
 }
@@ -782,7 +782,7 @@
 
     #plans-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
         white-space: nowrap;
         overflow: hidden;
@@ -949,7 +949,7 @@
         border: 1px solid rgba(5, 150, 105, 0.35);
         background: rgba(5, 150, 105, 0.12);
         color: #047857;
-        font-size: 0.7rem;
+        font-size: 0.8rem;
         font-weight: 700;
         font-family: inherit;
         cursor: pointer;
@@ -991,7 +991,7 @@
         gap: 2px;
         margin-bottom: 6px;
         text-align: center;
-        font-size: 0.7rem;
+        font-size: 0.8rem;
         font-weight: 700;
         color: var(--text-muted);
     }

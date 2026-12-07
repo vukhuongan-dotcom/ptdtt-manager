@@ -10,7 +10,7 @@
     gap: 4px;
     padding: 3px 10px;
     border-radius: 50px;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     font-weight: 600;
     letter-spacing: 0.3px;
     white-space: nowrap;
@@ -37,10 +37,10 @@
     color: #fff;
     flex-shrink: 0;
     background: var(--gradient-accent);
-    font-size: var(--text-xs, 0.7333rem);
+    font-size: var(--text-xs, 0.8rem);
     overflow: hidden;
 }
-.avatar-sm  { width: 28px; height: 28px; font-size: var(--text-xxs, 0.6667rem); }
+.avatar-sm  { width: 28px; height: 28px; font-size: var(--text-xxs, 0.8rem); }
 .avatar-md  { width: 36px; height: 36px; }
 .avatar-lg  { width: 48px; height: 48px; font-size: var(--text-sm, 0.8667rem); }
 .avatar-xl  { width: 64px; height: 64px; font-size: var(--text-base, 0.9333rem); }
@@ -55,7 +55,7 @@
 .data-table thead th {
     padding: 10px 14px;
     text-align: left;
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     font-weight: 600;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -87,7 +87,7 @@
     border: 1px solid var(--border);
     background: var(--surface-variant, var(--bg-tertiary));
     color: var(--text-secondary);
-    font-size: var(--text-xs, 0.7333rem);
+    font-size: var(--text-xs, 0.8rem);
     font-weight: 500;
     cursor: pointer;
     transition: background var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast);
@@ -106,7 +106,7 @@
     border-radius: 50%;
     background: var(--text-muted);
     color: #fff;
-    font-size: 10px;
+    font-size: 12px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -140,7 +140,7 @@
 }
 .progress-labeled .progress { flex: 1; }
 .progress-label {
-    font-size: var(--text-xs, 0.7333rem);
+    font-size: var(--text-xs, 0.8rem);
     font-weight: 600;
     color: var(--text-muted);
     min-width: 36px;
@@ -171,7 +171,7 @@
     line-height: 1;
 }
 .stat-widget-label {
-    font-size: var(--text-xxs, 0.6667rem);
+    font-size: var(--text-xxs, 0.8rem);
     color: var(--text-muted);
     margin-top: 3px;
     text-transform: uppercase;
@@ -268,7 +268,7 @@
 .al-table tr.al-row-login { opacity: 0.65; }
 .al-td-time {
     padding: 5px 8px;
-    font-size: var(--text-xs, 0.7333rem);
+    font-size: var(--text-xs, 0.8rem);
     color: var(--text-muted);
     white-space: nowrap;
 }
@@ -305,7 +305,7 @@
     background: rgba(245,158,11,0.08);
     border: 1px solid rgba(245,158,11,0.3);
     border-radius: 6px;
-    font-size: var(--text-xs, 0.7333rem);
+    font-size: var(--text-xs, 0.8rem);
     color: var(--text-secondary);
 }
 

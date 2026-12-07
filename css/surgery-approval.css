@@ -2687,7 +2687,7 @@
 
     #surgery-approval-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
         white-space: nowrap;
         overflow: hidden;
@@ -2732,14 +2732,14 @@
         border-radius: 10px;
         background: rgba(245, 158, 11, 0.15);
         border: 1px solid rgba(217, 119, 6, 0.45);
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         color: var(--text-primary);
     }
 
     .sap-mobile-sim-banner .sap-btn {
         min-height: 36px;
         padding: 4px 10px;
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         flex-shrink: 0;
     }
 
@@ -2751,7 +2751,7 @@
 
     #surgery-approval-page .sap-role-context-bar {
         padding: 8px 10px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         margin-bottom: 0;
     }
 
@@ -2823,7 +2823,7 @@
     .sap-mi-badge {
         padding: 2px 8px;
         border-radius: 999px;
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 700;
         background: var(--primary-soft);
         color: var(--primary);
@@ -2847,7 +2847,7 @@
     }
 
     .sap-mi-meta {
-        font-size: 0.75rem;
+        font-size: 0.8rem;
         color: var(--text-secondary);
     }
 

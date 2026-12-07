@@ -91,7 +91,7 @@
 
 /* ── Stat label inside colored boxes ── */
 .rpt-stat-label {
-    font-size: 0.72rem;  /* A: 0.62rem (9.3px) → 0.72rem WCAG 1.4.4 */
+    font-size: 0.8rem;  /* A: 0.62rem (9.3px) → 0.72rem WCAG 1.4.4 */
     text-transform: uppercase;
     letter-spacing: 0.8px;  /* giảm từ 1px — dễ đọc hơn ở size nhỏ */
     color: rgba(255,255,255,0.95);  /* A: 0.8 → 0.95 — tăng contrast trên nền màu */
@@ -109,7 +109,7 @@
 }
 
 .rpt-td-date-muted {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
 }
 
@@ -133,12 +133,12 @@
 }
 
 .rpt-archive-btn {
-    font-size: 0.78rem;
+    font-size: 0.8rem;
 }
 
 /* ── Form: reporter section ── */
 .rpt-reporter-label {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
     margin-bottom: 4px;
@@ -150,7 +150,7 @@
 }
 
 .rpt-summary-label {
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 700;
     margin-bottom: 3px;
     white-space: nowrap;
@@ -201,7 +201,7 @@
 }
 
 .rpt-notes-label {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
     margin-bottom: 4px;
@@ -209,7 +209,7 @@
 
 .rpt-details-toggle {
     cursor: pointer;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
     padding: 3px 0;
@@ -247,7 +247,7 @@
     background: #c2410c;
     color: #fff;
     border: none;
-    font-size: 0.78rem;
+    font-size: 0.8rem;
 }
 
 /* ── Edit button inside dark card header ── */
@@ -255,7 +255,7 @@
     background: rgba(255,255,255,0.12);
     color: #e2e8f0;
     border: 1px solid rgba(255,255,255,0.25);
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     cursor: pointer;
 }
 
@@ -328,7 +328,7 @@
 }
 
 .rpt-card-dept {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 2.5px;
     color: #94a3b8;
@@ -360,7 +360,7 @@
 }
 
 .rpt-card-dept-7h {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     text-transform: uppercase;
     letter-spacing: 2.5px;
     color: var(--accent-light, #7dd3fc);
@@ -488,7 +488,7 @@
 }
 
 .report-stat-label {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-weight: 500;
     text-transform: uppercase;
@@ -538,7 +538,7 @@
         white-space: normal !important;
         word-break: keep-all;
         padding: 8px 4px !important;
-        font-size: 0.78rem !important;
+        font-size: 0.8rem !important;
         line-height: 1.3;
     }
 }
@@ -772,6 +772,7 @@
 
     #reports-page > .page-header.rpt-header-row {
         flex-direction: row !important;
+        flex-wrap: nowrap !important;
         align-items: center !important;
         justify-content: space-between;
         gap: 8px;
@@ -784,6 +785,11 @@
         box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
     }
 
+    #reports-page > .page-header > div:first-child {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
     #reports-page > .page-header .page-title {
         background: none;
         -webkit-background-clip: border-box;
@@ -793,12 +799,18 @@
         font-size: 1.05rem;
         margin: 0;
         line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     #reports-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     #reports-page .rpt-guide-btn {
@@ -1004,7 +1016,7 @@
     }
 
     .rpt-hc-reporter {
-        font-size: 0.76rem;
+        font-size: 0.8rem;
         color: var(--text-muted);
         margin-top: 2px;
     }
@@ -1027,7 +1039,7 @@
     }
 
     .rpt-hc-chip {
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         font-weight: 600;
         padding: 3px 8px;
         border-radius: 6px;

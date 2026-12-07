@@ -175,7 +175,15 @@ const DashboardPage = {
                     </div>
                 </div>
                 <div class="stat-value">${dailyS.total}</div>
-                <div class="stat-change">${Object.entries(SURGERY_TYPES).map(([k,t]) => `${t.label}: ${dailyS[k]||0}`).join(' · ')}</div>
+                ${(() => {
+                    const shortTypeMap = { chuongtrinh: 'CT', yeucau: 'YC', bankhan: 'BK', robot: 'Robot' };
+                    const fullSummary = Object.entries(SURGERY_TYPES).map(([k, t]) => `${t.label}: ${dailyS[k] || 0}`).join(' · ');
+                    const compactParts = Object.entries(SURGERY_TYPES)
+                        .filter(([k]) => (dailyS[k] || 0) > 0)
+                        .map(([k, t]) => `${shortTypeMap[k] || t.label}: ${dailyS[k]}`);
+                    const compactSummary = compactParts.length > 0 ? compactParts.join(' · ') : 'Chưa có ca mổ';
+                    return `<div class="stat-change stat-change-surgery" title="${fullSummary}">${compactSummary}</div>`;
+                })()}
             </div>
 
             <div class="stat-card stat-card-interactive slide-up" style="cursor:pointer" role="button" tabindex="0" data-dash-nav="plans" onclick="App.navigate('plans')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('plans');}" title="Nhấn để xem Lịch kế hoạch chi tiết">
@@ -1075,9 +1083,16 @@ const DashboardPage = {
             return `🎉 ${prefixTag}Chúc mừng sinh nhật <strong>${titleName}</strong>${roleStr}! 🎂 Khoa Phẫu thuật Đại trực tràng thân chúc ${pronoun} ${wishContent} 💐 🎈 🎁`;
         });
         const combinedMessage = messageParts.join(' &nbsp;&nbsp;✦&nbsp;&nbsp; ');
+        const shortNames = staff.map(s => `${s.title ? s.title + ' ' : ''}${s.name}`).join(', ');
+        const compactLabel = isToday ? 'Sinh nhật hôm nay:' : `Sinh nhật (${dateStr}):`;
 
         return `
         <div class="birthday-banner tier-${tier} slide-up" role="region" aria-label="Chúc mừng sinh nhật nhân sự khoa">
+            <div class="birthday-mobile-compact">
+                <span class="birthday-mobile-icon" aria-hidden="true">${cakeIcon}</span>
+                <span class="birthday-mobile-text" title="${shortNames}">${compactLabel} <strong>${shortNames}</strong></span>
+                <button type="button" class="birthday-btn-celebrate birthday-mobile-btn" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bắn pháo hoa chúc mừng">🎉 Chúc mừng</button>
+            </div>
             <div class="birthday-banner-inner">
                 <div class="birthday-badge-wrap" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để chúc mừng sinh nhật 🎉">
                     <div class="birthday-cake-icon">${cakeIcon}</div>

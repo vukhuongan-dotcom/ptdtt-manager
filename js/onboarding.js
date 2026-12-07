@@ -17,54 +17,73 @@ const Onboarding = {
     steps: [
         {
             icon: '👋',
-            title: 'Chào mừng đến PTDTT Manager!',
-            desc: 'Đây là hệ thống quản lý dành riêng cho Khoa PT Đại trực tràng — Bệnh viện Bình Dân. Hãy cùng khám phá các tính năng chính!',
+            title: 'Làm Quen Hệ Thống Khoa PT Đại Trực Tràng',
+            desc: 'Giao diện được sắp xếp theo tác nghiệp hằng ngày tại khoa: Tổng quan ca bệnh trong ngày, Lịch mổ tuần, Điều phối Robot và Phân công trực.',
             target: '.sidebar-logo',
             position: 'right'
         },
         {
-            icon: '📊',
-            title: 'Tổng quan (Dashboard)',
-            desc: 'Hiển thị nhanh tình hình khoa: nhân sự hiện tại, bệnh nhân đang điều trị, ca phẫu thuật trong tuần, đồng hồ real-time, và biểu đồ xu hướng PT 6 tháng.',
-            target: '[data-page="dashboard"]',
-            position: 'right'
-        },
-        {
-            icon: '👥',
-            title: 'Nhân sự',
-            desc: 'Danh sách toàn bộ nhân viên khoa (40+ người) — tìm kiếm, lọc theo vai trò, và xuất Excel danh sách nhân sự.',
-            target: '[data-page="staff"]',
-            position: 'right'
-        },
-        {
-            icon: '🏠',
-            title: 'Sơ đồ Phòng bệnh',
-            desc: 'Trực quan hóa 11 phòng bệnh Tầng 7 Tòa B — hiện số giường, bệnh nhân, bác sĩ phụ trách từng phòng.',
-            target: '[data-page="rooms"]',
-            position: 'right'
-        },
-        {
             icon: '🔪',
-            title: 'Lịch mổ tuần',
-            desc: 'Xem lịch phẫu thuật 7 ngày — thêm/sửa ca mổ, phân loại Chương trình/Yêu cầu/Bán khẩn/Robot, xuất ảnh chia sẻ.',
+            title: 'Lịch Mổ Tuần, Buồng Bệnh & Phân Công',
+            desc: 'Mở Lịch mổ tuần để cập nhật ca phẫu thuật trong 7 ngày, theo dõi Báo cáo 7h/16h và đối chiếu lịch trực khoa hằng tuần.',
             target: '[data-page="surgery"]',
             position: 'right'
         },
         {
-            icon: '📈',
-            title: 'Thống kê PT',
-            desc: 'Thống kê ca mổ theo bác sĩ mổ chính — tuần/tháng/quý/năm. Xuất Excel báo cáo đầy đủ, nhấn vào tên BS để xem chi tiết.',
-            target: '[data-page="surgery-stats"]',
-            position: 'right'
-        },
-        {
             icon: '🔍',
-            title: 'Tìm kiếm nhanh (⌘K)',
-            desc: 'Nhấn ⌘K (hoặc Ctrl+K) để tìm kiếm toàn hệ thống: nhân sự, ca mổ, lịch SHCM, kế hoạch — mọi thứ trong 1 ô tìm kiếm!',
+            title: 'Tìm Kiếm Nhanh & Mở Lại Hướng Dẫn',
+            desc: 'Dùng nút Tìm kiếm để tra nhanh nhân sự, ca mổ, lịch sinh hoạt chuyên môn; bất kỳ lúc nào cần xem lại hướng dẫn, hãy bấm nút ❓.',
             target: '.sidebar-search-btn',
             position: 'right'
         }
     ],
+
+    getSteps() {
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') ? Auth.getSession() : null;
+        const role = (session?.role || '').toLowerCase();
+        const isNurse = role.includes('điều dưỡng') || Number(session?.staffId) === 3;
+        const isDoctor = !isNurse && (session?.isAdmin || role.includes('bác sĩ') || role.includes('phó trưởng') || role.includes('trưởng khoa'));
+        const roleStep = isDoctor
+            ? {
+                icon: '🔪',
+                title: 'Tác Nghiệp Phẫu Thuật & Phân Công Hằng Ngày',
+                desc: 'Theo dõi Lịch mổ tuần, Điều phối Robot, Duyệt mổ khoa và Báo cáo buồng bệnh 7h/16h; hệ thống cảnh báo khi bác sĩ trùng lịch trực.',
+                target: '[data-page="surgery"]',
+                position: 'right'
+            }
+            : (isNurse
+                ? {
+                    icon: '📋',
+                    title: 'Điểm Danh, Phòng Bệnh & Trực Điều Dưỡng',
+                    desc: 'Cập nhật Theo dõi nhân sự hằng ngày, Báo cáo 7h/16h, Sơ đồ phòng bệnh và khối Trực điều dưỡng trong Phân công tuần.',
+                    target: '[data-page="reports"]',
+                    position: 'right'
+                }
+                : {
+                    icon: '📊',
+                    title: 'Theo Dõi Lịch Mổ & Công Tác Khoa',
+                    desc: 'Xem Tổng quan hằng ngày, Lịch mổ tuần, Lịch sinh hoạt chuyên môn và in giấy giới thiệu bệnh nhân khi cần.',
+                    target: '[data-page="dashboard"]',
+                    position: 'right'
+                });
+        return [
+            {
+                icon: '👋',
+                title: 'Tổng Quan Khoa PT Đại Trực Tràng',
+                desc: 'Màn hình Tổng quan hiển thị quân số đi làm, bệnh nhân nội trú, số ca mổ hôm nay và lịch trực khoa hiện hành.',
+                target: '.sidebar-logo',
+                position: 'right'
+            },
+            roleStep,
+            {
+                icon: '🔍',
+                title: 'Tìm Kiếm Nhanh & Nút Xem Lại Hướng Dẫn',
+                desc: 'Chạm nút Tìm kiếm để tra nhanh nhân sự, ca mổ và kế hoạch tháng; chạm nút ❓ bất kỳ lúc nào để mở lại hướng dẫn.',
+                target: '.sidebar-search-btn',
+                position: 'right'
+            }
+        ];
+    },
 
     // Check if should show onboarding
     shouldShow() {
@@ -74,8 +93,13 @@ const Onboarding = {
 
     // Start the tour
     start() {
+        this.steps = this.getSteps();
         this.currentStep = 0;
         this._render();
+    },
+
+    close() {
+        this.finish();
     },
 
     // Skip/finish
@@ -463,7 +487,6 @@ const SurgeryTutorial = {
         if (_isTutorialDisabledByTestFlag()) return false;
         if (typeof App !== 'undefined' && App.currentPage !== 'surgery') return false;
         if (!document.getElementById('surgery-page')) return false;
-        if (!this.isWithinWindow(opts.now)) return false;
         if (!opts.ignorePerm && !this._canEditCurrentWeek()) return false;
         if (this.isDismissed(opts.username)) return false;
         try {
@@ -476,7 +499,6 @@ const SurgeryTutorial = {
             if (document.getElementById('surgery-tutorial-overlay')) return false;
             if (document.getElementById('schedule-tutorial-overlay')) return false;
             if (document.getElementById('robot-tutorial-overlay')) return false;
-            if (document.getElementById('schedule-tutorial-overlay')) return false;
             const modalOverlay = document.getElementById('modal-overlay');
             if (modalOverlay && modalOverlay.classList.contains('active')) return false;
         } catch (_) { /* noop */ }
@@ -502,45 +524,21 @@ const SurgeryTutorial = {
         return [
             {
                 icon: '📝',
-                title: 'Form Nhập Ca Mổ Mới & Tự IN HOA Tên BN',
-                desc: 'Giao diện tối ưu riêng: Mobile 4 thẻ chạm 1 lần + thanh Lưu dính đáy; Laptop 2 cột + Ctrl/Cmd+Enter. Tên bệnh nhân tự chuyển IN HOA tiếng Việt và kiểm tra trùng 2 tầng.',
+                title: 'Nhập Ca Mổ Mới & Chuẩn Hóa Tên Bệnh Nhân',
+                desc: 'Bấm "+ Thêm ca mổ", chọn Ngày mổ, Loại phẫu thuật, Đường mổ và Thời lượng dự kiến. Họ tên bệnh nhân tự chuyển IN HOA đúng tiếng Việt và tự cảnh báo nếu bị trùng ca trong tuần.',
                 targets: ['#surgery-page .surg-header-actions .btn-primary', '#surgery-page .surg-mobile-primary-btn', '#surgery-page .page-header']
             },
             {
-                icon: '📅',
-                title: 'Phân Loại, Hệ Thống Robot (Từ 11/12) & Ngày Mổ',
-                desc: 'Chạm chip Loại PT, 4 Đường mổ chuẩn màu, Ngày mổ & Thời lượng (30–180p). Với ca Robot: từ 11/12 Hinotori đạt chuẩn 2 máy × 3 ca = 6 ca/ngày; sau 11/12 tự tắt Da Vinci.',
-                targets: ['#surgery-page .surgery-mobile-day-picker', '#surgery-page .surgery-summary-panel', '#surgery-page .surgery-controls']
-            },
-            {
                 icon: '🩺',
-                title: 'Chẩn Đoán & Gợi Ý 5 DVKT BVBD Thông Minh',
-                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; chạm ô Phương pháp PT còn trống để nhận top 5 DVKT BVBD phù hợp nhất kèm xếp hạng PT-ĐB / PT-I / PT-II / PT-III.',
-                targets: ['#surgery-page .page-header', '#surgery-page']
-            },
-            {
-                icon: '👨‍⚕️',
-                title: 'Chip BS, Thu Gọn Phụ 1 & Cảnh Báo Vượt Cột (!)',
-                desc: 'Chip chọn BS tìm không dấu tức thì; ca thường tự thu gọn ô BS phụ 1 cho gọn form. Hệ thống đối chiếu bảng xếp cột 116/TB-KHTH và gắn nhãn ! đỏ nếu vượt cột.',
+                title: 'Chẩn Đoán, Gợi Ý Phương Pháp BVBD & Ê-kíp Mổ',
+                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; chạm ô Phương pháp phẫu thuật để nhận 5 gợi ý danh mục Bệnh viện Bình Dân phù hợp nhất, chọn bác sĩ theo thẻ tên và xem cảnh báo vượt cột nếu có.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {
                 icon: '🤖',
-                title: 'Đồng Bộ Ca Robot & Ê-kíp Phụ 1–3 Xuyên 3 Tab',
-                desc: 'Ca Robot liên thông 2 chiều với Điều phối Robot & Phân công tuần, hiện đủ Phụ 1–3. Chỉ BS Minh & BCN được sửa Phụ 1–3 (giữ Đã duyệt mổ); đổi ngày sẽ tự xóa Phụ 1–3.',
-                targets: ['#surgery-page .surgery-week-grid', '#surgery-page .surgery-controls', '#surgery-page .page-header']
-            },
-            {
-                icon: '✅',
-                title: 'Đối Chiếu DVKT Khi Lưu (Server ACK) & Nhập Liên Tiếp',
-                desc: 'Nếu tự nhập ngoài danh mục BVBD, khi Lưu máy gợi ý 5 DVKT tương đương (vẫn cho giữ phương án tự nhập) và chờ Server ACK xác nhận. Dùng "Lưu & thêm ca tiếp" để nhập nhanh.',
-                targets: ['#surgery-page .surg-header-actions .btn-primary', '#surgery-page .surg-mobile-primary-btn', '#surgery-page .page-header']
-            },
-            {
-                icon: '❓',
-                title: 'Xem Lại Hướng Dẫn Bất Kỳ Lúc Nào',
-                desc: 'Hướng dẫn tự mở trong 2 tuần (04/12 – 18/12/2026) phủ mốc 11/12. Xem lại bất kỳ lúc nào qua nút "❓ Hướng dẫn" (máy tính) hoặc "⋮" → "Hướng dẫn nhập lịch mổ" (điện thoại).',
-                targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .page-header']
+                title: 'Ca Mổ Robot, Lưu Lịch & Xem Lại Hướng Dẫn',
+                desc: 'Ca Robot từ 11/12 áp dụng 2 máy Hinotori (tối đa 6 ca/ngày, ngừng Da Vinci); phân công Phụ 1–3 do BS Minh và Ban Chủ nhiệm phụ trách. Hướng dẫn chỉ tự bật lần đầu — bấm nút "❓" bất kỳ lúc nào để mở lại.',
+                targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];
     },
@@ -609,8 +607,10 @@ const SurgeryTutorial = {
             this._autoTimer = null;
         }
         if (!opts.silent) {
+            const user = this._getUsername();
             try {
-                sessionStorage.setItem(this.SESSION_KEY_PREFIX + this._getUsername(), '1');
+                localStorage.setItem(this.STORAGE_KEY_PREFIX + user, '1');
+                sessionStorage.setItem(this.SESSION_KEY_PREFIX + user, '1');
             } catch (_) { /* noop */ }
         }
         this._isOpen = false;
@@ -711,7 +711,7 @@ const SurgeryTutorial = {
             <div class="rbt-tut-spotlight" id="surg-tut-spotlight" aria-hidden="true"></div>
             <div class="rbt-tut-card" id="surg-tut-card">
                 <div class="rbt-tut-card-top">
-                    <span class="rbt-tut-badge">HƯỚNG DẪN LỊCH MỔ · 04/12 – 18/12 · Bước ${this.currentStep + 1}/${total}</span>
+                    <span class="rbt-tut-badge">HƯỚNG DẪN LỊCH MỔ · Bước ${this.currentStep + 1}/${total}</span>
                     <button type="button" class="rbt-tut-close-x" id="surg-tut-close-x" aria-label="Đóng hướng dẫn" onclick="SurgeryTutorial.close()">&times;</button>
                 </div>
                 <div class="rbt-tut-heading">
@@ -911,68 +911,38 @@ const RobotTutorial = {
         const p = perms || (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.permissions) || {};
         const sid = Number(typeof Auth !== 'undefined' && typeof Auth.getSession === 'function' ? Auth.getSession()?.staffId : 0);
         const roleSummary = p.isBcn
-            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–3, lưu trữ & in A5)'
+            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–3, lưu trữ & in P.CTXH A5)'
             : (p.isConsultant
                 ? 'Bác sĩ tư vấn Robot (TS. Hữu / BS. An / BS. Hậu — Xếp lịch & chốt KQ: Mổ Robot / Chuyển Nội soi / Cân nhắc / Không mổ)'
                 : (p.isCoordinator
-                    ? 'Điều phối viên Robot (BS Nguyện / BS Hoan: Xếp lịch TV, theo dõi lịch tuần, điều phối Robot/Nội soi & in A5)'
+                    ? 'Điều phối viên Robot (BS Nguyện / BS Hoan: Xếp lịch TV, theo dõi lịch tuần & điều phối Robot/Nội soi)'
                     : (sid === 12
-                        ? 'Bác sĩ phân công Phụ 1–3 Robot (BS. Tuyết Minh — Gán Phụ 1–3 xuyên 3 tab & gửi ca tư vấn)'
+                        ? 'Bác sĩ phân công Phụ 1–3 Robot (BS. Tuyết Minh — Gán Phụ 1–3 và gửi ca tư vấn)'
                         : (p.canCreateConsult
-                            ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ XN + Phòng, theo dõi KQ sau TV, cho Xuất viện chờ giữ slot & in A5)'
+                            ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ xét nghiệm + Phòng, theo dõi KQ sau TV, cho Xuất viện hẹn nhập lại & in A5)'
                             : 'Chỉ xem & In P.CTXH (Theo dõi lịch mổ tuần và in giấy giới thiệu A5; SĐT bệnh nhân tự động ẩn)'))));
 
-        const step4Desc = p.canCreateConsult
-            ? 'Bấm "+ Gửi ca tư vấn" (hoặc "+"), chọn Nguồn BN (Cấp cứu / Phòng khám — chip BS hoặc nhập tay), chạm chip Phòng bệnh, SĐT không bắt buộc, dùng gợi ý 5 DVKT theo Chẩn đoán và tick đủ XN. Có thể bấm 🗑️ Xóa vào Thùng rác.'
-            : 'Chỉ Bác sĩ trong khoa mới gửi hồ sơ tư vấn mới; ĐD Trưởng và nhân sự khác theo dõi tiến độ & in giấy giới thiệu P.CTXH theo thời gian thực.';
+        const consultCopy = p.canCreateConsult
+            ? 'Bấm "+ Gửi ca tư vấn", chọn nguồn BN (Cấp cứu / Phòng khám — chọn BS hoặc nhập tay), chạm chọn Phòng bệnh, SĐT không bắt buộc và điền đủ xét nghiệm.'
+            : 'Chỉ Bác sĩ trong khoa gửi hồ sơ tư vấn mới; ĐD Trưởng và nhân sự khác theo dõi tiến độ & in giấy giới thiệu P.CTXH.';
 
         return [
             {
                 icon: '🤖',
-                title: 'Quy Trình 5 Bước, Phân Quyền & Đồng Bộ 3 Tab',
-                desc: `Vai trò của bạn: ${roleSummary}. Toàn bộ dữ liệu liên thông 2 chiều xuyên 3 tab (Robot ↔ Lịch mổ tuần ↔ Phân công tuần), tuân thủ Zero-Local-PHI và tối ưu Mobile / Laptop.`,
-                targets: ['#robot-schedule-page .rbt-header']
-            },
-            {
-                icon: '🔔',
-                title: 'Thanh Việc Của Tôi & 4 Thẻ Chỉ Số',
-                desc: 'Chạm các nút trên thanh Việc của tôi hoặc 4 thẻ chỉ số (Chờ & Xếp TV, Đã xếp lịch mổ, XV chờ giữ slot, Đã phẫu thuật) để lọc nhanh đúng hàng đợi.',
-                targets: ['#rbt-my-work-bar', '#robot-schedule-page .rbt-kpi-grid']
-            },
-            {
-                icon: '🗂️',
-                title: '5 Phân Mục Lâm Sàng & Mốc Hệ Thống 11/12',
-                desc: `🩺 Lịch TV & Chờ xếp · 📅 Lịch mổ (từ 11/12 Hinotori đạt chuẩn 2 máy × 3 ca = 6 ca/ngày; tự tắt Da Vinci sau 11/12) & Nội soi · 🏥 Phòng & XV chờ · ⏸️ Hoãn/Rác · 📊 Thống kê${(p.canConfigureCoordinators || p.canConfigureDavinciQuota) ? ' · ⚙️ Cấu hình' : ''}.`,
-                targets: ['#robot-schedule-page .rbt-subtabs-wrap']
-            },
-            {
-                icon: '📥',
-                title: 'Bước 1 · BS Khu Vực Gửi Ca Tư Vấn Đủ XN',
-                desc: step4Desc,
-                targets: ['#rbt-mobile-fab', '#robot-schedule-page .rbt-header__actions', '#robot-schedule-page .rbt-header']
+                title: 'Quy Trình 5 Bước & Hàng Đợi Việc Của Tôi',
+                desc: `Vai trò của bạn: ${roleSummary}. Dùng thanh Việc của tôi và 4 thẻ chỉ số đầu trang để lọc nhanh hàng đợi chờ tư vấn, đã xếp lịch mổ, xuất viện hẹn mổ và đã phẫu thuật.`,
+                targets: ['#robot-schedule-page .rbt-header', '#rbt-my-work-bar', '#robot-schedule-page .rbt-kpi-grid']
             },
             {
                 icon: '🩺',
-                title: 'Bước 2–3 · Xếp Lịch TV & BS Tư Vấn Chốt Kết Quả',
-                desc: 'Bước 2: Chọn BS tư vấn, xem số ca Sáng/Chiều & "Copy lịch TV Zalo". Bước 3: Chốt Hinotori (2×3 = 6 ca/ngày từ 11/12) hoặc Da Vinci (tự tắt sau 11/12), tự chặn trùng PTV | Nội soi | Cân nhắc | Không mổ.',
-                targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="consult"]', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-panel']
-            },
-            {
-                icon: '🤝',
-                title: 'Đồng Bộ Ê-kíp Phụ 1–3 Xuyên 3 Tab (BS Minh & BCN)',
-                desc: 'Tại mục Lịch mổ đã xếp, BS Minh & BCN có thể sửa Phụ 1–3 trực tiếp (tự chặn trùng Trực khoa/BV, giữ nguyên Đã duyệt mổ). Nếu ca bị đổi ngày, Phụ 1–3 tự xóa và báo BS Minh.',
-                targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="scheduled"]', '#robot-schedule-page .rbt-subtabs-wrap']
-            },
-            {
-                icon: '🏠',
-                title: 'Bước 4 · BS Phòng Theo Dõi & Xuất Viện Chờ Giữ Slot',
-                desc: 'BS phòng xem KQ kèm nguồn BN & BS cho nhập tại tab "Theo dõi phòng & XV chờ". Nếu lịch mổ còn xa, chọn "Cho XV chờ & Hẹn nhập lại" — slot trên Lịch mổ tuần VẪN GIỮ NGUYÊN.',
-                targets: ['#robot-schedule-page .rbt-subtab[data-rbt-subtab="ward"]', '#robot-schedule-page .rbt-subtabs-wrap']
+                title: 'Tư Vấn, Chốt Máy Hinotori (11/12) & Phụ 1–3',
+                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; BS tư vấn chốt Hinotori (từ 11/12 chuẩn 2 máy = 6 ca/ngày, ngừng Da Vinci) hoặc Nội soi. BS Minh & Ban Chủ nhiệm gán Phụ 1–3 trực tiếp trên lịch.`,
+                targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {
                 icon: '🖨️',
-                title: 'Bước 5 · In Giấy Giới Thiệu P.CTXH (A5) & Phím Tắt',
-                desc: 'Bấm "🖨️ In P.CTXH" (1 ca hoặc cả tuần/ngày, Màu & Trắng Đen) hoặc "📋 Copy lịch TV Zalo". Trên Laptop hỗ trợ Ctrl/Cmd+Enter; bấm "❓ Hướng dẫn" bất kỳ lúc nào để xem lại.',
+                title: 'Theo Dõi Phòng, Hẹn Nhập Lại & In Giấy P.CTXH (A5)',
+                desc: 'BS phòng xem KQ kèm nguồn BN; nếu lịch mổ còn xa có thể cho xuất viện hẹn nhập lại mà vẫn giữ nguyên lịch mổ. Bấm "🖨️ In P.CTXH" (A5) hoặc "📋 Copy lịch TV Zalo"; bấm "❓" bất kỳ lúc nào để xem lại.',
                 targets: ['#robot-schedule-page [data-rbt-action="open_print_modal"]', '#robot-schedule-page [data-rbt-action="open_mobile_menu"]', '#robot-schedule-page .rbt-header']
             }
         ];
@@ -1042,8 +1012,10 @@ const RobotTutorial = {
             this._autoTimer = null;
         }
         if (!opts.silent) {
+            const user = this._getUsername();
             try {
-                sessionStorage.setItem(this.SESSION_KEY_PREFIX + this._getUsername(), '1');
+                localStorage.setItem(this.STORAGE_KEY_PREFIX + user, '1');
+                sessionStorage.setItem(this.SESSION_KEY_PREFIX + user, '1');
             } catch (_) { /* noop */ }
         }
         this._isOpen = false;
@@ -1363,38 +1335,20 @@ const ScheduleTutorial = {
         return [
             {
                 icon: '🗓️',
-                title: 'Khởi Tạo Tuần Mới, Sao Chép & Hoàn Tác',
-                desc: `${roleIntro} Chuyển tuần bằng ◀ / ▶, bấm "📋 Sao chép" để nhân bản tuần trước (vẫn giữ ca Robot chính thức) và "↩️ Hoàn tác" tới 30 bước.`,
-                targets: ['#schedule-page .schedule-nav', '#schedule-page .page-header']
-            },
-            {
-                icon: '📋',
-                title: 'Lưới Mặc Định & Tự Đồng Bộ Siêu Âm',
-                desc: 'Bảng tự điền sẵn lịch cố định (Trực BCN, Kíp Trực khoa, Học viên, Phòng khám, Ca mổ đầu ngày). Ô Siêu âm đồng bộ 2 chiều với Trực khoa #1; trên điện thoại chuyển nhanh Theo ngày / Lịch của tôi / Bảng tuần.',
-                targets: ['#schedule-page .schedule-table-wrap', '#schedule-page .schedule-mobile-day-picker', '#schedule-page .page-header']
-            },
-            {
-                icon: '🛑',
-                title: 'Xung Đột Trực Khoa (Cấm Lưu) & Trực BV (*)',
-                desc: 'Trùng Trực khoa với Lịch mổ sẽ báo đỏ 🛑 và khóa lưu cứng; trùng Trực BV báo vàng * nhưng vẫn cho lưu. Phân công bác sĩ tách riêng, không làm mất lịch trực của Điều dưỡng Trưởng.',
-                targets: ['#schedule-page .schedule-table-wrap', '#schedule-page .schedule-mobile-day-view', '#schedule-page .page-header']
+                title: 'Lập Bảng Phân Công Tuần Theo Vai Trò',
+                desc: `${roleIntro} Chuyển tuần bằng ◀ / ▶, dùng "📋 Sao chép" tuần trước (vẫn giữ ca Robot chính thức) hoặc "↩️ Hoàn tác" khi cần; lịch điều dưỡng tách biệt an toàn.`,
+                targets: ['#schedule-page .schedule-nav', '#schedule-page .schedule-table-wrap', '#schedule-page .page-header']
             },
             {
                 icon: '🤖',
-                title: 'Bảng Mổ Robot Chính Thức (8 Cột) & Mốc 11/12',
-                desc: 'Cuối trang chỉ hiển thị các ca Robot chính thức tự động đồng bộ từ Điều phối Robot & Lịch mổ tuần (Ngày, Hệ thống/Ca, BN, Chẩn đoán/PP, PTV chính, Phụ 1–3) kèm chip "🩺 Tư vấn Robot". Từ 11/12 Hinotori 6 ca/ngày; tự tắt Da Vinci sau 11/12.',
+                title: 'Bảng Mổ Robot Chính Thức (11/12) & Đối Chiếu Trực',
+                desc: 'Bảng cuối trang hiện các ca Robot chính thức kèm chip "🩺 Tư vấn Robot" (từ 11/12 chạy Hinotori 6 ca/ngày, ngừng Da Vinci). Trùng Trực khoa khóa lưu; trùng Trực BV ca 2–3 Robot cảnh báo vàng nhưng vẫn cho lưu.',
                 targets: ['#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary', '#schedule-page .page-header']
             },
             {
-                icon: '✏️',
-                title: 'Phân Công Phụ 1–3 & Chặn Cứng Trùng Trực',
-                desc: 'Bấm "✏️ Phụ 1–3" trực tiếp trên ca Robot chính thức để gán ê-kíp; máy tự khóa BS đang PTV chính, Trực khoa hoặc Trực BV và đồng bộ ngay về 2 tab kia. Nếu ca đổi ngày, Phụ 1–3 tự xóa và báo chuông BS Minh.',
-                targets: ['#schedule-page .sched-rbt-assist-btn', '#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary']
-            },
-            {
                 icon: '💾',
-                title: 'Lưu Lịch, Xuất Ảnh 2K & Xem Lại Hướng Dẫn',
-                desc: 'Nhớ bấm "💾 Lưu lịch" cho lưới trên; bấm "🤖 Robot" xuất ảnh 2K 8 cột gửi Zalo (hoặc "📄 Xuất tuần"). Bấm "❓ Hướng dẫn" trên máy tính hoặc "⋮" → "Hướng dẫn phân công tuần" trên điện thoại để xem lại.',
+                title: 'Phân Công Phụ 1–3, Xuất Ảnh Zalo & Xem Lại Hướng Dẫn',
+                desc: 'Bấm "✏️ Phụ 1–3" để gán ê-kíp trực tiếp, bấm "💾 Lưu lịch" và "🤖 Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm "❓ Hướng dẫn" (hoặc menu "⋮") để mở lại bất kỳ lúc nào.',
                 targets: ['#sched-tutorial-btn', '#export-robot-btn', '#sched-mobile-more-btn', '#schedule-page .page-header']
             }
         ];
@@ -1464,8 +1418,10 @@ const ScheduleTutorial = {
             this._autoTimer = null;
         }
         if (!opts.silent) {
+            const user = this._getUsername();
             try {
-                sessionStorage.setItem(this.SESSION_KEY_PREFIX + this._getUsername(), '1');
+                localStorage.setItem(this.STORAGE_KEY_PREFIX + user, '1');
+                sessionStorage.setItem(this.SESSION_KEY_PREFIX + user, '1');
             } catch (_) { /* noop */ }
         }
         this._isOpen = false;

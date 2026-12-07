@@ -29,7 +29,7 @@
     background: var(--primary-a10);
 }
 .rsch-stat-val { font-size: 1.6rem; font-weight: 800; color: var(--text-primary); }
-.rsch-stat-lbl { font-size: 0.76rem; color: var(--text-muted); font-weight: 600; }
+.rsch-stat-lbl { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
 .rsch-done .rsch-stat-val { color: #16a34a; }
 .rsch-pending .rsch-stat-val { color: #ea580c; }
 .rsch-reg .rsch-stat-val { color: #7c3aed; }
@@ -144,7 +144,7 @@
     border-radius: 50%;
     background: linear-gradient(135deg, var(--primary), var(--accent));
     color: white;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 700;
     display: flex;
     align-items: center;
@@ -152,7 +152,7 @@
     flex-shrink: 0;
 }
 .rsch-count-badge {
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 600;
     padding: 2px 8px;
     background: var(--bg-secondary);
@@ -184,7 +184,7 @@
     gap: 4px;
     padding: 3px 10px;
     border-radius: 20px;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
     font-weight: 700;
     white-space: nowrap;
 }
@@ -227,7 +227,7 @@
     gap: 4px;
     padding: 3px 8px;
     border-radius: 12px;
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
     background: var(--bg-tertiary, rgba(148, 163, 184, 0.12));
@@ -292,7 +292,7 @@
     color: var(--text-primary);
 }
 .rsch-card-idx {
-    font-size: 0.72rem;
+    font-size: 0.8rem;
     color: var(--text-muted);
     font-weight: 600;
 }
@@ -315,7 +315,7 @@
     display: flex;
     flex-direction: column;
     gap: 3px;
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     color: var(--text-secondary);
 }
 .rsch-card-date {
@@ -473,7 +473,7 @@
 }
 
 .rsch-sheet-section-lbl {
-    font-size: 0.76rem;
+    font-size: 0.8rem;
     font-weight: 700;
     color: var(--text-muted);
     text-transform: uppercase;
@@ -572,6 +572,11 @@
         box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
     }
 
+    #research-page > .page-header > div:first-child {
+        min-width: 0;
+        flex: 1 1 auto;
+    }
+
     #research-page > .page-header .page-title {
         background: none;
         -webkit-background-clip: border-box;
@@ -581,12 +586,18 @@
         font-size: 1.05rem;
         margin: 0;
         line-height: 1.2;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     #research-page > .page-header .page-subtitle {
         color: rgba(255, 255, 255, 0.85);
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         margin: 2px 0 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     #research-page .rsch-header-actions,
@@ -655,7 +666,7 @@
     }
 
     .rsch-mnext-kicker {
-        font-size: 0.74rem;
+        font-size: 0.8rem;
         font-weight: 800;
         color: var(--accent, #1878B4);
         text-transform: uppercase;
@@ -663,7 +674,7 @@
     }
 
     .rsch-mnext-badge {
-        font-size: 0.72rem;
+        font-size: 0.8rem;
         font-weight: 700;
         padding: 2px 8px;
         border-radius: 999px;
@@ -682,7 +693,7 @@
         display: flex;
         flex-wrap: wrap;
         gap: 10px;
-        font-size: 0.78rem;
+        font-size: 0.8rem;
         color: var(--text-secondary);
     }
 
