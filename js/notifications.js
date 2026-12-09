@@ -19,11 +19,25 @@ const Notifications = {
     _pilotView: 'feed', // 'feed' | 'settings'
     _pilotPrefs: null,
     _pilotSubscriptions: [],
+    _pilotSubscriptionsLoaded: false,
     _pilotVapidKey: '',
     _pilotPushAvailable: false,
     _pilotSyncPromise: null,
     _currentEndpoint: '',
     _lastClearedNotifRev: 0,
+    _lastTestPushResult: null,
+    _lastSwPushError: null,
+    _diagSnapshot: null,
+    _maxSeenPilotNotifId: 0,
+    _audioUnlocked: false,
+    _alertAudioEl: null,
+    _audioCtx: null,
+    _lastSoundPlayedAt: 0,
+    _lastResubCheckAt: 0,
+    _swControllerHandler: null,
+    _audioUnlockHandler: null,
+    _delayedTestTimer: null,
+    _delayedTestRemaining: 0,
 
     // ===== PILOT GATE =====
     isPilotUser() {
@@ -236,6 +250,8 @@ const Notifications = {
         if (!this.isPilotUser()) return null;
         if (this._pilotSyncPromise && !opts.force) return this._pilotSyncPromise;
         const req = (async () => {
+            const wasHydrated = Boolean(this._pilotHydrated);
+            const prevMaxId = Number(this._maxSeenPilotNotifId || 0);
             const filter = encodeURIComponent(this._pilotFilter || 'all');
             const res = await this._apiJson(`/api/notifications/v2/feed?filter=${filter}&limit=40`);
             if (!res || !res.ok || !res.data) return null;
@@ -247,7 +263,32 @@ const Notifications = {
             this._pilotNotifRev = Number(d.notifRev || 1);
             this._pilotVapidKey = String(d.vapidPublicKey || '');
             this._pilotPushAvailable = Boolean(d.pushAvailable);
-            if (d.prefs) this._pilotPrefs = d.prefs;
+            if (d.prefs) {
+                this._pilotPrefs = d.prefs;
+                if (typeof d.prefs.inAppSoundEnabled === 'boolean') {
+                    this._persistSoundPrefLocal(d.prefs.inAppSoundEnabled);
+                }
+            }
+
+            let maxIdInFeed = prevMaxId;
+            let newestAlertPrio = null;
+            this._pilotItems.forEach(item => {
+                if (!item || item.id == null) return;
+                const nid = Number(item.id);
+                if (nid > maxIdInFeed) maxIdInFeed = nid;
+                if (wasHydrated && nid > prevMaxId && !item.read) {
+                    const p = String(item.priority || 'important').toLowerCase();
+                    if (p === 'urgent') {
+                        newestAlertPrio = 'urgent';
+                    } else if (p === 'important' && newestAlertPrio !== 'urgent') {
+                        newestAlertPrio = 'important';
+                    }
+                }
+            });
+            this._maxSeenPilotNotifId = maxIdInFeed;
+            if (wasHydrated && newestAlertPrio && opts.reason !== 'sw_push') {
+                this.playInAppAlertSound(newestAlertPrio);
+            }
 
             this._applyAppBadge(this._pilotUnreadCount);
             this._syncSwClearRead(
@@ -258,6 +299,9 @@ const Notifications = {
             this.updateBell();
             if (this._panelOpen && this._pilotView === 'feed') {
                 this._renderPilotDrawerBody();
+            }
+            if (opts.reason !== 'auto_resub') {
+                this.ensurePilotPushSubscriptionSynced({ reason: opts.reason || 'sync' });
             }
             return d;
         })();
@@ -572,16 +616,327 @@ const Notifications = {
         ]);
         if (subsRes && subsRes.ok && subsRes.data) {
             this._pilotSubscriptions = subsRes.data.subscriptions || [];
+            this._pilotSubscriptionsLoaded = true;
         }
         if (prefsRes && prefsRes.ok && prefsRes.data && prefsRes.data.prefs) {
             this._pilotPrefs = prefsRes.data.prefs;
+            if (typeof prefsRes.data.prefs.inAppSoundEnabled === 'boolean') {
+                this._persistSoundPrefLocal(prefsRes.data.prefs.inAppSoundEnabled);
+            }
         }
         if (vapidRes && vapidRes.ok && vapidRes.data) {
             this._pilotVapidKey = String(vapidRes.data.publicKey || '');
             this._pilotPushAvailable = Boolean(vapidRes.data.pushAvailable);
         }
+        await this.collectPushDiagnostics();
         if (this._panelOpen && this._pilotView === 'settings') {
             this._renderPilotDrawerBody();
+        }
+    },
+
+    // ===== IN-APP ALERT SOUND (iOS Gesture Unlock + User Pref Default ON) =====
+    _soundStorageKey() {
+        const s = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+        const uname = String((s && (s.username || s.staffId)) || 'user').trim().toLowerCase();
+        return `ptdtt_notif_sound_${uname}`;
+    },
+
+    _persistSoundPrefLocal(enabled) {
+        try {
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem(this._soundStorageKey(), enabled ? '1' : '0');
+            }
+        } catch (_) {}
+    },
+
+    isInAppSoundEnabled() {
+        if (this._pilotPrefs && typeof this._pilotPrefs.inAppSoundEnabled === 'boolean') {
+            return this._pilotPrefs.inAppSoundEnabled;
+        }
+        try {
+            if (typeof localStorage !== 'undefined') {
+                const raw = localStorage.getItem(this._soundStorageKey());
+                if (raw === '0') return false;
+                if (raw === '1') return true;
+            }
+        } catch (_) {}
+        return true;
+    },
+
+    _bindAudioUnlockOnce() {
+        if (typeof document === 'undefined' || this._audioUnlockHandler) return;
+        const unlock = () => {
+            this._unlockAudioContext();
+            ['pointerdown', 'touchstart', 'click'].forEach(ev => {
+                document.removeEventListener(ev, unlock, true);
+            });
+            this._audioUnlockHandler = null;
+        };
+        this._audioUnlockHandler = unlock;
+        ['pointerdown', 'touchstart', 'click'].forEach(ev => {
+            document.addEventListener(ev, unlock, { capture: true, passive: true });
+        });
+    },
+
+    _unlockAudioContext() {
+        try {
+            if (typeof Audio !== 'undefined' && !this._alertAudioEl) {
+                this._alertAudioEl = new Audio('/sounds/notif-alert.wav');
+                this._alertAudioEl.preload = 'auto';
+                this._alertAudioEl.volume = 0.01;
+                const p = this._alertAudioEl.play();
+                if (p && typeof p.then === 'function') {
+                    p.then(() => {
+                        try {
+                            this._alertAudioEl.pause();
+                            this._alertAudioEl.currentTime = 0;
+                            this._alertAudioEl.volume = 0.85;
+                        } catch (_) {}
+                    }).catch(() => {
+                        try { this._alertAudioEl.volume = 0.85; } catch (_) {}
+                    });
+                }
+            }
+        } catch (_) {}
+        try {
+            const Ctx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+            if (Ctx && !this._audioCtx) {
+                this._audioCtx = new Ctx();
+            }
+            if (this._audioCtx && this._audioCtx.state === 'suspended' && typeof this._audioCtx.resume === 'function') {
+                this._audioCtx.resume().catch(() => {});
+            }
+        } catch (_) {}
+        this._audioUnlocked = true;
+    },
+
+    _playWebAudioFallbackChime() {
+        try {
+            const Ctx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
+            if (!Ctx) return false;
+            if (!this._audioCtx) this._audioCtx = new Ctx();
+            const ctx = this._audioCtx;
+            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                ctx.resume().catch(() => {});
+            }
+            const t0 = ctx.currentTime;
+            [[659.25, 0, 0.14], [880.0, 0.14, 0.22]].forEach(([freq, off, dur]) => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, t0 + off);
+                gain.gain.setValueAtTime(0.001, t0 + off);
+                gain.gain.exponentialRampToValueAtTime(0.18, t0 + off + 0.015);
+                gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + dur);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start(t0 + off);
+                osc.stop(t0 + off + dur + 0.02);
+            });
+            return true;
+        } catch (_) {
+            return false;
+        }
+    },
+
+    playInAppAlertSound(priority = 'important', opts = {}) {
+        const force = Boolean(opts && opts.force);
+        const normPrio = String(priority || 'important').toLowerCase();
+        if (!force) {
+            if (!this.isInAppSoundEnabled()) return false;
+            if (normPrio !== 'urgent' && normPrio !== 'important') return false;
+            if (Date.now() - Number(this._lastSoundPlayedAt || 0) < 1500) return false;
+        }
+        this._lastSoundPlayedAt = Date.now();
+        this._lastSoundPlayPriority = normPrio;
+        try {
+            if (typeof Audio !== 'undefined') {
+                if (!this._alertAudioEl) {
+                    this._alertAudioEl = new Audio('/sounds/notif-alert.wav');
+                    this._alertAudioEl.preload = 'auto';
+                }
+                this._alertAudioEl.volume = 0.85;
+                this._alertAudioEl.currentTime = 0;
+                const p = this._alertAudioEl.play();
+                if (p && typeof p.catch === 'function') {
+                    p.catch(() => this._playWebAudioFallbackChime());
+                }
+                return true;
+            }
+        } catch (_) {}
+        return this._playWebAudioFallbackChime();
+    },
+
+    // ===== PUSH DIAGNOSTICS & AUTO-RESUBSCRIBE (BUG-299) =====
+    _uint8ArraysEqual(a, b) {
+        if (!a || !b) return false;
+        const ua = a instanceof Uint8Array ? a : new Uint8Array(a);
+        const ub = b instanceof Uint8Array ? b : new Uint8Array(b);
+        if (ua.length !== ub.length) return false;
+        for (let i = 0; i < ua.length; i++) {
+            if (ua[i] !== ub[i]) return false;
+        }
+        return true;
+    },
+
+    _hostFromUrl(rawUrl) {
+        try {
+            return new URL(String(rawUrl || '')).host || '';
+        } catch (_) {
+            return '';
+        }
+    },
+
+    async collectPushDiagnostics() {
+        const info = this._detectPlatformInfo();
+        const expectedSwBuild = (typeof window !== 'undefined' && window.SW_BUILD_VER) ? String(window.SW_BUILD_VER) : '';
+        let activeSwBuild = '';
+        let waitingSwBuild = '';
+        let hasLocalSub = false;
+        let localEndpoint = '';
+        let localEndpointHost = '';
+
+        try {
+            if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+                const ctrl = navigator.serviceWorker.controller;
+                if (ctrl && typeof window !== 'undefined' && typeof window.__ptdttPingSw === 'function') {
+                    const meta = await window.__ptdttPingSw(ctrl, 350);
+                    if (meta && meta.build) activeSwBuild = String(meta.build);
+                }
+                let reg = null;
+                if (typeof navigator.serviceWorker.getRegistration === 'function') {
+                    reg = await Promise.race([
+                        navigator.serviceWorker.getRegistration('/'),
+                        new Promise(r => setTimeout(() => r(null), 500)),
+                    ]);
+                }
+                if (reg && reg.waiting && typeof window !== 'undefined' && typeof window.__ptdttPingSw === 'function') {
+                    const wMeta = await window.__ptdttPingSw(reg.waiting, 350);
+                    waitingSwBuild = (wMeta && wMeta.build) ? String(wMeta.build) : 'waiting';
+                }
+                if (reg && reg.pushManager && typeof reg.pushManager.getSubscription === 'function') {
+                    const sub = await Promise.race([
+                        reg.pushManager.getSubscription(),
+                        new Promise(r => setTimeout(() => r(null), 500)),
+                    ]);
+                    if (sub && sub.endpoint) {
+                        hasLocalSub = true;
+                        localEndpoint = String(sub.endpoint);
+                        localEndpointHost = this._hostFromUrl(localEndpoint);
+                        this._currentEndpoint = localEndpoint;
+                    }
+                }
+            }
+        } catch (_) {}
+
+        const subs = Array.isArray(this._pilotSubscriptions) ? this._pilotSubscriptions : [];
+        const registeredOnServer = Boolean(
+            localEndpoint
+            ? subs.some(s => s && s.endpoint === localEndpoint && s.active !== false)
+            : (subs.length > 0 && hasLocalSub)
+        );
+
+        const snap = {
+            permission: info.permission,
+            isStandalone: info.isStandalone,
+            isIOS: info.isIOS,
+            pushApiSupported: info.pushApiSupported,
+            expectedSwBuild,
+            activeSwBuild,
+            waitingSwBuild,
+            hasLocalSub,
+            localEndpointHost,
+            registeredOnServer,
+            serverSubCount: subs.length,
+            pushAvailable: Boolean(this._pilotPushAvailable),
+            lastTestResult: this._lastTestPushResult,
+            lastSwError: this._lastSwPushError,
+            checkedAt: new Date().toLocaleTimeString('vi-VN', { hour12: false }),
+        };
+        this._diagSnapshot = snap;
+        return snap;
+    },
+
+    async refreshPushDiagnostics() {
+        await this._loadPilotSettingsData();
+        if (typeof Toast !== 'undefined') Toast.show('Đã kiểm tra lại trạng thái Push.', 'info');
+        return this._diagSnapshot;
+    },
+
+    async activateWaitingSwNow() {
+        if (typeof window !== 'undefined' && typeof window.__ptdttActivateWaitingSw === 'function') {
+            return window.__ptdttActivateWaitingSw();
+        }
+        if (typeof location !== 'undefined') location.reload();
+        return true;
+    },
+
+    async ensurePilotPushSubscriptionSynced(opts = {}) {
+        const force = Boolean(opts && opts.force);
+        if (!this.isPilotUser()) return { synced: false, reason: 'not_pilot' };
+        const now = Date.now();
+        if (!force && (now - Number(this._lastResubCheckAt || 0) < 30000)) {
+            return { synced: false, reason: 'throttled' };
+        }
+        const info = this._detectPlatformInfo();
+        if (!info.pushApiSupported || info.permission !== 'granted') {
+            return { synced: false, reason: 'no_permission' };
+        }
+        if (this._pilotPrefs && this._pilotPrefs.pushEnabled === false) {
+            return { synced: false, reason: 'pref_disabled' };
+        }
+        if (!this._pilotVapidKey || typeof navigator === 'undefined' || !navigator.serviceWorker) {
+            return { synced: false, reason: 'missing_vapid_or_sw' };
+        }
+        this._lastResubCheckAt = now;
+
+        try {
+            const reg = await Promise.race([
+                navigator.serviceWorker.ready,
+                new Promise(r => setTimeout(() => r(null), 1200)),
+            ]);
+            if (!reg || !reg.pushManager) return { synced: false, reason: 'sw_not_ready' };
+
+            const expectedKeyBytes = this._urlBase64ToUint8Array(this._pilotVapidKey);
+            let sub = await reg.pushManager.getSubscription();
+            let needsSubscribe = !sub;
+            if (sub && sub.options && sub.options.applicationServerKey) {
+                if (!this._uint8ArraysEqual(sub.options.applicationServerKey, expectedKeyBytes)) {
+                    try { await sub.unsubscribe(); } catch (_) {}
+                    sub = null;
+                    needsSubscribe = true;
+                }
+            }
+
+            if (needsSubscribe) {
+                sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: expectedKeyBytes,
+                });
+            }
+
+            const subJson = sub && (sub.toJSON ? sub.toJSON() : JSON.parse(JSON.stringify(sub)));
+            if (!subJson || !subJson.endpoint) return { synced: false, reason: 'empty_sub' };
+            this._currentEndpoint = String(subJson.endpoint);
+
+            const onServer = this._pilotSubscriptionsLoaded
+                && Array.isArray(this._pilotSubscriptions)
+                && this._pilotSubscriptions.some(s => s && s.endpoint === subJson.endpoint);
+            if (needsSubscribe || force || (this._pilotSubscriptionsLoaded && !onServer)) {
+                const dev = this._detectDeviceLabel();
+                const res = await this._apiJson('/api/notifications/push/subscribe', {
+                    method: 'POST',
+                    body: {
+                        subscription: subJson,
+                        platform: dev.platform,
+                        userAgentLabel: dev.label,
+                    },
+                });
+                return { synced: Boolean(res && res.ok), resubscribed: needsSubscribe, reason: needsSubscribe ? 'resubscribed' : 'resynced' };
+            }
+            return { synced: true, resubscribed: false, reason: 'already_synced' };
+        } catch (err) {
+            return { synced: false, reason: String((err && err.message) || 'error') };
         }
     },
 
@@ -813,6 +1168,75 @@ const Notifications = {
         return { platform: 'desktop', label: 'Trình duyệt máy tính' };
     },
 
+    _renderDiagnosticsCardHtml(info) {
+        const d = this._diagSnapshot || {};
+        const permVal = d.permission || info.permission;
+        const permBadge = permVal === 'granted'
+            ? '<span class="notif-diag-pill is-ok">granted (Đã cấp)</span>'
+            : permVal === 'denied'
+                ? '<span class="notif-diag-pill is-err">denied (Đang chặn)</span>'
+                : `<span class="notif-diag-pill is-warn">${Utils.escapeHtml(permVal || 'default')}</span>`;
+        const standaloneVal = (d.isStandalone != null ? d.isStandalone : info.isStandalone);
+        const modeBadge = standaloneVal
+            ? '<span class="notif-diag-pill is-ok">standalone (Màn hình chính)</span>'
+            : '<span class="notif-diag-pill is-warn">Trình duyệt (chưa mở từ icon)</span>';
+        const expBuild = d.expectedSwBuild || (typeof window !== 'undefined' && window.SW_BUILD_VER) || '';
+        const actBuild = d.activeSwBuild || '';
+        const waitBuild = d.waitingSwBuild || '';
+        const swMismatch = Boolean((actBuild && expBuild && actBuild !== expBuild) || waitBuild);
+        const swText = actBuild
+            ? `${actBuild}${expBuild ? ` / chuẩn ${expBuild}` : ''}${waitBuild ? ` (chờ: ${waitBuild})` : ''}`
+            : 'Chưa có SW điều khiển';
+        const swBadge = (!actBuild || swMismatch)
+            ? `<span class="notif-diag-pill is-warn">${Utils.escapeHtml(swText)}</span>`
+            : `<span class="notif-diag-pill is-ok">${Utils.escapeHtml(swText)}</span>`;
+
+        let subBadge = '<span class="notif-diag-pill is-warn">Chưa có trên máy này</span>';
+        if (d.hasLocalSub) {
+            const hostTxt = d.localEndpointHost || 'webpush';
+            const syncTxt = d.registeredOnServer ? 'đã khớp máy chủ' : 'chờ đồng bộ máy chủ';
+            subBadge = `<span class="notif-diag-pill ${d.registeredOnServer ? 'is-ok' : 'is-warn'}">Có (${Utils.escapeHtml(hostTxt)} · ${syncTxt})</span>`;
+        }
+        const srvBadge = (d.pushAvailable != null ? d.pushAvailable : this._pilotPushAvailable)
+            ? '<span class="notif-diag-pill is-ok">Sẵn sàng (VAPID OK)</span>'
+            : '<span class="notif-diag-pill is-err">Chưa sẵn sàng (unavailable)</span>';
+
+        const lr = this._lastTestPushResult;
+        let testText = 'Chưa gửi thử trong phiên này';
+        let testCls = 'is-warn';
+        if (lr) {
+            const st = String(lr.status || '');
+            const code = lr.httpStatus ? ` (HTTP ${lr.httpStatus})` : '';
+            const curNote = lr.currentDeviceResult && lr.currentDeviceResult.matched === false
+                ? ' · ⚠️ Máy hiện tại chưa khớp DS máy chủ'
+                : (lr.currentDeviceResult && lr.currentDeviceResult.error ? ` · ${lr.currentDeviceResult.error}` : '');
+            testText = `${st}${code}${lr.lastError ? ` · ${lr.lastError}` : ''}${curNote}`;
+            testCls = st === 'sent' && (!lr.currentDeviceResult || lr.currentDeviceResult.ok !== false) ? 'is-ok' : 'is-err';
+        }
+        const swErrHtml = this._lastSwPushError
+            ? `<div class="notif-diag-row"><span>Lỗi SW gần nhất</span><span class="notif-diag-pill is-err">${Utils.escapeHtml(this._lastSwPushError.error || '')}</span></div>`
+            : '';
+
+        return `
+            <div class="notif-diag-card" id="notif-push-diag-card">
+                <div class="notif-diag-head">
+                    <span class="notif-settings-heading" style="margin:0;">🩺 Chẩn đoán Web Push (Pilot)</span>
+                    <button type="button" class="notif-text-btn" id="notif-diag-refresh-btn" onclick="Notifications.refreshPushDiagnostics()">🔄 Kiểm tra lại</button>
+                </div>
+                <div class="notif-diag-grid">
+                    <div class="notif-diag-row"><span>Quyền thông báo</span>${permBadge}</div>
+                    <div class="notif-diag-row"><span>Chế độ App</span>${modeBadge}</div>
+                    <div class="notif-diag-row"><span>Service Worker</span>${swBadge}</div>
+                    <div class="notif-diag-row"><span>Subscription máy này</span>${subBadge}</div>
+                    <div class="notif-diag-row"><span>Máy chủ Push</span>${srvBadge}</div>
+                    <div class="notif-diag-row"><span>Gửi thử gần nhất</span><span class="notif-diag-pill ${testCls}">${Utils.escapeHtml(testText)}</span></div>
+                    ${swErrHtml}
+                </div>
+                ${swMismatch ? `<div class="notif-diag-actions"><button type="button" class="btn btn-primary notif-action-btn" id="notif-activate-sw-btn" onclick="Notifications.activateWaitingSwNow()">⬆️ Cập nhật Service Worker ngay</button></div>` : ''}
+            </div>
+        `;
+    },
+
     _renderPilotSettingsHtml(unread) {
         const info = this._detectPlatformInfo();
         const prefs = this._pilotPrefs || {
@@ -820,8 +1244,10 @@ const Notifications = {
             quietEnabled: true,
             quietStart: '22:00',
             quietEnd: '06:30',
+            inAppSoundEnabled: this.isInAppSoundEnabled(),
             modules: { approval: true, robot: true, schedule: true, surgery: true, shcm_plan: true, task: true },
         };
+        const soundChecked = (typeof prefs.inAppSoundEnabled === 'boolean') ? prefs.inAppSoundEnabled : this.isInAppSoundEnabled();
         const subs = this._pilotSubscriptions || [];
         const needIosInstall = info.isIOS && !info.isStandalone;
 
@@ -851,12 +1277,25 @@ const Notifications = {
                     <div class="notif-push-status-text">${permText}</div>
                     <div class="notif-push-btn-row">
                         ${info.permission !== 'denied' ? `<button type="button" class="btn btn-primary notif-action-btn" onclick="Notifications.enablePushOnCurrentDevice()">🔔 Bật thông báo trên máy này</button>` : ''}
-                        <button type="button" class="btn btn-secondary notif-action-btn" onclick="Notifications.sendTestPush()">📲 Gửi thử về máy này</button>
+                        <button type="button" class="btn btn-secondary notif-action-btn" id="notif-test-push-btn" onclick="Notifications.sendTestPush()">📲 Gửi thử về máy này</button>
+                        <button type="button" class="btn btn-secondary notif-action-btn" id="notif-test-lockscreen-btn" onclick="Notifications.sendDelayedLockscreenTestPush(5)">🔒 Thử màn hình khóa (5 giây)</button>
                     </div>
-                    ${info.isIOS ? `<p class="notif-ios-note">Lưu ý iOS: Ứng dụng Màn hình chính đăng nhập riêng với Safari; thông báo đã đọc trên máy khác sẽ tự dọn khi mở lại app.</p>` : ''}
+                    ${info.isIOS ? `<p class="notif-ios-note">Mẹo kiểm thử iPhone: Bấm <strong>Thử màn hình khóa (5 giây)</strong> rồi bấm nút nguồn khóa máy ngay — thông báo sẽ hiện trên màn hình khóa.</p>` : ''}
                 </div>
             `;
         }
+
+        const iosSettingsGuideHtml = `
+            <div class="notif-ios-guide notif-ios-settings-guide" id="notif-ios-settings-guide">
+                <div class="notif-ios-guide-title">🍏 Cài đặt iPhone để hiện Màn hình khóa &amp; có Âm báo</div>
+                <ol class="notif-ios-steps">
+                    <li>Mở <strong>Cài đặt iPhone → Thông báo → PTDTT Manager</strong>.</li>
+                    <li>Bật <strong>Cho phép thông báo</strong>, tick đủ <strong>Màn hình khóa</strong>, <strong>Trung tâm thông báo</strong> và <strong>Biểu ngữ</strong> (nên chọn <strong>Kiểu biểu ngữ: Liên tục</strong>).</li>
+                    <li>Bật <strong>Âm thanh</strong> (iOS tự phát chuông hệ thống khi app đóng/khóa máy; web không tự đổi nhạc chuông iOS).</li>
+                    <li>Kiểm tra tắt chế độ <strong>Tập trung (Focus)</strong> / nút gạt im lặng bên hông iPhone.</li>
+                </ol>
+            </div>
+        `;
 
         const modRows = [
             ['approval', '📋 Duyệt mổ tại khoa'],
@@ -879,12 +1318,21 @@ const Notifications = {
             </div>
             <div class="notif-drawer-body notif-settings-body">
                 ${statusGuideHtml}
+                ${this._renderDiagnosticsCardHtml(info)}
+                ${iosSettingsGuideHtml}
                 <div class="notif-settings-section">
                     <div class="notif-settings-heading">Tùy chọn nhận tin cá nhân</div>
                     <label class="notif-toggle-row">
                         <span>Bật đẩy thông báo (Web Push)</span>
                         <input type="checkbox" ${prefs.pushEnabled ? 'checked' : ''} onchange="Notifications.updatePilotPref('pushEnabled', this.checked)">
                     </label>
+                    <div class="notif-toggle-row notif-sound-row">
+                        <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;">
+                            <input type="checkbox" id="notif-inapp-sound-toggle" ${soundChecked ? 'checked' : ''} onchange="Notifications.updateInAppSoundPref(this.checked)">
+                            <span>🔊 Âm báo trong app (tin Khẩn / Quan trọng)</span>
+                        </label>
+                        <button type="button" class="notif-text-btn" id="notif-test-sound-btn" onclick="Notifications.playInAppAlertSound('urgent', { force: true })">🔊 Nghe thử</button>
+                    </div>
                     <label class="notif-toggle-row">
                         <span>Giờ yên tĩnh (${Utils.escapeHtml(prefs.quietStart || '22:00')}–${Utils.escapeHtml(prefs.quietEnd || '06:30')}, chỉ tin Khẩn xuyên giờ)</span>
                         <input type="checkbox" ${prefs.quietEnabled ? 'checked' : ''} onchange="Notifications.updatePilotPref('quietEnabled', this.checked)">
@@ -898,15 +1346,19 @@ const Notifications = {
                 </div>
                 <div class="notif-settings-section">
                     <div class="notif-settings-heading">Thiết bị đang nhận thông báo (${subs.length})</div>
-                    ${subs.length > 0 ? subs.map(s => `
+                    ${subs.length > 0 ? subs.map(s => {
+                        const isThisDevice = Boolean(this._currentEndpoint && s.endpoint && s.endpoint === this._currentEndpoint);
+                        const hostTxt = s.endpointHost || this._hostFromUrl(s.endpoint || '');
+                        return `
                         <div class="notif-device-row">
                             <div class="notif-device-meta">
-                                <div class="notif-device-name">${Utils.escapeHtml(s.userAgentLabel || s.platform)}</div>
-                                <div class="notif-device-time">Đăng ký: ${Utils.escapeHtml(this.timeAgo(s.createdAt))}</div>
+                                <div class="notif-device-name">${Utils.escapeHtml(s.userAgentLabel || s.platform)}${isThisDevice ? ' · <em>Máy này</em>' : ''}</div>
+                                <div class="notif-device-time">Host: ${Utils.escapeHtml(hostTxt || '—')} · Đăng ký: ${Utils.escapeHtml(this.timeAgo(s.createdAt))}${s.failCount > 0 ? ` · Lỗi (${s.failCount})` : ''}</div>
+                                ${s.lastError ? `<div class="notif-device-err">${Utils.escapeHtml(s.lastError)}</div>` : ''}
                             </div>
                             <button type="button" class="notif-device-remove-btn" onclick="Notifications.removeDeviceSubscription(${s.id})">Gỡ</button>
-                        </div>
-                    `).join('') : '<div class="notif-device-empty">Chưa có thiết bị nào được kích hoạt Push.</div>'}
+                        </div>`;
+                    }).join('') : '<div class="notif-device-empty">Chưa có thiết bị nào được kích hoạt Push.</div>'}
                 </div>
             </div>
         `;
@@ -1043,19 +1495,102 @@ const Notifications = {
     },
 
     async sendTestPush() {
-        const res = await this._apiJson('/api/notifications/push/test', { method: 'POST', body: {} });
+        this._unlockAudioContext();
+        let currentEndpoint = this._currentEndpoint || '';
+        try {
+            if (!currentEndpoint && typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.getRegistration) {
+                const reg = await Promise.race([
+                    navigator.serviceWorker.getRegistration('/'),
+                    new Promise(r => setTimeout(() => r(null), 400)),
+                ]);
+                if (reg && reg.pushManager && reg.pushManager.getSubscription) {
+                    const sub = await Promise.race([
+                        reg.pushManager.getSubscription(),
+                        new Promise(r => setTimeout(() => r(null), 400)),
+                    ]);
+                    if (sub && sub.endpoint) {
+                        currentEndpoint = String(sub.endpoint);
+                        this._currentEndpoint = currentEndpoint;
+                    }
+                }
+            }
+        } catch (_) {}
+
+        const res = await this._apiJson('/api/notifications/push/test', {
+            method: 'POST',
+            body: currentEndpoint ? { currentEndpoint } : {},
+        });
         if (!res || !res.ok || !res.data) {
+            this._lastTestPushResult = { status: 'network_error', httpStatus: res ? res.status : null, lastError: 'request_failed' };
             if (typeof Toast !== 'undefined') Toast.show('Không thể gửi thông báo thử.', 'error');
+            if (this._panelOpen && this._pilotView === 'settings') this._renderPilotDrawerBody();
             return null;
         }
-        const sent = Number(res.data.sentCount || 0);
-        if (sent > 0) {
-            if (typeof Toast !== 'undefined') Toast.show(`📲 Đã gửi thông báo thử tới ${sent} thiết bị!`, 'success');
+        const d = res.data;
+        this._lastTestPushResult = {
+            status: d.status,
+            sentCount: Number(d.sentCount || 0),
+            httpStatus: d.httpStatus || null,
+            lastError: d.lastError || null,
+            currentDeviceResult: d.currentDeviceResult || null,
+        };
+        const st = String(d.status || '');
+        const sent = Number(d.sentCount || 0);
+        if (st === 'sent' && sent > 0) {
+            const curWarn = d.currentDeviceResult && d.currentDeviceResult.matched === false;
+            if (typeof Toast !== 'undefined') {
+                Toast.show(
+                    curWarn
+                        ? `⚠️ Đã gửi tới ${sent} thiết bị khác, nhưng máy này chưa khớp danh sách Push — hãy bấm "Bật thông báo trên máy này".`
+                        : `📲 Đã gửi thông báo thử tới ${sent} thiết bị (HTTP ${d.httpStatus || 201})!`,
+                    curWarn ? 'warning' : 'success'
+                );
+            }
+        } else if (st === 'no_sub') {
+            if (typeof Toast !== 'undefined') Toast.info(d.message || 'Chưa có thiết bị nào bật Push.');
+        } else if (st === 'unavailable' || st === 'disabled') {
+            if (typeof Toast !== 'undefined') Toast.warning(`Máy chủ Push chưa sẵn sàng (${d.lastError || st}).`);
         } else {
-            if (typeof Toast !== 'undefined') Toast.info(res.data.message || 'Chưa có thiết bị nào bật Push.');
+            if (typeof Toast !== 'undefined') Toast.show(`❌ Gửi thử thất bại (${st}${d.lastError ? `: ${d.lastError}` : ''}).`, 'error');
         }
         await this.syncPilotForeground({ force: true, reason: 'test_push' });
-        return res.data;
+        await this.collectPushDiagnostics();
+        if (this._panelOpen && this._pilotView === 'settings') this._renderPilotDrawerBody();
+        return d;
+    },
+
+    sendDelayedLockscreenTestPush(delaySeconds = 5) {
+        this._unlockAudioContext();
+        const sec = Math.max(1, Math.min(10, Number(delaySeconds || 5)));
+        if (this._delayedTestTimer) {
+            clearTimeout(this._delayedTestTimer);
+            this._delayedTestTimer = null;
+        }
+        if (typeof Toast !== 'undefined') {
+            Toast.info(`🔒 Hãy bấm nút nguồn khóa màn hình iPhone ngay — thông báo thử sẽ gửi sau ${sec} giây!`);
+        }
+        this._delayedTestTimer = setTimeout(() => {
+            this._delayedTestTimer = null;
+            this.sendTestPush();
+        }, sec * 1000);
+    },
+
+    async updateInAppSoundPref(enabled) {
+        const val = Boolean(enabled);
+        this._persistSoundPrefLocal(val);
+        if (!this._pilotPrefs) {
+            this._pilotPrefs = {
+                pushEnabled: true,
+                quietEnabled: true,
+                quietStart: '22:00',
+                quietEnd: '06:30',
+                inAppSoundEnabled: val,
+                modules: { approval: true, robot: true, schedule: true, surgery: true, shcm_plan: true, task: true },
+            };
+        } else {
+            this._pilotPrefs.inAppSoundEnabled = val;
+        }
+        return this.updatePilotPref('inAppSoundEnabled', val);
     },
 
     async updatePilotPref(key, value) {
@@ -1063,6 +1598,9 @@ const Notifications = {
         const res = await this._apiJson('/api/notifications/prefs', { method: 'PUT', body });
         if (res && res.ok && res.data?.prefs) {
             this._pilotPrefs = res.data.prefs;
+            if (typeof res.data.prefs.inAppSoundEnabled === 'boolean') {
+                this._persistSoundPrefLocal(res.data.prefs.inAppSoundEnabled);
+            }
             if (typeof Toast !== 'undefined') Toast.show('Đã lưu cài đặt thông báo.', 'success');
         }
     },
@@ -1373,16 +1911,39 @@ const Notifications = {
             window.addEventListener('focus', this._focusHandler);
         }
 
+        this._bindAudioUnlockOnce();
+
         if (typeof navigator !== 'undefined' && navigator.serviceWorker && !this._swMessageHandler) {
             this._swMessageHandler = (event) => {
                 const data = (event && event.data) || {};
                 if (data.type === 'PUSH_RECEIVED' && this.isPilotUser()) {
+                    const p = (data.payload && data.payload.priority) || 'important';
+                    this.playInAppAlertSound(p);
                     this.syncPilotForeground({ force: true, reason: 'sw_push' });
                 } else if (data.type === 'NOTIFICATION_CLICK' && this.isPilotUser()) {
                     this.consumePendingDeepLink(data.deepLink || null);
+                } else if (data.type === 'PUSH_ERROR') {
+                    this._lastSwPushError = { error: String(data.error || 'showNotification error'), at: data.at || Date.now() };
+                    if (this._panelOpen && this._pilotView === 'settings') {
+                        this.collectPushDiagnostics().then(() => this._renderPilotDrawerBody());
+                    }
+                } else if (data.type === 'PUSH_SUBSCRIPTION_CHANGED' && this.isPilotUser()) {
+                    this.ensurePilotPushSubscriptionSynced({ force: true, reason: 'pushsubscriptionchange' });
                 }
             };
             navigator.serviceWorker.addEventListener('message', this._swMessageHandler);
+        }
+
+        if (typeof window !== 'undefined' && !this._swControllerHandler) {
+            this._swControllerHandler = () => {
+                if (this.isPilotUser()) {
+                    this.ensurePilotPushSubscriptionSynced({ force: true, reason: 'sw_controller_updated' });
+                    if (this._panelOpen && this._pilotView === 'settings') {
+                        this._loadPilotSettingsData();
+                    }
+                }
+            };
+            window.addEventListener('ptdtt:sw-controller-updated', this._swControllerHandler);
         }
 
         if (this.isPilotUser()) {
@@ -1396,6 +1957,10 @@ const Notifications = {
             clearInterval(this._pollInterval);
             this._pollInterval = null;
         }
+        if (this._delayedTestTimer) {
+            clearTimeout(this._delayedTestTimer);
+            this._delayedTestTimer = null;
+        }
         if (typeof document !== 'undefined' && this._visibilityHandler) {
             document.removeEventListener('visibilitychange', this._visibilityHandler);
             this._visibilityHandler = null;
@@ -1403,6 +1968,10 @@ const Notifications = {
         if (typeof window !== 'undefined' && this._focusHandler) {
             window.removeEventListener('focus', this._focusHandler);
             this._focusHandler = null;
+        }
+        if (typeof window !== 'undefined' && this._swControllerHandler) {
+            window.removeEventListener('ptdtt:sw-controller-updated', this._swControllerHandler);
+            this._swControllerHandler = null;
         }
         if (typeof navigator !== 'undefined' && navigator.serviceWorker && this._swMessageHandler) {
             navigator.serviceWorker.removeEventListener('message', this._swMessageHandler);
@@ -1416,7 +1985,12 @@ const Notifications = {
         this._pilotUnreadCount = 0;
         this._pilotNotifRev = 1;
         this._pilotSubscriptions = [];
+        this._pilotSubscriptionsLoaded = false;
         this._pilotPrefs = null;
+        this._maxSeenPilotNotifId = 0;
+        this._lastTestPushResult = null;
+        this._lastSwPushError = null;
+        this._diagSnapshot = null;
         this._applyAppBadge(0);
     },
 

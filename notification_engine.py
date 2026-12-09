@@ -19,6 +19,7 @@ import re
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlparse
 
 VN_TZ = timezone(timedelta(hours=7))
 
@@ -139,6 +140,7 @@ def ensure_notif_db(data_dir: str) -> str:
                     push_status TEXT NOT NULL DEFAULT 'none',
                     push_attempts INTEGER NOT NULL DEFAULT 0,
                     push_sent_at TEXT,
+                    push_last_error TEXT,
                     is_test_sandbox INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     read_at TEXT,
@@ -180,7 +182,8 @@ def ensure_notif_db(data_dir: str) -> str:
                     last_seen_at TEXT NOT NULL,
                     last_push_ok_at TEXT,
                     fail_count INTEGER NOT NULL DEFAULT 0,
-                    active INTEGER NOT NULL DEFAULT 1
+                    active INTEGER NOT NULL DEFAULT 1,
+                    last_error TEXT
                 );
 
                 CREATE INDEX IF NOT EXISTS idx_push_sub_staff_active
@@ -193,6 +196,7 @@ def ensure_notif_db(data_dir: str) -> str:
                     quiet_start TEXT NOT NULL DEFAULT '22:00',
                     quiet_end TEXT NOT NULL DEFAULT '06:30',
                     modules_json TEXT NOT NULL DEFAULT '{}',
+                    in_app_sound_enabled INTEGER NOT NULL DEFAULT 1,
                     updated_at TEXT NOT NULL
                 );
 
@@ -231,6 +235,16 @@ def ensure_notif_db(data_dir: str) -> str:
                     ON schedule_diff_buffer(flush_after_ts);
                 """
             )
+            # Additive, backward-compatible migrations for existing SQLite databases (BUG-299)
+            notif_cols = {r[1] for r in conn.execute("PRAGMA table_info(notifications)").fetchall()}
+            if "push_last_error" not in notif_cols:
+                conn.execute("ALTER TABLE notifications ADD COLUMN push_last_error TEXT;")
+            sub_cols = {r[1] for r in conn.execute("PRAGMA table_info(push_subscriptions)").fetchall()}
+            if "last_error" not in sub_cols:
+                conn.execute("ALTER TABLE push_subscriptions ADD COLUMN last_error TEXT;")
+            pref_cols = {r[1] for r in conn.execute("PRAGMA table_info(notification_prefs)").fetchall()}
+            if "in_app_sound_enabled" not in pref_cols:
+                conn.execute("ALTER TABLE notification_prefs ADD COLUMN in_app_sound_enabled INTEGER NOT NULL DEFAULT 1;")
             conn.commit()
             _INITIALIZED_PATHS.add(db_path)
         finally:
@@ -311,6 +325,43 @@ def scrub_zero_phi_text(text: str, db: dict | None = None) -> str:
     return out
 
 
+def sanitize_push_error(code: int | None, detail: str | None) -> str:
+    """
+    Normalizes APNs/FCM/network failure metadata to a concise Zero-PHI string (<= 120 chars).
+    Never stores URLs, endpoints, or notification payloads.
+    """
+    raw = str(detail or "").strip()
+    if raw:
+        raw = re.sub(r"https?://\S+", "", raw)
+        raw = re.sub(r"[\r\n\t]+", " ", raw).strip()
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, dict) and parsed.get("reason"):
+                raw = str(parsed["reason"]).strip()
+        except Exception:
+            m_reason = re.search(r'"reason"\s*:\s*"([^"]+)"', raw)
+            if m_reason:
+                raw = m_reason.group(1).strip()
+            else:
+                m_body = re.search(r'Response body:\s*(.+)$', raw, flags=re.IGNORECASE)
+                if m_body:
+                    raw = m_body.group(1).strip()
+        raw = scrub_zero_phi_text(raw)
+        raw = re.sub(r"\s{2,}", " ", raw).strip(" :-")
+    code_int = int(code) if isinstance(code, int) and code > 0 else None
+    if code_int is not None and raw:
+        prefix = f"HTTP {code_int}: "
+        if raw.upper().startswith(f"HTTP {code_int}"):
+            out = raw
+        else:
+            out = f"{prefix}{raw}"
+    elif code_int is not None:
+        out = f"HTTP {code_int}"
+    else:
+        out = raw or "push_failed"
+    return out[:120]
+
+
 # ───────────────────────── Preferences & Quiet Hours ─────────────────────────
 
 def _normalize_prefs_row(row: sqlite3.Row | None, staff_id: int) -> dict:
@@ -322,6 +373,7 @@ def _normalize_prefs_row(row: sqlite3.Row | None, staff_id: int) -> dict:
             "quietEnabled": True,
             "quietStart": "22:00",
             "quietEnd": "06:30",
+            "inAppSoundEnabled": True,
             "modules": mods,
         }
     try:
@@ -332,12 +384,15 @@ def _normalize_prefs_row(row: sqlite3.Row | None, staff_id: int) -> dict:
                     mods[k] = bool(raw_mods[k])
     except Exception:
         pass
+    raw_sound = row["in_app_sound_enabled"] if "in_app_sound_enabled" in row.keys() else 1
+    in_app_sound = True if raw_sound is None else bool(raw_sound)
     return {
         "staffId": int(staff_id),
         "pushEnabled": bool(row["push_enabled"]),
         "quietEnabled": bool(row["quiet_enabled"]),
         "quietStart": row["quiet_start"] if _HHMM_RE.match(str(row["quiet_start"] or "")) else "22:00",
         "quietEnd": row["quiet_end"] if _HHMM_RE.match(str(row["quiet_end"] or "")) else "06:30",
+        "inAppSoundEnabled": in_app_sound,
         "modules": mods,
     }
 
@@ -352,6 +407,11 @@ def save_notification_prefs(data_dir: str, staff_id: int, payload: dict) -> dict
     cur = get_notification_prefs(data_dir, int(staff_id))
     push_enabled = bool(payload["pushEnabled"]) if "pushEnabled" in payload else cur["pushEnabled"]
     quiet_enabled = bool(payload["quietEnabled"]) if "quietEnabled" in payload else cur["quietEnabled"]
+    in_app_sound_enabled = (
+        bool(payload["inAppSoundEnabled"])
+        if "inAppSoundEnabled" in payload
+        else cur.get("inAppSoundEnabled", True)
+    )
     q_start = str(payload.get("quietStart") or cur["quietStart"]).strip()
     q_end = str(payload.get("quietEnd") or cur["quietEnd"]).strip()
     if not _HHMM_RE.match(q_start):
@@ -368,17 +428,18 @@ def save_notification_prefs(data_dir: str, staff_id: int, payload: dict) -> dict
     with _connect(data_dir) as conn:
         conn.execute(
             """
-            INSERT INTO notification_prefs (staff_id, push_enabled, quiet_enabled, quiet_start, quiet_end, modules_json, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO notification_prefs (staff_id, push_enabled, quiet_enabled, quiet_start, quiet_end, modules_json, in_app_sound_enabled, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(staff_id) DO UPDATE SET
                 push_enabled = excluded.push_enabled,
                 quiet_enabled = excluded.quiet_enabled,
                 quiet_start = excluded.quiet_start,
                 quiet_end = excluded.quiet_end,
                 modules_json = excluded.modules_json,
+                in_app_sound_enabled = excluded.in_app_sound_enabled,
                 updated_at = excluded.updated_at
             """,
-            (int(staff_id), int(push_enabled), int(quiet_enabled), q_start, q_end, json.dumps(mods, ensure_ascii=False), ts),
+            (int(staff_id), int(push_enabled), int(quiet_enabled), q_start, q_end, json.dumps(mods, ensure_ascii=False), int(in_app_sound_enabled), ts),
         )
         conn.commit()
     return {
@@ -387,6 +448,7 @@ def save_notification_prefs(data_dir: str, staff_id: int, payload: dict) -> dict
         "quietEnabled": quiet_enabled,
         "quietStart": q_start,
         "quietEnd": q_end,
+        "inAppSoundEnabled": in_app_sound_enabled,
         "modules": mods,
     }
 
@@ -785,6 +847,7 @@ def _serialize_notif_row(row: sqlite3.Row) -> dict:
         "taskId": row["task_id"],
         "dedupKey": row["dedup_key"],
         "pushStatus": row["push_status"],
+        "pushLastError": row["push_last_error"] if "push_last_error" in row.keys() else None,
         "isTestSandboxCase": bool(row["is_test_sandbox"]),
         "createdAt": row["created_at"],
         "read": bool(row["read_at"]),
@@ -981,8 +1044,8 @@ def upsert_push_subscription(
             """
             INSERT INTO push_subscriptions (
                 staff_id, username, endpoint, p256dh, auth, user_agent_label,
-                platform, created_at, last_seen_at, fail_count, active
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1)
+                platform, created_at, last_seen_at, fail_count, active, last_error
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, NULL)
             ON CONFLICT(endpoint) DO UPDATE SET
                 staff_id = excluded.staff_id,
                 username = excluded.username,
@@ -992,11 +1055,12 @@ def upsert_push_subscription(
                 platform = excluded.platform,
                 last_seen_at = excluded.last_seen_at,
                 fail_count = 0,
-                active = 1
+                active = 1,
+                last_error = NULL
             """,
             (int(staff_id), str(username or ""), endpoint.strip(), p256dh.strip(), auth_key.strip(), label, plat, ts, ts),
         )
-        row = conn.execute("SELECT id, staff_id, endpoint, user_agent_label, platform, created_at, last_seen_at, last_push_ok_at, active FROM push_subscriptions WHERE endpoint = ?", (endpoint.strip(),)).fetchone()
+        row = conn.execute("SELECT * FROM push_subscriptions WHERE endpoint = ?", (endpoint.strip(),)).fetchone()
         conn.commit()
     return _serialize_subscription(row)
 
@@ -1004,16 +1068,24 @@ def upsert_push_subscription(
 def _serialize_subscription(row: sqlite3.Row) -> dict:
     ep = str(row["endpoint"] or "")
     ep_hash = hashlib.sha256(ep.encode("utf-8")).hexdigest()[:12]
+    try:
+        ep_host = urlparse(ep).netloc or ""
+    except Exception:
+        ep_host = ""
+    keys = row.keys()
     return {
         "id": int(row["id"]),
         "staffId": int(row["staff_id"]),
         "endpointHash": ep_hash,
+        "endpointHost": ep_host,
         "endpoint": ep,
         "userAgentLabel": row["user_agent_label"],
         "platform": row["platform"],
         "createdAt": row["created_at"],
         "lastSeenAt": row["last_seen_at"],
         "lastPushOkAt": row["last_push_ok_at"],
+        "failCount": int(row["fail_count"] or 0) if "fail_count" in keys else 0,
+        "lastError": row["last_error"] if "last_error" in keys else None,
         "active": bool(row["active"]),
     }
 

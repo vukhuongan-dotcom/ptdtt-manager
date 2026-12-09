@@ -262,8 +262,11 @@ def register_notification_routes(app, sf_mod) -> None:
         live_user, _db, err_resp = _auth_live_user(require_pilot=True)
         if err_resp:
             return err_resp
+        body = request.get_json(force=True, silent=True) or {}
+        current_ep = str(body.get("currentEndpoint") or "").strip()
         sid = int(live_user["staffId"])
         subs = list_staff_push_subscriptions(sf_mod.DATA_DIR, sid)
+        vapid_cfg = get_vapid_config()
         created = create_direct_notification(
             sf_mod.DATA_DIR,
             to_staff_id=sid,
@@ -279,29 +282,58 @@ def register_notification_routes(app, sf_mod) -> None:
             enqueue_push=True,
             bypass_quiet_for_test=True,
         )
-        if not subs:
-            unread, rev = get_staff_unread_and_rev(sf_mod.DATA_DIR, sid, allow_sandbox=bool(live_user.get("isSuperAdmin")))
-            return jsonify({
-                "ok": True,
-                "notifId": created["id"],
-                "status": "no_sub",
-                "sentCount": 0,
-                "unreadCount": unread,
-                "notifRev": rev,
-                "message": "Chưa có thiết bị nào đang bật Push cho tài khoản này.",
-            })
-
         res = dispatch_notification_push_sync(sf_mod.DATA_DIR, created["id"])
         unread, rev = get_staff_unread_and_rev(sf_mod.DATA_DIR, sid, allow_sandbox=bool(live_user.get("isSuperAdmin")))
-        return jsonify({
+
+        raw_status = str(res.get("status") or "")
+        http_status = res.get("httpStatus")
+        last_error = res.get("lastError")
+        dev_results = list(res.get("deviceResults") or [])
+        cur_dev_res = None
+        if current_ep:
+            ep_to_sub_id = {str(s.get("endpoint") or ""): int(s["id"]) for s in subs}
+            matched_sid = ep_to_sub_id.get(current_ep)
+            if matched_sid is not None:
+                found = next((d for d in dev_results if int(d.get("subscriptionId") or 0) == matched_sid), None)
+                if found:
+                    cur_dev_res = {"matched": True, **found}
+            if cur_dev_res is None:
+                cur_dev_res = {
+                    "matched": False,
+                    "ok": False,
+                    "statusCode": None,
+                    "error": "not_registered_on_server",
+                }
+
+        if raw_status == "failed":
+            api_status = f"failed:{http_status}" if http_status else "failed:error"
+        elif not vapid_cfg["pushAvailable"] or vapid_cfg["disabled"]:
+            api_status = "unavailable" if not vapid_cfg["disabled"] else "disabled"
+        else:
+            api_status = raw_status
+
+        msg = None
+        if api_status == "no_sub":
+            msg = "Chưa có thiết bị nào đang bật Push cho tài khoản này."
+        elif api_status in ("unavailable", "disabled"):
+            msg = "Máy chủ chưa sẵn sàng gửi Web Push."
+
+        payload = {
             "ok": True,
             "notifId": created["id"],
-            "status": res.get("status"),
+            "status": api_status,
             "sentCount": int(res.get("sentCount") or 0),
             "deactivatedCount": int(res.get("deactivatedCount") or 0),
+            "httpStatus": http_status,
+            "lastError": last_error,
+            "deviceResults": dev_results,
+            "currentDeviceResult": cur_dev_res,
             "unreadCount": unread,
             "notifRev": rev,
-        })
+        }
+        if msg:
+            payload["message"] = msg
+        return jsonify(payload)
 
     @app.route("/api/notifications/broadcast", methods=["POST"])
     def notif_broadcast_stub():

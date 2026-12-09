@@ -273,6 +273,7 @@ const App = {
         const closeBtn = document.getElementById('modal-close');
         if (closeBtn) closeBtn.style.display = '';
         Notifications.stopPolling();
+        this.closeMobileAccountMenu();
         if (typeof Telemetry !== 'undefined' && typeof Telemetry.resetForLogout === 'function') {
             Telemetry.resetForLogout();
         }
@@ -642,41 +643,131 @@ const App = {
         document.body.appendChild(bar);
     },
 
-    // === Mobile Header (account info + logout) ===
+    // === Mobile Header (4 semantic buttons: Search, Bell, Avatar Menu, Logout) ===
     updateMobileHeader() {
         const session = Auth.getSession();
         const area = document.getElementById('mobile-user-area');
         if (!session || !area) return;
 
-        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        this.closeMobileAccountMenu();
+        const staffRec = (typeof Store !== 'undefined' && Store.getById)
+            ? (Store.getById('staff', Number(session.staffId)) || null)
+            : null;
+        const avatarColor = (staffRec && staffRec.color) || session.color || 'var(--gradient-accent)';
+        const displayName = session.name || session.username || 'Tài khoản';
+        const initials = (typeof Utils !== 'undefined' && Utils.getInitials) ? Utils.getInitials(displayName) : 'NV';
+        const hasPhoto = session.staffId && (typeof STAFF_PHOTO_IDS !== 'undefined') && STAFF_PHOTO_IDS.has(Number(session.staffId));
+        const photoVer = (typeof window !== 'undefined' && window.REQUIRED_VER) ? `?v=${window.REQUIRED_VER}` : '';
+        const escName = (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(displayName) : displayName;
+
+        const avatarInner = hasPhoto
+            ? `<img src="img/staff/${Number(session.staffId)}.webp${photoVer}" alt="" width="34" height="34" loading="lazy" class="staff-avatar-img" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><span class="staff-avatar-sm" style="display:none;background:${avatarColor}">${initials}</span>`
+            : `<span class="staff-avatar-sm" style="background:${avatarColor}">${initials}</span>`;
 
         area.innerHTML = `
-            <button class="mobile-search-btn" id="mobile-search-btn"
+            <button type="button" class="mobile-search-btn" id="mobile-search-btn"
                 onclick="GlobalSearch.open()" title="Tìm kiếm" aria-label="Tìm kiếm">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                     <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
             </button>
-            <button class="mobile-theme-toggle" id="mobile-theme-toggle-btn"
-                onclick="App.toggleTheme()" title="${isDark ? 'Giao diện sáng' : 'Giao diện tối'}"
-                aria-label="${isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}">
-                ${isDark
-                    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>`
-                    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
-                }
-            </button>
             ${Notifications.renderBellButton('mobile')}
-            ${Utils.renderAvatar({ id: session.staffId, name: session.name, color: session.color || 'var(--gradient-accent)' }, 'sm', { extraClass: 'mobile-user-avatar' })}
-            <span class="mobile-user-name" onclick="Auth.openChangePassword()" title="Chạm để đổi mật khẩu cá nhân" style="cursor:pointer;">${session.name}</span>
-            <button class="mobile-logout-btn" id="mobile-logout-btn" aria-label="Đăng xuất" title="Đăng xuất">
+            <button type="button" class="mobile-user-avatar" id="mobile-avatar-menu-btn"
+                aria-label="Menu tài khoản ${escName}" aria-haspopup="menu" aria-expanded="false"
+                title="Menu tài khoản (${escName})" onclick="App.toggleMobileAccountMenu(event)">
+                ${avatarInner}
+            </button>
+            <button type="button" class="mobile-logout-btn" id="mobile-logout-btn" aria-label="Đăng xuất" title="Đăng xuất">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
             </button>
         `;
 
         document.getElementById('mobile-logout-btn').addEventListener('click', () => {
+            this.closeMobileAccountMenu();
             Auth.quickSwitchAccount();
         });
         this.updateMobileHeaderTitle(this.currentPage);
+    },
+
+    _mobileAccountMenuCleanup: null,
+
+    closeMobileAccountMenu() {
+        const menu = document.getElementById('mobile-account-menu');
+        if (menu) menu.remove();
+        const btn = document.getElementById('mobile-avatar-menu-btn');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (typeof this._mobileAccountMenuCleanup === 'function') {
+            this._mobileAccountMenuCleanup();
+            this._mobileAccountMenuCleanup = null;
+        }
+    },
+
+    toggleMobileAccountMenu(event) {
+        if (event) event.stopPropagation();
+        const existing = document.getElementById('mobile-account-menu');
+        if (existing) {
+            this.closeMobileAccountMenu();
+            return;
+        }
+        const session = Auth.getSession();
+        if (!session) return;
+        const esc = (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml.bind(Utils) : (s => String(s || ''));
+        const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+        const isPilot = typeof Notifications !== 'undefined' && typeof Notifications.isPilotUser === 'function' && Notifications.isPilotUser();
+
+        const menu = document.createElement('div');
+        menu.id = 'mobile-account-menu';
+        menu.className = 'mobile-account-menu';
+        menu.setAttribute('role', 'menu');
+        menu.setAttribute('aria-label', 'Menu tài khoản');
+        menu.innerHTML = `
+            <div class="mobile-account-menu-head">
+                <div class="mobile-account-menu-name">${esc(`${session.title ? session.title + ' ' : ''}${session.name || session.username || ''}`.trim())}</div>
+                ${session.role ? `<div class="mobile-account-menu-role">${esc(session.role)}</div>` : ''}
+            </div>
+            <button type="button" role="menuitem" class="mobile-account-menu-item mobile-theme-toggle" id="mobile-theme-toggle-btn"
+                onclick="App.toggleTheme(); App.closeMobileAccountMenu();"
+                aria-label="${isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}">
+                <span class="mobile-account-menu-ico" aria-hidden="true">${isDark
+                    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
+                    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+                }</span>
+                <span>${isDark ? 'Giao diện sáng' : 'Giao diện tối'}</span>
+            </button>
+            ${isPilot ? `
+            <button type="button" role="menuitem" class="mobile-account-menu-item" id="mobile-push-settings-btn"
+                onclick="App.closeMobileAccountMenu(); Notifications._openPilotDrawer('mobile'); Notifications._switchPilotView('settings');">
+                <span class="mobile-account-menu-ico" aria-hidden="true">⚙️</span>
+                <span>Cài đặt Push &amp; Chẩn đoán</span>
+            </button>` : ''}
+            <button type="button" role="menuitem" class="mobile-account-menu-item" id="mobile-change-pw-btn"
+                onclick="App.closeMobileAccountMenu(); Auth.openChangePassword();">
+                <span class="mobile-account-menu-ico" aria-hidden="true">🔑</span>
+                <span>Đổi mật khẩu</span>
+            </button>
+        `;
+        document.body.appendChild(menu);
+
+        const avatarBtn = document.getElementById('mobile-avatar-menu-btn');
+        if (avatarBtn) avatarBtn.setAttribute('aria-expanded', 'true');
+
+        const onOutside = (ev) => {
+            if (!menu.contains(ev.target) && (!avatarBtn || !avatarBtn.contains(ev.target))) {
+                this.closeMobileAccountMenu();
+            }
+        };
+        const onKey = (ev) => {
+            if (ev.key === 'Escape') this.closeMobileAccountMenu();
+        };
+        const timer = setTimeout(() => {
+            document.addEventListener('click', onOutside);
+            document.addEventListener('keydown', onKey);
+        }, 0);
+        this._mobileAccountMenuCleanup = () => {
+            clearTimeout(timer);
+            document.removeEventListener('click', onOutside);
+            document.removeEventListener('keydown', onKey);
+        };
     },
 
     updateMobileHeaderTitle(page) {
@@ -952,6 +1043,7 @@ const App = {
         const seq = ++this._navSeq;
         this.currentPage = page;
         this._hideMobileNavTooltip();
+        this.closeMobileAccountMenu();
         if (page !== 'robot-schedule' && typeof RobotTutorial !== 'undefined') {
             RobotTutorial.close({ silent: true });
         }

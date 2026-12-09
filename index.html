@@ -6,7 +6,7 @@
     <script>
         (function () {
             var SCHEMA_MIGRATION_VER = '2609281105';
-            var SW_BUILD_VER = '2612091220';
+            var SW_BUILD_VER = '2612091315';
             var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
             var ATTEMPT_KEY = 'ptdtt_sw_transition_attempt';
             window.SW_BUILD_VER = SW_BUILD_VER;
@@ -133,7 +133,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
     <!-- P2.1: CSS bundle (26 files → 1 request). Build: bash build-css.sh -->
-    <link rel="stylesheet" href="css/app.bundle.css?v=2612091220">
+    <link rel="stylesheet" href="css/app.bundle.css?v=2612091315">
     <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
     <!-- U0 Dark mode: set theme trước CSS bundle để tránh flash. Tôn trọng OS preference nếu chưa có saved theme -->
     <script>
@@ -380,31 +380,31 @@
     <div id="robot-pctxh-print-root" aria-hidden="true"></div>
 
     <!-- Core: defer — execute in order after DOM parsed -->
-    <script defer src="js/data.js?v=2612091220"></script>
-    <script defer src="js/store.js?v=2612091220"></script>
-    <script defer src="js/auth.js?v=2612091220"></script>
-    <script defer src="js/staff-photos.js?v=2612091220"></script>
-    <script defer src="js/utils.js?v=2612091220"></script>
-    <script defer src="js/telemetry.js?v=2612091220"></script>
+    <script defer src="js/data.js?v=2612091315"></script>
+    <script defer src="js/store.js?v=2612091315"></script>
+    <script defer src="js/auth.js?v=2612091315"></script>
+    <script defer src="js/staff-photos.js?v=2612091315"></script>
+    <script defer src="js/utils.js?v=2612091315"></script>
+    <script defer src="js/telemetry.js?v=2612091315"></script>
 
     <!-- Core page & clinical modules: defer — lazy tabs loaded on demand via App.ensureModule() -->
     <script>
-        var REQUIRED_VER = '2612091220';
+        var REQUIRED_VER = '2612091315';
         if (typeof window !== 'undefined') window.REQUIRED_VER = REQUIRED_VER;
     </script>
-    <script defer src="js/surgery-metrics.js?v=2612091220"></script>
-    <script defer src="js/dashboard.js?v=2612091220"></script>
-    <script defer src="js/staff.js?v=2612091220"></script>
-    <script defer src="js/schedule.js?v=2612091220"></script>
-    <script defer src="js/surgery.js?v=2612091220"></script>
-    <script defer src="js/robot-schedule.js?v=2612091220"></script>
-    <script defer src="js/surgery-approval.js?v=2612091220"></script>
-    <script defer src="js/emr.js?v=2612091220"></script>
-    <script defer src="js/notifications.js?v=2612091220"></script>
-    <script defer src="js/search.js?v=2612091220"></script>
-    <script defer src="js/onboarding.js?v=2612091220"></script>
+    <script defer src="js/surgery-metrics.js?v=2612091315"></script>
+    <script defer src="js/dashboard.js?v=2612091315"></script>
+    <script defer src="js/staff.js?v=2612091315"></script>
+    <script defer src="js/schedule.js?v=2612091315"></script>
+    <script defer src="js/surgery.js?v=2612091315"></script>
+    <script defer src="js/robot-schedule.js?v=2612091315"></script>
+    <script defer src="js/surgery-approval.js?v=2612091315"></script>
+    <script defer src="js/emr.js?v=2612091315"></script>
+    <script defer src="js/notifications.js?v=2612091315"></script>
+    <script defer src="js/search.js?v=2612091315"></script>
+    <script defer src="js/onboarding.js?v=2612091315"></script>
     <!-- app.js must be last — initializes after all eager modules -->
-    <script defer src="js/app.js?v=2612091220"></script>
+    <script defer src="js/app.js?v=2612091315"></script>
 
     <!-- Offline Banner -->
     <div id="offline-banner"
@@ -491,6 +491,14 @@
                     }
                 }
 
+                function isStandalonePwa() {
+                    return Boolean(
+                        (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+                        || (typeof navigator !== 'undefined' && navigator.standalone === true)
+                        || window.__ptdttForceStandaloneForTest === true
+                    );
+                }
+
                 function checkWaitingWorker(reg) {
                     if (!reg || !reg.waiting || typeof window.__ptdttPingSw !== 'function') {
                         return Promise.resolve(false);
@@ -503,9 +511,40 @@
                             });
                             return true;
                         }
+                        if (meta && meta.build && expectedBuild && meta.build === expectedBuild && isStandalonePwa()) {
+                            var ctrl = navigator.serviceWorker.controller;
+                            if (!ctrl) {
+                                try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+                                return true;
+                            }
+                            return window.__ptdttPingSw(ctrl, 350).then(function (ctrlMeta) {
+                                if (!ctrlMeta || ctrlMeta.build !== expectedBuild) {
+                                    try { w.postMessage({ type: 'SKIP_WAITING' }); } catch (_) {}
+                                    return true;
+                                }
+                                return false;
+                            }).catch(function () { return false; });
+                        }
                         return false;
                     }).catch(function () { return false; });
                 }
+
+                window.__ptdttActivateWaitingSw = function () {
+                    if (!('serviceWorker' in navigator) || !navigator.serviceWorker.getRegistration) {
+                        return Promise.resolve(false);
+                    }
+                    return navigator.serviceWorker.getRegistration('/').then(function (reg) {
+                        if (reg && reg.waiting) {
+                            activateWaitingAndReload(reg.waiting);
+                            return true;
+                        }
+                        location.reload();
+                        return true;
+                    }).catch(function () {
+                        location.reload();
+                        return false;
+                    });
+                };
 
                 function watchUpdates(reg) {
                     if (!reg) return;
@@ -555,6 +594,9 @@
 
                 navigator.serviceWorker.addEventListener('controllerchange', function () {
                     confirmSmartController(navigator.serviceWorker.controller);
+                    try {
+                        window.dispatchEvent(new CustomEvent('ptdtt:sw-controller-updated'));
+                    } catch (_) {}
                 });
 
                 navigator.serviceWorker.addEventListener('message', function (ev) {

@@ -16,6 +16,7 @@ import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
+from urllib.parse import urlparse
 
 try:
     from pywebpush import WebPushException, webpush as _pywebpush_send
@@ -30,6 +31,7 @@ from notification_engine import (
     is_notif_pilot_staff,
     now_vn_dt,
     now_vn_iso,
+    sanitize_push_error,
     scrub_zero_phi_text,
 )
 
@@ -147,12 +149,19 @@ def _send_single_subscription(sub_row: dict, payload_str: str, vapid_cfg: dict, 
             status = getattr(resp, "status_code", 201)
             return True, int(status or 201), "ok"
         except WebPushException as wpe:
-            last_code = getattr(getattr(wpe, "response", None), "status_code", None)
-            last_err = str(wpe)[:200]
+            resp_obj = getattr(wpe, "response", None)
+            last_code = getattr(resp_obj, "status_code", None)
+            body_txt = ""
+            try:
+                body_txt = str(getattr(resp_obj, "text", "") or "").strip()
+            except Exception:
+                body_txt = ""
+            raw_detail = body_txt or str(wpe)
+            last_err = sanitize_push_error(last_code, raw_detail)
             if last_code in (400, 401, 403, 404, 410, 413):
                 return False, last_code, last_err
         except Exception as exc:
-            last_err = str(exc)[:200]
+            last_err = sanitize_push_error(last_code, str(exc))
     return False, last_code, last_err
 
 
@@ -172,13 +181,21 @@ def dispatch_notification_push_sync(data_dir: str, notif_id: int) -> dict:
             conn.commit()
             return {"notifId": nid, "status": "skipped_non_pilot"}
         if vapid_cfg["disabled"]:
-            conn.execute("UPDATE notifications SET push_status = 'disabled' WHERE id = ?", (nid,))
+            conn.execute("UPDATE notifications SET push_status = 'disabled', push_last_error = 'push_disabled' WHERE id = ?", (nid,))
             conn.commit()
-            return {"notifId": nid, "status": "disabled"}
+            return {"notifId": nid, "status": "disabled", "sentCount": 0, "lastError": "push_disabled", "httpStatus": None, "deviceResults": []}
         if not vapid_cfg["pushAvailable"]:
-            conn.execute("UPDATE notifications SET push_status = 'failed', push_attempts = push_attempts + 1 WHERE id = ?", (nid,))
+            unavail_reason = (
+                "pywebpush_missing"
+                if (_pywebpush_send is None and not callable(_TRANSPORT_OVERRIDE))
+                else "vapid_keys_missing"
+            )
+            conn.execute(
+                "UPDATE notifications SET push_status = 'unavailable', push_attempts = push_attempts + 1, push_last_error = ? WHERE id = ?",
+                (unavail_reason, nid),
+            )
             conn.commit()
-            return {"notifId": nid, "status": "unavailable"}
+            return {"notifId": nid, "status": "unavailable", "sentCount": 0, "lastError": unavail_reason, "httpStatus": None, "deviceResults": []}
 
         subs = [
             dict(r)
@@ -190,9 +207,9 @@ def dispatch_notification_push_sync(data_dir: str, notif_id: int) -> dict:
 
     if not subs:
         with _connect(data_dir) as conn:
-            conn.execute("UPDATE notifications SET push_status = 'no_sub' WHERE id = ?", (nid,))
+            conn.execute("UPDATE notifications SET push_status = 'no_sub', push_last_error = NULL WHERE id = ?", (nid,))
             conn.commit()
-        return {"notifId": nid, "status": "no_sub", "sentCount": 0}
+        return {"notifId": nid, "status": "no_sub", "sentCount": 0, "lastError": None, "httpStatus": None, "deviceResults": []}
 
     unread, rev = get_staff_unread_and_rev(data_dir, to_sid, allow_sandbox=bool(row_d.get("is_test_sandbox")))
     payload = build_push_payload(row_d, unread_count=unread, notif_rev=rev)
@@ -202,34 +219,81 @@ def dispatch_notification_push_sync(data_dir: str, notif_id: int) -> dict:
     urgency = "high" if is_urgent else "normal"
 
     sent_count = 0
-    gone_ids: list[int] = []
+    gone_updates: list[tuple[int, str]] = []
     ok_ids: list[int] = []
-    fail_ids: list[int] = []
+    fail_updates: list[tuple[int, str]] = []
+    device_results: list[dict] = []
+    first_ok_code: int | None = None
+    first_fail_code: int | None = None
+    err_messages: list[str] = []
+
     for sub in subs:
-        ok, code, _detail = _send_single_subscription(sub, payload_str, vapid_cfg, ttl=ttl, urgency=urgency)
+        sub_id = int(sub["id"])
+        ep_host = ""
+        try:
+            ep_host = urlparse(str(sub.get("endpoint") or "")).netloc or ""
+        except Exception:
+            ep_host = ""
+        ok, code, detail = _send_single_subscription(sub, payload_str, vapid_cfg, ttl=ttl, urgency=urgency)
+        code_int = int(code) if isinstance(code, int) and code > 0 else None
+        err_txt = "" if ok else sanitize_push_error(code_int, detail)
+        device_results.append({
+            "subscriptionId": sub_id,
+            "platform": sub.get("platform") or "desktop",
+            "endpointHost": ep_host,
+            "ok": bool(ok),
+            "statusCode": code_int,
+            "error": err_txt or None,
+        })
         if ok:
             sent_count += 1
-            ok_ids.append(int(sub["id"]))
-        elif code in (404, 410):
-            gone_ids.append(int(sub["id"]))
+            ok_ids.append(sub_id)
+            if first_ok_code is None:
+                first_ok_code = code_int or 201
         else:
-            fail_ids.append(int(sub["id"]))
+            if first_fail_code is None and code_int is not None:
+                first_fail_code = code_int
+            if err_txt and err_txt not in err_messages:
+                err_messages.append(err_txt)
+            if code_int in (404, 410):
+                gone_updates.append((sub_id, err_txt))
+            else:
+                fail_updates.append((sub_id, err_txt))
 
     ts = now_vn_iso()
     final_status = "sent" if sent_count > 0 else "failed"
+    primary_http_code = first_ok_code if sent_count > 0 else first_fail_code
+    summary_err = "; ".join(err_messages)[:120] if err_messages else None
     with _connect(data_dir) as conn:
-        for sid_sub in gone_ids:
-            conn.execute("UPDATE push_subscriptions SET active = 0, last_seen_at = ? WHERE id = ?", (ts, sid_sub))
+        for sid_sub, err_txt in gone_updates:
+            conn.execute(
+                "UPDATE push_subscriptions SET active = 0, last_seen_at = ?, last_error = ? WHERE id = ?",
+                (ts, err_txt, sid_sub),
+            )
         for sid_sub in ok_ids:
-            conn.execute("UPDATE push_subscriptions SET last_push_ok_at = ?, last_seen_at = ?, fail_count = 0 WHERE id = ?", (ts, ts, sid_sub))
-        for sid_sub in fail_ids:
-            conn.execute("UPDATE push_subscriptions SET fail_count = fail_count + 1, last_seen_at = ? WHERE id = ?", (ts, sid_sub))
+            conn.execute(
+                "UPDATE push_subscriptions SET last_push_ok_at = ?, last_seen_at = ?, fail_count = 0, last_error = NULL WHERE id = ?",
+                (ts, ts, sid_sub),
+            )
+        for sid_sub, err_txt in fail_updates:
+            conn.execute(
+                "UPDATE push_subscriptions SET fail_count = fail_count + 1, last_seen_at = ?, last_error = ? WHERE id = ?",
+                (ts, err_txt, sid_sub),
+            )
         conn.execute(
-            "UPDATE notifications SET push_status = ?, push_attempts = push_attempts + 1, push_sent_at = CASE WHEN ? = 'sent' THEN ? ELSE push_sent_at END WHERE id = ?",
-            (final_status, final_status, ts, nid),
+            "UPDATE notifications SET push_status = ?, push_attempts = push_attempts + 1, push_sent_at = CASE WHEN ? = 'sent' THEN ? ELSE push_sent_at END, push_last_error = ? WHERE id = ?",
+            (final_status, final_status, ts, summary_err, nid),
         )
         conn.commit()
-    return {"notifId": nid, "status": final_status, "sentCount": sent_count, "deactivatedCount": len(gone_ids)}
+    return {
+        "notifId": nid,
+        "status": final_status,
+        "sentCount": sent_count,
+        "deactivatedCount": len(gone_updates),
+        "httpStatus": primary_http_code,
+        "lastError": summary_err,
+        "deviceResults": device_results,
+    }
 
 
 def enqueue_push(data_dir: str, notif_id: int) -> None:

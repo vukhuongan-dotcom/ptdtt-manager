@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612091220`
+> 📌 **Current Build Stamp:** `2612091315`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Sửa lỗi Web Push iOS màn hình khóa, đồng bộ SW standalone PWA, icon chuông mobile 320-430px & âm báo trong app Khẩn/Quan trọng (Pilot FEAT-284) (`[BUG-299]`, build `v2612091315`).
 - Đồng bộ assertion test_feat248::test_15 với gợi ý kỹ thuật Robot 2 lớp sau FEAT-298 (`[BUG-301]`, commit `b3224d7`).
 - Đồng bộ mốc hinotoriFull6EffectiveFrom cho SurgeryPage qua /api/surgery/procedure-catalog và cố định mốc ngày trong test_feat257::test_tc06 (`[BUG-297]`, commit `e1d626b`, build `v2612091030`).
 - Sửa fixture auth ptdtt_jwt và đợi đồng bộ server trong E2E FEAT-290 (`[BUG-292]`, commit `b064656`, build `v2612071115`).

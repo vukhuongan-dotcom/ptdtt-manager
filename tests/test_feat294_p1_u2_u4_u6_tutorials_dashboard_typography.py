@@ -447,7 +447,6 @@ class TestFeat294Phase1UxPolish(unittest.TestCase):
                     metrics = page.evaluate("""() => {
                         const selectors = [
                             '.mobile-search-btn',
-                            '.mobile-theme-toggle',
                             '.mobile-header-right .notif-bell-btn',
                             '.mobile-user-avatar',
                             '.mobile-logout-btn',
@@ -469,6 +468,15 @@ class TestFeat294Phase1UxPolish(unittest.TestCase):
                             iw: window.innerWidth,
                         };
                     }""")
+                    page.click('#mobile-avatar-menu-btn')
+                    page.wait_for_selector('#mobile-account-menu .mobile-theme-toggle', state='visible', timeout=3000)
+                    theme_rect = page.evaluate("""() => {
+                        const el = document.querySelector('#mobile-account-menu .mobile-theme-toggle');
+                        const r = el ? el.getBoundingClientRect() : null;
+                        return { sel: '.mobile-theme-toggle', w: r ? Math.round(r.width) : 0, h: r ? Math.round(r.height) : 0 };
+                    }""")
+                    page.keyboard.press('Escape')
+                    metrics["buttons"].append(theme_rect)
                     for b in metrics["buttons"]:
                         self.assertGreaterEqual(b["w"], 44, f"Topbar control width < 44px on 360x800 ({theme}): {b}")
                         self.assertGreaterEqual(b["h"], 44, f"Topbar control height < 44px on 360x800 ({theme}): {b}")

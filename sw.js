@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612091220';
+const CACHE_VERSION = '2612091315';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -8,7 +8,8 @@ const UNVERSIONED_CORE_URLS = [
     '/index.html',
     '/manifest.json',
     '/img/logo-khoa.jpg',
-    '/img/favicon.ico'
+    '/img/favicon.ico',
+    '/sounds/notif-alert.wav'
 ];
 
 const VERSIONED_CORE_PATHS = new Set([
@@ -203,9 +204,26 @@ self.addEventListener('push', event => {
                 badge: '/img/favicon-48.png',
                 tag,
                 renotify: Boolean(payload.renotify),
+                silent: false,
                 data: deepLink
             });
-        } catch (_) {}
+        } catch (err) {
+            const errMsg = `${(err && err.name) ? err.name : 'Error'}: ${String((err && err.message) || err || 'showNotification failed').slice(0, 120)}`;
+            try {
+                await self.registration.showNotification(title, {
+                    body,
+                    tag,
+                    silent: false,
+                    data: deepLink
+                });
+            } catch (_) {}
+            try {
+                if (self.clients && typeof self.clients.matchAll === 'function') {
+                    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+                    all.forEach(c => c.postMessage({ type: 'PUSH_ERROR', error: errMsg, notifId, swBuild: CACHE_VERSION, at: Date.now() }));
+                }
+            } catch (_) {}
+        }
 
         try {
             if (payload.unreadCount != null && self.navigator) {
@@ -222,6 +240,35 @@ self.addEventListener('push', event => {
             if (self.clients && typeof self.clients.matchAll === 'function') {
                 const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
                 all.forEach(c => c.postMessage({ type: 'PUSH_RECEIVED', payload }));
+            }
+        } catch (_) {}
+    })());
+});
+
+self.addEventListener('pushsubscriptionchange', event => {
+    event.waitUntil((async () => {
+        let renewed = null;
+        try {
+            const appKey = event.oldSubscription && event.oldSubscription.options
+                ? event.oldSubscription.options.applicationServerKey
+                : null;
+            if (appKey && self.registration && self.registration.pushManager) {
+                renewed = await self.registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: appKey
+                });
+            }
+        } catch (_) {}
+        try {
+            if (self.clients && typeof self.clients.matchAll === 'function') {
+                const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+                const subJson = renewed && typeof renewed.toJSON === 'function' ? renewed.toJSON() : null;
+                all.forEach(c => c.postMessage({
+                    type: 'PUSH_SUBSCRIPTION_CHANGED',
+                    subscription: subJson,
+                    swBuild: CACHE_VERSION,
+                    at: Date.now()
+                }));
             }
         } catch (_) {}
     })());

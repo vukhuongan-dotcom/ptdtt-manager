@@ -1323,8 +1323,8 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
 
 # ────────────────────────────── Static files ──────────────────────────────
 ALLOWLIST_ROOT_FILES = {'index.html', 'manifest.json', 'sw.js', 'favicon.ico'}
-ALLOWLIST_STATIC_DIRS = {'css', 'js', 'img', 'fonts'}
-ALLOWLIST_STATIC_EXTS = {'.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.woff', '.woff2', '.ttf'}
+ALLOWLIST_STATIC_DIRS = {'css', 'js', 'img', 'fonts', 'sounds'}
+ALLOWLIST_STATIC_EXTS = {'.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.woff', '.woff2', '.ttf', '.wav'}
 
 @app.route('/')
 def index():
