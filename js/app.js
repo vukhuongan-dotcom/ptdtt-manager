@@ -1287,8 +1287,10 @@ const App = {
     },
 
     _updateMetaThemeColor(theme) {
-        const meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0C1022' : '#1D2357');
+        const color = theme === 'dark' ? '#0C1022' : '#FFFFFF';
+        document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
+            meta.setAttribute('content', color);
+        });
     }
 };
 

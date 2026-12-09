@@ -225,7 +225,7 @@ class TestBug287IosPwaSafeAreaTop(unittest.TestCase):
     def test_01_bundle_calc_preserved_and_zero_safe_area_regression(self) -> None:
         """TC-287-01: Bundle CSS preserves calc spacing, and safe-top=0px preserves exact 52px header on Chromium & WebKit."""
         bundle = (REPO_ROOT / "css" / "app.bundle.css").read_text(encoding="utf-8")
-        self.assertIn("height:calc(52px + var(--safe-top,0px))", bundle)
+        self.assertIn("height:calc(52px + var(--safe-top,0px) + var(--ios-standalone-top-extra,0px))", bundle)
         self.assertIn(".mobile-header::before{", bundle)
 
         for eng in ("chromium", "webkit"):
@@ -322,7 +322,7 @@ class TestBug287IosPwaSafeAreaTop(unittest.TestCase):
                             self.assertEqual(m["hdrTop"], 0)
                             self.assertEqual(m["hdrHeight"], 120)
                             self.assertEqual(m["beforeHeight"], 68)
-                            expected_bg = "rgb(29, 35, 87)" if theme == "light" else "rgb(12, 16, 34)"
+                            expected_bg = "rgb(255, 255, 255)" if theme == "light" else "rgb(12, 16, 34)"
                             self.assertEqual(m["beforeBg"], expected_bg)
 
                             self.assertGreaterEqual(m["logoTop"], 68)
@@ -371,6 +371,112 @@ class TestBug287IosPwaSafeAreaTop(unittest.TestCase):
                     self.assertEqual(page_errs, [])
                 finally:
                     ctx.close()
+
+    def test_04_ios_standalone_pwa_extra_top_clearance_and_meta_tags(self) -> None:
+        """TC-306-01: iOS 26 standalone PWA extra top clearance (12px), Light #FFFFFF / Dark #0C1022 ::before & meta tags."""
+        html_text = (REPO_ROOT / "index.html").read_text(encoding="utf-8")
+        self.assertIn('<meta name="apple-mobile-web-app-status-bar-style" content="default">', html_text)
+        self.assertIn('<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">', html_text)
+        self.assertIn('<meta name="theme-color" content="#0C1022" media="(prefers-color-scheme: dark)">', html_text)
+
+        manifest_data = json.loads((REPO_ROOT / "manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest_data.get("theme_color"), "#FFFFFF")
+
+        for eng in ("chromium", "webkit"):
+            for vp in ((420, 912), (360, 800)):
+                for theme in ("light", "dark"):
+                    with self.subTest(engine=eng, vp=vp, theme=theme):
+                        ctx, page, console_errs, page_errs = self._open_mobile_app(eng, vp[0], vp[1], theme)
+                        try:
+                            m = page.evaluate("""(th) => {
+                                document.documentElement.classList.add('ios-standalone-pwa');
+                                document.documentElement.style.setProperty('--safe-top', '68px');
+                                document.documentElement.style.setProperty('--safe-bottom', '34px');
+                                App._updateMetaThemeColor(th);
+
+                                const netBanner = document.createElement('div');
+                                netBanner.className = 'network-status-banner offline';
+                                document.body.appendChild(netBanner);
+
+                                const np = document.createElement('div');
+                                np.className = 'notif-panel';
+                                np.style.display = 'block';
+                                document.body.appendChild(np);
+
+                                const acctMenu = document.createElement('div');
+                                acctMenu.className = 'mobile-account-menu';
+                                document.body.appendChild(acctMenu);
+
+                                const hdr = document.getElementById('mobile-header');
+                                const hdrRect = hdr.getBoundingClientRect();
+                                const bef = getComputedStyle(hdr, '::before');
+                                const logoRect = hdr.querySelector('.mobile-header-logo').getBoundingClientRect();
+                                const titleRect = document.getElementById('mobile-header-title').getBoundingClientRect();
+                                const btns = Array.from(hdr.querySelectorAll('.mobile-header-right button')).map(b => {
+                                    const r = b.getBoundingClientRect();
+                                    return { cls: b.className, top: r.top, bottom: r.bottom, height: r.height };
+                                });
+                                const pageHdr = document.querySelector('.main-content .page-header');
+                                const pageHdrRect = pageHdr ? pageHdr.getBoundingClientRect() : null;
+                                const metaColors = Array.from(document.querySelectorAll('meta[name="theme-color"]'))
+                                    .map(el => el.getAttribute('content'));
+
+                                const netTop = parseFloat(getComputedStyle(netBanner).top);
+                                const npTop = parseFloat(getComputedStyle(np).top);
+                                const acctTop = parseFloat(getComputedStyle(acctMenu).top);
+
+                                netBanner.remove();
+                                np.remove();
+                                acctMenu.remove();
+
+                                return {
+                                    hdrTop: Math.round(hdrRect.top),
+                                    hdrHeight: Math.round(hdrRect.height),
+                                    beforeHeight: Math.round(parseFloat(bef.height || '0')),
+                                    beforeBg: bef.backgroundColor,
+                                    logoTop: logoRect.top,
+                                    logoBottom: logoRect.bottom,
+                                    titleTop: titleRect.top,
+                                    titleBottom: titleRect.bottom,
+                                    btns,
+                                    pageHdrTop: pageHdrRect ? pageHdrRect.top : null,
+                                    netTop,
+                                    npTop,
+                                    acctTop,
+                                    metaColors,
+                                    overflow: document.documentElement.scrollWidth - window.innerWidth,
+                                };
+                            }""", theme)
+
+                            self.assertEqual(m["hdrTop"], 0)
+                            self.assertEqual(m["hdrHeight"], 132)
+                            self.assertEqual(m["beforeHeight"], 80)
+                            expected_bg = "rgb(255, 255, 255)" if theme == "light" else "rgb(12, 16, 34)"
+                            self.assertEqual(m["beforeBg"], expected_bg)
+                            expected_meta = "#FFFFFF" if theme == "light" else "#0C1022"
+                            self.assertEqual(m["metaColors"], [expected_meta, expected_meta])
+
+                            self.assertGreaterEqual(m["logoTop"], 80)
+                            self.assertLessEqual(m["logoBottom"], 132)
+                            self.assertGreaterEqual(m["titleTop"], 80)
+                            self.assertLessEqual(m["titleBottom"], 132)
+
+                            self.assertGreaterEqual(len(m["btns"]), 4)
+                            for b in m["btns"]:
+                                self.assertGreaterEqual(b["top"], 80, f"Button within iOS 26 blur zone: {b}")
+                                self.assertLessEqual(b["bottom"], 132, f"Button overflows header bottom: {b}")
+                                self.assertGreaterEqual(b["height"], 44, f"Touch target < 44px: {b}")
+
+                            self.assertIsNotNone(m["pageHdrTop"])
+                            self.assertGreaterEqual(m["pageHdrTop"], 132)
+                            self.assertEqual(round(m["netTop"]), 138)
+                            self.assertEqual(round(m["npTop"]), 132)
+                            self.assertEqual(round(m["acctTop"]), 136)
+                            self.assertLessEqual(m["overflow"], 1)
+                            self.assertEqual(console_errs, [])
+                            self.assertEqual(page_errs, [])
+                        finally:
+                            ctx.close()
 
 
 if __name__ == "__main__":

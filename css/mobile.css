@@ -15,8 +15,8 @@
         left: 0;
         right: 0;
         box-sizing: border-box;
-        height: calc(52px + var(--safe-top, 0px));
-        padding-top: var(--safe-top, 0px);
+        height: calc(52px + var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px));
+        padding-top: calc(var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px));
         padding-bottom: 0;
         padding-left: calc(10px + var(--safe-left, 0px));
         padding-right: calc(10px + var(--safe-right, 0px));
@@ -33,8 +33,8 @@
         top: 0;
         left: 0;
         right: 0;
-        height: var(--safe-top, 0px);
-        background: #1D2357;
+        height: calc(var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px));
+        background: var(--bg-secondary);
         pointer-events: none;
         z-index: 1;
     }
@@ -140,7 +140,7 @@
     }
     .mobile-account-menu {
         position: fixed;
-        top: calc(56px + var(--safe-top, 0px));
+        top: calc(56px + var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px));
         right: calc(10px + var(--safe-right, 0px));
         min-width: 228px;
         max-width: calc(100vw - 20px - var(--safe-left, 0px) - var(--safe-right, 0px));
@@ -391,7 +391,7 @@
     /* ---- Main Content ---- */
     .main-content {
         margin-left: 0 !important;
-        padding: calc(62px + var(--safe-top, 0px)) calc(12px + var(--safe-right, 0px)) calc(72px + var(--safe-bottom, 0px)) calc(12px + var(--safe-left, 0px)); /* top: header + safe area, bottom: nav bar + home bar */
+        padding: calc(62px + var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px)) calc(12px + var(--safe-right, 0px)) calc(72px + var(--safe-bottom, 0px)) calc(12px + var(--safe-left, 0px)); /* top: header + safe area, bottom: nav bar + home bar */
         height: auto;
         min-height: 100vh;
     }
@@ -895,7 +895,7 @@
     .room-grid { grid-template-columns: 1fr !important; }
     .surgery-stats-grid { grid-template-columns: 1fr !important; }
     .rsch-stats { grid-template-columns: repeat(2, 1fr) !important; }
-    .main-content { padding: calc(60px + var(--safe-top, 0px)) calc(8px + var(--safe-right, 0px)) calc(68px + var(--safe-bottom, 0px)) calc(8px + var(--safe-left, 0px)); }
+    .main-content { padding: calc(60px + var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px)) calc(8px + var(--safe-right, 0px)) calc(68px + var(--safe-bottom, 0px)) calc(8px + var(--safe-left, 0px)); }
     .nav-item { min-width: 48px; min-height: 50px; padding: 5px 3px; }
     .nav-item svg,
     .nav-item svg.nav-icon { width: 22px; height: 22px; }
@@ -977,13 +977,13 @@
         }
         /* Main content: đảm bảo không bị che bởi header + notch & bottom nav + home bar */
         .main-content {
-            padding-top: calc(62px + var(--safe-top, env(safe-area-inset-top, 0px)));
+            padding-top: calc(62px + var(--safe-top, env(safe-area-inset-top, 0px)) + var(--ios-standalone-top-extra, 0px));
             padding-bottom: calc(68px + var(--safe-bottom, env(safe-area-inset-bottom, 0px)));
         }
     }
     @media (max-width: 480px) {
         .main-content {
-            padding-top: calc(60px + var(--safe-top, env(safe-area-inset-top, 0px)));
+            padding-top: calc(60px + var(--safe-top, env(safe-area-inset-top, 0px)) + var(--ios-standalone-top-extra, 0px));
         }
     }
     @media (max-width: 768px) {
@@ -1034,7 +1034,7 @@
 /* 4. Network Status Banner */
 .network-status-banner {
     position: fixed;
-    top: calc(58px + var(--safe-top, 0px));
+    top: calc(58px + var(--safe-top, 0px) + var(--ios-standalone-top-extra, 0px));
     left: 50%;
     transform: translateX(-50%);
     padding: 6px 16px;
