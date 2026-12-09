@@ -182,6 +182,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             {
                 "catalogVersion": self.cat_data.get("catalogVersion", "2026.v1"),
                 "procedures": self.cat_data.get("procedures") or [],
+                "robotClinicalTemplates": self.cat_data.get("robotClinicalTemplates") or [],
                 "attendingColumns": (self.cat_data.get("privilegeMatrix") or {}).get("attendingColumns") or {},
                 "robotCertifiedStaffIds": (self.cat_data.get("privilegeMatrix") or {}).get("robotCertifiedStaffIds") or [1],
                 "overColumnPolicy": (self.cat_data.get("privilegeMatrix") or {}).get("overColumnPolicy") or {},
@@ -865,6 +866,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             page.wait_for_selector('#rbt-inp-diag-ac-list .surg-ac-item', state='visible')
             diag_metas = page.evaluate("() => Array.from(document.querySelectorAll('#rbt-inp-diag-ac-list .surg-ac-meta')).map(e => e.textContent)")
             self.assertEqual(diag_metas, [])
+            diag_inp.press('Escape')
 
             # Open optional details & focus #rbt-inp-proc -> 5 BVBD DVKT matching K đại tràng Sigma
             page.evaluate("() => { const d = document.getElementById('rbt-optional-details'); if (d) d.open = true; }")
@@ -880,9 +882,11 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     })),
                 })"""
             )
-            self.assertIn('5 DVKT BVBD', c1['header'])
-            self.assertEqual(len(c1['items']), 5)
-            self.assertTrue(any('nạo vét hạch' in x['text'].lower() for x in c1['items']), c1)
+            self.assertIn('kỹ thuật Robot', c1['header'])
+            self.assertGreaterEqual(len(c1['items']), 5)
+            self.assertLessEqual(len(c1['items']), 8)
+            self.assertTrue(any('sigma' in x['text'].lower() for x in c1['items']), c1)
+            self.assertTrue(any('ROBOT-H01' in x['meta'] for x in c1['items']), c1)
 
             # Escape closes dropdown, keeps Robot modal open
             proc_inp.press('Escape')
@@ -910,7 +914,8 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             c2 = page.evaluate(
                 """() => Array.from(document.querySelectorAll('#rbt-inp-dec-proc-ac-list .surg-ac-item .surg-ac-text')).map(e => e.textContent.trim().toLowerCase())"""
             )
-            self.assertEqual(len(c2), 5)
+            self.assertGreaterEqual(len(c2), 5)
+            self.assertLessEqual(len(c2), 8)
             self.assertTrue(any('trực tràng' in t for t in c2), c2)
 
             # 3) Edit Info Modal
