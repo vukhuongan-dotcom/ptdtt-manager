@@ -11,12 +11,18 @@ PTDTT Manager — Persistent Background Web Push Worker & Startup Recovery (FEAT
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from urllib.parse import urlparse
+
+try:
+    import requests
+except ImportError:  # pragma: no cover
+    requests = None
 
 try:
     from pywebpush import WebPushException, webpush as _pywebpush_send
@@ -39,6 +45,20 @@ _EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="ptdtt-webpush"
 _PENDING_LOCK = threading.Lock()
 _INFLIGHT_FUTURES: set = set()
 _TRANSPORT_OVERRIDE = None
+_PUSH_THREAD_LOCAL = threading.local()
+_PYWEBPUSH_SUPPORTS_SESSION = bool(
+    callable(_pywebpush_send) and "requests_session" in inspect.signature(_pywebpush_send).parameters
+)
+
+
+def _get_thread_requests_session():
+    if requests is None or not _PYWEBPUSH_SUPPORTS_SESSION:
+        return None
+    sess = getattr(_PUSH_THREAD_LOCAL, "session", None)
+    if sess is None:
+        sess = requests.Session()
+        _PUSH_THREAD_LOCAL.session = sess
+    return sess
 
 
 def set_push_transport_override(fn) -> None:
@@ -135,17 +155,21 @@ def _send_single_subscription(sub_row: dict, payload_str: str, vapid_cfg: dict, 
 
     last_code = None
     last_err = ""
+    sess = _get_thread_requests_session()
+    call_kwargs = {
+        "subscription_info": sub_info,
+        "data": payload_str,
+        "vapid_private_key": vapid_cfg["privateKey"],
+        "vapid_claims": vapid_claims,
+        "ttl": ttl,
+        "headers": {"Urgency": urgency},
+        "timeout": 6,
+    }
+    if sess is not None:
+        call_kwargs["requests_session"] = sess
     for attempt in range(2):
         try:
-            resp = _pywebpush_send(
-                subscription_info=sub_info,
-                data=payload_str,
-                vapid_private_key=vapid_cfg["privateKey"],
-                vapid_claims=vapid_claims,
-                ttl=ttl,
-                headers={"Urgency": urgency},
-                timeout=6,
-            )
+            resp = _pywebpush_send(**call_kwargs)
             status = getattr(resp, "status_code", 201)
             return True, int(status or 201), "ok"
         except WebPushException as wpe:
@@ -214,9 +238,10 @@ def dispatch_notification_push_sync(data_dir: str, notif_id: int) -> dict:
     unread, rev = get_staff_unread_and_rev(data_dir, to_sid, allow_sandbox=bool(row_d.get("is_test_sandbox")))
     payload = build_push_payload(row_d, unread_count=unread, notif_rev=rev)
     payload_str = json.dumps(payload, ensure_ascii=False)
-    is_urgent = row_d.get("priority") == "urgent"
+    prio = str(row_d.get("priority") or "important").strip().lower()
+    is_urgent = prio == "urgent"
     ttl = 3600 if is_urgent else 86400
-    urgency = "high" if is_urgent else "normal"
+    urgency = "high" if prio in ("urgent", "important") else "normal"
 
     sent_count = 0
     gone_updates: list[tuple[int, str]] = []
@@ -227,14 +252,27 @@ def dispatch_notification_push_sync(data_dir: str, notif_id: int) -> dict:
     first_fail_code: int | None = None
     err_messages: list[str] = []
 
-    for sub in subs:
+    def _deliver_one(sub_item: dict) -> tuple[dict, bool, int | None, str]:
+        ok_i, code_i, detail_i = _send_single_subscription(
+            sub_item, payload_str, vapid_cfg, ttl=ttl, urgency=urgency
+        )
+        return sub_item, ok_i, code_i, detail_i
+
+    if len(subs) <= 1:
+        raw_results = [_deliver_one(subs[0])]
+    else:
+        max_w = min(len(subs), 6)
+        with ThreadPoolExecutor(max_workers=max_w, thread_name_prefix="ptdtt-push-fanout") as pool:
+            futures = [pool.submit(_deliver_one, s) for s in subs]
+            raw_results = [f.result() for f in futures]
+
+    for sub, ok, code, detail in raw_results:
         sub_id = int(sub["id"])
         ep_host = ""
         try:
             ep_host = urlparse(str(sub.get("endpoint") or "")).netloc or ""
         except Exception:
             ep_host = ""
-        ok, code, detail = _send_single_subscription(sub, payload_str, vapid_cfg, ttl=ttl, urgency=urgency)
         code_int = int(code) if isinstance(code, int) and code > 0 else None
         err_txt = "" if ok else sanitize_push_error(code_int, detail)
         device_results.append({

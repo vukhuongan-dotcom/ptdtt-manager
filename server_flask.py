@@ -1415,6 +1415,11 @@ _STRIP_DB_FIELDS = {
     'robotCases', 'robotConfig', 'surgeriesArchivedInactive',
 }
 
+_DATA_SNAPSHOT_CACHE: dict[tuple, tuple[str, str]] = {}
+_DATA_SNAPSHOT_CACHE_LOCK = threading.Lock()
+_DATA_SNAPSHOT_CACHE_MAX = 16
+
+
 @app.route('/api/data', methods=['GET'])
 @require_auth
 def get_data():
@@ -1431,14 +1436,47 @@ def get_data():
     except ApprovalEngineError as e:
         return jsonify(e.to_dict()), e.status_code
 
-    revisions = data.get('_revisions', {})
-    safe_data = filter_db_payload_for_user(data, live_user, _STRIP_DB_FIELDS)
-    safe_data['_revisions'] = {col: int(revisions.get(col, 1)) for col in WRITE_COLLECTIONS}
+    allow_sbx = bool(can_user_access_sandbox(live_user, data))
+    try:
+        st = os.stat(DATA_FILE)
+        stat_sig = (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        stat_sig = None
 
-    data_str = json.dumps(safe_data, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-    allow_sbx = can_user_access_sandbox(live_user, data)
-    etag_seed = f"uid:{live_user.get('staffId')}:adm:{int(bool(_is_admin(live_user)))}:sa:{int(bool(live_user.get('isSuperAdmin')))}:sbx:{int(allow_sbx)}:" + data_str
-    etag = '"' + hashlib.md5(etag_seed.encode('utf-8')).hexdigest() + '"'
+    cache_key = None
+    cached_hit = None
+    if stat_sig is not None:
+        cache_key = (
+            DATA_FILE,
+            stat_sig,
+            live_user.get('staffId'),
+            bool(_is_admin(live_user)),
+            bool(live_user.get('isSuperAdmin')),
+            allow_sbx,
+        )
+        with _DATA_SNAPSHOT_CACHE_LOCK:
+            cached_hit = _DATA_SNAPSHOT_CACHE.get(cache_key)
+
+    if cached_hit is not None:
+        etag, data_str = cached_hit
+    else:
+        revisions = data.get('_revisions', {})
+        safe_data = filter_db_payload_for_user(data, live_user, _STRIP_DB_FIELDS)
+        safe_data['_revisions'] = {col: int(revisions.get(col, 1)) for col in WRITE_COLLECTIONS}
+
+        data_str = json.dumps(safe_data, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+        etag_seed = f"uid:{live_user.get('staffId')}:adm:{int(bool(_is_admin(live_user)))}:sa:{int(bool(live_user.get('isSuperAdmin')))}:sbx:{int(allow_sbx)}:" + data_str
+        etag = '"' + hashlib.md5(etag_seed.encode('utf-8')).hexdigest() + '"'
+        if cache_key is not None:
+            with _DATA_SNAPSHOT_CACHE_LOCK:
+                stale_keys = [k for k in _DATA_SNAPSHOT_CACHE if k[0] == DATA_FILE and k[1] != stat_sig]
+                for sk in stale_keys:
+                    _DATA_SNAPSHOT_CACHE.pop(sk, None)
+                if len(_DATA_SNAPSHOT_CACHE) >= _DATA_SNAPSHOT_CACHE_MAX:
+                    oldest_key = next(iter(_DATA_SNAPSHOT_CACHE))
+                    _DATA_SNAPSHOT_CACHE.pop(oldest_key, None)
+                _DATA_SNAPSHOT_CACHE[cache_key] = (etag, data_str)
+
     if request.headers.get('If-None-Match') == etag:
         resp_304 = make_response('', 304)
         resp_304.headers['ETag'] = etag

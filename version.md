@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612091405`
+> 📌 **Current Build Stamp:** `2612091430`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Tối ưu tốc độ khởi động PWA (Navigation Preload, ETag 304 bền vững, song song Auth+Sync) & Push fan-out song song cho Android (v2612091430) (`[BUG-304]`, build `v2612091430`).
 - Tách 2 hàng header ngăn kéo Thông báo chống chồng chữ trên Honor 500 / 320-430px & Desktop (`[BUG-302]`, commit `c57c964`, build `v2612091405`).
 - Sửa lỗi tranh chấp đa luồng (race condition) trên _CrossProcessLock._fd gây HTTP 500 ngẫu nhiên (`[BUG-303]`, commit `f2c3607`).
 - Sửa lỗi Web Push iOS màn hình khóa, đồng bộ SW standalone PWA, icon chuông mobile 320-430px & âm báo trong app Khẩn/Quan trọng (Pilot FEAT-284) (`[BUG-299]`, commit `85fa8ed`, build `v2612091315`).

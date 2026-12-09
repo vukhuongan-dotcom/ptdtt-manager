@@ -328,6 +328,7 @@ const Auth = {
         }
         localStorage.removeItem('ptdtt_lastActivity');
         localStorage.removeItem('ptdtt_manager');
+        localStorage.removeItem('ptdtt_data_etag_v1');
         if (!opts.preserveReturnContext && typeof sessionStorage !== 'undefined') {
             sessionStorage.removeItem('ptdtt_return_context');
         }

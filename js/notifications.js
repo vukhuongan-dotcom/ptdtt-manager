@@ -216,7 +216,8 @@ const Notifications = {
                     Store._serverRevisions.notifications = data.revision;
                 }
                 if (data.version) Store._serverVersion = data.version;
-                Store._lastEtag = null;
+                if (typeof Store.clearEtag === 'function') Store.clearEtag();
+                else Store._lastEtag = null;
                 Store._saveLocal();
             }
             return data;
@@ -1291,6 +1292,7 @@ const Notifications = {
             `;
         }
 
+        const isAndroid = /android/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
         const iosSettingsGuideHtml = `
             <div class="notif-ios-guide notif-ios-settings-guide" id="notif-ios-settings-guide">
                 <div class="notif-ios-guide-title">🍏 Cài đặt iPhone để hiện Màn hình khóa &amp; có Âm báo</div>
@@ -1302,6 +1304,19 @@ const Notifications = {
                 </ol>
             </div>
         `;
+        const androidSettingsGuideHtml = `
+            <div class="notif-ios-guide notif-android-settings-guide" id="notif-android-settings-guide">
+                <div class="notif-ios-guide-title">🤖 Cài đặt Android để nhận thông báo nhanh &amp; không bị ngủ đông</div>
+                <ol class="notif-ios-steps">
+                    <li>Mở <strong>Cài đặt → Ứng dụng → Chrome</strong> (và <strong>PTDTT Manager</strong> nếu cài dạng App) → <strong>Pin</strong> → chọn <strong>Không hạn chế (Unrestricted)</strong>.</li>
+                    <li>Mở mục <strong>Thông báo</strong> của ứng dụng → bật <strong>Cho phép thông báo</strong>, <strong>Biểu ngữ / Màn hình khóa</strong>, <strong>Âm thanh</strong> và <strong>Rung</strong>.</li>
+                    <li>Tránh đưa Chrome / PTDTT Manager vào danh sách <em>Ứng dụng ngủ sâu (Sleeping Apps)</em> hoặc chế độ <em>Siêu tiết kiệm pin</em>.</li>
+                </ol>
+            </div>
+        `;
+        const platformGuidesHtml = isAndroid
+            ? (androidSettingsGuideHtml + iosSettingsGuideHtml)
+            : (iosSettingsGuideHtml + androidSettingsGuideHtml);
 
         const modRows = [
             ['approval', '📋 Duyệt mổ tại khoa'],
@@ -1325,7 +1340,7 @@ const Notifications = {
             <div class="notif-drawer-body notif-settings-body">
                 ${statusGuideHtml}
                 ${this._renderDiagnosticsCardHtml(info)}
-                ${iosSettingsGuideHtml}
+                ${platformGuidesHtml}
                 <div class="notif-settings-section">
                     <div class="notif-settings-heading">Tùy chọn nhận tin cá nhân</div>
                     <label class="notif-toggle-row">

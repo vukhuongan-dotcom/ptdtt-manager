@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612091405';
+const CACHE_VERSION = '2612091430';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -9,6 +9,8 @@ const UNVERSIONED_CORE_URLS = [
     '/manifest.json',
     '/img/logo-khoa.jpg',
     '/img/favicon.ico',
+    '/img/icon-192.png',
+    '/img/favicon-48.png',
     '/sounds/notif-alert.wav'
 ];
 
@@ -59,14 +61,12 @@ const RUNTIME_UNVERSIONED_PATHS = new Set([
     '/js/chart.umd.min.js',
     '/img/logo-mark.png',
     '/img/logo-symbol.png',
-    '/img/icon-192.png',
     '/img/icon-512.png',
     '/img/icon-maskable-192.png',
     '/img/icon-maskable-512.png',
     '/img/apple-touch-icon.png',
     '/img/favicon-16.png',
     '/img/favicon-32.png',
-    '/img/favicon-48.png',
     '/fonts/be-vietnam-pro-latin-400-normal.woff2',
     '/fonts/be-vietnam-pro-latin-500-normal.woff2',
     '/fonts/be-vietnam-pro-latin-600-normal.woff2',
@@ -197,16 +197,21 @@ self.addEventListener('push', event => {
     const deepLink = payload.deepLink || { notifId, tab: 'dashboard' };
 
     event.waitUntil((async () => {
+        const prio = String(payload.priority || 'important').toLowerCase();
+        const notifOpts = {
+            body,
+            icon: '/img/icon-192.png',
+            badge: '/img/favicon-48.png',
+            tag,
+            renotify: Boolean(payload.renotify),
+            silent: false,
+            data: deepLink
+        };
+        if (prio !== 'info') {
+            notifOpts.vibrate = [120, 60, 120];
+        }
         try {
-            await self.registration.showNotification(title, {
-                body,
-                icon: '/img/icon-192.png',
-                badge: '/img/favicon-48.png',
-                tag,
-                renotify: Boolean(payload.renotify),
-                silent: false,
-                data: deepLink
-            });
+            await self.registration.showNotification(title, notifOpts);
         } catch (err) {
             const errMsg = `${(err && err.name) ? err.name : 'Error'}: ${String((err && err.message) || err || 'showNotification failed').slice(0, 120)}`;
             try {
@@ -304,7 +309,7 @@ self.addEventListener('notificationclick', event => {
     })());
 });
 
-// Activate: remove only old PTDTT caches after all old-build tabs closed
+// Activate: remove only old PTDTT caches after all old-build tabs closed & enable Navigation Preload
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys().then(names =>
@@ -312,11 +317,16 @@ self.addEventListener('activate', event => {
                 names.filter(name => name.startsWith('ptdtt-') && name !== CACHE_NAME)
                     .map(name => caches.delete(name))
             )
-        ).then(() => self.clients.claim())
+        ).then(() => {
+            if (self.registration && self.registration.navigationPreload && typeof self.registration.navigationPreload.enable === 'function') {
+                return self.registration.navigationPreload.enable().catch(() => {});
+            }
+            return undefined;
+        }).then(() => self.clients.claim())
     );
 });
 
-// Fetch: query-strict build coherence + on-demand runtime caching for unversioned libs/fonts/staff
+// Fetch: query-strict build coherence + Navigation Preload + on-demand runtime caching
 self.addEventListener('fetch', event => {
     if (event.request.method !== 'GET') return;
     const url = new URL(event.request.url);
@@ -327,13 +337,18 @@ self.addEventListener('fetch', event => {
         return;
     }
 
-    // Navigations: Network-First when online, fallback to same-build cached shell offline
+    // Navigations: Navigation Preload / Network-First when online, fallback to cached shell offline
     if (event.request.mode === 'navigate') {
-        event.respondWith(
-            fetch(event.request).catch(() =>
-                caches.open(CACHE_NAME).then(cache => cache.match('/index.html'))
-            )
-        );
+        event.respondWith((async () => {
+            try {
+                const preloaded = event.preloadResponse ? await event.preloadResponse : null;
+                if (preloaded) return preloaded;
+                return await fetch(event.request);
+            } catch (_) {
+                const cache = await caches.open(CACHE_NAME);
+                return cache.match('/index.html');
+            }
+        })());
         return;
     }
 

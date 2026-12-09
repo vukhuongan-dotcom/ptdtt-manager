@@ -179,9 +179,20 @@ const App = {
             return;
         }
 
-        // Token exists — validate with server before showing app
+        // Token exists — validate with server in parallel with ETag-backed data sync (100% Fail-Closed)
         this._showAuthChecking();
-        let session = await Auth.validateStoredSession();
+        Store.init();
+        const hasValidLocalJwt = Boolean(Auth.getSession());
+        let session = null;
+        if (hasValidLocalJwt) {
+            const [validatedSession] = await Promise.all([
+                Auth.validateStoredSession(),
+                Store.startAuthenticatedSync().catch(() => null),
+            ]);
+            session = validatedSession;
+        } else {
+            session = await Auth.validateStoredSession();
+        }
 
         if (!session && typeof Auth.tryLocalAutoLogin === 'function' && Auth.isLocalHost() && navigator.onLine !== false) {
             const localLogin = await Auth.tryLocalAutoLogin();
@@ -191,15 +202,16 @@ const App = {
         }
 
         if (!session) {
-            // Token invalid/expired/disabled — show login
-            Store.init();
+            // Token invalid/expired/disabled — Fail-Closed: stop any sync/polling and show login
+            Store.resetForLogout();
             this.showLogin();
             return;
         }
 
-        // Server confirmed session — safe to init store and show app
-        Store.init();
-        await Store.startAuthenticatedSync();
+        // Server confirmed session — ensure initial sync completed (e.g. after local auto-login)
+        if (!hasValidLocalJwt) {
+            await Store.startAuthenticatedSync();
+        }
         this.showApp();
     },
 

@@ -1,10 +1,11 @@
 // ===== DATA STORE (localStorage + Server Sync) =====
 const STORE_KEY = 'ptdtt_manager';
+const ETAG_KEY = 'ptdtt_data_etag_v1';
 const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612091405;
+const CLIENT_BUILD = 2612091430;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -34,18 +35,105 @@ const Store = {
     _pollBound: false,
     _onlineBound: false,
     _lastEtag: null,         // P2.4: ETag từ lần GET /api/data gần nhất
+    _loadedFromLocalStorage: false,
+    _localPersistTimer: null,
+    _localPersistIdleId: null,
+    _pendingLocalPersist: false,
+    _pagehideBound: false,
 
-    // Save to localStorage only (no server push) — used during init
+    _cancelScheduledLocalPersist() {
+        this._pendingLocalPersist = false;
+        if (this._localPersistTimer) {
+            clearTimeout(this._localPersistTimer);
+            this._localPersistTimer = null;
+        }
+        if (this._localPersistIdleId != null && typeof cancelIdleCallback === 'function') {
+            try { cancelIdleCallback(this._localPersistIdleId); } catch (_) {}
+            this._localPersistIdleId = null;
+        }
+    },
+
+    // Save to localStorage only (no server push) — used on mutations & sync flush
     _saveLocal() {
+        this._cancelScheduledLocalPersist();
         try {
             localStorage.setItem(STORE_KEY, JSON.stringify(this._data));
+            this._loadedFromLocalStorage = true;
         } catch (e) {
             console.warn('[Store] localStorage write failed in _saveLocal:', e.message);
         }
     },
 
+    _scheduleLocalPersist() {
+        this._cancelScheduledLocalPersist();
+        this._pendingLocalPersist = true;
+        const flush = () => {
+            this._localPersistTimer = null;
+            this._localPersistIdleId = null;
+            if (!this._pendingLocalPersist) return;
+            this._pendingLocalPersist = false;
+            try {
+                localStorage.setItem(STORE_KEY, JSON.stringify(this._data));
+                this._loadedFromLocalStorage = true;
+            } catch (e) {
+                console.warn('[Store] Deferred localStorage write failed:', e.message);
+            }
+        };
+        if (typeof requestIdleCallback === 'function') {
+            this._localPersistIdleId = requestIdleCallback(flush, { timeout: 800 });
+        } else {
+            this._localPersistTimer = setTimeout(flush, 0);
+        }
+    },
+
+    _flushScheduledLocalPersist() {
+        if (!this._pendingLocalPersist) return;
+        this._saveLocal();
+    },
+
+    _persistEtag(etag) {
+        if (!etag) return;
+        this._lastEtag = etag;
+        const owner = this._getCurrentOwnerInfo();
+        if (!owner || !owner.ownerKey) return;
+        try {
+            localStorage.setItem(ETAG_KEY, JSON.stringify({ ownerKey: owner.ownerKey, etag: String(etag) }));
+        } catch (_) {}
+    },
+
+    clearEtag() {
+        this._lastEtag = null;
+        try { localStorage.removeItem(ETAG_KEY); } catch (_) {}
+    },
+
+    _restorePersistedEtag() {
+        if (!this._loadedFromLocalStorage) {
+            this._lastEtag = null;
+            return null;
+        }
+        const owner = this._getCurrentOwnerInfo();
+        if (!owner || !owner.ownerKey) return null;
+        try {
+            if (!localStorage.getItem(STORE_KEY)) return null;
+            const raw = localStorage.getItem(ETAG_KEY);
+            if (!raw) return null;
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.ownerKey === owner.ownerKey && parsed.etag) {
+                this._lastEtag = String(parsed.etag);
+                return this._lastEtag;
+            }
+            if (parsed && parsed.ownerKey && parsed.ownerKey !== owner.ownerKey) {
+                localStorage.removeItem(ETAG_KEY);
+            }
+        } catch (_) {}
+        return null;
+    },
+
     _clone(value) {
         if (value === undefined) return undefined;
+        if (typeof structuredClone === 'function') {
+            try { return structuredClone(value); } catch (_) {}
+        }
         return JSON.parse(JSON.stringify(value));
     },
 
@@ -210,6 +298,7 @@ const Store = {
                 localStorage.removeItem(PENDING_KEY);
                 this._dirtyCollections.clear();
                 this._pendingMeta = {};
+                this.clearEtag();
                 this._saveLocal();
             }
         }
@@ -276,59 +365,71 @@ const Store = {
                     reports7h: 1
                 }
             };
+            this._loadedFromLocalStorage = false;
+            this.clearEtag();
             this._saveLocal(); // Only localStorage, NOT server
             localStorage.removeItem('ptdtt_accounts');
             // NOTE: Do NOT remove ptdtt_session here — Auth manages session independently
         } else {
             this._data = parsed;
-            if (!this._data.schedules) this._data.schedules = [];
-            if (!this._data.nextIds) this._data.nextIds = {};
-            if (!this._data.nextIds.schedules) this._data.nextIds.schedules = 1;
-            if (!this._data.notifications) this._data.notifications = [];
-            if (!this._data.nextIds.notifications) this._data.nextIds.notifications = 1;
-            if (!this._data.tasksTrash) this._data.tasksTrash = [];
-            if (!this._data.nextIds.tasksTrash) this._data.nextIds.tasksTrash = 1;
-            if (!this._data.surgeriesTrash) this._data.surgeriesTrash = [];
-            if (!this._data.nextIds.surgeriesTrash) this._data.nextIds.surgeriesTrash = 1;
-            if (!this._data.staffStatuses) this._data.staffStatuses = [];
-            if (!this._data.departedStaff) this._data.departedStaff = [];
-            if (this._data.disabledAccounts) delete this._data.disabledAccounts;
-            if (this._data.customPasswords) delete this._data.customPasswords;
-            if (this._data.customAdmins) delete this._data.customAdmins;
+            this._loadedFromLocalStorage = true;
+            let dirtyInit = false;
+            if (!this._data.schedules) { this._data.schedules = []; dirtyInit = true; }
+            if (!this._data.nextIds) { this._data.nextIds = {}; dirtyInit = true; }
+            if (!this._data.nextIds.schedules) { this._data.nextIds.schedules = 1; dirtyInit = true; }
+            if (!this._data.notifications) { this._data.notifications = []; dirtyInit = true; }
+            if (!this._data.nextIds.notifications) { this._data.nextIds.notifications = 1; dirtyInit = true; }
+            if (!this._data.tasksTrash) { this._data.tasksTrash = []; dirtyInit = true; }
+            if (!this._data.nextIds.tasksTrash) { this._data.nextIds.tasksTrash = 1; dirtyInit = true; }
+            if (!this._data.surgeriesTrash) { this._data.surgeriesTrash = []; dirtyInit = true; }
+            if (!this._data.nextIds.surgeriesTrash) { this._data.nextIds.surgeriesTrash = 1; dirtyInit = true; }
+            if (!this._data.staffStatuses) { this._data.staffStatuses = []; dirtyInit = true; }
+            if (!this._data.departedStaff) { this._data.departedStaff = []; dirtyInit = true; }
+            if (this._data.disabledAccounts) { delete this._data.disabledAccounts; dirtyInit = true; }
+            if (this._data.customPasswords) { delete this._data.customPasswords; dirtyInit = true; }
+            if (this._data.customAdmins) { delete this._data.customAdmins; dirtyInit = true; }
             // SHCM collections
             if (!this._data.shcmSchedule || this._data.shcmSchedule.length === 0) {
                 this._data.shcmSchedule = typeof SAMPLE_SHCM !== 'undefined' ? JSON.parse(JSON.stringify(SAMPLE_SHCM)) : [];
                 this._data.nextIds.shcmSchedule = (this._data.shcmSchedule.length || 0) + 1;
+                dirtyInit = true;
             }
-            if (!this._data.nextIds.shcmSchedule) this._data.nextIds.shcmSchedule = (this._data.shcmSchedule.length || 0) + 1;
+            if (!this._data.nextIds.shcmSchedule) { this._data.nextIds.shcmSchedule = (this._data.shcmSchedule.length || 0) + 1; dirtyInit = true; }
             if (!this._data.shcmSettings) {
                 this._data.shcmSettings = [{ id: 1, defaultTime: '15:30', defaultDuration: '30m' }];
                 this._data.nextIds.shcmSettings = 2;
+                dirtyInit = true;
             }
-            if (!this._data.nextIds.shcmSettings) this._data.nextIds.shcmSettings = 2;
-            if (!this._data.conferences) this._data.conferences = [];
+            if (!this._data.nextIds.shcmSettings) { this._data.nextIds.shcmSettings = 2; dirtyInit = true; }
+            if (!this._data.conferences) { this._data.conferences = []; dirtyInit = true; }
             if (!this._data.nextIds.conferences) {
                 this._data.nextIds.conferences = Math.max(0, ...this._data.conferences.map(item => item?.id || 0)) + 1;
+                dirtyInit = true;
             }
-            if (!this._data.nckhItems) this._data.nckhItems = [];
+            if (!this._data.nckhItems) { this._data.nckhItems = []; dirtyInit = true; }
             if (!this._data.nextIds.nckhItems) {
                 this._data.nextIds.nckhItems = Math.max(0, ...this._data.nckhItems.map(item => item?.id || 0)) + 1;
+                dirtyInit = true;
             }
             // Reports collections
-            if (!this._data.reports16h) this._data.reports16h = [];
-            if (!this._data.nextIds.reports16h) this._data.nextIds.reports16h = Math.max(0, ...this._data.reports16h.map(r => r?.id || 0)) + 1;
-            if (!this._data.reports7h) this._data.reports7h = [];
-            if (!this._data.nextIds.reports7h) this._data.nextIds.reports7h = Math.max(0, ...this._data.reports7h.map(r => r?.id || 0)) + 1;
+            if (!this._data.reports16h) { this._data.reports16h = []; dirtyInit = true; }
+            if (!this._data.nextIds.reports16h) { this._data.nextIds.reports16h = Math.max(0, ...this._data.reports16h.map(r => r?.id || 0)) + 1; dirtyInit = true; }
+            if (!this._data.reports7h) { this._data.reports7h = []; dirtyInit = true; }
+            if (!this._data.nextIds.reports7h) { this._data.nextIds.reports7h = Math.max(0, ...this._data.reports7h.map(r => r?.id || 0)) + 1; dirtyInit = true; }
             SAMPLE_SCHEDULES.forEach(sample => {
                 if (!this._data.schedules.find(s => s.weekKey === sample.weekKey)) {
                     const entry = JSON.parse(JSON.stringify(sample));
                     entry.id = this._data.nextIds.schedules++;
                     this._data.schedules.push(entry);
+                    dirtyInit = true;
                 }
             });
-            this._saveLocal(); // Only localStorage, NOT server
+            if (dirtyInit) {
+                this._saveLocal(); // Only localStorage if migrated/defaulted
+            }
         }
 
+        this._restorePersistedEtag();
         this._serverSyncedData = this._clone(this._data);
 
         // Restore persistent pending queue across reload
@@ -359,6 +460,10 @@ const Store = {
                 }
             });
             this._onlineBound = true;
+        }
+        if (!this._pagehideBound && typeof window !== 'undefined' && window.addEventListener) {
+            window.addEventListener('pagehide', () => this._flushScheduledLocalPersist());
+            this._pagehideBound = true;
         }
     },
 
@@ -408,11 +513,13 @@ const Store = {
         this._initialSyncPromise = null;
         this._deletedIds.clear();
         this._pendingSaveAfterSync = false;
-        this._lastEtag = null;           // P2.4: Reset ETag on logout
+        this._cancelScheduledLocalPersist();
+        this._loadedFromLocalStorage = false;
+        this.clearEtag();           // P2.4 + BUG-304: Reset ETag on logout
     },
 
     save() {
-        localStorage.setItem(STORE_KEY, JSON.stringify(this._data));
+        this._saveLocal();
         this._syncToServer();
     },
 
@@ -466,7 +573,7 @@ const Store = {
             this._dirtyCollections.add(collection);
         });
         try {
-            localStorage.setItem(STORE_KEY, JSON.stringify(this._data));
+            this._saveLocal();
         } catch (e) {
             console.warn('[Store] localStorage write failed in saveCollections:', e.message);
         }
@@ -583,9 +690,7 @@ const Store = {
 
     _preserveDirtyCollections(serverData) {
         const nextData = this._clone(serverData) || {};
-        if (nextData._version == null && this._data?._version != null) {
-            nextData._version = this._data._version;
-        }
+        nextData._version = DATA_VERSION;
         nextData.nextIds = { ...(nextData.nextIds || {}) };
 
         this._dirtyCollections.forEach(collection => {
@@ -687,7 +792,7 @@ const Store = {
                 domain409.detail = detail;
                 throw domain409;
             }
-            if (!response.ok) {
+            if (!response.ok && response.status !== 304) {
                 let detail = null;
                 try { detail = await response.clone().json(); } catch (_) { }
                 const error = new Error(detail?.error || `HTTP ${response.status}`);
@@ -970,6 +1075,9 @@ const Store = {
     _syncFromServer(quiet) {
         if (this._syncing) return this._initialSyncPromise || Promise.resolve();
         this._syncing = true;
+        if (!this._lastEtag) this._restorePersistedEtag();
+        const prevEtag = this._lastEtag;
+        let receivedEtag = null;
         const syncPromise = this._api('/api/data', {
             headers: this._lastEtag ? { 'If-None-Match': this._lastEtag } : {}
         }).then(async r => {
@@ -981,16 +1089,17 @@ const Store = {
                 this._syncing = false;
                 return;
             }
-            // Lưu ETag để gửi lần sau
+            // Lưu ETag bền vững theo tài khoản để cold start nhận 304
             const etag = r.headers.get('ETag');
-            if (etag) this._lastEtag = etag;
+            if (etag) {
+                receivedEtag = etag;
+                this._persistEtag(etag);
+            }
             return r.json();
         }).then(serverData => {
             if (serverData === undefined) return; // 304 đã xử lý ở trên
             if (serverData && typeof serverData === 'object' && !Array.isArray(serverData)) {
-                if (serverData._version == null && this._data?._version != null) {
-                    serverData._version = this._data._version;
-                }
+                serverData._version = DATA_VERSION;
                 if (serverData._revision) {
                     this._serverVersion = serverData._revision;
                 }
@@ -1021,17 +1130,26 @@ const Store = {
                     : this._dirtyCollections.size
                         ? this._preserveDirtyCollections(serverData)
                         : serverData;
-                const oldJson = JSON.stringify(this._data);
-                const newJson = JSON.stringify(nextData);
-                if (oldJson !== newJson) {
+                const etagChanged = Boolean(receivedEtag && prevEtag && receivedEtag !== prevEtag);
+                const revChanged = Boolean(nextData._revision && this._data && nextData._revision !== this._data._revision);
+                let changed = !this._hasLoadedServerOnce || !this._loadedFromLocalStorage || etagChanged || revChanged || (this._dirtyCollections.size > 0);
+                if (!changed) {
+                    changed = JSON.stringify(this._data) !== JSON.stringify(nextData);
+                }
+                if (changed) {
+                    nextData._version = DATA_VERSION;
                     this._data = nextData;
-                    localStorage.setItem(STORE_KEY, newJson);
+                    this._loadedFromLocalStorage = true;
+                    this._scheduleLocalPersist();
                     if (!quiet) console.log('[Store] Synced from server ✅');
-                    if (typeof App !== 'undefined' && App.updateNavVisibility) {
-                        App.updateNavVisibility();
-                    }
-                    if (typeof App !== 'undefined' && App.renderCurrentPage) {
-                        App.renderCurrentPage();
+                    const appEl = typeof document !== 'undefined' ? document.getElementById('app') : null;
+                    if (!appEl || appEl.style.display !== 'none') {
+                        if (typeof App !== 'undefined' && App.updateNavVisibility) {
+                            App.updateNavVisibility();
+                        }
+                        if (typeof App !== 'undefined' && App.renderCurrentPage) {
+                            App.renderCurrentPage();
+                        }
                     }
                 }
                 this._serverAvailable = true;
@@ -1244,7 +1362,7 @@ const Store = {
         if (res.surgeriesRevision != null) this._serverRevisions.surgeries = res.surgeriesRevision;
         if (res.schedulesRevision != null) this._serverRevisions.schedules = res.schedulesRevision;
         if (res.robotCasesRevision != null) this._serverRevisions.robotCases = res.robotCasesRevision;
-        this._lastEtag = null;
+        this.clearEtag();
 
         if (!this._serverSyncedData) this._serverSyncedData = {};
         const upsertInList = (list, rec, matchKey = 'id') => {
