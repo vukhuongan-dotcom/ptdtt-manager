@@ -554,7 +554,7 @@ def register_surgery_approval_routes(app, sf_mod):
 
     @app.route("/api/surgery/procedure-catalog", methods=["GET"])
     def get_surgery_procedure_catalog_public_auth():
-        """Read-only BVBD 309-procedure catalog & dynamic annual attending column schedules for authenticated users (Zero-PHI)."""
+        """Read-only BVBD procedure catalog & dynamic annual attending column schedules for authenticated users (Zero-PHI)."""
         try:
             db = sf_mod.load_data()
             resolve_live_user_fail_closed(
@@ -591,6 +591,7 @@ def register_surgery_approval_routes(app, sf_mod):
                 "surgicalColumnSchedules": db_copy_scheds,
                 "latestColumnYear": years[0] if years else 2026,
                 "robotSystems": copy.deepcopy(rcfg.get("robotSystems") or ROBOT_SYSTEM_META),
+                "hinotoriFull6EffectiveFrom": str(rcfg.get("hinotoriFull6EffectiveFrom") or "2026-12-11"),
                 "davinciSummary": get_davinci_quota_summary(db, rcfg),
             })
         except ApprovalEngineError as e:

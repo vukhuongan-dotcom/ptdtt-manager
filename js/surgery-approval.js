@@ -1199,9 +1199,10 @@ const SurgeryApprovalPage = {
                             const name = p.name || p.officialName || '';
                             const rankCode = p.rankCode || p.procedureClass || 'unclassified';
                             const rankLabel = p.rankLabel || (rankCode === 'unclassified' ? 'Chưa phân loại' : (rankCode || '—'));
-                            const approachGroup = p.approachGroup || (String(id).startsWith('PTNS') ? 'noisoi' : 'mo');
-                            const approachLabel = approachGroup === 'noisoi' ? 'Nội soi' : 'Mổ mở';
-                            const _searchNorm = this._normViSearch(`${name} ${rankLabel} ${approachLabel} ${id}`);
+                            const approachGroup = p.approachGroup || (String(id).startsWith('ROBOT') ? 'robot' : (String(id).startsWith('PTNS') ? 'noisoi' : 'mo'));
+                            const approachLabel = approachGroup === 'robot' ? 'Robot' : (approachGroup === 'noisoi' ? 'Nội soi' : 'Mổ mở');
+                            const codeStr = Array.isArray(p.dvktCodes) ? p.dvktCodes.join(' ') : '';
+                            const _searchNorm = this._normViSearch(`${name} ${rankLabel} ${approachLabel} ${id} ${codeStr}`);
                             return {
                                 ...p,
                                 id,
@@ -3746,8 +3747,8 @@ const SurgeryApprovalPage = {
                 ${canEdit ? `
                 <div class="sap-catalog-search-row">
                     <input id="sap-catalog-search-input" type="search" class="sap-input"
-                        placeholder="Gõ từ khóa (có/không dấu) hoặc chạm để cuộn chọn trong ${catalogProcs.length || 309} kỹ thuật..."
-                        aria-label="Tìm kiếm hoặc cuộn chọn trong danh mục 309 phẫu thuật"
+                        placeholder="Gõ từ khóa (có/không dấu) hoặc chạm để cuộn chọn trong ${catalogProcs.length || 317} kỹ thuật..."
+                        aria-label="Tìm kiếm hoặc cuộn chọn trong danh mục ${catalogProcs.length || 317} phẫu thuật"
                         value="${Utils.escapeHtml(this._catalogQuery)}"
                         onfocus="SurgeryApprovalPage.openCatalogBrowser(${s.id}, true)"
                         oninput="SurgeryApprovalPage.onCatalogSearchInput(${s.id}, this.value)">
@@ -3755,7 +3756,7 @@ const SurgeryApprovalPage = {
                         id="sap-btn-toggle-catalog-browse"
                         aria-expanded="${Boolean(this._catalogBrowseOpen)}"
                         onclick="SurgeryApprovalPage.toggleCatalogBrowser(${s.id})">
-                        ${this._ico('📋')} <span id="sap-btn-toggle-catalog-label">${this._catalogBrowseOpen ? 'Thu gọn danh sách ▴' : `Danh sách ${catalogProcs.length || 309} kỹ thuật ▾`}</span>
+                        ${this._ico('📋')} <span id="sap-btn-toggle-catalog-label">${this._catalogBrowseOpen ? 'Thu gọn danh sách ▴' : `Danh sách ${catalogProcs.length || 317} kỹ thuật ▾`}</span>
                     </button>
                 </div>
                 <div id="sap-catalog-results-box">
@@ -5533,7 +5534,7 @@ const SurgeryApprovalPage = {
             onclick="SurgeryApprovalPage.selectCatalogEntry(${s.id}, '${p.id}', '${p.rankCode}')">
             <span class="sap-catalog-opt-name"><span class="sap-catalog-opt-idx">${idx}.</span> ${Utils.escapeHtml(p.name)}</span>
             <span class="sap-catalog-opt-badges">
-                <span class="sap-tag sap-tag--subtle">${Utils.escapeHtml(p.approachLabel || (p.approachGroup === 'noisoi' ? 'Nội soi' : 'Mổ mở'))}</span>
+                <span class="sap-tag sap-tag--subtle">${Utils.escapeHtml(p.approachLabel || (p.approachGroup === 'robot' ? 'Robot' : (p.approachGroup === 'noisoi' ? 'Nội soi' : 'Mổ mở')))}</span>
                 <span class="sap-tag">${Utils.escapeHtml(p.rankLabel)}</span>
             </span>
         </button>`;
@@ -5545,7 +5546,8 @@ const SurgeryApprovalPage = {
 
         const pcObj = s.clinicalClassification?.procedureClass || {};
         const { allProcs, matched, qNorm } = this._getFilteredCatalogProcedures(s);
-        const totalCount = allProcs.length || 309;
+        const totalCount = allProcs.length || 317;
+        const robotCount = allProcs.filter(p => p.approachGroup === 'robot').length;
         const moCount = allProcs.filter(p => p.approachGroup === 'mo').length;
         const nsCount = allProcs.filter(p => p.approachGroup === 'noisoi').length;
         const appFilter = this._catalogApproachFilter || 'all';
@@ -5554,6 +5556,7 @@ const SurgeryApprovalPage = {
 
         const approachChips = [
             { val: 'all', label: `Tất cả (${totalCount})` },
+            { val: 'robot', label: `Robot (${robotCount})` },
             { val: 'mo', label: `Mổ mở (${moCount})` },
             { val: 'noisoi', label: `Nội soi (${nsCount})` }
         ];
@@ -5576,21 +5579,31 @@ const SurgeryApprovalPage = {
                 </button>
             </div>`;
         } else if (!qNorm && appFilter === 'all') {
+            const preferRobot = s.approachType === 'robot';
             const preferNs = s.approachType === 'noisoi' || s.approachType === 'robot';
+            const robotItems = matched.filter(p => p.approachGroup === 'robot');
             const nsItems = matched.filter(p => p.approachGroup === 'noisoi');
             const moItems = matched.filter(p => p.approachGroup === 'mo');
-            const groups = preferNs
+            const groups = preferRobot
                 ? [
+                    { key: 'robot', title: 'Phẫu thuật Robot Hinotori', items: robotItems },
                     { key: 'noisoi', title: 'Phẫu thuật Nội soi / Robot', items: nsItems },
                     { key: 'mo', title: 'Phẫu thuật Mở', items: moItems }
                 ]
-                : [
-                    { key: 'mo', title: 'Phẫu thuật Mở', items: moItems },
-                    { key: 'noisoi', title: 'Phẫu thuật Nội soi / Robot', items: nsItems }
-                ];
+                : (preferNs
+                    ? [
+                        { key: 'noisoi', title: 'Phẫu thuật Nội soi / Robot', items: nsItems },
+                        { key: 'robot', title: 'Phẫu thuật Robot Hinotori', items: robotItems },
+                        { key: 'mo', title: 'Phẫu thuật Mở', items: moItems }
+                    ]
+                    : [
+                        { key: 'mo', title: 'Phẫu thuật Mở', items: moItems },
+                        { key: 'noisoi', title: 'Phẫu thuật Nội soi / Robot', items: nsItems },
+                        { key: 'robot', title: 'Phẫu thuật Robot Hinotori', items: robotItems }
+                    ]);
             let runningIdx = 0;
             listBodyHtml = `
-            <div class="sap-catalog-results sap-catalog-results--browse" role="listbox" aria-label="Danh sách 309 kỹ thuật phẫu thuật">
+            <div class="sap-catalog-results sap-catalog-results--browse" role="listbox" aria-label="Danh sách ${totalCount} kỹ thuật phẫu thuật">
                 ${groups.filter(g => g.items.length > 0).map(g => `
                     <div class="sap-catalog-group-header">${Utils.escapeHtml(g.title)} (${g.items.length} kỹ thuật)</div>
                     ${g.items.map(p => {
@@ -5646,7 +5659,7 @@ const SurgeryApprovalPage = {
 
         const toggleBtn = document.getElementById('sap-btn-toggle-catalog-browse');
         const toggleLbl = document.getElementById('sap-btn-toggle-catalog-label');
-        const totalCount = (this._catalogData?.procedures || []).length || 309;
+        const totalCount = (this._catalogData?.procedures || []).length || 317;
         const isOpen = Boolean(this._catalogBrowseOpen || (this._catalogQuery || '').trim());
         if (toggleBtn) {
             toggleBtn.classList.toggle('sap-btn--primary', isOpen);

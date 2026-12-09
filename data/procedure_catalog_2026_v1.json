@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "2026.v1",
+  "catalogVersion": "2026.v2",
   "ruleVersion": "2026.10.v4",
   "scope": "departmental_step1_only",
   "zeroHisCoupling": true,
@@ -4629,6 +4629,170 @@
       "approachGroup": "mo",
       "procedureClass": "PT-I",
       "dvktCodes": []
+    },
+    {
+      "catalogEntryId": "ROBOT-H01",
+      "aliases": [
+        "ROBOT-H01",
+        "H01",
+        "03.4157.1208",
+        "1208",
+        "Hinotori",
+        "Robot cắt đoạn đại trực tràng",
+        "Robot cắt đại tràng",
+        "Robot cắt trực tràng",
+        "Robot cắt trước thấp"
+      ],
+      "rowIndex": 1,
+      "sheetCode": "H01",
+      "officialName": "Phẫu thuật nội soi có Robot [cắt đoạn đại trực tràng] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [cắt đoạn đại trực tràng] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1208"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H02",
+      "aliases": [
+        "ROBOT-H02",
+        "H02",
+        "03.4157.1208",
+        "1208",
+        "Hinotori",
+        "Robot cắt dạ dày"
+      ],
+      "rowIndex": 2,
+      "sheetCode": "H02",
+      "officialName": "Phẫu thuật nội soi có Robot [cắt dạ dày] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [cắt dạ dày] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1208"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H03",
+      "aliases": [
+        "ROBOT-H03",
+        "H03",
+        "03.4157.1208",
+        "1208",
+        "Hinotori",
+        "Robot cắt thực quản"
+      ],
+      "rowIndex": 3,
+      "sheetCode": "H03",
+      "officialName": "Phẫu thuật nội soi có Robot [cắt thực quản] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [cắt thực quản] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1208"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H04",
+      "aliases": [
+        "ROBOT-H04",
+        "H04",
+        "03.4157.1205",
+        "1205",
+        "Hinotori",
+        "Robot cắt gan"
+      ],
+      "rowIndex": 4,
+      "sheetCode": "H04",
+      "officialName": "Phẫu thuật nội soi có Robot [cắt gan] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [cắt gan] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1205"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H05",
+      "aliases": [
+        "ROBOT-H05",
+        "H05",
+        "03.4157.1205",
+        "1205",
+        "Hinotori",
+        "Robot cắt nang ống mật chủ"
+      ],
+      "rowIndex": 5,
+      "sheetCode": "H05",
+      "officialName": "Phẫu thuật nội soi có Robot [cắt nang ống mật chủ] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [cắt nang ống mật chủ] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1205"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H06",
+      "aliases": [
+        "ROBOT-H06",
+        "H06",
+        "03.4157.1205",
+        "1205",
+        "Hinotori",
+        "Robot cắt u tụy"
+      ],
+      "rowIndex": 6,
+      "sheetCode": "H06",
+      "officialName": "Phẫu thuật nội soi có Robot [cắt u tụy] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [cắt u tụy] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1205"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H07",
+      "aliases": [
+        "ROBOT-H07",
+        "H07",
+        "03.4157.1205",
+        "1205",
+        "Hinotori",
+        "Robot u đường mật ngoài gan"
+      ],
+      "rowIndex": 7,
+      "sheetCode": "H07",
+      "officialName": "Phẫu thuật nội soi có Robot [u đường mật ngoài gan] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [u đường mật ngoài gan] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1205"
+      ]
+    },
+    {
+      "catalogEntryId": "ROBOT-H08",
+      "aliases": [
+        "ROBOT-H08",
+        "H08",
+        "03.4157.1207",
+        "1207",
+        "Hinotori",
+        "Robot điều trị sa sinh dục",
+        "Robot sa sinh dục"
+      ],
+      "rowIndex": 8,
+      "sheetCode": "H08",
+      "officialName": "Phẫu thuật nội soi có Robot [điều trị sa sinh dục] -Hinotori",
+      "normalizedName": "phẫu thuật nội soi có robot [điều trị sa sinh dục] -hinotori",
+      "approachGroup": "robot",
+      "procedureClass": "PT-ĐB",
+      "dvktCodes": [
+        "03.4157.1207"
+      ]
     }
   ]
 }

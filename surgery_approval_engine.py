@@ -3467,7 +3467,7 @@ def _normalize_method_for_catalog_match(s: str) -> str:
 
 def suggest_procedure_from_method(catalog: dict, method: str, approach_type: str):
     """
-    Matches free-text method against 309-procedure catalog.
+    Matches free-text method against BVBD procedure catalog (including Hinotori Robot DVKT entries).
     Never auto-confirms; returns (suggestedCatalogCode, suggestedClass, candidateMatches).
     If method matches multiple entries of DIFFERENT classes (e.g. 'Cắt đại tràng') or 0 entries -> 'unknown_ambiguous'.
     """
@@ -3476,6 +3476,38 @@ def suggest_procedure_from_method(catalog: dict, method: str, approach_type: str
     norm = normalize_vn_text(method)
     if not norm:
         return None, "unknown_ambiguous", []
+
+    if approach_type == "robot":
+        robot_procs = [p for p in (catalog.get("procedures") or []) if p.get("approachGroup") == "robot"]
+        raw_upper = str(method or "").strip().upper()
+        exact_robot = [
+            p for p in robot_procs
+            if p.get("normalizedName") == norm
+            or norm in [normalize_vn_text(a) for a in (p.get("aliases") or [])]
+        ]
+        if len(exact_robot) == 1:
+            return exact_robot[0]["catalogEntryId"], exact_robot[0]["procedureClass"], exact_robot[:10]
+        if exact_robot:
+            return None, "unknown_ambiguous", exact_robot[:10]
+
+        code_matches = [
+            p for p in robot_procs
+            if raw_upper and any(raw_upper == str(c).strip().upper() for c in (p.get("dvktCodes") or []))
+        ]
+        if len(code_matches) == 1:
+            return code_matches[0]["catalogEntryId"], code_matches[0]["procedureClass"], code_matches[:10]
+        if code_matches:
+            return None, "unknown_ambiguous", code_matches[:10]
+
+        sub_robot = [
+            p for p in robot_procs
+            if (len(norm) >= 8 and norm in p.get("normalizedName", ""))
+            or (len(p.get("normalizedName", "")) >= 12 and p.get("normalizedName", "") in norm)
+        ]
+        if len(sub_robot) == 1:
+            return sub_robot[0]["catalogEntryId"], sub_robot[0]["procedureClass"], sub_robot[:10]
+        if "hinotori" in norm and sub_robot:
+            return None, "unknown_ambiguous", sub_robot[:10]
 
     group = "noisoi" if approach_type in ("noisoi", "robot") else "mo"
     group_procs = [p for p in (catalog.get("procedures") or []) if p.get("approachGroup") == group]

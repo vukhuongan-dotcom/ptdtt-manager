@@ -505,6 +505,9 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
     def test_tc06_playwright_chromium_and_webkit_e2e_and_screenshots(self):
         _, db_file, client = self._new_env()
         self._extend_davinci_retire_for_test(db_file)
+        db = json.loads(db_file.read_text(encoding="utf-8"))
+        db.setdefault("robotConfig", {})["hinotoriFull6EffectiveFrom"] = _iso_offset(31)
+        db_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
         target_day = _iso_offset(2)
         if target_day < "2026-12-01":
             target_day = "2026-12-05"

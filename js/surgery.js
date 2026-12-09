@@ -942,6 +942,7 @@ const SurgeryPage = {
                         surgicalColumnSchedules: data.surgicalColumnSchedules || null,
                         latestColumnYear: data.latestColumnYear || null,
                         robotSystems: data.robotSystems || null,
+                        hinotoriFull6EffectiveFrom: data.hinotoriFull6EffectiveFrom || '2026-12-11',
                         davinciSummary: data.davinciSummary || null
                     };
                     if (typeof StaffPage !== 'undefined' && data.surgicalColumnSchedules && !StaffPage._columnSchedules) {
@@ -1115,7 +1116,7 @@ const SurgeryPage = {
         if (normMethod.length >= 8) {
             const fuzzy = procs.find(p => {
                 const pn = this._normSearch(p.officialName);
-                const appOk = !targetGroup || p.approachGroup === targetGroup;
+                const appOk = !targetGroup || p.approachGroup === targetGroup || (targetGroup === 'robot' && p.approachGroup === 'noisoi');
                 return appOk && pn.length >= 8 && (pn.includes(normMethod) || normMethod.includes(pn));
             });
             if (fuzzy) {
@@ -1541,9 +1542,10 @@ const SurgeryPage = {
 
     _effectiveHinotoriStandardSlots(rSysMap, targetDate = '') {
         const dIso = String(targetDate || '').trim();
-        if (dIso && dIso >= '2026-12-11') return 6;
+        const eff6From = (this._procedureCatalogCache && this._procedureCatalogCache.hinotoriFull6EffectiveFrom) || '2026-12-11';
+        if (dIso && dIso >= eff6From) return 6;
         const todayIso = (typeof Utils !== 'undefined' && Utils.localDateStr) ? Utils.localDateStr() : new Date().toISOString().slice(0, 10);
-        if (!dIso && todayIso >= '2026-12-11') return 6;
+        if (!dIso && todayIso >= eff6From) return 6;
         const hMeta = (rSysMap && rSysMap.H) || { standardDailySlots: 4 };
         return Number(hMeta.standardDailySlots || 4) === 6 ? 6 : 4;
     },
@@ -2035,7 +2037,8 @@ const SurgeryPage = {
     },
 
     _mapApproachToCatalogGroup(approachType) {
-        if (approachType === 'noisoi' || approachType === 'robot') return 'noisoi';
+        if (approachType === 'robot') return 'robot';
+        if (approachType === 'noisoi') return 'noisoi';
         if (approachType === 'mo') return 'mo';
         return '';
     },
@@ -2058,10 +2061,16 @@ const SurgeryPage = {
         };
 
         // 1. Prioritize BVBD catalog matching activeApproach, preserving PT classification badge
+        const tierRank = (p) => {
+            if (!targetGroup) return 1;
+            if (p.approachGroup === targetGroup) return 0;
+            if (targetGroup === 'robot' && p.approachGroup === 'noisoi') return 1;
+            return targetGroup === 'robot' ? 2 : 1;
+        };
         const sortedCatalog = [...catalogProcs].sort((a, b) => {
-            const aMatch = targetGroup && a.approachGroup === targetGroup ? 0 : 1;
-            const bMatch = targetGroup && b.approachGroup === targetGroup ? 0 : 1;
-            if (aMatch !== bMatch) return aMatch - bMatch;
+            const aTier = tierRank(a);
+            const bTier = tierRank(b);
+            if (aTier !== bTier) return aTier - bTier;
             return (a.rowIndex || 999) - (b.rowIndex || 999);
         });
         for (const p of sortedCatalog) {
@@ -2070,15 +2079,17 @@ const SurgeryPage = {
             const key = this._normSearch(name);
             if (seen.has(key)) continue;
             const aliasText = Array.isArray(p.aliases) ? p.aliases.join(' ') : '';
-            if (!matchTokens(`${name} ${p.sheetCode || ''} ${aliasText}`)) continue;
+            const codeText = Array.isArray(p.dvktCodes) ? p.dvktCodes.join(' ') : '';
+            if (!matchTokens(`${name} ${p.sheetCode || ''} ${aliasText} ${codeText}`)) continue;
             seen.add(key);
             const cls = (p.procedureClass && p.procedureClass !== 'unclassified') ? p.procedureClass : '';
+            const metaLabel = (p.approachGroup === 'robot' && cls) ? `Robot · ${cls}` : cls;
             items.push({
                 value: name,
-                meta: cls,
+                meta: metaLabel,
                 procClass: cls,
                 approachGroup: p.approachGroup || '',
-                priorityBoost: (targetGroup && p.approachGroup === targetGroup) ? 2 : 1
+                priorityBoost: tierRank(p) === 0 ? 2 : 1
             });
             if (items.length >= 10) break;
         }
@@ -2137,7 +2148,11 @@ const SurgeryPage = {
             if (!name) continue;
             const pn = this._normSearch(name);
             const aliasText = Array.isArray(p.aliases) ? p.aliases.join(' ') : '';
-            const hay = aliasText ? `${pn} ${this._normSearch(aliasText)}` : pn;
+            const codeText = Array.isArray(p.dvktCodes) ? p.dvktCodes.join(' ') : '';
+            const hayParts = [pn];
+            if (aliasText) hayParts.push(this._normSearch(aliasText));
+            if (codeText) hayParts.push(this._normSearch(codeText));
+            const hay = hayParts.join(' ');
 
             if (strictSearch && qTokens.length && !qTokens.every(tk => hay.includes(tk))) {
                 continue;
@@ -2146,12 +2161,13 @@ const SurgeryPage = {
             let score = 0;
             let hits = 0;
             if (targetGroup && p.approachGroup === targetGroup) score += 12;
-            if (qNorm && (pn.includes(qNorm) || (pn.length >= 8 && qNorm.includes(pn)))) {
+            else if (targetGroup === 'robot' && p.approachGroup === 'noisoi') score += 6;
+            if (qNorm && (hay.includes(qNorm) || (pn.length >= 8 && qNorm.includes(pn)))) {
                 score += 35;
             }
             if (qTokens.length) {
                 for (const tk of qTokens) {
-                    if (pn.includes(tk)) hits += 1;
+                    if (hay.includes(tk)) hits += 1;
                 }
                 if (hits > 0) {
                     const pTokens = pn.split(' ').filter(t => t.length >= 2 && !stopWords.has(t));
@@ -2162,7 +2178,7 @@ const SurgeryPage = {
                 proc: p,
                 hits,
                 score,
-                groupMatch: targetGroup && p.approachGroup === targetGroup ? 1 : 0
+                groupMatch: (targetGroup && (p.approachGroup === targetGroup || (targetGroup === 'robot' && p.approachGroup === 'noisoi'))) ? 1 : 0
             });
         }
 
@@ -2186,7 +2202,7 @@ const SurgeryPage = {
         }
         listEl.innerHTML = this._dvktDialogMatches.map((p, idx) => {
             const cls = (p.procedureClass && p.procedureClass !== 'unclassified') ? p.procedureClass : '';
-            const appLabel = p.approachGroup === 'noisoi' ? 'Nội soi' : (p.approachGroup === 'mo' ? 'Mổ mở' : '');
+            const appLabel = p.approachGroup === 'robot' ? 'Robot' : (p.approachGroup === 'noisoi' ? 'Nội soi' : (p.approachGroup === 'mo' ? 'Mổ mở' : ''));
             return `
                 <button type="button" class="surg-dvkt-item" data-dvkt-idx="${idx}" onclick="SurgeryPage._applyDvktAndSave(${idx})">
                     <span class="surg-dvkt-item-name">${Utils.escapeHtml(p.officialName || '')}</span>
@@ -2203,6 +2219,7 @@ const SurgeryPage = {
         this._closeDvktConfirmDialog(false);
         this._dvktDialogContext = { rawMethod, approachType, currentId: currentId || 0 };
         const initialMatches = this._findSimilarDvktProcedures(rawMethod, approachType, 5, false);
+        const totalDvkt = (this._procedureCatalogCache?.procedures || []).length || 317;
 
         const overlay = document.createElement('div');
         overlay.id = 'surgery-dvkt-dialog';
@@ -2219,7 +2236,7 @@ const SurgeryPage = {
                 <div class="surg-dvkt-current">
                     Phương án tự nhập: <strong>${Utils.escapeHtml(rawMethod)}</strong>
                 </div>
-                <input type="search" id="surg-dvkt-search" class="surg-dvkt-search" placeholder="Tìm nhanh trong 309 DVKT BVBD..." aria-label="Tìm trong 309 dịch vụ kỹ thuật BVBD" oninput="SurgeryPage._filterDvktDialog(this.value)">
+                <input type="search" id="surg-dvkt-search" class="surg-dvkt-search" placeholder="Tìm nhanh trong ${totalDvkt} DVKT BVBD..." aria-label="Tìm trong ${totalDvkt} dịch vụ kỹ thuật BVBD" oninput="SurgeryPage._filterDvktDialog(this.value)">
                 <div id="surg-dvkt-list" class="surg-dvkt-list" role="listbox"></div>
                 <div class="surg-dvkt-footer">
                     <button type="button" class="btn btn-secondary" onclick="SurgeryPage._closeDvktConfirmDialog(true)">Quay lại sửa</button>
@@ -2339,9 +2356,14 @@ const SurgeryPage = {
             || dNorm.includes('dai trang len');
         const isTransverseColon = dNorm.includes('dai trang ngang');
         const isRectal = !isStomaClosure && (dNorm.includes('truc trang') || dNorm.includes('ong hau mon'));
+        const isColorectal = isSigmaOrLeft || isRightColon || isTransverseColon || isRectal || dNorm.includes('dai truc trang') || dNorm.includes('dai trang');
+        const isEsophagus = dNorm.includes('thuc quan');
+        const isLiver = dNorm.includes('u gan') || dNorm.includes('ung thu gan') || dNorm.includes('k gan') || dNorm.includes('cat gan') || dNorm.includes('ung thu bieu mo te bao gan') || dNorm.includes('hcc');
+        const isPancreas = dNorm.includes('tuy') || dNorm.includes('u tuy') || dNorm.includes('k tuy');
+        const isPelvicFloor = dNorm.includes('sa sinh duc') || dNorm.includes('sa tang chau') || dNorm.includes('sa tu cung') || dNorm.includes('sa truc trang');
         const isAppendix = dNorm.includes('ruot thua');
         const isGastric = dNorm.includes('da day') || dNorm.includes('hang vi') || dNorm.includes('tam vi') || dNorm.includes('mon vi');
-        const isGallbladder = dNorm.includes('tui mat') || dNorm.includes('duong mat');
+        const isGallbladder = dNorm.includes('tui mat') || dNorm.includes('duong mat') || dNorm.includes('ong mat chu');
 
         // Historical co-occurrence boost mapped strictly onto official BVBD catalog entries
         const histBoostByNorm = new Map();
@@ -2465,8 +2487,18 @@ const SurgeryPage = {
                 if (dNorm.includes('thung') && pn.includes('thung')) score += 20;
             }
 
-            if (isGallbladder && (pn.includes('tui mat') || pn.includes('duong mat'))) {
+            if (isGallbladder && (pn.includes('tui mat') || pn.includes('duong mat') || pn.includes('ong mat chu'))) {
                 score += 45;
+            }
+
+            if (targetGroup === 'robot' && p.approachGroup === 'robot') {
+                if (isColorectal && pn.includes('dai truc trang')) score += 80;
+                if (isGastric && pn.includes('da day')) score += 80;
+                if (isEsophagus && pn.includes('thuc quan')) score += 80;
+                if (isLiver && pn.includes('cat gan')) score += 80;
+                if (isGallbladder && (pn.includes('ong mat chu') || pn.includes('duong mat'))) score += 80;
+                if (isPancreas && pn.includes('u tuy')) score += 80;
+                if (isPelvicFloor && pn.includes('sa sinh duc')) score += 80;
             }
 
             // General token overlap (excluding false 'tri' match unless real hemorrhoid)
@@ -2485,8 +2517,9 @@ const SurgeryPage = {
             if (hBoost > 0) score += hBoost;
 
             // Active approach tie-breaker & bonus
-            const groupMatch = Boolean(targetGroup && p.approachGroup === targetGroup);
-            if (groupMatch) score += 20;
+            const groupMatch = Boolean(targetGroup && (p.approachGroup === targetGroup || (targetGroup === 'robot' && p.approachGroup === 'noisoi')));
+            if (targetGroup && p.approachGroup === targetGroup) score += (targetGroup === 'robot' ? 28 : 20);
+            else if (targetGroup === 'robot' && p.approachGroup === 'noisoi') score += 10;
 
             scored.push({
                 proc: p,
@@ -2857,7 +2890,7 @@ const SurgeryPage = {
             } else if (normMethod.length >= 8) {
                 const fuzzy = catalogProcs.find(p => {
                     const pn = this._normSearch(p.officialName);
-                    const appOk = !approachVal || p.approachGroup === approachVal;
+                    const appOk = !approachVal || p.approachGroup === approachVal || (approachVal === 'robot' && p.approachGroup === 'noisoi');
                     return appOk && pn.length >= 8 && (pn.includes(normMethod) || normMethod.includes(pn));
                 });
                 if (fuzzy) matchedClass = fuzzy.procedureClass || '';
