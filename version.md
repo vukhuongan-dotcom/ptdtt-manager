@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Sửa lỗi tranh chấp đa luồng (race condition) trên _CrossProcessLock._fd gây HTTP 500 ngẫu nhiên (`[BUG-303]`).
 - Sửa lỗi Web Push iOS màn hình khóa, đồng bộ SW standalone PWA, icon chuông mobile 320-430px & âm báo trong app Khẩn/Quan trọng (Pilot FEAT-284) (`[BUG-299]`, commit `85fa8ed`, build `v2612091315`).
 - Đồng bộ assertion test_feat248::test_15 với gợi ý kỹ thuật Robot 2 lớp sau FEAT-298 (`[BUG-301]`, commit `b3224d7`).
 - Đồng bộ mốc hinotoriFull6EffectiveFrom cho SurgeryPage qua /api/surgery/procedure-catalog và cố định mốc ngày trong test_feat257::test_tc06 (`[BUG-297]`, commit `e1d626b`, build `v2612091030`).

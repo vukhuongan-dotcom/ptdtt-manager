@@ -135,21 +135,49 @@ import fcntl
 _DB_LOCK_FILE = os.path.join(DATA_DIR, '.db.lock')
 
 class _CrossProcessLock:
-    """File-based lock using fcntl.flock — works across Gunicorn workers."""
+    """Thread-safe + cross-process file lock using threading.RLock + fcntl.flock."""
     def __init__(self, path=None):
         self._path = path
-        self._fd = None
+        self._tlock = threading.RLock()
+        self._local = threading.local()
+
     def __enter__(self):
-        lock_path = self._path or _DB_LOCK_FILE
-        os.makedirs(os.path.dirname(lock_path), exist_ok=True)
-        self._fd = open(lock_path, 'a+')
-        fcntl.flock(self._fd, fcntl.LOCK_EX)
+        self._tlock.acquire()
+        depth = getattr(self._local, 'depth', 0)
+        if depth == 0:
+            try:
+                lock_path = self._path or _DB_LOCK_FILE
+                os.makedirs(os.path.dirname(lock_path), exist_ok=True)
+                fd = open(lock_path, 'a+')
+                try:
+                    fcntl.flock(fd, fcntl.LOCK_EX)
+                except Exception:
+                    fd.close()
+                    raise
+                self._local.fd = fd
+            except Exception:
+                self._tlock.release()
+                raise
+        self._local.depth = depth + 1
         return self
+
     def __exit__(self, *args):
-        if self._fd:
-            fcntl.flock(self._fd, fcntl.LOCK_UN)
-            self._fd.close()
-            self._fd = None
+        depth = getattr(self._local, 'depth', 0)
+        if depth <= 0:
+            return
+        depth -= 1
+        self._local.depth = depth
+        try:
+            if depth == 0:
+                fd = getattr(self._local, 'fd', None)
+                self._local.fd = None
+                if fd is not None:
+                    try:
+                        fcntl.flock(fd, fcntl.LOCK_UN)
+                    finally:
+                        fd.close()
+        finally:
+            self._tlock.release()
 
 _data_lock = _CrossProcessLock()
 
