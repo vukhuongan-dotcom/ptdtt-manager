@@ -73,7 +73,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Tự điền sẵn tên đăng nhập mặc định khi đã tick Ghi nhớ thiết bị này & đặt focus vào ô Mật khẩu cho Face ID 1 chạm (v2612091455) (`[FEAT-305]`, build `v2612091455`).
+- Tự điền sẵn tên đăng nhập mặc định khi đã tick Ghi nhớ thiết bị này & đặt focus vào ô Mật khẩu cho Face ID 1 chạm (v2612091455) (`[FEAT-305]`, commit `6fefc40`, build `v2612091455`).
 - Bỏ tiền tố mã ROBOT-H0x · 03.4157.1208 — khi hiển thị tên DVKT Robot trong chi tiết ca mổ (`[FEAT-300]`, commit `f3a2047`, build `v2612091220`).
 - Tách 2 lớp Mã DVKT Robot BVBD & Phương pháp PT (21 gợi ý lâm sàng), đồng bộ 5 điểm nhập, thông báo 2 tuần, Thống kê cột PT + Excel 4 sheets và script backfill Hinotori 2026 (`[FEAT-298]`, commit `22b24dd`, build `v2612091200`).
 - Bổ sung 8 DVKT Phẫu thuật Robot Hinotori (1 bản BV, không giá) vào danh mục phương pháp phẫu thuật khoa PTĐTT (`[FEAT-296]`, commit `e1d626b`, build `v2612091030`).
