@@ -4045,7 +4045,7 @@
                 ${(rc.status !== 'da_xep_noisoi' && rc.scheduledApproach !== 'noisoi' && typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.resolveRobotDvktForCase === 'function') ? (() => {
                     const rDvkt = SurgeryPage.resolveRobotDvktForCase({ ...rc, approachType: 'robot', method: rc.robotProcedure });
                     const txt = (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG')
-                        ? `${esc(rDvkt.dvktEntryId)} · ${esc(rDvkt.dvktCode || '')} — ${esc(rDvkt.dvktOfficialName || '')} (${esc(rDvkt.procedureClass || 'PT-ĐB')})`
+                        ? `${esc(rDvkt.dvktOfficialName || '')} (${esc(rDvkt.procedureClass || 'PT-ĐB')})`
                         : 'Ngoài 8 mã Hinotori · BCN duyệt sau';
                     return `<div><strong>Mã DVKT Robot BVBD:</strong> ${txt}</div>`;
                 })() : ''}

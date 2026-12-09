@@ -818,7 +818,7 @@ const SurgeryPage = {
                 ${(s.approachType === 'robot' || s.surgeryType === 'robot') ? (() => {
                     const rDvkt = this.resolveRobotDvktForCase(s);
                     const dvktText = (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG')
-                        ? `${Utils.escapeHtml(rDvkt.dvktEntryId)} · ${Utils.escapeHtml(rDvkt.dvktCode || '')} — ${Utils.escapeHtml(rDvkt.dvktOfficialName || '')} (${Utils.escapeHtml(rDvkt.procedureClass || 'PT-ĐB')})`
+                        ? `${Utils.escapeHtml(rDvkt.dvktOfficialName || '')} (${Utils.escapeHtml(rDvkt.procedureClass || 'PT-ĐB')})`
                         : '<span class="surg-rbt-dvkt-pill is-pending">Ngoài 8 mã Hinotori · BCN duyệt sau</span>';
                     return `<div class="surgery-detail-row">
                     <div class="surgery-detail-label">Mã DVKT Robot BVBD</div>
