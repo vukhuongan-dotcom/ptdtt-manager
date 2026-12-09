@@ -68,7 +68,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Tách 2 lớp Mã DVKT Robot BVBD & Phương pháp PT (21 gợi ý lâm sàng), đồng bộ 5 điểm nhập, thông báo 2 tuần, Thống kê cột PT + Excel 4 sheets và script backfill Hinotori 2026 (`[FEAT-298]`, build `v2612091200`).
+- Tách 2 lớp Mã DVKT Robot BVBD & Phương pháp PT (21 gợi ý lâm sàng), đồng bộ 5 điểm nhập, thông báo 2 tuần, Thống kê cột PT + Excel 4 sheets và script backfill Hinotori 2026 (`[FEAT-298]`, commit `22b24dd`, build `v2612091200`).
 - Bổ sung 8 DVKT Phẫu thuật Robot Hinotori (1 bản BV, không giá) vào danh mục phương pháp phẫu thuật khoa PTĐTT (`[FEAT-296]`, commit `e1d626b`, build `v2612091030`).
 - Triển khai Gói C1 (Giai đoạn 2): Khối Việc của tôi Trang chủ theo 4+1 nhóm vai trò & Báo cáo 7h/16h tự điền sẵn số liệu + form 1 cột chữ lớn (`[FEAT-295]`, commit `2864aed`, build `v2612071315`).
 - Triển khai Giai đoạn 1: Tinh gọn Hướng dẫn 3 bước (U2), Tái bố cục Tổng quan mobile (U4) & Chữ >= 12px / Nút >= 44px (U6) (`[FEAT-294]`, commit `6faaae5`, build `v2612071200`).
