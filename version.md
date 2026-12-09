@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Tách 2 hàng header ngăn kéo Thông báo chống chồng chữ trên Honor 500 / 320-430px & Desktop (`[BUG-302]`, build `v2612091405`).
+- Tách 2 hàng header ngăn kéo Thông báo chống chồng chữ trên Honor 500 / 320-430px & Desktop (`[BUG-302]`, commit `c57c964`, build `v2612091405`).
 - Sửa lỗi tranh chấp đa luồng (race condition) trên _CrossProcessLock._fd gây HTTP 500 ngẫu nhiên (`[BUG-303]`, commit `f2c3607`).
 - Sửa lỗi Web Push iOS màn hình khóa, đồng bộ SW standalone PWA, icon chuông mobile 320-430px & âm báo trong app Khẩn/Quan trọng (Pilot FEAT-284) (`[BUG-299]`, commit `85fa8ed`, build `v2612091315`).
 - Đồng bộ assertion test_feat248::test_15 với gợi ý kỹ thuật Robot 2 lớp sau FEAT-298 (`[BUG-301]`, commit `b3224d7`).
