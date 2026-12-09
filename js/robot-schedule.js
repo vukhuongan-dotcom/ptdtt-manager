@@ -974,6 +974,17 @@
                     document.querySelectorAll('[data-rbt-branch-panel]').forEach(p => {
                         p.hidden = p.dataset.rbtBranchPanel !== dec;
                     });
+                    const decNoticeHost = document.getElementById('rbt-dec-notice-host');
+                    const decDvktHost = document.getElementById('rbt-dec-dvkt-host');
+                    if (decNoticeHost) {
+                        decNoticeHost.hidden = (dec !== 'robot');
+                        if (dec === 'robot' && typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.renderRobotTwoLayerNoticeHtml === 'function') {
+                            decNoticeHost.innerHTML = SurgeryPage.renderRobotTwoLayerNoticeHtml('robot_decide');
+                        }
+                    }
+                    if (decDvktHost) {
+                        decDvktHost.hidden = (dec !== 'robot');
+                    }
                     this._refreshRobotModalAlerts();
                     this._markModalDirty();
                     return;
@@ -1620,7 +1631,7 @@
                 const sysFull = c.robotSystem ? fmtSystemFullName(c.robotSystem, this._robotSystems()) : '';
                 const hay = [
                     c.robotCaseCode, c.patientName, c.admissionId, c.diagnosis,
-                    c.robotProcedure, c.wardRoom, c.mainSurgeonName, c.createdByName,
+                    c.robotProcedure, c.dvktCode, c.dvktEntryId, c.wardRoom, c.mainSurgeonName, c.createdByName,
                     srcTxt, c.admittingDoctorName, c.robotSystem, sysFull, c.caseSlot
                 ].join(' ');
                 return foldVi(hay).includes(q);
@@ -1811,6 +1822,7 @@
                     <div class="rbt-case-meta">
                         <div><strong>CĐ:</strong> ${esc(c.diagnosis || '—')}</div>
                         ${c.robotProcedure ? `<div><strong>Dự kiến PP:</strong> ${esc(c.robotProcedure)}</div>` : ''}
+                        ${(typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml && c.status !== 'da_xep_noisoi') ? `<div><strong>Mã DVKT:</strong> ${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}
                         <div><strong>Người gửi:</strong> ${esc(c.createdByName || c.createdByUsername || '—')} · ${c.labsReadyConfirmed ? '✅ Đủ XN tiền phẫu' : '⚠️ Chưa tick XN'}</div>
                         <div><strong>BS tư vấn:</strong> <span class="rbt-consult-doc-badge">${esc(this._consultantShortName(c))}</span> · <strong>Lịch TV:</strong> ${esc(sessTxt)}${c.consultScheduleNote ? ` · <em>${esc(c.consultScheduleNote)}</em>` : ''}</div>
                         ${c.consultNote ? `<div><strong>Ghi chú TV:</strong> ${esc(c.consultNote)}</div>` : ''}
@@ -1934,7 +1946,7 @@
                     <div class="rbt-case-meta">
                         <div><strong>PTV:</strong> ${esc(this._surgeonDisplay(c))}</div>
                         ${isRobot ? `<div><strong>Phụ 1–3:</strong> ${esc(this._assistSummaryText(c) || 'Chưa phân công')} ${this._renderRobotTrucBvBadgeHtml(c)}</div>` : ''}
-                        <div><strong>PP:</strong> ${esc(c.robotProcedure || c.diagnosis || '—')}</div>
+                        <div><strong>PP:</strong> ${esc(c.robotProcedure || c.diagnosis || '—')} ${isRobot && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure }) : ''}</div>
                         ${!compact && apBadge ? `<div>${apBadge}</div>` : ''}
                     </div>
                     <div class="rbt-card-actions">
@@ -2322,7 +2334,7 @@
                                     <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br>${c.robotSystem ? `<span class="rbt-sys-inline">${esc(c.robotSystem)} · ${esc(c.caseSlot || '—')}</span>` : `<small>${esc(c.caseSlot || '—')}</small>`}</td>
                                     <td class="rbt-col-patient">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</td>
                                     <td>${esc(roomLabel(c.wardRoom))}</td>
-                                    <td>${esc(c.robotProcedure || c.diagnosis || '—')}</td>
+                                    <td>${esc(c.robotProcedure || c.diagnosis || '—')}${c.status !== 'da_xep_noisoi' && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</td>
                                     <td class="rbt-col-surgeon">${esc(this._surgeonDisplay(c))}</td>
                                     <td class="rbt-col-actions">
                                         <div class="rbt-card-actions">
@@ -2346,7 +2358,7 @@
                                     ${this._formatSystemSlotBadge(c.robotSystem, `${fmtViDate(c.surgeryDate)}${c.caseSlot ? ` · ${c.caseSlot}` : ''}`)}
                                 </div>
                                 <div class="rbt-case-name">${escUpper(c.patientName)}</div>
-                                <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}</div>
+                                <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}${c.status !== 'da_xep_noisoi' && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</div>
                                 <div class="rbt-card-actions">
                                     <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
                                 </div>
@@ -2923,7 +2935,7 @@
         _updateOptionalCount() {
             const badge = document.getElementById('rbt-optional-count');
             if (!badge) return;
-            const vals = ['rbt-inp-phone', 'rbt-inp-adm', 'rbt-inp-proc', 'rbt-inp-note']
+            const vals = ['rbt-inp-phone', 'rbt-inp-adm', 'rbt-inp-note']
                 .map(id => (document.getElementById(id)?.value || '').trim())
                 .filter(Boolean);
             badge.textContent = vals.length ? `Đã điền ${vals.length} mục` : 'Tùy chọn';
@@ -3054,10 +3066,16 @@
                     ${this._renderWardRoomPickerHtml('rbt-inp-ward-room', '')}
                 </div>
                 <div class="rbt-form-grid">
+                    <div id="rbt-create-notice-host" class="rbt-form-grid--full"></div>
                     <div class="rbt-form-grid--full">
                         <label class="form-label" for="rbt-inp-diag">Chẩn đoán *</label>
                         <input id="rbt-inp-diag" type="text" class="form-input" placeholder="VD: K trực tràng giữa cT3N1M0" enterkeyhint="next">
                     </div>
+                    <div class="rbt-form-grid--full">
+                        <label class="form-label" for="rbt-inp-proc">Dự kiến phương pháp phẫu thuật</label>
+                        <input id="rbt-inp-proc" type="text" class="form-input" placeholder="VD: Phẫu thuật Robot cắt trước thấp (LAR)" enterkeyhint="next">
+                    </div>
+                    <div id="rbt-create-dvkt-host" data-rbt-dvkt-host="1" class="rbt-form-grid--full"></div>
                     <div class="rbt-form-grid--full">
                         <label class="form-label" for="rbt-inp-indication">Chỉ định phẫu thuật</label>
                         ${indPicker}
@@ -3085,7 +3103,7 @@
 
             <details id="rbt-optional-details" class="rbt-optional-group" ${(isLaptop || useSandbox) ? 'open' : ''}>
                 <summary class="rbt-optional-summary">
-                    <span>+ Thông tin bổ sung (SĐT không bắt buộc, HSBA, PP dự kiến, Ghi chú)</span>
+                    <span>+ Thông tin bổ sung (SĐT không bắt buộc, HSBA, Ghi chú)</span>
                     <span id="rbt-optional-count" class="rbt-badge rbt-badge--navy">Tùy chọn</span>
                 </summary>
                 <div class="rbt-optional-body">
@@ -3097,10 +3115,6 @@
                         <div>
                             <label class="form-label" for="rbt-inp-adm">Số nhập viện / HSBA</label>
                             <input id="rbt-inp-adm" type="text" class="form-input" placeholder="26xxxxxx" enterkeyhint="next">
-                        </div>
-                        <div>
-                            <label class="form-label" for="rbt-inp-proc">Dự kiến phương pháp phẫu thuật</label>
-                            <input id="rbt-inp-proc" type="text" class="form-input" placeholder="VD: Cắt trước thấp" enterkeyhint="next">
                         </div>
                         <div>
                             <label class="form-label">PTV dự kiến</label>
@@ -3137,6 +3151,10 @@
                 SurgeryPage.bindClinicalAutocompletePair({
                     diagInputId: 'rbt-inp-diag',
                     methodInputId: 'rbt-inp-proc',
+                    dvktHostId: 'rbt-create-dvkt-host',
+                    dvktSelectId: 'rbt-create-dvkt-select',
+                    noticeHostId: 'rbt-create-notice-host',
+                    noticeContext: 'robot_create',
                     getApproach: () => 'robot'
                 });
             }
@@ -3193,6 +3211,13 @@
                 indicationType: document.getElementById('rbt-inp-indication')?.value || 'robot_hoac_noisoi',
                 diagnosis: document.getElementById('rbt-inp-diag')?.value?.trim() || '',
                 robotProcedure: document.getElementById('rbt-inp-proc')?.value?.trim() || '',
+                ...(typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.readRobotDvktPayload === 'function'
+                    ? SurgeryPage.readRobotDvktPayload(
+                        'rbt-create-dvkt-select',
+                        document.getElementById('rbt-inp-proc')?.value?.trim() || '',
+                        document.getElementById('rbt-inp-diag')?.value?.trim() || ''
+                    )
+                    : {}),
                 mainSurgeonId: Number(document.getElementById('rbt-inp-surgeon')?.value || 1),
                 consultedByStaffId: Number(document.getElementById('rbt-inp-consultant')?.value || 1),
                 labsReadyConfirmed: Boolean(document.getElementById('rbt-inp-labs-ready')?.checked),
@@ -3386,10 +3411,12 @@
             </div>
 
             <div class="rbt-form-grid" style="margin-top:12px;">
+                <div id="rbt-dec-notice-host" class="rbt-form-grid--full" ${defDec === 'robot' ? '' : 'hidden'}></div>
                 <div class="rbt-form-grid--full">
                     <label class="form-label" for="rbt-inp-dec-proc">Phương pháp phẫu thuật</label>
-                    <input id="rbt-inp-dec-proc" type="text" class="form-input" value="${esc(rc.robotProcedure || '')}" placeholder="VD: Cắt trước thấp / Cắt đại tràng phải" enterkeyhint="next">
+                    <input id="rbt-inp-dec-proc" type="text" class="form-input" value="${esc(rc.robotProcedure || '')}" placeholder="VD: Phẫu thuật Robot cắt trước thấp (LAR)" enterkeyhint="next">
                 </div>
+                <div id="rbt-dec-dvkt-host" data-rbt-dvkt-host="1" class="rbt-form-grid--full" ${defDec === 'robot' ? '' : 'hidden'}></div>
             </div>
 
             <div data-rbt-branch-panel="robot" ${defDec === 'robot' ? '' : 'hidden'} class="rbt-branch-panel">
@@ -3470,6 +3497,11 @@
                 SurgeryPage.bindClinicalAutocompletePair({
                     diagStaticText: rc.diagnosis || '',
                     methodInputId: 'rbt-inp-dec-proc',
+                    dvktHostId: 'rbt-dec-dvkt-host',
+                    dvktSelectId: 'rbt-dec-dvkt-select',
+                    noticeHostId: 'rbt-dec-notice-host',
+                    noticeContext: 'robot_decide',
+                    initDvktId: rc.dvktEntryId || '',
                     getApproach: () => (document.getElementById('rbt-inp-decision')?.value === 'noisoi' ? 'noisoi' : 'robot')
                 });
             }
@@ -3510,6 +3542,9 @@
                 body.robotSystem = pickedSys;
                 body.caseSlot = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
                 body.mainSurgeonId = Number(document.getElementById('rbt-inp-dec-surgeon-robot')?.value || 1);
+                if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.readRobotDvktPayload === 'function') {
+                    Object.assign(body, SurgeryPage.readRobotDvktPayload('rbt-dec-dvkt-select', body.robotProcedure, rc.diagnosis || ''));
+                }
                 this._attachConflictOverride(body);
                 printAfter = Boolean(document.getElementById('rbt-inp-dec-print-after')?.checked);
             } else if (decision === 'noisoi') {
@@ -3640,6 +3675,7 @@
                         <label class="form-label">Bác sĩ tư vấn Robot</label>
                         ${this._renderConsultantPickerHtml('rbt-ei-consultant', rc.consultedByStaffId || 1)}
                     </div>
+                    ${(rc.status !== 'da_xep_noisoi' && rc.scheduledApproach !== 'noisoi') ? '<div id="rbt-ei-notice-host" class="rbt-form-grid--full"></div>' : ''}
                     <div class="rbt-form-grid--full">
                         <label class="form-label" for="rbt-ei-diag">Chẩn đoán</label>
                         <input id="rbt-ei-diag" type="text" class="form-input" value="${esc(rc.diagnosis || '')}">
@@ -3648,6 +3684,7 @@
                         <label class="form-label" for="rbt-ei-proc">Phương pháp phẫu thuật</label>
                         <input id="rbt-ei-proc" type="text" class="form-input" value="${esc(rc.robotProcedure || '')}">
                     </div>
+                    ${(rc.status !== 'da_xep_noisoi' && rc.scheduledApproach !== 'noisoi') ? '<div id="rbt-ei-dvkt-host" data-rbt-dvkt-host="1" class="rbt-form-grid--full"></div>' : ''}
                     <div class="rbt-form-grid--full">
                         <label class="form-label" for="rbt-ei-note">Ghi chú</label>
                         <textarea id="rbt-ei-note" class="form-input" rows="2">${esc(rc.note || '')}</textarea>
@@ -3664,10 +3701,16 @@
                 Utils.bindPatientNameUppercaseInput(document.getElementById('rbt-ei-name'));
             }
             if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.bindClinicalAutocompletePair === 'function') {
+                const eiIsNs = (rc.status === 'da_xep_noisoi' || rc.scheduledApproach === 'noisoi');
                 SurgeryPage.bindClinicalAutocompletePair({
                     diagInputId: 'rbt-ei-diag',
                     methodInputId: 'rbt-ei-proc',
-                    getApproach: () => (rc.status === 'da_xep_noisoi' ? 'noisoi' : 'robot')
+                    dvktHostId: eiIsNs ? '' : 'rbt-ei-dvkt-host',
+                    dvktSelectId: 'rbt-ei-dvkt-select',
+                    noticeHostId: eiIsNs ? '' : 'rbt-ei-notice-host',
+                    noticeContext: 'robot_edit',
+                    initDvktId: rc.dvktEntryId || '',
+                    getApproach: () => (eiIsNs ? 'noisoi' : 'robot')
                 });
             }
             if (admState.source === 'phong_kham') {
@@ -3706,6 +3749,13 @@
                 consultedByStaffId: Number(document.getElementById('rbt-ei-consultant')?.value || rc.consultedByStaffId || 1),
                 diagnosis: document.getElementById('rbt-ei-diag')?.value?.trim() || '',
                 robotProcedure: document.getElementById('rbt-ei-proc')?.value?.trim() || '',
+                ...(rc.status !== 'da_xep_noisoi' && rc.scheduledApproach !== 'noisoi' && typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.readRobotDvktPayload === 'function'
+                    ? SurgeryPage.readRobotDvktPayload(
+                        'rbt-ei-dvkt-select',
+                        document.getElementById('rbt-ei-proc')?.value?.trim() || '',
+                        document.getElementById('rbt-ei-diag')?.value?.trim() || ''
+                    )
+                    : {}),
                 note: document.getElementById('rbt-ei-note')?.value?.trim() || '',
                 admissionSource: admSource,
                 admittingDoctorType: admSource === 'phong_kham' ? admDocType : '',
@@ -3992,6 +4042,13 @@
                 <div><strong>SĐT:</strong> ${esc(rc.phone || '—')} ${tel ? `<a href="${esc(tel)}">(Gọi ngay)</a>` : ''}</div>
                 <div><strong>Chẩn đoán:</strong> ${esc(rc.diagnosis || '—')}</div>
                 <div><strong>Phương pháp phẫu thuật:</strong> ${esc(rc.robotProcedure || '—')}</div>
+                ${(rc.status !== 'da_xep_noisoi' && rc.scheduledApproach !== 'noisoi' && typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.resolveRobotDvktForCase === 'function') ? (() => {
+                    const rDvkt = SurgeryPage.resolveRobotDvktForCase({ ...rc, approachType: 'robot', method: rc.robotProcedure });
+                    const txt = (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG')
+                        ? `${esc(rDvkt.dvktEntryId)} · ${esc(rDvkt.dvktCode || '')} — ${esc(rDvkt.dvktOfficialName || '')} (${esc(rDvkt.procedureClass || 'PT-ĐB')})`
+                        : 'Ngoài 8 mã Hinotori · BCN duyệt sau';
+                    return `<div><strong>Mã DVKT Robot BVBD:</strong> ${txt}</div>`;
+                })() : ''}
                 <div><strong>BS khu vực gửi:</strong> ${esc(rc.createdByName || rc.createdByUsername || '—')} · ${rc.labsReadyConfirmed ? '✅ Đủ XN tiền phẫu' : 'Chưa xác nhận XN'}</div>
                 <div><strong>Lịch tư vấn:</strong> ${rc.consultDate ? `${rc.consultSession === 'sang' ? 'Sáng' : 'Chiều'} ${fmtViDate(rc.consultDate)}` : 'Chưa xếp'}</div>
                 <div><strong>Bác sĩ tư vấn / Người nhập KQ:</strong> ${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}${rc.consultDecidedByName ? ` (Nhập KQ: ${esc(rc.consultDecidedByName)})` : ''}</div>

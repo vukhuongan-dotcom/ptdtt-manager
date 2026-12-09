@@ -260,9 +260,10 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
     def test_01_static_catalog_contract_no_prices_no_training(self) -> None:
         raw_text = (REPO_ROOT / "data" / "procedure_catalog_2026_v1.json").read_text(encoding="utf-8")
         cat = json.loads(raw_text)
-        self.assertEqual(cat.get("catalogVersion"), "2026.v2")
+        self.assertEqual(cat.get("catalogVersion"), "2026.v3")
         procs = cat.get("procedures") or []
         self.assertEqual(len(procs), 317)
+        self.assertEqual(len(cat.get("robotClinicalTemplates") or []), 21)
 
         robot_procs = [p for p in procs if p.get("approachGroup") == "robot"]
         self.assertEqual([p.get("approachGroup") for p in procs].count("mo"), 191)
@@ -299,9 +300,14 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
         self.assertEqual(cid8, "ROBOT-H08")
         self.assertEqual(pclass8, "PT-ĐB")
 
-        # Legacy free-text Robot method -> still falls back cleanly to PTNS noisoi
-        cid_leg, _, _ = self.eng.suggest_procedure_from_method(cat, "Phẫu thuật Robot cắt đoạn đại trực tràng + nạo vét hạch", "robot")
-        self.assertEqual(cid_leg, "PTNS-216", f"Expected fallback PTNS-216, got {cid_leg}")
+        # 2-layer Robot clinical method -> resolves cleanly to ROBOT-H01 (PT-ĐB) without mutating method text
+        cid_leg, pcls_leg, _ = self.eng.suggest_procedure_from_method(cat, "Phẫu thuật Robot cắt đoạn đại trực tràng + nạo vét hạch", "robot")
+        self.assertEqual(cid_leg, "ROBOT-H01", f"Expected ROBOT-H01, got {cid_leg}")
+        self.assertEqual(pcls_leg, "PT-ĐB")
+
+        # Laparoscopic PTNS fallback still resolves to PTNS-216 cleanly
+        cid_ns, _, _ = self.eng.suggest_procedure_from_method(cat, "Phẫu thuật nội soi cắt đoạn đại trực tràng + nạo vét hạch", "noisoi")
+        self.assertEqual(cid_ns, "PTNS-216", f"Expected PTNS-216, got {cid_ns}")
 
     def test_03_playwright_three_surfaces_robot_hinotori_selection(self) -> None:
         ctx, page, errs = self._open_page(1440, 900)
@@ -324,16 +330,16 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
             method_inp.focus()
             page.wait_for_selector("#surg-ac-method .surg-ac-item", state="visible", timeout=5000)
             first_item_txt = page.locator("#surg-ac-method .surg-ac-item").first.inner_text()
-            self.assertIn("Phẫu thuật nội soi có Robot [cắt đoạn đại trực tràng] -Hinotori", first_item_txt)
-            self.assertIn("PT-ĐB", first_item_txt)
+            self.assertIn("Phẫu thuật Robot cắt trước thấp (LAR)", first_item_txt)
+            self.assertIn("ROBOT-H01 · PT-ĐB", first_item_txt)
 
-            # Typing "hinotori" shows all 8 Hinotori items (ordered H01..H08)
-            method_inp.fill("hinotori")
+            # Typing "lar" shows matching clinical Robot template
+            method_inp.fill("lar")
             page.wait_for_timeout(120)
-            hinotori_items = page.locator("#surg-ac-method .surg-ac-item").all_inner_texts()
-            self.assertEqual(len(hinotori_items), 8)
+            lar_items = page.locator("#surg-ac-method .surg-ac-item").all_inner_texts()
+            self.assertTrue(any("Phẫu thuật Robot cắt trước thấp (LAR)" in t for t in lar_items))
 
-            # Pick first Hinotori option and verify direct save WITHOUT triggering DVKT confirm dialog
+            # Pick first Robot clinical option and verify direct save WITHOUT triggering DVKT confirm dialog
             page.locator("#surg-ac-method .surg-ac-item").first.dispatch_event("mousedown")
             page.locator('[data-surg-robot-sys="H"]').click()
             page.locator('[data-surg-robot-slot="Ca 2"]').click()
@@ -346,13 +352,14 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
                 while (Date.now() < deadline) {
                     if ((Store.getAll('surgeries') || []).some(
                         x => (x.patientName || '').toUpperCase().includes('NGUYEN VAN HINOTORI TEST')
-                          && x.method === 'Phẫu thuật nội soi có Robot [cắt đoạn đại trực tràng] -Hinotori'
+                          && x.method === 'Phẫu thuật Robot cắt trước thấp (LAR)'
+                          && x.dvktEntryId === 'ROBOT-H01'
                     )) return true;
                     await new Promise(r => setTimeout(r, 40));
                 }
                 return false;
             }""")
-            self.assertEqual(page.locator("#surgery-dvkt-dialog").count(), 0, "Selected Hinotori DVKT should NOT trigger DVKT mismatch dialog")
+            self.assertEqual(page.locator("#surgery-dvkt-dialog").count(), 0, "Robot save should NOT trigger DVKT mismatch dialog")
             self.assertTrue(saved_ok)
 
             # Surface B: Điều phối Robot (RobotSchedulePage)
@@ -364,11 +371,11 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
             }""")
             page.wait_for_selector("#rbt-inp-proc", state="visible", timeout=10000)
             rbt_proc = page.locator("#rbt-inp-proc")
-            rbt_proc.fill("hinotori")
+            rbt_proc.fill("cat truoc thap")
             page.wait_for_selector(".surg-ac-item", state="visible", timeout=5000)
             rbt_items = page.locator(".surg-ac-item").all_inner_texts()
-            self.assertEqual(len(rbt_items), 8)
-            self.assertIn("Phẫu thuật nội soi có Robot [cắt đoạn đại trực tràng] -Hinotori", rbt_items[0])
+            self.assertTrue(len(rbt_items) >= 1)
+            self.assertIn("Phẫu thuật Robot cắt trước thấp", rbt_items[0])
 
             # Surface C: Duyệt mổ (SurgeryApprovalPage)
             page.evaluate(f"""async () => {{

@@ -2407,6 +2407,9 @@ const SchedulePage = {
                 birthYear: s.birthYear || '',
                 diagnosis: s.diagnosis || '',
                 method: s.method || '',
+                dvktEntryId: s.dvktEntryId || '',
+                dvktCode: s.dvktCode || '',
+                procedureClass: s.procedureClass || '',
                 mainSurgeon: s.mainSurgeon || null,
                 caseRevision: Number(s.caseRevision || 1),
                 doctors: [
@@ -2508,9 +2511,12 @@ const SchedulePage = {
                     const doc0Name = entry.doctors?.[0] ? this.getShortName(entry.doctors[0]) : '—';
                     const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
                     const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
+                    const dvktMini = (typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml)
+                        ? ` ${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...entry, approachType: 'robot' })}`
+                        : '';
                     const clinicalInfo = `<div class="sched-rbt-mobile-clinical">
                             <div><strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${entry.birthYear})` : ''}</div>
-                            <div class="sched-rbt-mobile-sub">${Utils.escapeHtml([entry.diagnosis, entry.method].filter(Boolean).join(' · ') || '—')}</div>
+                            <div class="sched-rbt-mobile-sub">${Utils.escapeHtml([entry.diagnosis, entry.method].filter(Boolean).join(' · ') || '—')}${dvktMini}</div>
                             <div class="sched-rbt-mobile-sub">PTV: <strong>${entry.mainSurgeon ? Utils.escapeHtml(this.getShortName(entry.mainSurgeon)) : '—'}</strong></div>
                         </div>`;
 
@@ -2620,7 +2626,10 @@ const SchedulePage = {
                             const doc1Name = entry.doctors?.[1] ? this.getShortName(entry.doctors[1]) : '—';
                             const doc2Name = entry.doctors?.[2] ? this.getShortName(entry.doctors[2]) : '—';
                             const patCell = `<strong>${Utils.escapeHtml(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` <span class="text-muted">(${entry.birthYear})</span>` : ''}`;
-                            const clinCell = `${entry.diagnosis ? `<div>${Utils.escapeHtml(entry.diagnosis)}</div>` : ''}${entry.method ? `<div class="text-muted" style="font-size:0.78rem">${Utils.escapeHtml(entry.method)}</div>` : (!entry.diagnosis ? '—' : '')}`;
+                            const dvktMini = (typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml)
+                                ? ` ${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...entry, approachType: 'robot' })}`
+                                : '';
+                            const clinCell = `${entry.diagnosis ? `<div>${Utils.escapeHtml(entry.diagnosis)}</div>` : ''}${entry.method ? `<div class="text-muted" style="font-size:0.82rem">${Utils.escapeHtml(entry.method)}${dvktMini}</div>` : (!entry.diagnosis ? '—' : (dvktMini ? `<div>${dvktMini}</div>` : ''))}`;
                             const mainCell = entry.mainSurgeon ? `<strong>${Utils.escapeHtml(this.getShortName(entry.mainSurgeon))}</strong>` : '—';
                             const assistTdAttrs = canEditRobot
                                 ? `class="sched-rbt-assist-cell is-editable" role="button" tabindex="0" onclick="SchedulePage.openRobotAssistModal(${entry.surgeryId})" title="Bấm để phân công BS phụ 1–3"`

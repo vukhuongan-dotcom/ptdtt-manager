@@ -132,7 +132,7 @@ const GlobalSearch = {
         // Search surgeries
         const surgeries = SurgeryPage.getAllSurgeries();
         surgeries.forEach(s => {
-            if (this.normalize(s.patientName).includes(nq) || this.normalize(s.diagnosis || '').includes(nq) || this.normalize(s.method || '').includes(nq)) {
+            if (this.normalize(s.patientName).includes(nq) || this.normalize(s.diagnosis || '').includes(nq) || this.normalize(s.method || '').includes(nq) || this.normalize(s.dvktCode || '').includes(nq) || this.normalize(s.dvktEntryId || '').includes(nq) || this.normalize(s.dvktOfficialName || '').includes(nq)) {
                 const typeInfo = SURGERY_TYPES[s.surgeryType] || { label: 'PT', color: '#64748b' };
                 const dateObj = new Date(s.date);
                 const dateStr = `${String(dateObj.getDate()).padStart(2,'0')}/${String(dateObj.getMonth()+1).padStart(2,'0')}/${dateObj.getFullYear()}`;

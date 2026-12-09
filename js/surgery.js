@@ -22,6 +22,11 @@ const SURGERY_TYPES = {
     }
 };
 
+// 2-Week Contextual Notice for 2-Layer Robot DVKT + Clinical Method Split (09/12 - 23/12/2026)
+const ROBOT_2LAYER_NOTICE_START = '2026-12-09T00:00:00+07:00';
+const ROBOT_2LAYER_NOTICE_END = '2026-12-23T23:59:59+07:00';
+const ROBOT_2LAYER_NOTICE_KEY_PREFIX = 'ptdtt_robot_2layer_notice_v261209_dismissed:';
+
 // Priority doctor per day of week (getDay(): 0=Sun, 1=Mon...6=Sat)
 // staffId: 1=Hữu, 2=An, 4=Tuấn, 5=Hậu(Bùi Hồng Minh Hậu)
 const PRIORITY_DOCTOR_BY_DAY = {
@@ -578,6 +583,7 @@ const SurgeryPage = {
                                         <span class="surgery-card-order">${idx + 1}</span>
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
                                         ${robotSysBadge}
+                                        ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}
                                         ${SurgeryPage._renderRobotTrucBvWarningBadge(s)}
                                         ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                     </div>
@@ -643,6 +649,7 @@ const SurgeryPage = {
                                     <div class="surgery-card-meta-row">
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
                                         ${approachLabel ? `<span class="surgery-card-approach-tag">${approachLabel}</span>` : ''}
+                                        ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}
                                     </div>
                                     ${s.duration ? `<div class="surg-card-duration">⏱ ${s.duration} phút</div>` : ''}
                                     ${s.diagnosis ? `<div class="surgery-card-diagnosis">📋 ${Utils.escapeHtml(s.diagnosis)}</div>` : ''}
@@ -806,8 +813,18 @@ const SurgeryPage = {
                 </div>
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Phương pháp PT</div>
-                    <div class="surgery-detail-value">${s.method || '—'}</div>
+                    <div class="surgery-detail-value">${Utils.escapeHtml(s.method || '—')}</div>
                 </div>
+                ${(s.approachType === 'robot' || s.surgeryType === 'robot') ? (() => {
+                    const rDvkt = this.resolveRobotDvktForCase(s);
+                    const dvktText = (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG')
+                        ? `${Utils.escapeHtml(rDvkt.dvktEntryId)} · ${Utils.escapeHtml(rDvkt.dvktCode || '')} — ${Utils.escapeHtml(rDvkt.dvktOfficialName || '')} (${Utils.escapeHtml(rDvkt.procedureClass || 'PT-ĐB')})`
+                        : '<span class="surg-rbt-dvkt-pill is-pending">Ngoài 8 mã Hinotori · BCN duyệt sau</span>';
+                    return `<div class="surgery-detail-row">
+                    <div class="surgery-detail-label">Mã DVKT Robot BVBD</div>
+                    <div class="surgery-detail-value">${dvktText}</div>
+                </div>`;
+                })() : ''}
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Xếp loại phẫu thuật</div>
                     <div class="surgery-detail-value">${colEval.procClassHtml}</div>
@@ -936,6 +953,7 @@ const SurgeryPage = {
                     this._procedureCatalogCache = {
                         catalogVersion: data.catalogVersion || '',
                         procedures: data.procedures,
+                        robotClinicalTemplates: Array.isArray(data.robotClinicalTemplates) ? data.robotClinicalTemplates : [],
                         attendingColumns: data.attendingColumns || {},
                         robotCertifiedStaffIds: Array.isArray(data.robotCertifiedStaffIds) ? data.robotCertifiedStaffIds : [1],
                         overColumnPolicy: data.overColumnPolicy || {},
@@ -948,6 +966,11 @@ const SurgeryPage = {
                     if (typeof StaffPage !== 'undefined' && data.surgicalColumnSchedules && !StaffPage._columnSchedules) {
                         StaffPage._columnSchedules = data.surgicalColumnSchedules;
                     }
+                    document.querySelectorAll('[data-rbt-dvkt-host="1"]').forEach(hostEl => {
+                        if (typeof hostEl._rbtDvktHydrate === 'function') {
+                            try { hostEl._rbtDvktHydrate(); } catch (_) {}
+                        }
+                    });
                     if (document.querySelector('#modal form[data-autosave-key^="surgery-"]')) {
                         this._updateColumnHint();
                         const rGroup = document.getElementById('surg-robot-slot-group');
@@ -1093,9 +1116,511 @@ const SurgeryPage = {
         return up;
     },
 
+    _getNoticeUsername() {
+        try {
+            if (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') {
+                return Auth.getSession()?.username || 'guest';
+            }
+        } catch (_) {}
+        return 'guest';
+    },
+
+    isRobotTwoLayerNoticeDismissed(username) {
+        const user = username || this._getNoticeUsername();
+        try {
+            return localStorage.getItem(ROBOT_2LAYER_NOTICE_KEY_PREFIX + user) === '1';
+        } catch (_) {
+            return false;
+        }
+    },
+
+    isRobotTwoLayerNoticeActive(nowDate = null) {
+        try {
+            if (typeof window !== 'undefined' && window.__PTDTT_DISABLE_TUTORIALS__ === true && window.__PTDTT_FORCE_ROBOT_NOTICE__ !== true) {
+                return false;
+            }
+            if (this.isRobotTwoLayerNoticeDismissed()) return false;
+            let nowMs = NaN;
+            if (nowDate instanceof Date) {
+                nowMs = nowDate.getTime();
+            } else if (typeof window !== 'undefined' && window.__PTDTT_ROBOT_NOTICE_NOW__ != null) {
+                const raw = window.__PTDTT_ROBOT_NOTICE_NOW__;
+                nowMs = typeof raw === 'number' ? raw : Date.parse(String(raw));
+            } else {
+                nowMs = Date.now();
+            }
+            const startMs = Date.parse(ROBOT_2LAYER_NOTICE_START);
+            const endMs = Date.parse(ROBOT_2LAYER_NOTICE_END);
+            return Number.isFinite(nowMs) && nowMs >= startMs && nowMs <= endMs;
+        } catch (_) {
+            return false;
+        }
+    },
+
+    dismissRobotTwoLayerNotice() {
+        const user = this._getNoticeUsername();
+        try {
+            localStorage.setItem(ROBOT_2LAYER_NOTICE_KEY_PREFIX + user, '1');
+        } catch (_) {}
+        document.querySelectorAll('.surg-rbt-update-notice').forEach(el => {
+            el.hidden = true;
+            el.setAttribute('aria-hidden', 'true');
+        });
+    },
+
+    renderRobotTwoLayerNoticeHtml(contextKey = 'robot') {
+        if (!this.isRobotTwoLayerNoticeActive()) return '';
+        return `
+            <div class="surg-rbt-update-notice" data-rbt-notice-ctx="${Utils.escapeHtml(contextKey)}" role="status" aria-live="polite">
+                <div class="surg-rbt-update-notice-head">
+                    <strong class="surg-rbt-update-notice-title">✨ Cập nhật mới (09/12 – 23/12): Tách riêng Phương pháp mổ &amp; Mã DVKT Robot BVBD</strong>
+                    <button type="button" class="surg-rbt-notice-x" aria-label="Đóng thông báo cập nhật 2 lớp Robot" onclick="SurgeryPage.dismissRobotTwoLayerNotice()">&times;</button>
+                </div>
+                <ul class="surg-rbt-update-notice-list">
+                    <li>Ô <strong>Phương pháp phẫu thuật</strong> ghi đúng tên kỹ thuật cụ thể (VD: Cắt trước thấp LAR, Cắt đại tràng phải) để giữ đúng hồ sơ chuyên môn và thống kê.</li>
+                    <li>Ô <strong>Mã DVKT Robot BVBD</strong> tự ghép 1 trong 8 mã Hinotori (<code>PT-ĐB</code>) theo chẩn đoán hoặc kỹ thuật để tính cột phẫu thuật; ca ngoài 8 mã vẫn lưu bình thường để BCN rà soát tại Duyệt mổ.</li>
+                </ul>
+                <div class="surg-rbt-update-notice-actions">
+                    <button type="button" class="surg-rbt-notice-dismiss-btn" onclick="SurgeryPage.dismissRobotTwoLayerNotice()">Đã hiểu · Không hiện lại</button>
+                </div>
+            </div>`;
+    },
+
+    getRobotHinotoriEntries() {
+        const procs = this._procedureCatalogCache?.procedures;
+        if (!Array.isArray(procs)) return [];
+        return procs.filter(p => p && p.approachGroup === 'robot');
+    },
+
+    getRobotClinicalTemplates() {
+        const tpls = this._procedureCatalogCache?.robotClinicalTemplates;
+        return Array.isArray(tpls) ? tpls : [];
+    },
+
+    _hasKeywordBoundary(foldedText, foldedKw) {
+        if (!foldedText || !foldedKw) return false;
+        const escaped = foldedKw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const rx = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`);
+        return rx.test(foldedText);
+    },
+
+    _inferRobotEntryIdFromText(rawText, kind = 'method') {
+        const folded = this._normSearch(rawText || '');
+        if (!folded) return '';
+        const templates = this.getRobotClinicalTemplates();
+        const kwField = kind === 'diagnosis' ? 'diagKeywords' : 'methodKeywords';
+
+        if (kind === 'method') {
+            for (const tpl of templates) {
+                const cNorm = this._normSearch(tpl.clinicalName || '');
+                if (cNorm && cNorm === folded) return String(tpl.dvktEntryId || '').trim();
+            }
+        }
+
+        const organRules = [
+            ['ROBOT-H05', ['nang ong mat chu', 'nang omc']],
+            ['ROBOT-H07', ['duong mat ngoai gan', 'klatskin']],
+            ['ROBOT-H06', ['u tuy', 'khoi ta tuy', 'than duoi tuy', 'dau tuy', 'duoi tuy', 'whipple']],
+            ['ROBOT-H08', ['sa sinh duc', 'sa tang chau', 'mom nho', 'sacropexy', 'sa tu cung']],
+            ['ROBOT-H03', ['thuc quan', 'ivor lewis', 'mckeown']],
+            ['ROBOT-H02', ['da day', 'hang vi', 'mon vi', 'tam vi', 'than vi', 'bo cong nho', 'phinh vi', 'hach d2']],
+            ['ROBOT-H01', [
+                'dai truc trang', 'dai trang', 'truc trang', 'manh trang',
+                'sigma', 'cat truoc', 'miles', 'apr', 'lar', 'isr',
+                'ong hau mon', 'hau mon nhan tao', 'hoi manh trang', 'goc gan', 'goc lach'
+            ]],
+            ['ROBOT-H04', ['u gan', 'gan phai', 'gan trai', 'phan thuy gan', 'ha phan thuy', 'ung thu gan', 'hcc']]
+        ];
+
+        let bestTplId = '';
+        let bestKwLen = 0;
+        for (const tpl of templates) {
+            const kws = Array.isArray(tpl[kwField]) ? tpl[kwField] : [];
+            for (const kw of kws) {
+                const kwF = this._normSearch(kw);
+                if (!kwF) continue;
+                if (this._hasKeywordBoundary(folded, kwF) && kwF.length > bestKwLen) {
+                    bestKwLen = kwF.length;
+                    bestTplId = String(tpl.dvktEntryId || '').trim();
+                }
+            }
+        }
+
+        let organHit = '';
+        for (const [eid, kws] of organRules) {
+            if (kws.some(kw => this._hasKeywordBoundary(folded, kw))) {
+                organHit = eid;
+                break;
+            }
+        }
+        if (!organHit && /(?:^|[^a-z0-9])cat gan(?!(?:\s+toan\s+bo))(?:$|[^a-z0-9])/.test(folded)) {
+            organHit = 'ROBOT-H04';
+        }
+
+        if (['ROBOT-H05', 'ROBOT-H07', 'ROBOT-H06', 'ROBOT-H08', 'ROBOT-H03', 'ROBOT-H02'].includes(organHit)) {
+            return organHit;
+        }
+        if (bestTplId && (!organHit || bestTplId === organHit)) {
+            return bestTplId;
+        }
+        return organHit || bestTplId;
+    },
+
+    resolveRobotDvktForCase(caseObj) {
+        const empty = { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '', source: 'unmatched' };
+        if (!caseObj) return empty;
+        const robotProcs = this.getRobotHinotoriEntries();
+        const byId = new Map(robotProcs.map(p => [String(p.catalogEntryId || '').trim().toUpperCase(), p]));
+        const toPayload = (entry, source) => {
+            if (!entry) return empty;
+            const codes = Array.isArray(entry.dvktCodes) ? entry.dvktCodes : [];
+            return {
+                dvktEntryId: String(entry.catalogEntryId || '').trim(),
+                dvktCode: String(codes[0] || '').trim(),
+                dvktOfficialName: String(entry.officialName || '').trim(),
+                procedureClass: String(entry.procedureClass || '').trim(),
+                source
+            };
+        };
+
+        const rawExplicit = String(
+            caseObj.dvktEntryId
+            || caseObj.clinicalClassification?.procedureClass?.confirmedCatalogEntryId
+            || ''
+        ).trim().toUpperCase();
+        if (rawExplicit === 'OUTSIDE_CATALOG') {
+            return { dvktEntryId: 'OUTSIDE_CATALOG', dvktCode: '', dvktOfficialName: '', procedureClass: '', source: 'outside' };
+        }
+        if (rawExplicit && byId.has(rawExplicit)) {
+            return toPayload(byId.get(rawExplicit), 'explicit');
+        }
+
+        const methodRaw = String(caseObj.method || caseObj.robotProcedure || '').trim();
+        const normM = this._normSearch(methodRaw);
+        const rawUpper = methodRaw.toUpperCase();
+        if (normM) {
+            const exact = robotProcs.find(p =>
+                this._normSearch(p.officialName || '') === normM
+                || (Array.isArray(p.aliases) && p.aliases.some(a => this._normSearch(a) === normM))
+            );
+            if (exact) return toPayload(exact, 'auto_method');
+
+            const codeHit = robotProcs.filter(p =>
+                rawUpper && Array.isArray(p.dvktCodes) && p.dvktCodes.some(c => String(c || '').trim().toUpperCase() === rawUpper)
+            );
+            if (codeHit.length === 1) return toPayload(codeHit[0], 'auto_method');
+
+            const inferredM = this._inferRobotEntryIdFromText(methodRaw, 'method');
+            if (inferredM && byId.has(inferredM)) {
+                return toPayload(byId.get(inferredM), 'auto_method');
+            }
+        }
+
+        const diagRaw = String(caseObj.diagnosis || '').trim();
+        const inferredD = this._inferRobotEntryIdFromText(diagRaw, 'diagnosis');
+        if (inferredD && byId.has(inferredD)) {
+            return toPayload(byId.get(inferredD), 'auto_diag');
+        }
+        return empty;
+    },
+
+    _renderRobotCardDvktBadgeHtml(s) {
+        if (!s || (s.approachType !== 'robot' && s.surgeryType !== 'robot')) return '';
+        const rDvkt = this.resolveRobotDvktForCase(s);
+        if (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG') {
+            return `<span class="surg-rbt-dvkt-pill is-linked" title="${Utils.escapeHtml(rDvkt.dvktOfficialName || '')}">${Utils.escapeHtml(rDvkt.dvktEntryId)} · ${Utils.escapeHtml(rDvkt.procedureClass || 'PT-ĐB')}</span>`;
+        }
+        return '<span class="surg-rbt-dvkt-pill is-pending">Cần gắn mã DVKT</span>';
+    },
+
+    _formatRobotDvktShortOptionLabel(entry) {
+        if (!entry) return '';
+        const id = String(entry.catalogEntryId || '').trim();
+        const off = String(entry.officialName || '');
+        const m = off.match(/\[([^\]]+)\]/);
+        const organ = m ? m[1] : off;
+        const code = Array.isArray(entry.dvktCodes) && entry.dvktCodes[0] ? entry.dvktCodes[0] : '';
+        const cls = entry.procedureClass || 'PT-ĐB';
+        return `${id} · [${organ}] · ${code} · ${cls}`;
+    },
+
+    renderRobotDvktFieldHtml(opts = {}) {
+        const {
+            selectId = 'surg-rbt-dvkt-select',
+            selectedEntryId = '',
+            methodText = '',
+            diagText = ''
+        } = opts || {};
+        const entries = this.getRobotHinotoriEntries();
+        const resolved = this.resolveRobotDvktForCase({
+            approachType: 'robot',
+            dvktEntryId: selectedEntryId,
+            method: methodText,
+            diagnosis: diagText
+        });
+        const effId = selectedEntryId === 'OUTSIDE_CATALOG'
+            ? 'OUTSIDE_CATALOG'
+            : (resolved.dvktEntryId || '');
+        const selEntry = entries.find(e => e.catalogEntryId === effId);
+        const isOutside = effId === 'OUTSIDE_CATALOG' || (!effId && Boolean(String(methodText || '').trim()));
+        const badgeHtml = selEntry
+            ? `<span class="surg-rbt-dvkt-pill is-linked">${Utils.escapeHtml(selEntry.catalogEntryId)} · ${Utils.escapeHtml(selEntry.procedureClass || 'PT-ĐB')}</span>`
+            : `<span class="surg-rbt-dvkt-pill is-pending">${isOutside ? 'Ngoài 8 mã · BCN duyệt sau' : 'Chưa ghép mã DVKT'}</span>`;
+        const hintHtml = selEntry
+            ? `<span class="is-ok">✅ ${Utils.escapeHtml(selEntry.officialName)} (${Utils.escapeHtml((selEntry.dvktCodes || [])[0] || '')} · ${Utils.escapeHtml(selEntry.procedureClass || 'PT-ĐB')})</span>`
+            : `<span class="is-warn">${isOutside ? '⚠️ Chưa khớp 8 mã Hinotori BVBD — vẫn lưu được bình thường để BCN đối chiếu ở Duyệt mổ.' : 'Gõ chẩn đoán hoặc chọn kỹ thuật phẫu thuật ở trên để tự động ghép mã DVKT.'}</span>`;
+
+        return `
+            <div class="surg-rbt-dvkt-box">
+                <div class="surg-rbt-dvkt-head">
+                    <label class="form-label" for="${Utils.escapeHtml(selectId)}" style="margin:0;">Mã DVKT Robot BVBD (Phân cột phẫu thuật)</label>
+                    <span class="surg-rbt-dvkt-badge-slot" data-rbt-dvkt-badge="1">${badgeHtml}</span>
+                </div>
+                <select id="${Utils.escapeHtml(selectId)}" class="form-input surg-rbt-dvkt-select" data-rbt-dvkt-select="1" ${selectedEntryId ? 'data-user-locked="1"' : ''}>
+                    <option value="">— Tự ghép từ chẩn đoán / kỹ thuật (hoặc chọn mã) —</option>
+                    ${entries.map(e => `<option value="${Utils.escapeHtml(e.catalogEntryId)}" ${effId === e.catalogEntryId ? 'selected' : ''}>${Utils.escapeHtml(this._formatRobotDvktShortOptionLabel(e))}</option>`).join('')}
+                    <option value="OUTSIDE_CATALOG" ${effId === 'OUTSIDE_CATALOG' ? 'selected' : ''}>Ngoài 8 mã Hinotori (BCN duyệt sau — vẫn cho lưu)</option>
+                </select>
+                <div class="surg-rbt-dvkt-hint" data-rbt-dvkt-hint="1">${hintHtml}</div>
+            </div>`;
+    },
+
+    readRobotDvktPayload(selectId, methodText = '', diagText = '') {
+        const selEl = selectId ? document.getElementById(selectId) : null;
+        const val = String(selEl ? selEl.value : '').trim();
+        if (val === 'OUTSIDE_CATALOG') {
+            return { dvktEntryId: 'OUTSIDE_CATALOG', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
+        }
+        const resolved = this.resolveRobotDvktForCase({
+            approachType: 'robot',
+            dvktEntryId: val,
+            method: methodText,
+            diagnosis: diagText
+        });
+        return {
+            dvktEntryId: resolved.dvktEntryId || '',
+            dvktCode: resolved.dvktCode || '',
+            dvktOfficialName: resolved.dvktOfficialName || '',
+            procedureClass: resolved.procedureClass || ''
+        };
+    },
+
+    _refreshRobotDvktBadgeAndHint(hostEl, selectEl, methodText = '') {
+        if (!hostEl || !selectEl) return;
+        const val = String(selectEl.value || '').trim();
+        const entries = this.getRobotHinotoriEntries();
+        const selEntry = entries.find(e => e.catalogEntryId === val);
+        const badgeSlot = hostEl.querySelector('[data-rbt-dvkt-badge="1"]');
+        const hintSlot = hostEl.querySelector('[data-rbt-dvkt-hint="1"]');
+        const hasMethod = Boolean(String(methodText || '').trim());
+        const isOutside = val === 'OUTSIDE_CATALOG' || (!val && hasMethod);
+        if (badgeSlot) {
+            badgeSlot.innerHTML = selEntry
+                ? `<span class="surg-rbt-dvkt-pill is-linked">${Utils.escapeHtml(selEntry.catalogEntryId)} · ${Utils.escapeHtml(selEntry.procedureClass || 'PT-ĐB')}</span>`
+                : `<span class="surg-rbt-dvkt-pill is-pending">${isOutside ? 'Ngoài 8 mã · BCN duyệt sau' : 'Chưa ghép mã DVKT'}</span>`;
+        }
+        if (hintSlot) {
+            hintSlot.innerHTML = selEntry
+                ? `<span class="is-ok">✅ ${Utils.escapeHtml(selEntry.officialName)} (${Utils.escapeHtml((selEntry.dvktCodes || [])[0] || '')} · ${Utils.escapeHtml(selEntry.procedureClass || 'PT-ĐB')})</span>`
+                : `<span class="is-warn">${isOutside ? '⚠️ Chưa khớp 8 mã Hinotori BVBD — vẫn lưu được bình thường để BCN đối chiếu ở Duyệt mổ.' : 'Gõ chẩn đoán hoặc chọn kỹ thuật phẫu thuật ở trên để tự động ghép mã DVKT.'}</span>`;
+        }
+    },
+
+    _bindRobotDvktContainerEvents(opts = {}) {
+        const {
+            hostEl = null,
+            noticeHostEl = null,
+            noticeContext = 'robot',
+            selectId = 'surg-rbt-dvkt-select',
+            diagInputEl = null,
+            diagStaticText = '',
+            methodInputEl = null,
+            getApproach = null,
+            initDvktId = ''
+        } = opts || {};
+
+        if (noticeHostEl && noticeHostEl.dataset.rbtNoticeBound !== '1') {
+            noticeHostEl.dataset.rbtNoticeBound = '1';
+        }
+
+        const hydrateHost = () => {
+            if (!hostEl) return;
+            const curSel = hostEl.querySelector('[data-rbt-dvkt-select="1"]');
+            const curVal = curSel ? curSel.value : initDvktId;
+            const mText = methodInputEl ? methodInputEl.value : '';
+            const dText = diagInputEl ? diagInputEl.value : diagStaticText;
+            hostEl.innerHTML = this.renderRobotDvktFieldHtml({
+                selectId,
+                selectedEntryId: curVal,
+                methodText: mText,
+                diagText: dText
+            });
+            if (curSel && curSel.dataset.userLocked === '1') {
+                const nextSel = hostEl.querySelector('[data-rbt-dvkt-select="1"]');
+                if (nextSel) nextSel.dataset.userLocked = '1';
+            }
+            wireSelect();
+        };
+
+        const wireSelect = () => {
+            if (!hostEl) return;
+            const selectEl = hostEl.querySelector('[data-rbt-dvkt-select="1"]');
+            if (!selectEl || selectEl.dataset.rbtDvktSelectBound === '1') return;
+            selectEl.dataset.rbtDvktSelectBound = '1';
+            selectEl.addEventListener('change', () => {
+                selectEl.dataset.userLocked = selectEl.value ? '1' : '';
+                if (methodInputEl && selectEl.value && selectEl.value.startsWith('ROBOT-')) {
+                    const tpls = this.getRobotClinicalTemplates().filter(t => t.dvktEntryId === selectEl.value);
+                    const curM = String(methodInputEl.value || '').trim();
+                    if (tpls.length && (!curM || methodInputEl.dataset.autoFilled === '1')) {
+                        methodInputEl.value = tpls[0].clinicalName || '';
+                        methodInputEl.dataset.autoFilled = '1';
+                        methodInputEl.dataset.matchedClass = 'PT-ĐB';
+                    }
+                    if (typeof methodInputEl._surgAcRefresh === 'function' && document.activeElement === methodInputEl) {
+                        methodInputEl._surgAcRefresh();
+                    }
+                }
+                this._refreshRobotDvktBadgeAndHint(hostEl, selectEl, methodInputEl?.value || '');
+            });
+            this._refreshRobotDvktBadgeAndHint(hostEl, selectEl, methodInputEl?.value || '');
+        };
+
+        if (hostEl) {
+            hostEl.setAttribute('data-rbt-dvkt-host', '1');
+            hostEl._rbtDvktHydrate = hydrateHost;
+            hydrateHost();
+        }
+        if (noticeHostEl) {
+            noticeHostEl.innerHTML = this.renderRobotTwoLayerNoticeHtml(noticeContext);
+        }
+
+        const syncDvktFromFields = (sourceField, explicitDvktId = '') => {
+            if (!hostEl) return;
+            const approach = typeof getApproach === 'function' ? getApproach() : 'robot';
+            if (approach !== 'robot') return;
+            const selectEl = hostEl.querySelector('[data-rbt-dvkt-select="1"]');
+            if (!selectEl) return;
+            const mText = methodInputEl ? String(methodInputEl.value || '').trim() : '';
+            const dText = diagInputEl ? String(diagInputEl.value || '').trim() : String(diagStaticText || '').trim();
+
+            if (explicitDvktId) {
+                selectEl.value = explicitDvktId;
+                delete selectEl.dataset.userLocked;
+                this._refreshRobotDvktBadgeAndHint(hostEl, selectEl, mText);
+                return;
+            }
+            if (sourceField === 'method') {
+                if (!mText) {
+                    if (selectEl.dataset.userLocked !== '1') {
+                        const resD = this.resolveRobotDvktForCase({ approachType: 'robot', diagnosis: dText });
+                        selectEl.value = (resD.dvktEntryId && resD.dvktEntryId !== 'OUTSIDE_CATALOG') ? resD.dvktEntryId : '';
+                    }
+                } else {
+                    const resM = this.resolveRobotDvktForCase({ approachType: 'robot', method: mText });
+                    if (resM.dvktEntryId && resM.dvktEntryId !== 'OUTSIDE_CATALOG') {
+                        if (!(selectEl.dataset.userLocked === '1' && selectEl.value === 'OUTSIDE_CATALOG')) {
+                            selectEl.value = resM.dvktEntryId;
+                            delete selectEl.dataset.userLocked;
+                        }
+                    } else if (selectEl.dataset.userLocked !== '1') {
+                        const resD = this.resolveRobotDvktForCase({ approachType: 'robot', diagnosis: dText });
+                        selectEl.value = (resD.dvktEntryId && resD.dvktEntryId !== 'OUTSIDE_CATALOG') ? resD.dvktEntryId : '';
+                    }
+                }
+                this._refreshRobotDvktBadgeAndHint(hostEl, selectEl, mText);
+                return;
+            }
+            if (sourceField === 'diagnosis' && selectEl.dataset.userLocked !== '1') {
+                const resM = mText ? this.resolveRobotDvktForCase({ approachType: 'robot', method: mText }) : null;
+                if (resM && resM.dvktEntryId && resM.dvktEntryId !== 'OUTSIDE_CATALOG') {
+                    selectEl.value = resM.dvktEntryId;
+                } else {
+                    const resD = this.resolveRobotDvktForCase({ approachType: 'robot', diagnosis: dText });
+                    selectEl.value = (resD.dvktEntryId && resD.dvktEntryId !== 'OUTSIDE_CATALOG') ? resD.dvktEntryId : '';
+                }
+                this._refreshRobotDvktBadgeAndHint(hostEl, selectEl, mText);
+            }
+        };
+
+        if (methodInputEl && methodInputEl.dataset.rbtSyncBound !== '1') {
+            methodInputEl.dataset.rbtSyncBound = '1';
+            methodInputEl.addEventListener('input', (ev) => {
+                if (ev.isTrusted) {
+                    delete methodInputEl.dataset.autoFilled;
+                }
+                const pickedEid = methodInputEl.dataset.pickedDvktId || '';
+                if (pickedEid) delete methodInputEl.dataset.pickedDvktId;
+                syncDvktFromFields('method', pickedEid);
+            });
+            methodInputEl.addEventListener('change', () => {
+                const pickedEid = methodInputEl.dataset.pickedDvktId || '';
+                if (pickedEid) delete methodInputEl.dataset.pickedDvktId;
+                syncDvktFromFields('method', pickedEid);
+            });
+        }
+
+        if (diagInputEl && diagInputEl.dataset.rbtSyncBound !== '1') {
+            diagInputEl.dataset.rbtSyncBound = '1';
+            diagInputEl.addEventListener('input', () => syncDvktFromFields('diagnosis'));
+            diagInputEl.addEventListener('change', () => syncDvktFromFields('diagnosis'));
+        }
+
+        return { syncDvktFromFields, hydrateHost };
+    },
+
+    _syncSurgeryFormRobotDvktHost(existingRec = null) {
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const dvktHost = document.getElementById('surg-rbt-dvkt-host');
+        const noticeHost = document.getElementById('surg-rbt-notice-host');
+        if (!form) return;
+        const stype = form.querySelector('select[name="surgeryType"]')?.value || '';
+        const ap = document.getElementById('surgery-approach')?.value || '';
+        const isRobot = (stype === 'robot' || ap === 'robot');
+        if (noticeHost) {
+            noticeHost.hidden = !isRobot;
+            if (isRobot) {
+                noticeHost.innerHTML = this.renderRobotTwoLayerNoticeHtml('surgery');
+            }
+        }
+        if (dvktHost) {
+            dvktHost.hidden = !isRobot;
+            if (isRobot) {
+                const diagEl = form.querySelector('input[name="diagnosis"]');
+                const methEl = form.querySelector('input[name="method"]');
+                const initEid = dvktHost.querySelector('#surg-rbt-dvkt-select')?.value
+                    || existingRec?.dvktEntryId
+                    || existingRec?.clinicalClassification?.procedureClass?.confirmedCatalogEntryId
+                    || '';
+                this._bindRobotDvktContainerEvents({
+                    hostEl: dvktHost,
+                    noticeHostEl: noticeHost,
+                    noticeContext: 'surgery',
+                    selectId: 'surg-rbt-dvkt-select',
+                    diagInputEl: diagEl,
+                    methodInputEl: methEl,
+                    getApproach: () => (document.getElementById('surgery-approach')?.value || ''),
+                    initDvktId: initEid
+                });
+            }
+        }
+    },
+
     resolveProcedureClassForCase(s) {
         if (!s) return '';
         if (s.approachType === 'nsth') return '';
+        if (s.approachType === 'robot' || s.surgeryType === 'robot') {
+            const ccPc = s.clinicalClassification?.procedureClass || {};
+            const verifiedCls = String(ccPc.verifiedClass || '').trim();
+            if (verifiedCls && verifiedCls !== 'unclassified') return verifiedCls;
+            const explicit = String(s.procedureClass || s.dvktClass || s.matchedClass || '').trim();
+            if (explicit && explicit !== 'unclassified') return explicit;
+            const confCls = String(ccPc.confirmedClass || '').trim();
+            if (confCls && confCls !== 'unclassified') return confCls;
+            const rDvkt = this.resolveRobotDvktForCase(s);
+            if (rDvkt.dvktEntryId === 'OUTSIDE_CATALOG') return '';
+            if (rDvkt.procedureClass && rDvkt.procedureClass !== 'unclassified') return rDvkt.procedureClass;
+        }
         const explicit = String(s.procedureClass || s.dvktClass || s.matchedClass || '').trim();
         if (explicit && explicit !== 'unclassified') return explicit;
         const normMethod = this._normSearch(s.method || '');
@@ -1709,6 +2234,7 @@ const SurgeryPage = {
             assistBody.classList.add('is-collapsed-mobile');
         }
         this._refreshRobotExtraAssistOptions();
+        this._syncSurgeryFormRobotDvktHost(existingRec);
         this._updateRobotLiveAlerts();
     },
 
@@ -2043,7 +2569,7 @@ const SurgeryPage = {
         return '';
     },
 
-    _getMethodSuggestions(query, activeApproach) {
+    _getMethodSuggestions(query, activeApproach, dvktFilterId = '') {
         const qNorm = this._normSearch(query);
         const tokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
         const targetGroup = this._mapApproachToCatalogGroup(activeApproach);
@@ -2059,6 +2585,51 @@ const SurgeryPage = {
             const hay = this._normSearch(text);
             return tokens.every(tk => hay.includes(tk));
         };
+
+        // 0. For Robot cases, prioritize the 21 clinical procedure templates linked to ROBOT-H01..H08
+        if (targetGroup === 'robot') {
+            const templates = this.getRobotClinicalTemplates();
+            const cleanFilter = String(dvktFilterId || '').trim().toUpperCase();
+            const scoredTpls = [];
+            for (let idx = 0; idx < templates.length; idx++) {
+                const t = templates[idx];
+                const cname = String(t.clinicalName || '').trim();
+                if (!cname) continue;
+                const hay = [
+                    cname,
+                    t.shortLabel || '',
+                    t.dvktEntryId || '',
+                    t.dvktCode || '',
+                    ...(Array.isArray(t.methodKeywords) ? t.methodKeywords : []),
+                    ...(Array.isArray(t.diagKeywords) ? t.diagKeywords : [])
+                ].join(' ');
+                if (!matchTokens(hay)) continue;
+                if (!qNorm && cleanFilter.startsWith('ROBOT-') && t.dvktEntryId !== cleanFilter) {
+                    continue;
+                }
+                const pri = (cleanFilter.startsWith('ROBOT-') && t.dvktEntryId === cleanFilter) ? 0 : 1;
+                scoredTpls.push({ t, pri, idx });
+            }
+            scoredTpls.sort((a, b) => (a.pri - b.pri) || (a.idx - b.idx));
+            for (const { t } of scoredTpls) {
+                const cname = String(t.clinicalName || '').trim();
+                const key = this._normSearch(cname);
+                if (seen.has(key)) continue;
+                seen.add(key);
+                items.push({
+                    value: cname,
+                    meta: `${t.dvktEntryId} · ${t.procedureClass || 'PT-ĐB'}`,
+                    procClass: t.procedureClass || 'PT-ĐB',
+                    dvktEntryId: t.dvktEntryId || '',
+                    dvktCode: t.dvktCode || '',
+                    approachGroup: 'robot',
+                    fromTemplate: true,
+                    priorityBoost: 3
+                });
+                if (items.length >= 12) break;
+            }
+            if (items.length) return items.slice(0, 12);
+        }
 
         // 1. Prioritize BVBD catalog matching activeApproach, preserving PT classification badge
         const tierRank = (p) => {
@@ -2318,15 +2889,54 @@ const SurgeryPage = {
         }
     },
 
-    _recommendDvktFromDiagnosis(diagnosisStr, activeApproach, limit = 5) {
+    _recommendDvktFromDiagnosis(diagnosisStr, activeApproach, limit = 5, dvktFilterId = '') {
         const procs = this._procedureCatalogCache?.procedures;
         if (!Array.isArray(procs) || !procs.length) return [];
 
         const rawDiag = String(diagnosisStr || '').trim();
         const dNorm = this._normSearch(rawDiag);
-        if (!dNorm) return [];
-
         const targetGroup = this._mapApproachToCatalogGroup(activeApproach);
+
+        if (targetGroup === 'robot') {
+            const templates = this.getRobotClinicalTemplates();
+            if (templates.length) {
+                const cleanFilter = String(dvktFilterId || '').trim().toUpperCase();
+                const inferredId = dNorm ? this._inferRobotEntryIdFromText(rawDiag, 'diagnosis') : '';
+                const diagStop = new Set(['ung', 'thu', 'benh', 'theo', 'doi', 'da', 'mo', 'hoa', 'tri', 'trang', 'cat', 'tinh', 'ac']);
+                const diagTokens = dNorm ? dNorm.split(/[^a-z0-9]+/).filter(t => t.length >= 2 && !diagStop.has(t)) : [];
+                const scored = templates.map((t, idx) => {
+                    let score = 0;
+                    if (cleanFilter.startsWith('ROBOT-') && t.dvktEntryId === cleanFilter) score += 60;
+                    if (inferredId && t.dvktEntryId === inferredId) score += 70;
+                    const kws = Array.isArray(t.diagKeywords) ? t.diagKeywords : [];
+                    for (const kw of kws) {
+                        const kwF = this._normSearch(kw);
+                        if (kwF && this._hasKeywordBoundary(dNorm, kwF)) score += 35 + Math.min(20, kwF.length);
+                    }
+                    const cnameF = this._normSearch(t.clinicalName || '');
+                    for (const tk of diagTokens) {
+                        if (this._hasKeywordBoundary(cnameF, tk)) score += 10;
+                    }
+                    return { t, score, idx };
+                });
+                scored.sort((a, b) => (b.score - a.score) || (a.idx - b.idx));
+                const positive = scored.filter(x => x.score > 0);
+                const cap = Math.max(limit || 5, 8);
+                const picked = (positive.length ? positive : scored).slice(0, cap);
+                return picked.map(({ t }) => ({
+                    value: String(t.clinicalName || '').trim(),
+                    meta: `${t.dvktEntryId} · ${t.procedureClass || 'PT-ĐB'}`,
+                    procClass: t.procedureClass || 'PT-ĐB',
+                    dvktEntryId: t.dvktEntryId || '',
+                    dvktCode: t.dvktCode || '',
+                    approachGroup: 'robot',
+                    fromDiag: true,
+                    fromTemplate: true
+                }));
+            }
+        }
+
+        if (!dNorm) return [];
         const isCancer = /(^|\s)(k|ca)\s+|ung\s*thu|carcinoma|sarcoma|u\s*ac|ct[1-4]|pt[1-4]|t[1-4]n[0-3]/i.test(dNorm);
 
         const isStomaClosure = dNorm.includes('hoi trang ra da')
@@ -2563,19 +3173,23 @@ const SurgeryPage = {
         }
 
         const diagVal = String(form?.querySelector('input[name="diagnosis"]')?.value || '').trim();
+        const dvktFilterId = activeApproach === 'robot' ? (document.getElementById('surg-rbt-dvkt-select')?.value || '') : '';
         const hasCatalog = Array.isArray(this._procedureCatalogCache?.procedures) && this._procedureCatalogCache.procedures.length > 0;
         let items;
         let headerText = '';
         if (query.trim() === '' && diagVal !== '' && hasCatalog) {
-            items = this._recommendDvktFromDiagnosis(diagVal, activeApproach, 5);
+            items = this._recommendDvktFromDiagnosis(diagVal, activeApproach, 5, dvktFilterId);
             if (items.length) {
-                headerText = '💡 5 DVKT BVBD phù hợp theo chẩn đoán';
+                headerText = activeApproach === 'robot'
+                    ? '💡 Gợi ý kỹ thuật Robot phù hợp chẩn đoán'
+                    : '💡 5 DVKT BVBD phù hợp theo chẩn đoán';
             }
         } else {
-            items = this._getMethodSuggestions(query, activeApproach);
+            items = this._getMethodSuggestions(query, activeApproach, dvktFilterId);
         }
         this._showAutocomplete('method', items, headerText);
         delete inputEl.dataset.matchedClass;
+        delete inputEl.dataset.autoFilled;
         this._updateColumnHint();
     },
 
@@ -2621,6 +3235,9 @@ const SurgeryPage = {
             if (field === 'method') {
                 if (item.procClass) inp.dataset.matchedClass = item.procClass;
                 else delete inp.dataset.matchedClass;
+                if (item.dvktEntryId) inp.dataset.pickedDvktId = item.dvktEntryId;
+                else delete inp.dataset.pickedDvktId;
+                delete inp.dataset.autoFilled;
             }
             inp.dispatchEvent(new Event('input', { bubbles: true }));
             inp.dispatchEvent(new Event('change', { bubbles: true }));
@@ -2663,10 +3280,33 @@ const SurgeryPage = {
             diagInputId = '',
             methodInputId = '',
             diagStaticText = '',
+            dvktHostId = '',
+            dvktSelectId = '',
+            noticeHostId = '',
+            noticeContext = 'robot',
+            initDvktId = '',
             getApproach = null
         } = opts || {};
 
         this._ensureProcedureCatalog();
+        const diagEl = diagInputId ? document.getElementById(diagInputId) : null;
+        const methodEl = methodInputId ? document.getElementById(methodInputId) : null;
+        const dvktHostEl = dvktHostId ? document.getElementById(dvktHostId) : null;
+        const noticeHostEl = noticeHostId ? document.getElementById(noticeHostId) : null;
+
+        if (dvktHostEl || noticeHostEl) {
+            this._bindRobotDvktContainerEvents({
+                hostEl: dvktHostEl,
+                noticeHostEl,
+                noticeContext,
+                selectId: dvktSelectId || `${methodInputId || 'rbt'}-dvkt-select`,
+                diagInputEl: diagEl,
+                diagStaticText,
+                methodInputEl: methodEl,
+                getApproach,
+                initDvktId
+            });
+        }
 
         const attachField = (inputEl, role) => {
             if (!inputEl || inputEl.dataset.surgAcBound === '1') return;
@@ -2714,6 +3354,11 @@ const SurgeryPage = {
                 const item = state.items[idx];
                 if (!item) return;
                 inputEl.value = item.value;
+                if (role === 'method') {
+                    if (item.dvktEntryId) inputEl.dataset.pickedDvktId = item.dvktEntryId;
+                    else delete inputEl.dataset.pickedDvktId;
+                    delete inputEl.dataset.autoFilled;
+                }
                 inputEl.dispatchEvent(new Event('input', { bubbles: true }));
                 inputEl.dispatchEvent(new Event('change', { bubbles: true }));
                 hideList();
@@ -2731,12 +3376,19 @@ const SurgeryPage = {
                     const diagText = diagInputId
                         ? String(document.getElementById(diagInputId)?.value || '').trim()
                         : String(diagStaticText || '').trim();
+                    const activeDvktFilter = (approach === 'robot' && dvktSelectId)
+                        ? String(document.getElementById(dvktSelectId)?.value || '').trim()
+                        : '';
                     const hasCatalog = Array.isArray(this._procedureCatalogCache?.procedures) && this._procedureCatalogCache.procedures.length > 0;
                     if (query.trim() === '' && diagText !== '' && hasCatalog) {
-                        items = this._recommendDvktFromDiagnosis(diagText, approach, 5);
-                        if (items.length) headerText = '💡 5 DVKT BVBD phù hợp theo chẩn đoán';
+                        items = this._recommendDvktFromDiagnosis(diagText, approach, 5, activeDvktFilter);
+                        if (items.length) {
+                            headerText = approach === 'robot'
+                                ? '💡 Gợi ý kỹ thuật Robot phù hợp chẩn đoán'
+                                : '💡 5 DVKT BVBD phù hợp theo chẩn đoán';
+                        }
                     } else {
-                        items = this._getMethodSuggestions(query, approach);
+                        items = this._getMethodSuggestions(query, approach, activeDvktFilter);
                     }
                 }
 
@@ -3134,6 +3786,9 @@ const SurgeryPage = {
                         <span class="surg-card-title">3. Chẩn đoán &amp; Phương pháp phẫu thuật</span>
                         <span class="surg-card-hint">Gõ không dấu để lọc gợi ý BVBD</span>
                     </div>
+                    <div id="surg-rbt-notice-host" ${initApproach === 'robot' ? '' : 'hidden'}>
+                        ${initApproach === 'robot' ? this.renderRobotTwoLayerNoticeHtml('surgery') : ''}
+                    </div>
                     <div class="form-row surg-row-clinical-2col">
                         <div class="form-group">
                             <label class="form-label">Chẩn đoán</label>
@@ -3149,7 +3804,7 @@ const SurgeryPage = {
                         <div class="form-group">
                             <label class="form-label">Phương pháp phẫu thuật</label>
                             <div class="surg-ac-wrap">
-                                <input class="form-input" name="method" value="${Utils.escapeHtml(s?.method || '')}" autocomplete="off" placeholder="Phẫu thuật nội soi cắt đại tràng Sigma + nạo vét hạch"
+                                <input class="form-input" name="method" value="${Utils.escapeHtml(s?.method || '')}" autocomplete="off" placeholder="Phẫu thuật Robot cắt trước thấp (LAR) / nội soi..."
                                     onclick="if (document.getElementById('surg-ac-method')?.hidden) SurgeryPage._onAcInput('method', this)"
                                     onfocus="SurgeryPage._onAcInput('method', this)"
                                     oninput="SurgeryPage._onAcInput('method', this)"
@@ -3159,6 +3814,7 @@ const SurgeryPage = {
                             </div>
                         </div>
                     </div>
+                    <div id="surg-rbt-dvkt-host" data-rbt-dvkt-host="1" ${initApproach === 'robot' ? '' : 'hidden'}></div>
                 </div>
 
                 <!-- Card 4: Ê-kíp Phẫu thuật & Phân cột -->
@@ -3283,6 +3939,7 @@ const SurgeryPage = {
         this._ensureProcedureCatalog();
         this._initFirstCaseCheckbox(s, defaultDate);
         this._syncAllFormWidgetsFromInputs();
+        this._syncSurgeryFormRobotDvktHost(s);
         setTimeout(() => {
             if (document.querySelector(`#modal form[data-autosave-key="${formKey}"]`)) {
                 this._syncAllFormWidgetsFromInputs();
@@ -4096,6 +4753,7 @@ const SurgeryPage = {
             const hasCatalog = Array.isArray(this._procedureCatalogCache?.procedures) && this._procedureCatalogCache.procedures.length > 0;
             const needDvktCheck = !this._pendingDvktConfirmed
                 && approachType !== 'nsth'
+                && approachType !== 'robot'
                 && Boolean(rawMethod)
                 && hasCatalog
                 && !this._findExactDvktProcedure(rawMethod);
@@ -4107,6 +4765,9 @@ const SurgeryPage = {
                 this._showDvktConfirmDialog(rawMethod, approachType, id);
                 return;
             }
+            const robotDvktPayload = (approachType === 'robot')
+                ? this.readRobotDvktPayload('surg-rbt-dvkt-select', rawMethod, String(f.get('diagnosis') || '').trim())
+                : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
 
             // Item 7: Audit trail — who created/updated this record
             const session = Auth.getSession();
@@ -4186,6 +4847,9 @@ const SurgeryPage = {
                 ...(approachType === 'robot' ? { assistSurgeon2: assist2Val, assistSurgeon3: assist3Val } : {}),
                 diagnosis: f.get('diagnosis') || '',
                 method: f.get('method') || '',
+                ...(approachType === 'robot'
+                    ? robotDvktPayload
+                    : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' }),
                 notes: f.get('notes') || '',
                 isFirstCase: robotCaseSlotVal ? (robotCaseSlotVal === 'Ca 1') : !!f.get('isFirstCase'),
                 ...(isSandboxCase ? { isTestSandboxCase: true } : {})
@@ -4392,6 +5056,9 @@ const SurgeryPage = {
             if (effectiveBvWarns.length) {
                 const slotLbl = robotCaseSlotVal || 'Ca 2/3';
                 Toast.warning(`⚠️ Đã lưu ca Robot (${slotLbl}) kèm lưu ý trùng lịch Trực BV ngày ${Utils.formatDate(surgeryDate)}.`, 'Trực BV');
+            }
+            if (approachType === 'robot' && rawMethod && (!robotDvktPayload.dvktEntryId || robotDvktPayload.dvktEntryId === 'OUTSIDE_CATALOG')) {
+                Toast.warning('⚠️ Kỹ thuật Robot ngoài 8 mã Hinotori BVBD — vẫn lưu bình thường để BCN rà soát ở Duyệt mổ.', 'Mã DVKT Robot');
             }
         } catch (err) {
             console.error('[SurgeryPage] save error:', err);

@@ -37,6 +37,7 @@ from surgery_approval_engine import (
     ROBOT_WARD_ROOMS,
     TRAINEE_STAFF_IDS,
     ApprovalEngineError,
+    ROBOT_DVKT_FIELDS,
     adjust_davinci_remaining_in_lock,
     allocate_next_surgery_id,
     apply_tier_a_and_schedule_invalidation,
@@ -68,6 +69,7 @@ from surgery_approval_engine import (
     reconcile_dual_journals_and_db,
     resolve_live_user_fail_closed,
     resolve_robot_case_slot,
+    resolve_robot_dvkt_from_catalog,
     resolve_robot_permissions,
     resolve_staff_name_by_id,
     serialize_robot_case_for_user,
@@ -1893,6 +1895,10 @@ def register_robot_schedule_routes(app, sf_mod):
                 "admissionId",
                 "diagnosis",
                 "robotProcedure",
+                "dvktEntryId",
+                "dvktCode",
+                "dvktOfficialName",
+                "procedureClass",
                 "mainSurgeonId",
                 "assistSurgeon1",
                 "assistSurgeon2",
@@ -1954,6 +1960,12 @@ def register_robot_schedule_routes(app, sf_mod):
             robot_proc = str(body.get("robotProcedure") or "").strip()
             if action == "create_consult" and not diagnosis:
                 raise ApprovalEngineError(422, "DIAGNOSIS_REQUIRED", "Vui lòng nhập chẩn đoán bệnh nhân.")
+            dvkt_info = resolve_robot_dvkt_from_catalog(
+                catalog,
+                dvkt_entry_id=str(body.get("dvktEntryId") or "").strip(),
+                method=robot_proc,
+                diagnosis=diagnosis,
+            )
 
             raw_sid = body.get("mainSurgeonId")
             if action == "create_consult" and raw_sid in ("", None):
@@ -1990,6 +2002,10 @@ def register_robot_schedule_routes(app, sf_mod):
                 "indicationType": ind_type,
                 "diagnosis": diagnosis,
                 "robotProcedure": robot_proc,
+                "dvktEntryId": dvkt_info["dvktEntryId"],
+                "dvktCode": dvkt_info["dvktCode"],
+                "dvktOfficialName": dvkt_info["dvktOfficialName"],
+                "procedureClass": dvkt_info["procedureClass"],
                 "mainSurgeonId": surgeon_id,
                 "mainSurgeonName": surgeon_name,
                 "assistSurgeon1": assist1,
@@ -2216,6 +2232,12 @@ def register_robot_schedule_routes(app, sf_mod):
             today_str = _today_vn_iso()
             is_hist = bool(is_valid_iso_date(s_date) and s_date < today_str)
 
+            surg_dvkt = resolve_robot_dvkt_from_catalog(
+                catalog,
+                dvkt_entry_id=str(surg.get("dvktEntryId") or "").strip(),
+                method=str(surg.get("method") or "").strip(),
+                diagnosis=str(surg.get("diagnosis") or "").strip(),
+            )
             rcase = {
                 "schemaVersion": 2,
                 "robotCaseCode": code,
@@ -2232,6 +2254,10 @@ def register_robot_schedule_routes(app, sf_mod):
                 "indicationType": "uu_tien_robot",
                 "diagnosis": str(surg.get("diagnosis") or "").strip(),
                 "robotProcedure": str(surg.get("method") or "").strip(),
+                "dvktEntryId": surg_dvkt["dvktEntryId"],
+                "dvktCode": surg_dvkt["dvktCode"],
+                "dvktOfficialName": surg_dvkt["dvktOfficialName"],
+                "procedureClass": surg_dvkt["procedureClass"],
                 "mainSurgeonId": surg.get("mainSurgeon"),
                 "mainSurgeonName": resolve_staff_name_by_id(db, surg.get("mainSurgeon")),
                 "assistSurgeon1": surg.get("assistSurgeon1") if is_pos_int(surg.get("assistSurgeon1")) else None,
@@ -2430,6 +2456,10 @@ def register_robot_schedule_routes(app, sf_mod):
                         "assistSurgeon3",
                         "scheduledSurgeryType",
                         "robotProcedure",
+                        "dvktEntryId",
+                        "dvktCode",
+                        "dvktOfficialName",
+                        "procedureClass",
                         "refusalReason",
                         "consultNote",
                         "confirmConflict",
@@ -2516,6 +2546,14 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["scheduledApproach"] = "robot"
                     rcase["scheduledSurgeryType"] = "robot"
                     rcase["refusalReason"] = ""
+                    dec_dvkt = resolve_robot_dvkt_from_catalog(
+                        catalog,
+                        dvkt_entry_id=str(body.get("dvktEntryId") if "dvktEntryId" in body else (rcase.get("dvktEntryId") or "")).strip(),
+                        method=str(rcase.get("robotProcedure") or "").strip(),
+                        diagnosis=str(rcase.get("diagnosis") or "").strip(),
+                    )
+                    for fk in ROBOT_DVKT_FIELDS:
+                        rcase[fk] = dec_dvkt[fk]
                     if rcase.get("inpatientState") not in ROBOT_INPATIENT_STATES:
                         rcase["inpatientState"] = "noi_tru"
 
@@ -2550,6 +2588,8 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["scheduledApproach"] = "noisoi"
                     rcase["scheduledSurgeryType"] = s_type
                     rcase["refusalReason"] = ""
+                    for fk in ROBOT_DVKT_FIELDS:
+                        rcase[fk] = ""
                     if rcase.get("inpatientState") not in ROBOT_INPATIENT_STATES:
                         rcase["inpatientState"] = "noi_tru"
 
@@ -2622,7 +2662,7 @@ def register_robot_schedule_routes(app, sf_mod):
             elif action == "edit_info":
                 _validate_allowed_fields(
                     body,
-                    {"action", "expectedRevision", "patientName", "birthYear", "gender", "phone", "admissionId", "wardRoom", "admissionSource", "admittingDoctorType", "admittingDoctorId", "admittingDoctorName", "indicationType", "labsReadyConfirmed", "diagnosis", "robotProcedure", "mainSurgeonId", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "consultedByStaffId", "note", "expectedTimeframe", "consultNote"},
+                    {"action", "expectedRevision", "patientName", "birthYear", "gender", "phone", "admissionId", "wardRoom", "admissionSource", "admittingDoctorType", "admittingDoctorId", "admittingDoctorName", "indicationType", "labsReadyConfirmed", "diagnosis", "robotProcedure", "dvktEntryId", "dvktCode", "dvktOfficialName", "procedureClass", "mainSurgeonId", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "consultedByStaffId", "note", "expectedTimeframe", "consultNote"},
                 )
                 is_owner = (
                     (rcase.get("createdByUsername") == uname and uname)
@@ -2673,6 +2713,19 @@ def register_robot_schedule_routes(app, sf_mod):
                     rcase["mainSurgeonId"] = sid
                     rcase["mainSurgeonName"] = sname
                 is_robot_case_ctx = (cur_status != "da_xep_noisoi" and rcase.get("scheduledApproach") != "noisoi")
+                if is_robot_case_ctx:
+                    ei_dvkt_id = str(body.get("dvktEntryId") if "dvktEntryId" in body else (rcase.get("dvktEntryId") or "")).strip()
+                    ei_dvkt = resolve_robot_dvkt_from_catalog(
+                        catalog,
+                        dvkt_entry_id=ei_dvkt_id,
+                        method=str(rcase.get("robotProcedure") or "").strip(),
+                        diagnosis=str(rcase.get("diagnosis") or "").strip(),
+                    )
+                    for fk in ROBOT_DVKT_FIELDS:
+                        rcase[fk] = ei_dvkt[fk]
+                else:
+                    for fk in ROBOT_DVKT_FIELDS:
+                        rcase[fk] = ""
                 assist_changed = False
                 for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
                     if ak in body:

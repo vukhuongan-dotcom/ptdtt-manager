@@ -6,6 +6,8 @@ const AuditLog = {
         patientName: 'Tên BN', birthYear: 'Năm sinh', date: 'Ngày',
         mainSurgeon: 'BS mổ chính', assistSurgeon1: 'BS phụ 1',
         diagnosis: 'Chẩn đoán', method: 'Phương pháp',
+        dvktEntryId: 'Mã danh mục DVKT', dvktCode: 'Mã DVKT BYT',
+        dvktOfficialName: 'Tên DVKT BVBD', procedureClass: 'Hạng phẫu thuật',
         approachType: 'Đường mổ', duration: 'T.gian mổ (ph)', notes: 'Ghi chú',
         surgeryType: 'Loại PT', isFirstCase: 'Ca đầu ngày',
         name: 'Họ tên', role: 'Vai trò', title: 'Học vị',

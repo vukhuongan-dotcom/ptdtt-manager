@@ -2902,6 +2902,170 @@
     }
 }
 
+/* FEAT-298: Robot 2-Layer DVKT + Clinical Method Split & 2-Week Contextual Notice */
+.surg-rbt-update-notice {
+    margin: 8px 0 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #93C5FD;
+    background: #EFF6FF;
+    color: #0F172A;
+    font-size: 0.85rem;
+    line-height: 1.45;
+}
+.surg-rbt-update-notice[hidden] {
+    display: none !important;
+}
+.surg-rbt-update-notice-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+}
+.surg-rbt-update-notice-title {
+    font-size: 0.88rem;
+    color: #1E3A8A;
+    line-height: 1.35;
+}
+.surg-rbt-notice-x {
+    min-width: 44px;
+    min-height: 44px;
+    margin: -8px -6px 0 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    background: transparent;
+    color: #1E3A8A;
+    font-size: 1.2rem;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.surg-rbt-notice-x:hover {
+    background: rgba(30, 58, 138, 0.08);
+}
+.surg-rbt-update-notice-list {
+    margin: 6px 0 8px 18px;
+    padding: 0;
+    font-size: 0.84rem;
+    color: #1E293B;
+}
+.surg-rbt-update-notice-list li {
+    margin-bottom: 4px;
+}
+.surg-rbt-update-notice-actions {
+    display: flex;
+    justify-content: flex-end;
+}
+.surg-rbt-notice-dismiss-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #1D4ED8;
+    background: #FFFFFF;
+    color: #1E3A8A;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.surg-rbt-notice-dismiss-btn:hover {
+    background: #DBEAFE;
+}
+
+.surg-rbt-dvkt-box {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.14));
+    background: var(--bg-secondary, #f8fafc);
+}
+.surg-rbt-dvkt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.surg-rbt-dvkt-select {
+    min-height: 44px;
+    font-size: 0.88rem;
+}
+.surg-rbt-dvkt-hint {
+    margin-top: 6px;
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+.surg-rbt-dvkt-hint .is-ok {
+    color: #166534;
+    font-weight: 600;
+}
+.surg-rbt-dvkt-hint .is-warn {
+    color: #92400E;
+    font-weight: 600;
+}
+.surg-rbt-dvkt-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.surg-rbt-dvkt-pill.is-linked {
+    background: #DCFCE7;
+    color: #166534;
+    border: 1px solid #86EFAC;
+}
+.surg-rbt-dvkt-pill.is-pending {
+    background: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FCD34D;
+}
+
+[data-theme="dark"] .surg-rbt-update-notice {
+    border-color: rgba(96, 165, 250, 0.45);
+    background: #14223B;
+    color: #E2E8F0;
+}
+[data-theme="dark"] .surg-rbt-update-notice-title,
+[data-theme="dark"] .surg-rbt-notice-x {
+    color: #93C5FD;
+}
+[data-theme="dark"] .surg-rbt-update-notice-list {
+    color: #E2E8F0;
+}
+[data-theme="dark"] .surg-rbt-notice-dismiss-btn {
+    border-color: #60A5FA;
+    background: #1E3A8A;
+    color: #FFFFFF;
+}
+[data-theme="dark"] .surg-rbt-dvkt-box {
+    background: #141C33;
+    border-color: rgba(148, 163, 184, 0.28);
+}
+[data-theme="dark"] .surg-rbt-dvkt-hint .is-ok {
+    color: #86EFAC;
+}
+[data-theme="dark"] .surg-rbt-dvkt-hint .is-warn {
+    color: #FDE68A;
+}
+[data-theme="dark"] .surg-rbt-dvkt-pill.is-linked {
+    background: rgba(22, 101, 52, 0.38);
+    color: #BBF7D0;
+    border-color: rgba(134, 239, 172, 0.45);
+}
+[data-theme="dark"] .surg-rbt-dvkt-pill.is-pending {
+    background: rgba(146, 64, 14, 0.42);
+    color: #FDE68A;
+    border-color: rgba(252, 211, 77, 0.45);
+}
+
 
 
 

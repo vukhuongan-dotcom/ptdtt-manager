@@ -237,7 +237,7 @@ const SAP_GATE_REASON_MAP = {
     'C-01_WARD_ROOM_UNCONFIRMED': { step: 1, fieldId: 'sap-f-ward-room', label: 'Chưa chọn buồng bệnh điều trị' },
     'PATHOLOGY_GROUP_UNCONFIRMED': { step: 1, fieldId: 'sap-f-pathology-group', label: 'Chưa chọn nhóm bệnh lý chuyên khoa' },
     'OTHER_PATHOLOGY_NOTE_REQUIRED': { step: 1, fieldId: 'sap-f-pathology-group', label: 'Chưa ghi rõ chi tiết nhóm bệnh lý khác (tối thiểu 10 ký tự)' },
-    'CATALOG_ENTRY_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn kỹ thuật mổ trong Danh mục 309 phẫu thuật' },
+    'CATALOG_ENTRY_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn kỹ thuật mổ trong Danh mục DVKT phẫu thuật BVBD (317 kỹ thuật)' },
     'UNCLASSIFIED_NOTE_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi chú hạng dự kiến cho kỹ thuật chưa phân loại' },
     'OVER_COLUMN_NOT_ALLOWED_ELECTIVE': { step: 1, fieldId: 'sap-f-catalog', label: 'Theo QĐ 1073/QĐ-BVBD & Bảng xếp cột BS 2026: Ca mổ chương trình / yêu cầu phải đúng cột phẫu thuật của BS chính' },
     'OVER_COLUMN_EXCEEDS_MAX_ONE_STEP': { step: 1, fieldId: 'sap-f-catalog', label: 'Theo quy ước điều phối nội bộ tại Khoa: Ca mổ bán khẩn khi thiếu nhân sự cột trên chỉ được BCN cân nhắc tối đa +01 cột' },
@@ -292,10 +292,10 @@ const SAP_GATE_REASON_MAP = {
     'CK-04_IMAGING_REQUIRED_FOR_CASE': { step: 3, fieldId: 'sap-ck-row-CK-04', label: 'Ca mổ này bắt buộc BS chính kiểm tra Phim chụp / nội soi gốc (không được chọn Không áp dụng)' },
     'CK-05_REQUIRED_FOR_NEOPLASM': { step: 2, fieldId: 'sap-f-context-module', label: 'BS chính chưa xác nhận đầy đủ Giải phẫu bệnh & Giai đoạn u ở Bước ②' },
     'CK-05_NA_ONLY_FOR_BENIGN': { step: 2, fieldId: 'sap-f-context-module', label: 'Nhóm bệnh này cần BS chính xác nhận thông tin chuyên môn ở Bước ②' },
-    'CUSTOM_PROCEDURE_NAME_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi tên kỹ thuật ngoài Danh mục 309 phẫu thuật (5–240 ký tự)' },
-    'CUSTOM_REASON_CHIP_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn lý do chọn kỹ thuật ngoài Danh mục 309' },
+    'CUSTOM_PROCEDURE_NAME_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi tên kỹ thuật ngoài Danh mục DVKT phẫu thuật BVBD (5–240 ký tự)' },
+    'CUSTOM_REASON_CHIP_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn lý do chọn kỹ thuật ngoài Danh mục DVKT phẫu thuật BVBD' },
     'CUSTOM_PROPOSED_CLASS_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn hạng phẫu thuật tự đề xuất' },
-    'CUSTOM_PROCEDURE_VERIFICATION_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Kỹ thuật ngoài Danh mục 309 bắt buộc Ban Chủ nhiệm xác minh hạng kỹ thuật chính thức trước khi duyệt' },
+    'CUSTOM_PROCEDURE_VERIFICATION_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Kỹ thuật ngoài Danh mục DVKT phẫu thuật BVBD bắt buộc Ban Chủ nhiệm xác minh hạng kỹ thuật chính thức trước khi duyệt' },
     'VERIFIED_BASIS_NOTE_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi chú căn cứ xác minh hạng kỹ thuật của BCN' },
     'EXTERNAL_PRIVILEGE_CONFIRM_REQUIRED': { step: 1, fieldId: 'sap-f-catalog', label: 'Chưa tích xác nhận đối chiếu quyền mổ của PTV ngoài khoa' },
     'STALE_ATTENDING_REVERIFY_REQUIRED': { step: 3, fieldId: 'sap-step-card-3', label: 'Dữ liệu vừa thay đổi — cần BS chính xác nhận lại các mục chịu ảnh hưởng' },
@@ -1646,7 +1646,7 @@ const SurgeryApprovalPage = {
                         <div class="sap-sim-perm-col-title">${this._ico('✅')} ĐƯỢC PHÉP THỰC HIỆN</div>
                         <ul class="sap-sim-perm-list">
                             <li>Xem hàng đợi <strong>Ca tôi cần chuẩn bị</strong> (ca phụ mổ 1 hoặc thuộc buồng bệnh Tổ đặc trách POD mình phụ trách).</li>
-                            <li>Nhập & lưu nháp <strong>Bước ①</strong> (Buồng bệnh, Nhóm bệnh lý, tra cứu Kỹ thuật trong Danh mục 309 PT, Cấp độ khẩn) và <strong>Bước ②</strong> (04 nhóm Tiền sử theo Phiếu khám tiền mê BVBD, Kháng đông, Máu/Thiết bị, HMNT, Hồ sơ bệnh lý, dự thảo kế hoạch nguy cơ cao).</li>
+                            <li>Nhập & lưu nháp <strong>Bước ①</strong> (Buồng bệnh, Nhóm bệnh lý, tra cứu Kỹ thuật trong Danh mục DVKT phẫu thuật BVBD (317 kỹ thuật), Cấp độ khẩn) và <strong>Bước ②</strong> (04 nhóm Tiền sử theo Phiếu khám tiền mê BVBD, Kháng đông, Máu/Thiết bị, HMNT, Hồ sơ bệnh lý, dự thảo kế hoạch nguy cơ cao).</li>
                             <li>Tại <strong>Bước ③</strong>: Đánh dấu <strong>Đạt sơ bộ</strong> (<code>prepared_ok</code>) hoặc dùng <strong>Xác nhận nhanh</strong> cho 3 mục chung (XN tiền phẫu, Khám tiền mê/CLS, Thủ tục chuẩn bị mổ) — ghi nhận <em>"HV rà sơ bộ (chờ BS chính)"</em>.</li>
                             <li>Bấm <strong>Gửi BS chính xác nhận</strong> để chuyển ca sang <em>Chờ BS chính xác nhận</em> và báo thông báo cho BS mổ chính.</li>
                         </ul>
@@ -2070,7 +2070,7 @@ const SurgeryApprovalPage = {
         const filtered = podFiltered.filter(s => {
             if (this._filters.status !== 'all' && !matchBucket(s, this._filters.status)) return false;
             if (q) {
-                const hay = `${s.patientName || ''} ${s.method || ''} ${s.diagnosis || ''} ${Utils.getStaffName(s.mainSurgeon) || ''}`.toLowerCase();
+                const hay = `${s.patientName || ''} ${s.method || ''} ${s.diagnosis || ''} ${s.dvktCode || ''} ${s.dvktEntryId || ''} ${Utils.getStaffName(s.mainSurgeon) || ''}`.toLowerCase();
                 if (!hay.includes(q)) return false;
             }
             return true;
@@ -2263,6 +2263,7 @@ const SurgeryApprovalPage = {
             <div class="sap-card-line3">
                 <div class="sap-card-method" title="${Utils.escapeHtml(s.method || '')}">
                     ${Utils.escapeHtml(s.method || 'Chưa ghi phương pháp phẫu thuật')}
+                    ${(s.approachType === 'robot' || s.surgeryType === 'robot') && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? ` ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}` : ''}
                 </div>
                 ${!isNsth ? `
                 <div class="sap-card-metrics">
@@ -2794,12 +2795,12 @@ const SurgeryApprovalPage = {
         if (pcObj.isCustomOutsideCatalog === true || pcObj.isCustomProcedure === true) {
             const cName = String(pcObj.customProcedureName || '').trim();
             if (cName.length < 5 || cName.length > 240) {
-                missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi tên kỹ thuật ngoài Danh mục 309 PT (5–240 ký tự)', code: 'CUSTOM_PROCEDURE_NAME_REQUIRED' });
+                missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi tên kỹ thuật ngoài Danh mục DVKT phẫu thuật BVBD (5–240 ký tự)', code: 'CUSTOM_PROCEDURE_NAME_REQUIRED' });
             }
             if (!pcObj.customReasonChip) {
-                missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn lý do chọn kỹ thuật ngoài Danh mục 309', code: 'CUSTOM_REASON_CHIP_REQUIRED' });
+                missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn lý do chọn kỹ thuật ngoài Danh mục DVKT phẫu thuật BVBD', code: 'CUSTOM_REASON_CHIP_REQUIRED' });
             } else if (pcObj.customReasonChip === 'other' && String(pcObj.customReasonNote || '').trim().length < 5) {
-                missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi rõ lý do khác cho kỹ thuật ngoài Danh mục 309', code: 'CUSTOM_REASON_CHIP_REQUIRED' });
+                missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi rõ lý do khác cho kỹ thuật ngoài Danh mục DVKT phẫu thuật BVBD', code: 'CUSTOM_REASON_CHIP_REQUIRED' });
             }
             if (!pcObj.proposedClass) {
                 missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn hạng phẫu thuật tự đề xuất', code: 'CUSTOM_PROPOSED_CLASS_REQUIRED' });
@@ -2810,7 +2811,7 @@ const SurgeryApprovalPage = {
                 missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Mổ chương trình không được phép vượt cột BS mổ chính', code: 'OVER_COLUMN_NOT_ALLOWED_ELECTIVE' });
             }
         } else if (!pcObj.confirmedCatalogEntryId || !pcObj.confirmedClass) {
-            missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn kỹ thuật mổ trong Danh mục 309 phẫu thuật', code: 'CATALOG_ENTRY_REQUIRED' });
+            missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn kỹ thuật mổ trong Danh mục DVKT phẫu thuật BVBD (317 kỹ thuật)', code: 'CATALOG_ENTRY_REQUIRED' });
         } else {
             if (pcObj.confirmedClass === 'unclassified' && String(pcObj.unclassifiedNote || '').trim().length < 5) {
                 missing.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa ghi chú hạng dự kiến cho kỹ thuật chưa phân loại', code: 'UNCLASSIFIED_NOTE_REQUIRED' });
@@ -3678,32 +3679,63 @@ const SurgeryApprovalPage = {
                     onchange="SurgeryApprovalPage.patchDraft(${s.id}, { clinicalClassification: { pathologyGroup: { confirmedValue: 'other_confirmed', otherPathologyNote: this.value } } })">` : ''}
             </div>
 
-            <!-- Danh mục 309 kỹ thuật + "Ngoài Danh mục 309 PT" (tách rõ proposedClass vs verifiedClass) -->
+            <!-- Danh mục DVKT phẫu thuật BVBD (317 kỹ thuật) + "Ngoài Danh mục DVKT BVBD" (tách rõ proposedClass vs verifiedClass) -->
             <div class="${fieldCls('sap-f-catalog')}" id="sap-f-catalog">
                 <div class="sap-field-label" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;">
-                    <span>Kỹ thuật phẫu thuật (Danh mục 309 kỹ thuật) ${inlineColHtml}</span>
+                    <span>Kỹ thuật phẫu thuật (Danh mục DVKT phẫu thuật BVBD (317 kỹ thuật)) ${inlineColHtml}</span>
                     ${canEdit ? `
                     <button type="button" class="sap-chip ${(pcObj.isCustomOutsideCatalog || pcObj.isCustomProcedure) ? 'sap-chip--selected' : ''}"
                         id="sap-btn-toggle-custom-proc"
                         onclick="SurgeryApprovalPage.toggleCustomOutsideCatalog(${s.id})">
-                        ${this._ico('✍️')} <span>Ngoài Danh mục 309 PT</span>
+                        ${this._ico('✍️')} <span>Ngoài Danh mục DVKT BVBD</span>
                     </button>` : ''}
                 </div>
+                ${(s.approachType === 'robot' || s.surgeryType === 'robot') ? (() => {
+                    const noticeHtml = (typeof SurgeryPage !== 'undefined' && SurgeryPage.renderRobotTwoLayerNoticeHtml) ? SurgeryPage.renderRobotTwoLayerNoticeHtml('approval') : '';
+                    const robotProcs = catalogProcs.filter(p => p.approachGroup === 'robot');
+                    const rDvkt = (typeof SurgeryPage !== 'undefined' && SurgeryPage.resolveRobotDvktForCase) ? SurgeryPage.resolveRobotDvktForCase(s) : null;
+                    const effCode = pcObj.confirmedCatalogEntryId || rDvkt?.dvktEntryId || '';
+                    return `${noticeHtml}
+                    <div id="sap-robot-2layer-box" style="margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">
+                        <div style="font-size:0.86rem;line-height:1.45;">
+                            <strong>Kỹ thuật lâm sàng (Lịch mổ — giữ nguyên):</strong> ${Utils.escapeHtml(s.method || 'Chưa ghi phương pháp phẫu thuật')}
+                        </div>
+                        <div style="font-size:0.84rem;display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
+                            <strong>Mã DVKT Robot BVBD:</strong>
+                            ${(typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml) ? SurgeryPage._renderRobotCardDvktBadgeHtml(s) : ''}
+                            ${(rDvkt && rDvkt.dvktOfficialName) ? `<span>${Utils.escapeHtml(rDvkt.dvktOfficialName)} (${Utils.escapeHtml(rDvkt.dvktCode || '')})</span>` : ''}
+                        </div>
+                        ${(canEdit && robotProcs.length) ? `
+                        <div>
+                            <div class="sap-filter-sub-label" style="margin-bottom:4px;">Chọn nhanh 1 trong 8 mã Hinotori BVBD (cập nhật mã DVKT không làm đổi tên kỹ thuật lâm sàng):</div>
+                            <div class="sap-chip-group">
+                                ${robotProcs.map(rp => {
+                                    const isSel = pcObj.confirmedCatalogEntryId === rp.id;
+                                    const isSugg = !pcObj.confirmedCatalogEntryId && effCode === rp.id;
+                                    return `<button type="button" class="sap-chip ${isSel ? 'sap-chip--selected' : (isSugg ? 'sap-chip--suggested' : '')}"
+                                        onclick="SurgeryApprovalPage.selectCatalogEntry(${s.id}, '${rp.id}', '${rp.rankCode}')">
+                                        <span>${Utils.escapeHtml(rp.id)} · ${Utils.escapeHtml(rp.name)} (${Utils.escapeHtml(rp.rankLabel)})</span>
+                                    </button>`;
+                                }).join('')}
+                            </div>
+                        </div>` : ''}
+                    </div>`;
+                })() : ''}
 
                 ${(pcObj.isCustomOutsideCatalog || pcObj.isCustomProcedure) ? `
                 <div class="sap-custom-proc-box" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-default);">
                     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px;">
-                        <strong>Kỹ thuật ngoài Danh mục 309 PT (tự động lấy tên từ Lịch mổ)</strong>
+                        <strong>Kỹ thuật ngoài Danh mục DVKT BVBD (tự động lấy tên từ Lịch mổ)</strong>
                         ${pcObj.verifiedClass
                             ? `<span class="sap-col-inline sap-col-inline--ok">${this._ico('✓')} <span>BCN đã xác minh hạng: <strong>${Utils.escapeHtml(this._formatRankCode(pcObj.verifiedClass))}</strong></span></span>`
                             : `<span class="sap-col-inline sap-col-inline--warn">${this._ico('⏳')} <span>Hạng tự đề xuất — chờ BCN xác minh chính thức trước khi duyệt</span></span>`}
                     </div>
                     <input type="text" class="sap-input" placeholder="Tên kỹ thuật mổ dự kiến (5–240 ký tự)..."
-                        aria-label="Tên kỹ thuật ngoài Danh mục 309"
+                        aria-label="Tên kỹ thuật ngoài Danh mục DVKT BVBD"
                         value="${Utils.escapeHtml(pcObj.customProcedureName || s.method || '')}" ${!canEdit ? 'disabled' : ''}
                         onchange="SurgeryApprovalPage.patchDraft(${s.id}, { clinicalClassification: { procedureClass: { isCustomOutsideCatalog: true, customProcedureName: this.value } } })">
                     <div>
-                        <div class="sap-filter-sub-label" style="margin-bottom:4px;">Lý do ngoài Danh mục 309 (chạm 1 lần):</div>
+                        <div class="sap-filter-sub-label" style="margin-bottom:4px;">Lý do ngoài Danh mục DVKT BVBD (chạm 1 lần):</div>
                         <div class="sap-chip-group">
                             ${SAP_CUSTOM_REASON_CHIPS.map(rc => `
                             <button type="button" class="sap-chip ${pcObj.customReasonChip === rc.value ? 'sap-chip--selected' : ''}" ${!canEdit ? 'disabled' : ''}
@@ -4991,7 +5023,7 @@ const SurgeryApprovalPage = {
             if (prev.catalogEntryId && prev.catalogEntryId !== curCat) {
                 const procs = this._catalogData?.procedures || [];
                 rows.push({
-                    field: 'Kỹ thuật Danh mục 309',
+                    field: 'Kỹ thuật Danh mục DVKT BVBD',
                     oldVal: procs.find(p => p.id === prev.catalogEntryId)?.name || prev.catalogEntryId,
                     newVal: procs.find(p => p.id === curCat)?.name || curCat
                 });
@@ -6619,7 +6651,7 @@ const SurgeryApprovalPage = {
         } else if (SAP_GATE_REASON_MAP[code]) {
             mapped.push(SAP_GATE_REASON_MAP[code]);
         } else if (code === 'PROCEDURE_CATALOG_DISAMBIGUATION_REQUIRED') {
-            mapped.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn kỹ thuật mổ cụ thể trong Danh mục 309 phẫu thuật' });
+            mapped.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa chọn kỹ thuật mổ cụ thể trong Danh mục DVKT phẫu thuật BVBD (317 kỹ thuật)' });
         } else if (code === 'UNCLASSIFIED_PROCEDURE_NOTE_REQUIRED') {
             mapped.push({ step: 1, fieldId: 'sap-f-catalog', label: 'Chưa nhập thuyết minh cho kỹ thuật không phân loại' });
         } else if (code === 'OVER_COLUMN_FORBIDDEN_FOR_ELECTIVE' || code === 'OVER_COLUMN_DETECTED') {

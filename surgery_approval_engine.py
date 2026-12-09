@@ -91,6 +91,13 @@ TIER_A_SCHEDULE_FIELDS = (
     "coordinatingAttendingStaffId",
 )
 
+ROBOT_DVKT_FIELDS = (
+    "dvktEntryId",
+    "dvktCode",
+    "dvktOfficialName",
+    "procedureClass",
+)
+
 ATTENDING_STAFF_IDS = {1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12}
 BCN_STAFF_IDS = {1, 2}
 CHIEF_STAFF_ID = 1
@@ -1451,10 +1458,14 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
         base["surgeryType"] = raw_stype if raw_stype in ("chuongtrinh", "yeucau", "bankhan") else "chuongtrinh"
         base["approachType"] = "noisoi"
         op_room = ""
+        for fk in ROBOT_DVKT_FIELDS:
+            base[fk] = ""
     else:
         base["surgeryType"] = "robot"
         base["approachType"] = "robot"
         op_room = str(rcase.get("operatingRoom") or "PM Robot")
+        for fk in ROBOT_DVKT_FIELDS:
+            base[fk] = str(rcase.get(fk) or "").strip()
     base["robotSystem"] = r_sys
     base["robotCaseSlot"] = slot
     base["date"] = str(rcase.get("surgeryDate") or "").strip()
@@ -3465,14 +3476,178 @@ def _normalize_method_for_catalog_match(s: str) -> str:
     return txt
 
 
-def suggest_procedure_from_method(catalog: dict, method: str, approach_type: str):
+def _fold_robot_kw(s: str) -> str:
+    return re.sub(r"\s+", " ", strip_vn_accents(str(s or ""))).strip()
+
+
+def _extract_robot_dvkt_payload(entry: dict) -> dict:
+    if not isinstance(entry, dict):
+        return {"dvktEntryId": "", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
+    codes = entry.get("dvktCodes") or []
+    return {
+        "dvktEntryId": str(entry.get("catalogEntryId") or "").strip(),
+        "dvktCode": str(codes[0] if codes else "").strip(),
+        "dvktOfficialName": str(entry.get("officialName") or "").strip(),
+        "procedureClass": str(entry.get("procedureClass") or "").strip(),
+    }
+
+
+def _infer_robot_entry_id_from_text(raw_text: str, templates: list, *, kind: str = "method") -> str:
+    folded = _fold_robot_kw(raw_text)
+    if not folded:
+        return ""
+    kw_field = "diagKeywords" if kind == "diagnosis" else "methodKeywords"
+
+    # 1. Exact template clinicalName match
+    if kind == "method":
+        for tpl in (templates or []):
+            cname_f = _fold_robot_kw(tpl.get("clinicalName") or "")
+            if cname_f and cname_f == folded:
+                return str(tpl.get("dvktEntryId") or "").strip()
+
+    # 2. Organ precedence guards (before generic substring scoring so e.g. 'dai trang goc gan' -> H01, not H04)
+    organ_rules = [
+        ("ROBOT-H05", (r"\bnang ong mat chu\b", r"\bnang omc\b")),
+        ("ROBOT-H07", (r"\bduong mat ngoai gan\b", r"\bklatskin\b")),
+        ("ROBOT-H06", (r"\bu tuy\b", r"\bkhoi ta tuy\b", r"\bthan duoi tuy\b", r"\bdau tuy\b", r"\bduoi tuy\b", r"\bwhipple\b")),
+        ("ROBOT-H08", (r"\bsa sinh duc\b", r"\bsa tang chau\b", r"\bmom nho\b", r"\bsacropexy\b", r"\bsa tu cung\b")),
+        ("ROBOT-H03", (r"\bthuc quan\b", r"\bivor lewis\b", r"\bmckeown\b")),
+        ("ROBOT-H02", (r"\bda day\b", r"\bhang vi\b", r"\bmon vi\b", r"\btam vi\b", r"\bthan vi\b", r"\bbo cong nho\b", r"\bphinh vi\b", r"\bhach d2\b")),
+        ("ROBOT-H01", (
+            r"\bdai truc trang\b", r"\bdai trang\b", r"\btruc trang\b", r"\bmanh trang\b",
+            r"\bsigma\b", r"\bcat truoc\b", r"\bmiles\b", r"\bapr\b", r"\blar\b", r"\bisr\b",
+            r"\bong hau mon\b", r"\bhau mon nhan tao\b", r"\bhoi manh trang\b", r"\bgoc gan\b", r"\bgoc lach\b",
+        )),
+        ("ROBOT-H04", (r"\bcat gan\b(?!\s+toan\s+bo)", r"\bu gan\b", r"\bgan phai\b", r"\bgan trai\b", r"\bphan thuy gan\b", r"\bha phan thuy\b", r"\bung thu gan\b", r"\bhcc\b")),
+    ]
+    best_tpl_id = ""
+    best_kw_len = 0
+    for tpl in (templates or []):
+        for kw in (tpl.get(kw_field) or []):
+            kw_f = _fold_robot_kw(kw)
+            if not kw_f:
+                continue
+            hit = bool(re.search(rf"(?<![a-z0-9]){re.escape(kw_f)}(?![a-z0-9])", folded))
+            if hit and len(kw_f) > best_kw_len:
+                best_kw_len = len(kw_f)
+                best_tpl_id = str(tpl.get("dvktEntryId") or "").strip()
+
+    # Check if organ precedence detects a higher-specificity disambiguation (e.g. 'cat dai trang phai + apr', 'dai trang goc gan')
+    organ_hit = ""
+    for eid, pats in organ_rules:
+        if any(re.search(p, folded) for p in pats):
+            organ_hit = eid
+            break
+
+    if organ_hit in ("ROBOT-H05", "ROBOT-H07", "ROBOT-H06", "ROBOT-H08", "ROBOT-H03", "ROBOT-H02"):
+        return organ_hit
+    if best_tpl_id and (not organ_hit or best_tpl_id == organ_hit):
+        return best_tpl_id
+    return organ_hit or best_tpl_id
+
+
+def resolve_robot_dvkt_from_catalog(
+    catalog: dict,
+    *,
+    dvkt_entry_id: str = "",
+    method: str = "",
+    diagnosis: str = "",
+) -> dict:
     """
-    Matches free-text method against BVBD procedure catalog (including Hinotori Robot DVKT entries).
+    Resolves canonical Hinotori Robot DVKT fields (ROBOT-H01..H08, PT-ĐB) WITHOUT altering method text.
+    Respects explicit OUTSIDE_CATALOG; otherwise resolves from dvktEntryId -> catalog entry/alias -> method -> diagnosis.
+    """
+    robot_procs = [p for p in ((catalog or {}).get("procedures") or []) if p.get("approachGroup") == "robot"]
+    by_id = {str(p.get("catalogEntryId") or "").strip().upper(): p for p in robot_procs}
+    templates = (catalog or {}).get("robotClinicalTemplates") or []
+
+    explicit_id = str(dvkt_entry_id or "").strip().upper()
+    if explicit_id == "OUTSIDE_CATALOG":
+        return {"dvktEntryId": "OUTSIDE_CATALOG", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
+    if explicit_id and explicit_id in by_id:
+        return _extract_robot_dvkt_payload(by_id[explicit_id])
+
+    norm_m = normalize_vn_text(method)
+    raw_upper = str(method or "").strip().upper()
+    if norm_m:
+        exact = [
+            p for p in robot_procs
+            if p.get("normalizedName") == norm_m
+            or norm_m in [normalize_vn_text(a) for a in (p.get("aliases") or [])]
+        ]
+        if len(exact) == 1:
+            return _extract_robot_dvkt_payload(exact[0])
+        code_hits = [
+            p for p in robot_procs
+            if raw_upper and any(raw_upper == str(c).strip().upper() for c in (p.get("dvktCodes") or []))
+        ]
+        if len(code_hits) == 1:
+            return _extract_robot_dvkt_payload(code_hits[0])
+        sub_robot = [
+            p for p in robot_procs
+            if (len(norm_m) >= 8 and norm_m in p.get("normalizedName", ""))
+            or (len(p.get("normalizedName", "")) >= 12 and p.get("normalizedName", "") in norm_m)
+        ]
+        if len(sub_robot) == 1:
+            return _extract_robot_dvkt_payload(sub_robot[0])
+
+        inferred_m = _infer_robot_entry_id_from_text(method, templates, kind="method")
+        if inferred_m and inferred_m in by_id:
+            return _extract_robot_dvkt_payload(by_id[inferred_m])
+
+    inferred_d = _infer_robot_entry_id_from_text(diagnosis, templates, kind="diagnosis")
+    if inferred_d and inferred_d in by_id:
+        return _extract_robot_dvkt_payload(by_id[inferred_d])
+
+    return {"dvktEntryId": "", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
+
+
+def normalize_robot_dvkt_fields(rec: dict, catalog: dict) -> dict:
+    """Normalizes the 4 Robot DVKT fields on a surgery record without overwriting method."""
+    if not isinstance(rec, dict):
+        return rec
+    is_robot = rec.get("approachType") == "robot" or rec.get("surgeryType") == "robot"
+    if not is_robot:
+        eid_u = str(rec.get("dvktEntryId") or "").strip().upper()
+        if eid_u.startswith("ROBOT-") or eid_u == "OUTSIDE_CATALOG":
+            for fk in ROBOT_DVKT_FIELDS:
+                rec[fk] = ""
+        return rec
+
+    resolved = resolve_robot_dvkt_from_catalog(
+        catalog,
+        dvkt_entry_id=str(rec.get("dvktEntryId") or ""),
+        method=str(rec.get("method") or ""),
+        diagnosis=str(rec.get("diagnosis") or ""),
+    )
+    for fk in ROBOT_DVKT_FIELDS:
+        rec[fk] = resolved[fk]
+    return rec
+
+
+def suggest_procedure_from_method(catalog: dict, method: str, approach_type: str, diagnosis: str = "", dvkt_entry_id: str = ""):
+    """
+    Matches free-text method / clinical technique against BVBD procedure catalog (including 2-layer Hinotori Robot DVKT).
     Never auto-confirms; returns (suggestedCatalogCode, suggestedClass, candidateMatches).
-    If method matches multiple entries of DIFFERENT classes (e.g. 'Cắt đại tràng') or 0 entries -> 'unknown_ambiguous'.
     """
     if approach_type == "nsth":
         return None, None, []
+
+    if approach_type == "robot":
+        robot_procs = [p for p in (catalog.get("procedures") or []) if p.get("approachGroup") == "robot"]
+        res = resolve_robot_dvkt_from_catalog(
+            catalog,
+            dvkt_entry_id=dvkt_entry_id,
+            method=method,
+            diagnosis=diagnosis,
+        )
+        eid = res.get("dvktEntryId") or ""
+        if eid and eid != "OUTSIDE_CATALOG":
+            matched = [p for p in robot_procs if p.get("catalogEntryId") == eid]
+            return eid, (res.get("procedureClass") or "PT-ĐB"), matched or robot_procs[:1]
+        if eid == "OUTSIDE_CATALOG":
+            return None, "unknown_ambiguous", []
+
     norm = normalize_vn_text(method)
     if not norm:
         return None, "unknown_ambiguous", []
@@ -4337,7 +4512,13 @@ def build_initial_unverified_structures(surgery: dict, catalog: dict, db: dict) 
     """Builds clean unverified Stage 1 + Stage 2 structures (all states = unverified, confirmed = False)."""
     approach = surgery.get("approachType") or "mo"
     sug_group = suggest_pathology_group(surgery.get("diagnosis", ""))
-    sug_code, sug_class, _ = suggest_procedure_from_method(catalog, surgery.get("method", ""), approach)
+    sug_code, sug_class, _ = suggest_procedure_from_method(
+        catalog,
+        surgery.get("method", ""),
+        approach,
+        diagnosis=surgery.get("diagnosis", ""),
+        dvkt_entry_id=surgery.get("dvktEntryId", ""),
+    )
     col_meta = evaluate_column_compliance(
         catalog,
         db,
@@ -4661,6 +4842,7 @@ def initialize_new_surgery_record(rec: dict, catalog: dict, db: dict) -> dict:
     rec = normalize_surgery_aliases(rec, None)
     for f in SERVER_OWNED_SURGERY_FIELDS:
         rec.pop(f, None)
+    normalize_robot_dvkt_fields(rec, catalog)
 
     main_surgeon = rec.get("mainSurgeon")
     if is_pos_int(main_surgeon) and main_surgeon in TRAINEE_STAFF_IDS:
@@ -4927,7 +5109,13 @@ def apply_tier_a_and_schedule_invalidation(
     if merged.get("approachType") in ("mo", "noisoi", "robot") and isinstance(merged.get("clinicalClassification"), dict):
         cc = merged["clinicalClassification"]
         cc["approachType"] = merged.get("approachType")
-        sug_code, sug_class, _ = suggest_procedure_from_method(catalog, merged.get("method", ""), merged.get("approachType"))
+        sug_code, sug_class, _ = suggest_procedure_from_method(
+            catalog,
+            merged.get("method", ""),
+            merged.get("approachType"),
+            diagnosis=merged.get("diagnosis", ""),
+            dvkt_entry_id=merged.get("dvktEntryId", ""),
+        )
         pc = cc.setdefault("procedureClass", {})
         pc["suggestedCatalogCode"] = sug_code
         pc["suggestedClass"] = sug_class
@@ -5049,6 +5237,10 @@ def _reconcile_linked_robot_surgery_edit(
             ("robotCaseSlot", "caseSlot"),
             ("assistSurgeon2", "assistSurgeon2"),
             ("assistSurgeon3", "assistSurgeon3"),
+            ("dvktEntryId", "dvktEntryId"),
+            ("dvktCode", "dvktCode"),
+            ("dvktOfficialName", "dvktOfficialName"),
+            ("procedureClass", "procedureClass"),
         ])
     else:
         synced_pairs.append(("surgeryType", "scheduledSurgeryType"))
@@ -5559,6 +5751,7 @@ def protect_and_reconcile_surgeries_put(
             )
 
         merged = copy.deepcopy(norm_new)
+        normalize_robot_dvkt_fields(merged, catalog)
         if old_r.get("isTestSandboxCase") is True:
             merged["isTestSandboxCase"] = True
             pname = str(merged.get("patientName") or "").strip()
@@ -5848,6 +6041,7 @@ def prepare_single_surgery_patch(
         )
 
     merged = copy.deepcopy(norm_new)
+    normalize_robot_dvkt_fields(merged, catalog)
     if old_r.get("isTestSandboxCase") is True:
         merged["isTestSandboxCase"] = True
         pname = str(merged.get("patientName") or "").strip()
@@ -7583,6 +7777,44 @@ def apply_draft_updates(surgery: dict, actor: dict, payload: dict, catalog: dict
                     pc_cur["customReasonChip"] = r_chip
                 if "unclassifiedNote" in pc_in:
                     pc_cur["unclassifiedNote"] = str(pc_in.get("unclassifiedNote") or "").strip()
+
+            # Keep 2-layer top-level Robot DVKT fields & linked robotCase synced from Duyệt mổ Step 1 without touching method
+            if surgery.get("approachType") == "robot" or surgery.get("surgeryType") == "robot":
+                conf_eid = str(pc_cur.get("confirmedCatalogEntryId") or "").strip()
+                if pc_cur.get("isCustomOutsideCatalog") is True or conf_eid == "CUSTOM_OUTSIDE_DM309":
+                    surgery["dvktEntryId"] = "OUTSIDE_CATALOG"
+                    surgery["dvktCode"] = ""
+                    surgery["dvktOfficialName"] = ""
+                    surgery["procedureClass"] = str(pc_cur.get("verifiedClass") or "").strip()
+                elif conf_eid.upper().startswith("ROBOT-"):
+                    cat_entry = lookup_catalog_entry(catalog, conf_eid)
+                    if cat_entry:
+                        dp = _extract_robot_dvkt_payload(cat_entry)
+                        for fk in ROBOT_DVKT_FIELDS:
+                            surgery[fk] = dp[fk]
+                rc_code = str(surgery.get("robotCaseId") or "").strip()
+                sid_num = surgery.get("id")
+                for rc_live in ((db or {}).get("robotCases") or []):
+                    if not isinstance(rc_live, dict):
+                        continue
+                    match_rc = (
+                        (rc_code and str(rc_live.get("robotCaseCode") or rc_live.get("soNV") or "").strip() == rc_code)
+                        or (is_pos_int(sid_num) and (rc_live.get("activeLinkedSurgeryId") == sid_num or rc_live.get("canonicalSurgeryId") == sid_num))
+                    )
+                    if match_rc:
+                        changed_rc_dvkt = any(str(rc_live.get(fk) or "") != str(surgery.get(fk) or "") for fk in ROBOT_DVKT_FIELDS)
+                        if changed_rc_dvkt:
+                            for fk in ROBOT_DVKT_FIELDS:
+                                rc_live[fk] = surgery.get(fk) or ""
+                            rc_live["caseRevision"] = int(rc_live.get("caseRevision", 1) or 1) + 1
+                            rc_live["updatedAt"] = now_vn_iso()
+                            rc_live["updatedBy"] = actor.get("username") or rc_live.get("updatedBy") or "approval"
+                            if isinstance(surgery.get("robotSyncMeta"), dict):
+                                surgery["robotSyncMeta"]["robotCaseRevision"] = rc_live["caseRevision"]
+                                surgery["robotSyncMeta"]["syncedAt"] = rc_live["updatedAt"]
+                            revs = (db or {}).setdefault("_revisions", {})
+                            revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
+                        break
 
             after_pc_sig = canonical_json({
                 "cat": pc_cur.get("confirmedCatalogEntryId"),

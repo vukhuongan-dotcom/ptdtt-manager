@@ -3405,3 +3405,153 @@
         padding: 8px 14px;
     }
 }
+
+/* FEAT-298: Surgical Column-Rank Statistics & Logbook Rank Badges */
+.sstats-colrank-card {
+    margin-top: 18px;
+    padding: 18px 20px;
+}
+.sstats-colrank-subtitle {
+    margin: 10px 0 8px;
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: var(--text-primary, #0f172a);
+}
+.sstats-colrank-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+.sstats-colrank-colcell {
+    font-size: 0.82rem;
+    color: var(--text-secondary, #475569);
+    white-space: nowrap;
+}
+.sstats-colrank-num-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 4px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(29, 35, 87, 0.2);
+    background: rgba(29, 35, 87, 0.06);
+    color: #1D2357;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+.sstats-colrank-num-btn:hover {
+    background: #1D2357;
+    color: #FFFFFF;
+}
+.sstats-rank-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+.sstats-rank-pill.is-db {
+    background: #EDE9FE;
+    color: #5B21B6;
+}
+.sstats-rank-pill.is-i {
+    background: #DBEAFE;
+    color: #1E40AF;
+}
+.sstats-rank-pill.is-ii {
+    background: #DCFCE7;
+    color: #166534;
+}
+.sstats-rank-pill.is-iii {
+    background: #E2E8F0;
+    color: #334155;
+}
+.sstats-rank-pill.is-nsth {
+    background: #F3E8FF;
+    color: #6B21A8;
+}
+.sstats-rank-pill.is-unclassified {
+    background: #FEF3C7;
+    color: #92400E;
+}
+.sstats-colrank-drill-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 10px;
+    font-size: 0.86rem;
+    color: var(--text-secondary, #475569);
+}
+.sstats-colrank-drill-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 55vh;
+    overflow-y: auto;
+}
+.sstats-colrank-drill-item {
+    text-align: left;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.14));
+    background: var(--bg-secondary, #f8fafc);
+    color: var(--text-primary, #0f172a);
+    font-family: inherit;
+    font-size: 0.84rem;
+    cursor: pointer;
+}
+.sstats-colrank-drill-top {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+.sstats-colrank-drill-sub {
+    margin-top: 4px;
+    color: var(--text-secondary, #475569);
+    font-size: 0.82rem;
+}
+.sstats-colrank-drill-dvkt {
+    margin-top: 4px;
+    color: #166534;
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+[data-theme="dark"] .sstats-colrank-num-btn {
+    background: rgba(96, 165, 250, 0.18);
+    border-color: rgba(96, 165, 250, 0.4);
+    color: #93C5FD;
+}
+[data-theme="dark"] .sstats-colrank-num-btn:hover {
+    background: #2563EB;
+    color: #FFFFFF;
+}
+[data-theme="dark"] .sstats-rank-pill.is-db {
+    background: rgba(139, 92, 246, 0.25);
+    color: #DDD6FE;
+}
+[data-theme="dark"] .sstats-rank-pill.is-i {
+    background: rgba(59, 130, 246, 0.25);
+    color: #BFDBFE;
+}
+[data-theme="dark"] .sstats-rank-pill.is-ii {
+    background: rgba(34, 197, 94, 0.22);
+    color: #BBF7D0;
+}
+[data-theme="dark"] .sstats-rank-pill.is-iii {
+    background: rgba(148, 163, 184, 0.25);
+    color: #E2E8F0;
+}
+[data-theme="dark"] .sstats-rank-pill.is-nsth {
+    background: rgba(168, 85, 247, 0.25);
+    color: #E9D5FF;
+}
+[data-theme="dark"] .sstats-rank-pill.is-unclassified {
+    background: rgba(245, 158, 11, 0.25);
+    color: #FDE68A;
+}
+[data-theme="dark"] .sstats-colrank-drill-dvkt {
+    color: #86EFAC;
+}

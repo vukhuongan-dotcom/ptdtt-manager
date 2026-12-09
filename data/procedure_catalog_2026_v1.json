@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "2026.v2",
+  "catalogVersion": "2026.v3",
   "ruleVersion": "2026.10.v4",
   "scope": "departmental_step1_only",
   "zeroHisCoupling": true,
@@ -4792,6 +4792,401 @@
       "procedureClass": "PT-ĐB",
       "dvktCodes": [
         "03.4157.1207"
+      ]
+    }
+  ],
+  "robotClinicalTemplates": [
+    {
+      "templateId": "RBT-T01",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt trước thấp (LAR)",
+      "shortLabel": "Cắt trước thấp (LAR)",
+      "diagKeywords": [
+        "truc trang giua",
+        "truc trang thap",
+        "truc trang cao",
+        "truc trang",
+        "polyp truc trang"
+      ],
+      "methodKeywords": [
+        "cat truoc thap",
+        "cat truoc cuc thap",
+        "lar"
+      ]
+    },
+    {
+      "templateId": "RBT-T02",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt trước thấp + mở hồi tràng ra da",
+      "shortLabel": "LAR + mở hồi tràng",
+      "diagKeywords": [
+        "truc trang giua",
+        "truc trang thap",
+        "da hoa tri",
+        "tan ho tro"
+      ],
+      "methodKeywords": [
+        "mo hoi trang ra da",
+        "hau mon nhan tao hoi trang"
+      ]
+    },
+    {
+      "templateId": "RBT-T03",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt trước",
+      "shortLabel": "Cắt trước",
+      "diagKeywords": [
+        "truc trang cao",
+        "cho noi dai trang sigma truc trang",
+        "truc trang"
+      ],
+      "methodKeywords": [
+        "cat truoc"
+      ]
+    },
+    {
+      "templateId": "RBT-T04",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt đại tràng phải",
+      "shortLabel": "Cắt đại tràng phải",
+      "diagKeywords": [
+        "manh trang",
+        "dai trang len",
+        "dai trang phai",
+        "hoi manh trang"
+      ],
+      "methodKeywords": [
+        "cat dai trang phai"
+      ]
+    },
+    {
+      "templateId": "RBT-T05",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt đại tràng phải mở rộng",
+      "shortLabel": "Cắt ĐT phải mở rộng",
+      "diagKeywords": [
+        "goc gan",
+        "dai trang ngang",
+        "dai trang len"
+      ],
+      "methodKeywords": [
+        "cat dai trang phai mo rong",
+        "dai trang phai + apr"
+      ]
+    },
+    {
+      "templateId": "RBT-T06",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt đại tràng trái",
+      "shortLabel": "Cắt đại tràng trái",
+      "diagKeywords": [
+        "goc lach",
+        "dai trang xuong",
+        "dai trang trai"
+      ],
+      "methodKeywords": [
+        "cat dai trang trai",
+        "cat dai trang trai mo rong"
+      ]
+    },
+    {
+      "templateId": "RBT-T07",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt đại tràng sigma",
+      "shortLabel": "Cắt ĐT sigma",
+      "diagKeywords": [
+        "sigma",
+        "xich ma",
+        "dai trang sigma"
+      ],
+      "methodKeywords": [
+        "cat dai trang sigma",
+        "cat doan dai trang sigma",
+        "cat toan bo dai trang"
+      ]
+    },
+    {
+      "templateId": "RBT-T08",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt trực tràng xuyên gian cơ thắt (ISR)",
+      "shortLabel": "Cắt trực tràng ISR",
+      "diagKeywords": [
+        "truc trang thap",
+        "ong hau mon",
+        "gian co that"
+      ],
+      "methodKeywords": [
+        "xuyen gian co that",
+        "isr"
+      ]
+    },
+    {
+      "templateId": "RBT-T09",
+      "dvktEntryId": "ROBOT-H01",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "dai_truc_trang",
+      "clinicalName": "Phẫu thuật Robot cắt cụt trực tràng qua ngả bụng tầng sinh môn (APR/Miles)",
+      "shortLabel": "Cắt cụt trực tràng (APR/Miles)",
+      "diagKeywords": [
+        "truc trang thap",
+        "ong hau mon",
+        "xam lan co that"
+      ],
+      "methodKeywords": [
+        "cat cut truc trang",
+        "miles",
+        "apr"
+      ]
+    },
+    {
+      "templateId": "RBT-T10",
+      "dvktEntryId": "ROBOT-H02",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "da_day",
+      "clinicalName": "Phẫu thuật Robot cắt bán phần dưới dạ dày",
+      "shortLabel": "Cắt bán phần dưới dạ dày",
+      "diagKeywords": [
+        "da day",
+        "hang vi",
+        "mon vi",
+        "bo cong nho"
+      ],
+      "methodKeywords": [
+        "cat ban phan duoi da day",
+        "cat ban phan xa da day",
+        "cat ban phan da day",
+        "nao hach d2"
+      ]
+    },
+    {
+      "templateId": "RBT-T11",
+      "dvktEntryId": "ROBOT-H02",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "da_day",
+      "clinicalName": "Phẫu thuật Robot cắt toàn bộ dạ dày",
+      "shortLabel": "Cắt toàn bộ dạ dày",
+      "diagKeywords": [
+        "than vi",
+        "da day",
+        "tam vi"
+      ],
+      "methodKeywords": [
+        "cat toan bo da day",
+        "cat gan toan bo da day"
+      ]
+    },
+    {
+      "templateId": "RBT-T12",
+      "dvktEntryId": "ROBOT-H02",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "da_day",
+      "clinicalName": "Phẫu thuật Robot cắt dạ dày không điển hình (wedge)",
+      "shortLabel": "Cắt dạ dày wedge",
+      "diagKeywords": [
+        "gist da day",
+        "u duoi niem da day",
+        "da day"
+      ],
+      "methodKeywords": [
+        "cat da day khong dien hinh",
+        "wedge"
+      ]
+    },
+    {
+      "templateId": "RBT-T13",
+      "dvktEntryId": "ROBOT-H02",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "da_day",
+      "clinicalName": "Phẫu thuật Robot cắt dạ dày cực trên",
+      "shortLabel": "Cắt dạ dày cực trên",
+      "diagKeywords": [
+        "tam vi",
+        "cuc tren da day",
+        "phinh vi"
+      ],
+      "methodKeywords": [
+        "cat da day cuc tren",
+        "cat cuc tren da day"
+      ]
+    },
+    {
+      "templateId": "RBT-T14",
+      "dvktEntryId": "ROBOT-H03",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "thuc_quan",
+      "clinicalName": "Phẫu thuật Robot cắt thực quản ngực-bụng (Ivor Lewis)",
+      "shortLabel": "Cắt thực quản (Ivor Lewis)",
+      "diagKeywords": [
+        "thuc quan",
+        "1/3 duoi thuc quan"
+      ],
+      "methodKeywords": [
+        "cat thuc quan",
+        "ivor lewis"
+      ]
+    },
+    {
+      "templateId": "RBT-T15",
+      "dvktEntryId": "ROBOT-H03",
+      "dvktCode": "03.4157.1208",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "thuc_quan",
+      "clinicalName": "Phẫu thuật Robot cắt thực quản 3 thì (McKeown)",
+      "shortLabel": "Cắt thực quản (McKeown)",
+      "diagKeywords": [
+        "thuc quan",
+        "1/3 giua thuc quan",
+        "1/3 tren thuc quan"
+      ],
+      "methodKeywords": [
+        "mckeown",
+        "cat thuc quan 3 thi"
+      ]
+    },
+    {
+      "templateId": "RBT-T16",
+      "dvktEntryId": "ROBOT-H04",
+      "dvktCode": "03.4157.1205",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "gan",
+      "clinicalName": "Phẫu thuật Robot cắt gan không điển hình / phân thùy",
+      "shortLabel": "Cắt gan phân thùy",
+      "diagKeywords": [
+        "u gan",
+        "hcc",
+        "ung thu gan",
+        "ha phan thuy"
+      ],
+      "methodKeywords": [
+        "cat gan khong dien hinh",
+        "cat phan thuy gan",
+        "cat ha phan thuy"
+      ]
+    },
+    {
+      "templateId": "RBT-T17",
+      "dvktEntryId": "ROBOT-H04",
+      "dvktCode": "03.4157.1205",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "gan",
+      "clinicalName": "Phẫu thuật Robot cắt gan phải / trái",
+      "shortLabel": "Cắt gan phải / trái",
+      "diagKeywords": [
+        "u gan phai",
+        "u gan trai",
+        "ung thu gan"
+      ],
+      "methodKeywords": [
+        "cat gan phai",
+        "cat gan trai",
+        "cat gan"
+      ]
+    },
+    {
+      "templateId": "RBT-T18",
+      "dvktEntryId": "ROBOT-H05",
+      "dvktCode": "03.4157.1205",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "nang_omc",
+      "clinicalName": "Phẫu thuật Robot cắt nang ống mật chủ nối mật ruột",
+      "shortLabel": "Cắt nang ống mật chủ",
+      "diagKeywords": [
+        "nang ong mat chu",
+        "nang omc"
+      ],
+      "methodKeywords": [
+        "cat nang ong mat chu",
+        "nang ong mat chu"
+      ]
+    },
+    {
+      "templateId": "RBT-T19",
+      "dvktEntryId": "ROBOT-H06",
+      "dvktCode": "03.4157.1205",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "tuy",
+      "clinicalName": "Phẫu thuật Robot cắt thân đuôi tụy / cắt khối tá tụy",
+      "shortLabel": "Cắt u tụy / khối tá tụy",
+      "diagKeywords": [
+        "u tuy",
+        "u dau tuy",
+        "u than tuy",
+        "u duoi tuy"
+      ],
+      "methodKeywords": [
+        "cat u tuy",
+        "cat than duoi tuy",
+        "cat khoi ta tuy",
+        "whipple"
+      ]
+    },
+    {
+      "templateId": "RBT-T20",
+      "dvktEntryId": "ROBOT-H07",
+      "dvktCode": "03.4157.1205",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "duong_mat_ngoai_gan",
+      "clinicalName": "Phẫu thuật Robot cắt u đường mật ngoài gan / nối mật ruột",
+      "shortLabel": "U đường mật ngoài gan",
+      "diagKeywords": [
+        "u duong mat ngoai gan",
+        "klatskin",
+        "u ong mat chu"
+      ],
+      "methodKeywords": [
+        "u duong mat ngoai gan",
+        "duong mat ngoai gan"
+      ]
+    },
+    {
+      "templateId": "RBT-T21",
+      "dvktEntryId": "ROBOT-H08",
+      "dvktCode": "03.4157.1207",
+      "procedureClass": "PT-ĐB",
+      "organGroup": "sa_sinh_duc",
+      "clinicalName": "Phẫu thuật Robot cố định mỏm nhô điều trị sa sinh dục",
+      "shortLabel": "Điều trị sa sinh dục",
+      "diagKeywords": [
+        "sa sinh duc",
+        "sa tang chau",
+        "sa tu cung",
+        "sa mom cut"
+      ],
+      "methodKeywords": [
+        "sa sinh duc",
+        "sa tang chau",
+        "co dinh mom nho",
+        "sacropexy"
       ]
     }
   ]
