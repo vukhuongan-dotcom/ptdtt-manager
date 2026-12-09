@@ -1078,19 +1078,25 @@ const Notifications = {
             groups[groups.length - 1].rows.push(item);
         });
 
+        const hasBulkActions = (unread > 0) || hasRead;
         inner.innerHTML = `
-            <div class="notif-drawer-header">
-                <div class="notif-drawer-title-row">
-                    <span class="notif-drawer-title">🔔 Thông báo</span>
-                    <span class="notif-pilot-pill">Pilot</span>
-                    ${unread > 0 ? `<span class="notif-unread-pill">${unread} mới</span>` : ''}
+            <div class="notif-drawer-header notif-drawer-header--feed ${hasBulkActions ? 'notif-drawer-header--with-bulk' : ''}">
+                <div class="notif-drawer-header-top">
+                    <div class="notif-drawer-title-row">
+                        <span class="notif-drawer-title">🔔 Thông báo</span>
+                        <span class="notif-pilot-pill">Pilot</span>
+                        ${unread > 0 ? `<span class="notif-unread-pill">${unread} mới</span>` : ''}
+                    </div>
+                    <div class="notif-drawer-actions">
+                        <button type="button" class="notif-icon-btn" title="Cài đặt Push & Thiết bị" aria-label="Cài đặt Push" onclick="Notifications._switchPilotView('settings')">⚙️</button>
+                        <button type="button" class="notif-icon-btn" title="Đóng" aria-label="Đóng" onclick="Notifications.closePanel()">✕</button>
+                    </div>
                 </div>
-                <div class="notif-drawer-actions">
-                    <button type="button" class="notif-icon-btn" title="Cài đặt Push & Thiết bị" aria-label="Cài đặt Push" onclick="Notifications._switchPilotView('settings')">⚙️</button>
-                    ${unread > 0 ? `<button type="button" class="notif-text-btn" onclick="Notifications.markAllRead()">Đọc hết</button>` : ''}
-                    ${hasRead ? `<button type="button" class="notif-text-btn notif-text-danger" onclick="Notifications.deleteRead()">Xoá đã đọc</button>` : ''}
-                    <button type="button" class="notif-icon-btn" title="Đóng" aria-label="Đóng" onclick="Notifications.closePanel()">✕</button>
-                </div>
+                ${hasBulkActions ? `
+                <div class="notif-drawer-bulk-actions">
+                    ${unread > 0 ? `<button type="button" class="notif-text-btn" onclick="Notifications.markAllRead()">✓ Đọc hết</button>` : ''}
+                    ${hasRead ? `<button type="button" class="notif-text-btn notif-text-danger" onclick="Notifications.deleteRead()">🗑️ Xoá đã đọc</button>` : ''}
+                </div>` : ''}
             </div>
             <div class="notif-filter-bar" role="tablist" aria-label="Lọc thông báo">
                 ${filterChips.map(([key, label]) => `
