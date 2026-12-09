@@ -320,8 +320,13 @@ const App = {
             loginContainer.id = 'login-container';
             document.body.appendChild(loginContainer);
         }
-        const safeUser = (typeof prefillUsername === 'string') ? prefillUsername.trim() : '';
-        loginContainer.innerHTML = LoginPage.render(safeUser);
+        const rememberedUser = (typeof Auth !== 'undefined' && typeof Auth.getRememberedUsername === 'function')
+            ? Auth.getRememberedUsername()
+            : '';
+        const explicitUser = (typeof prefillUsername === 'string') ? prefillUsername.trim() : '';
+        const safeUser = explicitUser || rememberedUser;
+        const rememberChecked = Boolean(rememberedUser && safeUser && safeUser.toLowerCase() === rememberedUser.toLowerCase());
+        loginContainer.innerHTML = LoginPage.render(safeUser, { rememberChecked });
         if (options && options.reason === 'idle') {
             const err = document.getElementById('login-error');
             if (err) {

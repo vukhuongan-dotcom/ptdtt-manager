@@ -2,6 +2,7 @@
 const Auth = {
     SESSION_KEY: 'ptdtt_session',
     TOKEN_KEY: 'ptdtt_jwt',
+    LAST_USER_KEY: 'ptdtt_remembered_username',
     SUPERADMIN_USERNAME: 'vkan',
     PASSWORD_MIN_LENGTH: 10,
     _authEpoch: 1,
@@ -150,6 +151,26 @@ const Auth = {
         sessionStorage.removeItem(this.TOKEN_KEY);
     },
 
+    getRememberedUsername() {
+        try {
+            const raw = String(localStorage.getItem(this.LAST_USER_KEY) || '').trim();
+            return /^[a-zA-Z0-9._-]{1,64}$/.test(raw) ? raw : '';
+        } catch (_) {
+            return '';
+        }
+    },
+
+    setRememberedUsername(username) {
+        try {
+            const clean = String(username || '').trim();
+            if (clean && /^[a-zA-Z0-9._-]{1,64}$/.test(clean)) {
+                localStorage.setItem(this.LAST_USER_KEY, clean);
+            } else {
+                localStorage.removeItem(this.LAST_USER_KEY);
+            }
+        } catch (_) {}
+    },
+
     validatePassword(password, username = '') {
         if ((password || '').length < this.PASSWORD_MIN_LENGTH) {
             return `Mật khẩu phải có ít nhất ${this.PASSWORD_MIN_LENGTH} ký tự`;
@@ -195,6 +216,7 @@ const Auth = {
 
             this._bumpAuthEpoch('login');
             this._saveToken(result.token, remember);
+            this.setRememberedUsername(remember ? result.user.username : '');
 
             const session = {
                 staffId: result.user.staffId,
@@ -329,6 +351,9 @@ const Auth = {
         localStorage.removeItem('ptdtt_lastActivity');
         localStorage.removeItem('ptdtt_manager');
         localStorage.removeItem('ptdtt_data_etag_v1');
+        if (opts && opts.clearRememberedUsername === true) {
+            this.setRememberedUsername('');
+        }
         if (!opts.preserveReturnContext && typeof sessionStorage !== 'undefined') {
             sessionStorage.removeItem('ptdtt_return_context');
         }
@@ -829,7 +854,7 @@ const Auth = {
 const LoginPage = {
     _failedAttempts: 0,
 
-    render(prefillUsername = '') {
+    render(prefillUsername = '', opts = {}) {
         this._failedAttempts = 0;
         const safePrefill = String(prefillUsername || '')
             .replace(/&/g, '&amp;')
@@ -837,6 +862,8 @@ const LoginPage = {
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;');
         const hasPrefill = Boolean(safePrefill);
+        const rememberChecked = Boolean(opts && opts.rememberChecked);
+        const showClearBtn = Boolean(rememberChecked && hasPrefill);
         const eyeOn = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`;
         const eyeOff = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
         return `
@@ -877,8 +904,9 @@ const LoginPage = {
                         </div>
                     </div>
                     <div class="login-remember-row">
-                        <input type="checkbox" id="login-remember">
+                        <input type="checkbox" id="login-remember" ${rememberChecked ? 'checked' : ''}>
                         <label for="login-remember">Ghi nhớ thiết bị này</label>
+                        ${showClearBtn ? `<button type="button" id="login-clear-remembered-btn" onclick="LoginPage.clearRememberedUser()" style="margin-left:auto;background:none;border:none;color:var(--text-link,#006095);font-size:0.8rem;font-weight:600;cursor:pointer;padding:6px 8px;min-height:44px;display:inline-flex;align-items:center;">Đổi tài khoản</button>` : ''}
                     </div>
                     <button type="submit" class="login-btn">Đăng nhập</button>
                 </form>
@@ -889,6 +917,21 @@ const LoginPage = {
             </div>
         </div>
         `;
+    },
+
+    clearRememberedUser() {
+        if (typeof Auth !== 'undefined' && typeof Auth.setRememberedUsername === 'function') {
+            Auth.setRememberedUsername('');
+        }
+        const userInp = document.getElementById('login-username');
+        const remChk = document.getElementById('login-remember');
+        const clearBtn = document.getElementById('login-clear-remembered-btn');
+        if (remChk) remChk.checked = false;
+        if (clearBtn) clearBtn.remove();
+        if (userInp) {
+            userInp.value = '';
+            userInp.focus();
+        }
     },
 
     togglePassword() {
