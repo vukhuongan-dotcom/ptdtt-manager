@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Đồng bộ mốc hinotoriFull6EffectiveFrom cho SurgeryPage qua /api/surgery/procedure-catalog và cố định mốc ngày trong test_feat257::test_tc06 (`[BUG-297]`, build `v2612091030`).
+- Đồng bộ mốc hinotoriFull6EffectiveFrom cho SurgeryPage qua /api/surgery/procedure-catalog và cố định mốc ngày trong test_feat257::test_tc06 (`[BUG-297]`, commit `e1d626b`, build `v2612091030`).
 - Sửa fixture auth ptdtt_jwt và đợi đồng bộ server trong E2E FEAT-290 (`[BUG-292]`, commit `b064656`, build `v2612071115`).
 - PWA mở sẵn không báo có bản cập nhật mới và CSS đè thuộc tính [hidden] hộp khóa Phụ 1–3 Robot (`[BUG-291]`, commit `1376e5b`, build `v2612071115`).
 - BUG-289 (v2612070949): Cố định mốc ngày fixture cho 3 bài test Robot (test_feat257, test_feat258, test_feat263) khi hệ thống bước qua mốc ngày 2026-12-07 (`[BUG-289]`, commit `50ccc2c`, build `v2612070949`).
@@ -68,7 +68,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Bổ sung 8 DVKT Phẫu thuật Robot Hinotori (1 bản BV, không giá) vào danh mục phương pháp phẫu thuật khoa PTĐTT (`[FEAT-296]`, build `v2612091030`).
+- Bổ sung 8 DVKT Phẫu thuật Robot Hinotori (1 bản BV, không giá) vào danh mục phương pháp phẫu thuật khoa PTĐTT (`[FEAT-296]`, commit `e1d626b`, build `v2612091030`).
 - Triển khai Gói C1 (Giai đoạn 2): Khối Việc của tôi Trang chủ theo 4+1 nhóm vai trò & Báo cáo 7h/16h tự điền sẵn số liệu + form 1 cột chữ lớn (`[FEAT-295]`, commit `2864aed`, build `v2612071315`).
 - Triển khai Giai đoạn 1: Tinh gọn Hướng dẫn 3 bước (U2), Tái bố cục Tổng quan mobile (U4) & Chữ >= 12px / Nút >= 44px (U6) (`[FEAT-294]`, commit `6faaae5`, build `v2612071200`).
 - Chuyển màu nhóm Nghi ác – chưa GPB sang màu vàng cảnh báo (#EAB308 / #FACC15) (`[FEAT-293]`, commit `6221f24`, build `v2612071135`).
