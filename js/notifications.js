@@ -1269,7 +1269,7 @@ const Notifications = {
                         <li>Mở biểu tượng <strong>PTDTT</strong> vừa tạo ngoài Màn hình chính và bấm <strong>Bật thông báo</strong>.</li>
                     </ol>
                     <p class="notif-ios-note">
-                        Lưu ý: Ứng dụng trên Màn hình chính đăng nhập riêng với Safari. Chính sách tự khóa sau 10 phút không hoạt động &amp; phiên 8 giờ vẫn giữ nguyên — thông báo màn hình khóa vẫn nhận bình thường và chạm vào sẽ mở lại đúng ca sau khi đăng nhập.
+                        Lưu ý: Ứng dụng trên Màn hình chính đăng nhập riêng với Safari. Chính sách tự khóa sau 15 phút không hoạt động &amp; phiên 8 giờ vẫn giữ nguyên — thông báo màn hình khóa vẫn nhận bình thường và chạm vào sẽ mở lại đúng ca sau khi đăng nhập.
                     </p>
                 </div>
             `;

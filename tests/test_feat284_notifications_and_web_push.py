@@ -606,7 +606,7 @@ class TestFeat284NotificationsAndWebPush(unittest.TestCase):
         tok6, _ = self._login_api("vcnguyen")
         self._subscribe_api(tok6, "https://push.example/playwright-desktop-6", "desktop", "PW Laptop")
         self._subscribe_api(tok6, "https://push.example/playwright-mobile-6", "ios_pwa", "PW iPhone")
-        page_p.evaluate("() => { Notifications._currentEndpoint = 'https://push.example/playwright-desktop-6'; localStorage.setItem('ptdtt_lastActivity', String(Date.now() - 15 * 60 * 1000)); App._checkIdle(); }")
+        page_p.evaluate("() => { Notifications._currentEndpoint = 'https://push.example/playwright-desktop-6'; localStorage.setItem('ptdtt_lastActivity', String(Date.now() - 16 * 60 * 1000)); App._checkIdle(); }")
         page_p.wait_for_selector("button.login-btn", timeout=5000)
         self.assertEqual(len(delete_requests), 0, "Idle auto-logout MUST NOT delete push subscription!")
 

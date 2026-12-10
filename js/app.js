@@ -330,7 +330,7 @@ const App = {
         if (options && options.reason === 'idle') {
             const err = document.getElementById('login-error');
             if (err) {
-                err.textContent = '⏰ Phiên đăng nhập đã hết hạn do không hoạt động (10 phút). Vui lòng đăng nhập lại để tiếp tục.';
+                err.textContent = '⏰ Phiên đăng nhập đã hết hạn do không hoạt động (15 phút). Vui lòng đăng nhập lại để tiếp tục.';
                 err.classList.add('show', 'is-warning');
             }
         }
@@ -399,7 +399,7 @@ const App = {
             EMR.startAutoRefresh();
         }
 
-        // Start idle auto-logout (10 min)
+        // Start idle auto-logout (15 min)
         this._startIdleTimer();
 
         // Mandatory password change check (QĐ2: default password = username)
@@ -565,9 +565,9 @@ const App = {
         this._updateMobileNavScrollFades();
     },
 
-    // === Idle Auto-Logout (10 minutes) ===
-    IDLE_TIMEOUT: 10 * 60 * 1000, // 10 minutes in ms
-    IDLE_WARNING: 9 * 60 * 1000,  // warn at 9 min (1 phút trước khi đăng xuất)
+    // === Idle Auto-Logout (15 minutes) ===
+    IDLE_TIMEOUT: 15 * 60 * 1000, // 15 minutes in ms
+    IDLE_WARNING: 14 * 60 * 1000, // warn at 14 min (1 phút trước khi đăng xuất)
     _idleTimer: null,
     _idleWarned: false,
     _IDLE_KEY: 'ptdtt_lastActivity',
@@ -625,7 +625,7 @@ const App = {
 
         const idle = Date.now() - this._getLastActivity();
 
-        // Logout khi không hoạt động sau 10 phút (IDLE_TIMEOUT = 10 * 60 * 1000)
+        // Logout khi không hoạt động sau 15 phút (IDLE_TIMEOUT = 15 * 60 * 1000)
         if (idle >= this.IDLE_TIMEOUT) {
             if (this._idleTimer) { clearInterval(this._idleTimer); this._idleTimer = null; }
             localStorage.removeItem(this._IDLE_KEY);
@@ -637,7 +637,7 @@ const App = {
             return;
         }
 
-        // Warning at 9 min (1 min before logout)
+        // Warning at 14 min (1 min before logout)
         if (idle >= this.IDLE_WARNING && !this._idleWarned) {
             this._idleWarned = true;
             this._showIdleWarning();

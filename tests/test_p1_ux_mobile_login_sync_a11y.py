@@ -3,7 +3,7 @@
 1) FEAT-276 (P1-1): Mobile Header Compact <= 240px on Tab Lich mo tuan (390x844 Light & Dark #0C1022),
    0px overflow, >= 44px touch targets, Filter & Summary Bottom Sheets, Desktop 1280x800 preserved.
 2) FEAT-277 (P1-2): Login iOS Keychain attributes (autocapitalize=none, label[for], 44x44 toggle),
-   neutral format hint after >=2 failed attempts, 10-min IDLE_TIMEOUT return-context per matching user,
+   neutral format hint after >=2 failed attempts, 15-min IDLE_TIMEOUT return-context per matching user,
    cleared on explicit logout or different user login.
 3) FEAT-278 (P1-3): Visibility-aware polling across Store 10s, Notifications 15s, and EMR (incl. bugfix
    for EMR._timer stuck when timeout fires while hidden), plus zero animation-delay on Dashboard KPIs.
@@ -469,7 +469,7 @@ class TestP1UxMobileLoginSyncA11y(unittest.TestCase):
             hint_text = page.text_content("#login-hint") or ""
             self.assertIn("viết thường", hint_text)
 
-            # Real login as vkan -> navigate to surgery -> simulate 10-min IDLE_TIMEOUT
+            # Real login as vkan -> navigate to surgery -> simulate 15-min IDLE_TIMEOUT (stay alive at 11m, warn at 14m, logout at 16m)
             page.fill("#login-username", "vkan")
             page.fill("#login-password", self.test_pass_a)
             page.click("#login-form button[type='submit']")
@@ -480,13 +480,39 @@ class TestP1UxMobileLoginSyncA11y(unittest.TestCase):
             page.evaluate("() => App.navigate('surgery')")
             page.wait_for_selector("#surgery-page", timeout=5000)
 
-            page.evaluate(
+            still_active_at_11m = page.evaluate(
                 """() => {
                     localStorage.setItem(App._IDLE_KEY, String(Date.now() - 11 * 60 * 1000));
+                    App._checkIdle();
+                    return {
+                        loggedIn: Auth.isLoggedIn(),
+                        warnBar: document.getElementById('idle-warning-bar') !== null,
+                        page: App.currentPage,
+                    };
+                }"""
+            )
+            self.assertEqual(still_active_at_11m, {"loggedIn": True, "warnBar": False, "page": "surgery"})
+
+            warned_at_14m = page.evaluate(
+                """() => {
+                    localStorage.setItem(App._IDLE_KEY, String(Date.now() - (14 * 60 * 1000 + 15000)));
+                    App._checkIdle();
+                    return {
+                        loggedIn: Auth.isLoggedIn(),
+                        warnBar: document.getElementById('idle-warning-bar') !== null,
+                    };
+                }"""
+            )
+            self.assertEqual(warned_at_14m, {"loggedIn": True, "warnBar": True})
+
+            page.evaluate(
+                """() => {
+                    localStorage.setItem(App._IDLE_KEY, String(Date.now() - 16 * 60 * 1000));
                     App._checkIdle();
                 }"""
             )
             page.wait_for_selector("#login-error.is-warning.show", timeout=5000)
+            self.assertIn("(15 phút)", page.text_content("#login-error") or "")
             self.assertEqual(page.input_value("#login-username"), "vkan")
 
             # Re-login with same user returns to 'surgery'
@@ -498,7 +524,7 @@ class TestP1UxMobileLoginSyncA11y(unittest.TestCase):
             # Simulate idle again from 'surgery', but different user logs in -> must land on 'dashboard'
             page.evaluate(
                 """() => {
-                    localStorage.setItem(App._IDLE_KEY, String(Date.now() - 11 * 60 * 1000));
+                    localStorage.setItem(App._IDLE_KEY, String(Date.now() - 16 * 60 * 1000));
                     App._checkIdle();
                 }"""
             )
