@@ -9,14 +9,12 @@
 2. **Cấu trúc Hình Tháp Ngược & Khuyến Nghị Mô Hình ở Vị Trí Thứ 3 (`C1–C4` — `Rule v2:R24.3` / `GEMINI.md §0.1`):**
    - **`C1` — `## 1. Đề Xuất Tổng Thể (Executive Proposal)`:** Bắt buộc có Callout `> [!IMPORTANT]` nêu giải pháp cốt lõi (BLUF), mục tiêu và phạm vi ngay dưới `# H1`.
    - **`C2` — `## 2. Việc Cần Quyết Định (Decisions Required)`:** Bắt buộc có Callout `> [!WARNING]` và/hoặc bảng chốt phương án cần Bác sĩ phê duyệt ngay đầu Plan.
-   - **`C3` — Vị trí thứ 3 ngay sau Quyết định (`## 3. Khuyến Nghị Mô Hình Thực Thi (Execution Model Recommendation)`):** Đặt duy nhất 01 mục khuyến nghị mô hình ngay sau `## 2.` (hoặc `### 🤖 Khuyến Nghị Mô Hình Thực Thi` ở cuối `## 2.`), chọn đúng **1 trong 7 cấu hình nội sinh chuẩn**:
-     * 🚀 `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`) — **mặc định khuyến nghị hàng đầu** (`Neon Planner` + `Hydrogen Executor`, cấu hình tại `Settings > Models > Orchestrator Settings` hoặc hover `Orchestrator`) cho đa số feature, sửa lỗi, refactor đa tệp, Web y tế, pipeline y khoa nhiều công cụ.
-     * 🎯 `Orchestrator (Carbon)` (`gemini-pro-orchestrator`) — điều phối 2 Pha chuyên sâu (`Carbon Planner` + `Hydrogen Executor`, kèm phanh an toàn lần 2 `enter_plan_mode`) cho đại phẫu kiến trúc liên dự án, bảo mật/`WAL+CAS`, DB/Git/VPS, RCA đa lớp, `/swarm`.
-     * ⚡ `Orchestrator (Argon)` (`gemini-pro-orchestrator-argon`) — điều phối 2 Pha gọn nhẹ/tương thích cho Web UI đơn lẻ, script `1–2` tệp, pipeline tài liệu chuẩn hóa.
-     * 💠 `Gemini 4 Neon (Extra/XHigh/High/Medium/Low)` — **model đơn mặc định** (ngữ cảnh tối đa `512K` tokens, rẻ hơn `Carbon` `32%` ở mức `High`, tỷ lệ ảo giác thấp nhất; nhãn `Extra` trên App tương ứng `xhigh` trên CLI) cho đọc y văn dài, bài báo/phản biện NCKH, soạn `.docx` NĐ 30/ISO, `.pptx`, Typst/PDF, `.xlsx`, refactor đa tệp 1 luồng.
-     * 💎 `Gemini 4 Carbon (High/Medium/Low)` — suy luận sâu nhất 1 luồng xuyên suốt cho thiết kế hệ thống mới, điều kiện tranh chấp (`race conditions`), di trú đa repo, pháp lý VBQPPL, toán thống kê sinh tồn phức tạp.
-     * 🧠 `Gemini 4 Argon (High/Medium/Low)` — sàn chất lượng ổn định kế thừa cho mẫu OpenXML (`.docx`/`.pptx`), Web UI gọn khi cần chạy tương thích `Argon`.
-     * 🧪 `Gemini 4 Hydrogen (Extra/XHigh/High/Medium/Low)` — `Low–High` cho lập trình/bảo trì tốc độ cao không cần pha Plan riêng (boilerplate, khử trùng lặp, unit test hàm đã rõ đặc tả, `/ralph-test`, worker `/swarm`); `Extra/XHigh` cho thuật toán biên khó, kiểm toán chéo độc lập, soi điểm mù Paul–Elder (`adhd`, `grill-me`).
+   - **`C3` — Vị trí thứ 3 ngay sau Quyết định (`## 3. Khuyến Nghị Mô Hình Thực Thi (Execution Model Recommendation)`):** Đặt duy nhất 01 mục khuyến nghị mô hình ngay sau `## 2.` (hoặc `### 🤖 Khuyến Nghị Mô Hình Thực Thi` ở cuối `## 2.`), chọn đúng **1 trong 5 cấu hình nội sinh chuẩn** (`v2.36.0` — ngừng `Flash`/`Hybrid`, ngừng `Argon` từ `30/11/2026`):
+     * 🚀 `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`) — **mặc định khuyến nghị hàng đầu** (`Neon Planner` + `Hydrogen Executor`) cho đa số feature, sửa lỗi, refactor đa tệp, Web y tế, pipeline nhiều công cụ.
+     * 🎯 `Orchestrator (Carbon)` (`gemini-pro-orchestrator`) — điều phối 2 Pha chuyên sâu (`Carbon Planner` + `Hydrogen Executor`) cho đại phẫu kiến trúc, bảo mật/`WAL+CAS`, DB/Git/VPS, RCA đa lớp, `/swarm`.
+     * 💠 `Gemini 4 Neon (Extra/XHigh/High/Medium/Low)` — **model đơn mặc định** (`512K` tokens, `Extra` App ⇄ `xhigh` CLI) cho y văn dài, bài báo/NCKH, `.docx` NĐ 30/ISO, `.pptx`, Typst/PDF, `.xlsx`, refactor 1 luồng.
+     * 💎 `Gemini 4 Carbon (High/Medium/Low)` — suy luận sâu nhất 1 luồng cho thiết kế hệ thống mới, `race conditions`, di trú đa repo, pháp lý VBQPPL, thống kê phức tạp.
+     * 🧪 `Gemini 4 Hydrogen (Extra/XHigh/High/Medium/Low)` — `Low–High` thi công nhanh (`/ralph-test`, unit test, boilerplate, worker `/swarm`); `Extra/XHigh` kiểm toán chéo độc lập, thuật toán biên, Paul–Elder (`adhd`, `grill-me`).
    - **`C4` — `## 4..N. Chi Tiết 1..K — ...`:** Đánh số tuần tự các mục `Chi Tiết 1..K — <Tiêu đề>` ngay sau mục Khuyến nghị Mô hình (hoặc `## 3..N` nếu mục mô hình là H3 cuối phần 2), khối cuối gồm 2 mục Paul–Elder & `Verification Gates`.
 3. **Cấm Tuyệt Đối Model Bên Thứ 3 (`C5` — `Rule v2:R24.4`):** Tuyệt đối không đề xuất/nhắc model bên thứ 3 (`Claude`, `Opus`, `Sonnet`, `Haiku`, `GPT-OSS`, `GPT-4`, `GPT-5`, `ChatGPT`, `Anthropic`, `OpenAI`) trong mục khuyến nghị mô hình của Plan; kiểm chứng tự động qua `ag_lint.py --check brain`.
 4. **Tự Động Kế Thừa Thay Đổi Mang Tính Hệ Thống Theo Mốc Thời Gian (`Rule v2:R02 §5`):** Mọi thay đổi mang tính hệ thống của Bộ Quy tắc Toàn cục Antigravity (`rules.md`, `GEMINI.md`, `AGENTS.md`) tự động có hiệu lực áp dụng xuôi chiều cho dự án này tính từ thời điểm ban hành (`Time-Anchor`, giữ nguyên các tài liệu/artifact lịch sử đã đóng băng trước thời điểm đó trừ khi có yêu cầu riêng).
@@ -115,6 +113,12 @@ ESD, ERCP, "nội soi tiêu hóa", "nội soi nong", "cắt polyp qua ngã hậu
   - Khi kiểm thử Playwright trên di động, **BẮT BUỘC** xác minh `document.elementFromPoint(cx, cy)` trúng nút đóng `.modal-close` (`>= 44×44px`) và gọi `.click()` thật (cấm dùng `force: true` hoặc gọi tắt `Modal.close()` bằng JS).
 - **Bảo toàn Chữ số La Mã & Từ viết tắt Y khoa trong `Utils.toProperCase()` (`BUG-203`):**
   - Mọi hàm chuẩn hóa tên/tiêu đề hiển thị trên UI phải nhận diện ranh giới từ sau dấu ngoặc `(`, `[`, `/` và giữ nguyên chữ in hoa cho chữ số La Mã (`I, II, III, IV, V`) cùng danh mục viết tắt chuyên môn (`PT-I..IV`, `PT-ĐB`, `PTNS`, `HM`, `HMNT`, `HV`, `BCN`, `TNT`, `GIST`, `PP`, `ESD`, `NSTH`, `GPB`, `MRI`, `CĐHA`, mã `TNM`), đồng thời không làm biến dạng tên riêng tiếng Việt (như `Nguyễn Thị Tường Vi`, `Lê Văn An`).
+
+### 6. Quy Chuẩn Bổ Sung Tháng 12/2026 (Robot 2 Lớp, Nghi Ác & iOS 26 Header)
+- **Robot 2 lớp (`FEAT-296/298/300`):** Lưu riêng `Mã DVKT BVBD` (gồm 8 DVKT Hinotori) để thống kê cột/Excel; giao diện lâm sàng hiển thị tên kỹ thuật sạch và **ẩn tiền tố `ROBOT-H0x · 03.xxxx.xxxx —`**.
+- **Phụ mổ Robot & UX Nội bộ (`FEAT-290/295`):** Phụ mổ Robot Ca 2–3 trùng `Trực BV` là **cảnh báo mềm** (vẫn cho lưu, đồng bộ 3 tab); giữ nguyên họ tên BN IN HOA trên lịch mổ nội bộ đã đăng nhập; Trưởng/Phó khoa luôn kiêm vai trò BS chính trong *"Việc của tôi"*.
+- **Phân tầng màu bệnh học (`FEAT-293`):** Ác tính xác định = Đỏ · **Nghi ác – chưa GPB (`D37–D48`) = Vàng cảnh báo (`#EAB308`/`#FACC15`)** · Lành tính = Navy.
+- **iOS 26 PWA & Đăng nhập (`FEAT-305`, `BUG-306`):** `.mobile-header::before` & `theme-color` dùng `#FFFFFF` (Light) / `#0C1022` (Dark), `apple-mobile-web-app-status-bar-style="default"`, đệm `--ios-standalone-top-extra: 12px`; đăng nhập PWA chỉ nhớ username (`Zero-password` + focus ô mật khẩu cho Face ID).
 
 ---
 
