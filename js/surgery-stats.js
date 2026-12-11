@@ -2941,7 +2941,7 @@ const SurgeryStatsPage = {
                     </div>
                 </div>
                 <div class="sstats-table-responsive sstats-dm-desktop-only">
-                    <table class="sstats-table sstats-dm-table">
+                    <table class="sstats-table sstats-dm-table sstats-dm-icd-table">
                         <thead>
                             <tr>
                                 <th class="sstats-th-stt">STT</th>
