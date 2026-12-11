@@ -205,6 +205,7 @@ const SurgeryPage = {
     _allExpanded: false,
     _expandedCardIds: new Set(),
     _procedureCatalogCache: null,
+    _procedureCatalogIndex: null,
     _procedureCatalogPromise: null,
     _catalogHydratedRenderDone: false,
     _acState: { diagnosis: { items: [], activeIdx: -1 }, method: { items: [], activeIdx: -1 } },
@@ -1186,10 +1187,94 @@ const SurgeryPage = {
             </div>`;
     },
 
+    _getProcedureCatalogIndex() {
+        const cache = this._procedureCatalogCache;
+        const procs = cache && Array.isArray(cache.procedures) ? cache.procedures : null;
+        if (!procs || !procs.length) {
+            this._procedureCatalogIndex = null;
+            return null;
+        }
+        const cur = this._procedureCatalogIndex;
+        if (cur && cur.source === cache && cur.len === procs.length) {
+            return cur;
+        }
+        const byId = new Map();
+        const byGroupAndNorm = new Map();
+        const byNorm = new Map();
+        const fuzzyList = [];
+        const robotProcs = [];
+        const robotById = new Map();
+        const robotByNorm = new Map();
+        const robotByCode = new Map();
+
+        for (let i = 0; i < procs.length; i++) {
+            const p = procs[i];
+            if (!p) continue;
+            if (p.catalogEntryId && !byId.has(p.catalogEntryId)) {
+                byId.set(p.catalogEntryId, p);
+            }
+            const normName = this._normSearch(p.officialName || '');
+            if (normName) {
+                const grp = p.approachGroup || '';
+                const gKey = `${grp}\0${normName}`;
+                if (!byGroupAndNorm.has(gKey)) byGroupAndNorm.set(gKey, p);
+                if (!byNorm.has(normName)) byNorm.set(normName, p);
+                if (normName.length >= 8) {
+                    fuzzyList.push({ proc: p, approachGroup: grp, normName });
+                }
+            }
+            if (p.approachGroup === 'robot') {
+                robotProcs.push(p);
+                const rId = String(p.catalogEntryId || '').trim().toUpperCase();
+                robotById.set(rId, p);
+                if (normName && !robotByNorm.has(normName)) {
+                    robotByNorm.set(normName, p);
+                }
+                if (Array.isArray(p.aliases)) {
+                    for (let j = 0; j < p.aliases.length; j++) {
+                        const na = this._normSearch(p.aliases[j] || '');
+                        if (na && !robotByNorm.has(na)) {
+                            robotByNorm.set(na, p);
+                        }
+                    }
+                }
+                if (Array.isArray(p.dvktCodes) && p.dvktCodes.length) {
+                    const seenCodes = new Set();
+                    for (let k = 0; k < p.dvktCodes.length; k++) {
+                        const uc = String(p.dvktCodes[k] || '').trim().toUpperCase();
+                        if (!uc || seenCodes.has(uc)) continue;
+                        seenCodes.add(uc);
+                        let list = robotByCode.get(uc);
+                        if (!list) {
+                            list = [];
+                            robotByCode.set(uc, list);
+                        }
+                        list.push(p);
+                    }
+                }
+            }
+        }
+
+        const built = {
+            source: cache,
+            len: procs.length,
+            byId,
+            byGroupAndNorm,
+            byNorm,
+            fuzzyList,
+            robotProcs,
+            robotById,
+            robotByNorm,
+            robotByCode,
+            resolvedClassByKey: new Map()
+        };
+        this._procedureCatalogIndex = built;
+        return built;
+    },
+
     getRobotHinotoriEntries() {
-        const procs = this._procedureCatalogCache?.procedures;
-        if (!Array.isArray(procs)) return [];
-        return procs.filter(p => p && p.approachGroup === 'robot');
+        const idx = this._getProcedureCatalogIndex();
+        return idx ? idx.robotProcs : [];
     },
 
     getRobotClinicalTemplates() {
@@ -1269,8 +1354,9 @@ const SurgeryPage = {
     resolveRobotDvktForCase(caseObj) {
         const empty = { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '', source: 'unmatched' };
         if (!caseObj) return empty;
-        const robotProcs = this.getRobotHinotoriEntries();
-        const byId = new Map(robotProcs.map(p => [String(p.catalogEntryId || '').trim().toUpperCase(), p]));
+        const idx = this._getProcedureCatalogIndex();
+        if (!idx || !idx.robotProcs.length) return empty;
+        const { robotById: byId, robotByNorm, robotByCode } = idx;
         const toPayload = (entry, source) => {
             if (!entry) return empty;
             const codes = Array.isArray(entry.dvktCodes) ? entry.dvktCodes : [];
@@ -1299,16 +1385,11 @@ const SurgeryPage = {
         const normM = this._normSearch(methodRaw);
         const rawUpper = methodRaw.toUpperCase();
         if (normM) {
-            const exact = robotProcs.find(p =>
-                this._normSearch(p.officialName || '') === normM
-                || (Array.isArray(p.aliases) && p.aliases.some(a => this._normSearch(a) === normM))
-            );
+            const exact = robotByNorm.get(normM);
             if (exact) return toPayload(exact, 'auto_method');
 
-            const codeHit = robotProcs.filter(p =>
-                rawUpper && Array.isArray(p.dvktCodes) && p.dvktCodes.some(c => String(c || '').trim().toUpperCase() === rawUpper)
-            );
-            if (codeHit.length === 1) return toPayload(codeHit[0], 'auto_method');
+            const codeHit = rawUpper ? robotByCode.get(rawUpper) : null;
+            if (codeHit && codeHit.length === 1) return toPayload(codeHit[0], 'auto_method');
 
             const inferredM = this._inferRobotEntryIdFromText(methodRaw, 'method');
             if (inferredM && byId.has(inferredM)) {
@@ -1624,31 +1705,37 @@ const SurgeryPage = {
         const explicit = String(s.procedureClass || s.dvktClass || s.matchedClass || '').trim();
         if (explicit && explicit !== 'unclassified') return explicit;
         const normMethod = this._normSearch(s.method || '');
-        const procs = this._procedureCatalogCache?.procedures;
-        if (!normMethod || !Array.isArray(procs) || !procs.length) return '';
+        if (!normMethod) return '';
+        const idx = this._getProcedureCatalogIndex();
+        if (!idx) return '';
 
-        const targetGroup = this._mapApproachToCatalogGroup(s.approachType);
-        const exactSameApp = targetGroup
-            ? procs.find(p => p.approachGroup === targetGroup && this._normSearch(p.officialName) === normMethod)
-            : null;
-        if (exactSameApp) {
-            return (exactSameApp.procedureClass && exactSameApp.procedureClass !== 'unclassified') ? exactSameApp.procedureClass : '';
+        const targetGroup = this._mapApproachToCatalogGroup(s.approachType) || '';
+        const memoKey = `${targetGroup}\0${normMethod}`;
+        if (idx.resolvedClassByKey.has(memoKey)) {
+            return idx.resolvedClassByKey.get(memoKey);
         }
-        const exactAny = procs.find(p => this._normSearch(p.officialName) === normMethod);
-        if (exactAny) {
-            return (exactAny.procedureClass && exactAny.procedureClass !== 'unclassified') ? exactAny.procedureClass : '';
+
+        let matched = targetGroup ? idx.byGroupAndNorm.get(`${targetGroup}\0${normMethod}`) : null;
+        if (!matched) {
+            matched = idx.byNorm.get(normMethod) || null;
         }
-        if (normMethod.length >= 8) {
-            const fuzzy = procs.find(p => {
-                const pn = this._normSearch(p.officialName);
-                const appOk = !targetGroup || p.approachGroup === targetGroup || (targetGroup === 'robot' && p.approachGroup === 'noisoi');
-                return appOk && pn.length >= 8 && (pn.includes(normMethod) || normMethod.includes(pn));
-            });
-            if (fuzzy) {
-                return (fuzzy.procedureClass && fuzzy.procedureClass !== 'unclassified') ? fuzzy.procedureClass : '';
+        if (!matched && normMethod.length >= 8) {
+            const fuzzyList = idx.fuzzyList;
+            for (let i = 0; i < fuzzyList.length; i++) {
+                const item = fuzzyList[i];
+                const appOk = !targetGroup || item.approachGroup === targetGroup || (targetGroup === 'robot' && item.approachGroup === 'noisoi');
+                if (appOk && (item.normName.includes(normMethod) || normMethod.includes(item.normName))) {
+                    matched = item.proc;
+                    break;
+                }
             }
         }
-        return '';
+        const cls = (matched && matched.procedureClass && matched.procedureClass !== 'unclassified')
+            ? matched.procedureClass
+            : '';
+        if (idx.resolvedClassByKey.size > 4000) idx.resolvedClassByKey.clear();
+        idx.resolvedClassByKey.set(memoKey, cls);
+        return cls;
     },
 
     evaluateCaseColumnStatus(s) {
@@ -4942,6 +5029,7 @@ const SurgeryPage = {
 
             if (approachType === 'robot' && robotSystemVal === 'D' && !(syncRes?.ok && syncRes.result?.davinciSummary)) {
                 this._procedureCatalogCache = null;
+                this._procedureCatalogIndex = null;
             }
 
             const syncErrors = Array.isArray(syncRes?.errors) ? syncRes.errors : [];

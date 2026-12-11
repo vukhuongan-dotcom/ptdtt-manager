@@ -23,6 +23,24 @@ const SurgeryStatsPage = {
     logbookFilterType: 'all', // 'all' | 'chuongtrinh' | 'yeucau' | 'bankhan' | 'robot'
     summaryCohortFilter: 'all', // 'all' | 'internal_attending' | 'internal_trainee' | 'external'
     _mobileCompareOpen: false,
+    _classifyDetailCache: new Map(),
+    _catalogRerenderPending: false,
+
+    _ensureCatalogAndRerender() {
+        if (typeof SurgeryPage === 'undefined' || typeof SurgeryPage._ensureProcedureCatalog !== 'function') return;
+        if (SurgeryPage._procedureCatalogCache || this._catalogRerenderPending) return;
+        this._catalogRerenderPending = true;
+        SurgeryPage._ensureProcedureCatalog()
+            .then((cat) => {
+                this._catalogRerenderPending = false;
+                if (cat && typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
+                    App.renderCurrentPage();
+                }
+            })
+            .catch(() => {
+                this._catalogRerenderPending = false;
+            });
+    },
 
     setSummaryCohortFilter(filter) {
         this.summaryCohortFilter = filter || 'all';
@@ -411,6 +429,18 @@ const SurgeryStatsPage = {
      * Thứ tự ưu tiên tất định P0 -> P7, phân hoạch nghiêm ngặt 6 trục + unclassified
      */
     classifySurgeryDetail(s) {
+        if (!s) return { axis: 'unclassified', subAxis: 'unclassified_empty', tags: [] };
+        const cache = this._classifyDetailCache || (this._classifyDetailCache = new Map());
+        const key = `${s.approachType || ''}\0${s.method || ''}\0${s.diagnosis || ''}`;
+        const hit = cache.get(key);
+        if (hit) return hit;
+        const res = this._classifySurgeryDetailUncached(s);
+        if (cache.size > 8000) cache.clear();
+        cache.set(key, res);
+        return res;
+    },
+
+    _classifySurgeryDetailUncached(s) {
         if (!s) return { axis: 'unclassified', subAxis: 'unclassified_empty', tags: [] };
         const method = this.normalizeClinicalText(s.method);
         const diag = this.normalizeClinicalText(s.diagnosis);
@@ -993,13 +1023,7 @@ const SurgeryStatsPage = {
     // Compute detailed stats grouped by doctor (for summary table)
     computeDetailedStats() {
         const doctors = this.getEligibleDoctors();
-        if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
-            SurgeryPage._ensureProcedureCatalog().then(() => {
-                if (typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
-                    App.renderCurrentPage();
-                }
-            });
-        }
+        this._ensureCatalogAndRerender();
 
         const surgeries = this.getSurgeriesInRange();
         const types = Object.keys(SURGERY_TYPES);
@@ -1086,13 +1110,7 @@ const SurgeryStatsPage = {
             </div>`;
         }
 
-        if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
-            SurgeryPage._ensureProcedureCatalog().then(() => {
-                if (typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
-                    App.renderCurrentPage();
-                }
-            });
-        }
+        this._ensureCatalogAndRerender();
 
         const surgeries = this.getSurgeriesInRange();
         const allDocs = this.getEligibleDoctors();
@@ -2562,13 +2580,7 @@ const SurgeryStatsPage = {
         if (typeof DiseaseModelEngine === 'undefined' || typeof Modal === 'undefined') return;
         let summary = this._dmLastSummary;
         if (!summary) {
-            if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
-            SurgeryPage._ensureProcedureCatalog().then(() => {
-                if (typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
-                    App.renderCurrentPage();
-                }
-            });
-        }
+            this._ensureCatalogAndRerender();
 
         const surgeries = this.getSurgeriesInRange();
             summary = DiseaseModelEngine.aggregate(surgeries, {
@@ -2695,13 +2707,7 @@ const SurgeryStatsPage = {
         }
         Utils.loadScript('xlsx')
             .then(() => {
-                if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
-            SurgeryPage._ensureProcedureCatalog().then(() => {
-                if (typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
-                    App.renderCurrentPage();
-                }
-            });
-        }
+                this._ensureCatalogAndRerender();
 
         const surgeries = this.getSurgeriesInRange();
                 const summary = DiseaseModelEngine.aggregate(surgeries, {
@@ -3164,28 +3170,42 @@ const SurgeryStatsPage = {
         let dvktCode = String(s.dvktCode || '').trim();
         let dvktOfficialName = String(s.dvktOfficialName || '').trim();
         let dvktEntryId = String(s.dvktEntryId || s.clinicalClassification?.procedureClass?.confirmedCatalogEntryId || '').trim();
-        const procs = sp?._procedureCatalogCache?.procedures;
-        if (Array.isArray(procs) && procs.length && (!dvktCode || !dvktOfficialName)) {
-            let entry = dvktEntryId ? procs.find(p => p.catalogEntryId === dvktEntryId) : null;
+        const idx = (sp && typeof sp._getProcedureCatalogIndex === 'function') ? sp._getProcedureCatalogIndex() : null;
+        if (idx && (!dvktCode || !dvktOfficialName)) {
+            let entry = dvktEntryId ? idx.byId.get(dvktEntryId) : null;
             if (!entry && s.method && typeof sp._normSearch === 'function') {
                 const nm = sp._normSearch(s.method);
-                entry = procs.find(p => p.approachGroup === app && sp._normSearch(p.officialName) === nm)
-                    || procs.find(p => sp._normSearch(p.officialName) === nm);
+                entry = idx.byGroupAndNorm.get(`${app}\0${nm}`) || idx.byNorm.get(nm) || null;
             }
             if (entry) {
                 dvktEntryId = dvktEntryId || entry.catalogEntryId || '';
                 dvktCode = dvktCode || (Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '';
                 dvktOfficialName = dvktOfficialName || entry.officialName || '';
             }
+        } else if (!idx) {
+            const procs = sp?._procedureCatalogCache?.procedures;
+            if (Array.isArray(procs) && procs.length && (!dvktCode || !dvktOfficialName)) {
+                let entry = dvktEntryId ? procs.find(p => p.catalogEntryId === dvktEntryId) : null;
+                if (!entry && s.method && typeof sp._normSearch === 'function') {
+                    const nm = sp._normSearch(s.method);
+                    entry = procs.find(p => p.approachGroup === app && sp._normSearch(p.officialName) === nm)
+                        || procs.find(p => sp._normSearch(p.officialName) === nm);
+                }
+                if (entry) {
+                    dvktEntryId = dvktEntryId || entry.catalogEntryId || '';
+                    dvktCode = dvktCode || (Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '';
+                    dvktOfficialName = dvktOfficialName || entry.officialName || '';
+                }
+            }
         }
         return { rankBucket, dvktCode, dvktOfficialName, dvktEntryId };
     },
 
-    _getSurgeonColumnShortLabel(docId) {
+    _getSurgeonColumnShortLabel(docId, todayIso = '') {
         const sp = (typeof SurgeryPage !== 'undefined') ? SurgeryPage : null;
         if (!sp || typeof sp.resolveAttendingColumnForDate !== 'function') return '—';
-        const todayIso = new Date().toISOString().slice(0, 10);
-        const res = sp.resolveAttendingColumnForDate(docId, todayIso);
+        const dIso = todayIso || new Date().toISOString().slice(0, 10);
+        const res = sp.resolveAttendingColumnForDate(docId, dIso);
         const col = res?.col;
         if (!col || (!col.open && !col.lap)) return '—';
         const o = sp._formatColumnShortDisplay ? sp._formatColumnShortDisplay(col.open) : (col.open || '');
@@ -3202,8 +3222,18 @@ const SurgeryStatsPage = {
             deptMap[b] = { rank: b, total: 0, pct: 0, mo: 0, noisoi: 0, robot: 0, other: 0 };
         });
 
+        const resolvedByCase = new Map();
+        const getMeta = (c) => {
+            let m = resolvedByCase.get(c);
+            if (!m) {
+                m = this.resolveCaseColumnRankAndDvkt(c);
+                resolvedByCase.set(c, m);
+            }
+            return m;
+        };
+
         for (const s of (surgeries || [])) {
-            const meta = this.resolveCaseColumnRankAndDvkt(s);
+            const meta = getMeta(s);
             const row = deptMap[meta.rankBucket] || deptMap['Chưa xếp loại'];
             const app = (typeof SurgeryMetrics !== 'undefined') ? SurgeryMetrics.resolveApproach(s) : String(s?.approachType || '').toLowerCase();
             row.total += 1;
@@ -3219,18 +3249,19 @@ const SurgeryStatsPage = {
             return r;
         });
 
+        const todayIso = new Date().toISOString().slice(0, 10);
         const doctorRows = (docStatsList || []).map(d => {
             const counts = {};
             buckets.forEach(b => { counts[b] = 0; });
             for (const c of (d.cases || [])) {
-                const meta = this.resolveCaseColumnRankAndDvkt(c);
+                const meta = getMeta(c);
                 counts[meta.rankBucket] = (counts[meta.rankBucket] || 0) + 1;
             }
             const tot = d.total || 0;
             const highCount = (counts['PT-ĐB'] || 0) + (counts['PT-I'] || 0);
             return {
                 doctor: d.doctor,
-                colLabel: this._getSurgeonColumnShortLabel(d.doctor.id),
+                colLabel: this._getSurgeonColumnShortLabel(d.doctor.id, todayIso),
                 total: tot,
                 counts,
                 highPct: tot > 0 ? Math.round((highCount / tot) * 1000) / 10 : 0
@@ -3278,7 +3309,10 @@ const SurgeryStatsPage = {
 
     _renderColumnRankSection(surgeries, allStats, displayedStats) {
         const allCol = this.computeColumnRankStats(surgeries, allStats);
-        const visCol = this.computeColumnRankStats(surgeries, displayedStats);
+        const rowByDocId = new Map(allCol.doctorRows.map(r => [this.normId(r.doctor.id), r]));
+        const visDoctorRows = (displayedStats === allStats)
+            ? allCol.doctorRows
+            : (displayedStats || []).map(d => rowByDocId.get(this.normId(d.doctor.id))).filter(Boolean);
         const buckets = this.COLUMN_RANK_BUCKETS;
         const approachGrand = {
             mo: allCol.deptRows.reduce((a, r) => a + r.mo, 0),
@@ -3287,9 +3321,9 @@ const SurgeryStatsPage = {
         };
         const matrixTotals = {};
         buckets.forEach(b => {
-            matrixTotals[b] = visCol.doctorRows.reduce((acc, r) => acc + (r.counts[b] || 0), 0);
+            matrixTotals[b] = visDoctorRows.reduce((acc, r) => acc + (r.counts[b] || 0), 0);
         });
-        const visGrandTotal = visCol.doctorRows.reduce((acc, r) => acc + r.total, 0);
+        const visGrandTotal = visDoctorRows.reduce((acc, r) => acc + r.total, 0);
         const visHighTotal = (matrixTotals['PT-ĐB'] || 0) + (matrixTotals['PT-I'] || 0);
         const visHighPct = visGrandTotal > 0 ? Math.round((visHighTotal / visGrandTotal) * 1000) / 10 : 0;
 
@@ -3358,7 +3392,7 @@ const SurgeryStatsPage = {
                             </tr>
                         </thead>
                         <tbody>
-                            ${visCol.doctorRows.map((row, idx) => `<tr>
+                            ${visDoctorRows.map((row, idx) => `<tr>
                                 <td class="sstats-td-stt">${idx + 1}</td>
                                 <td><strong>${Utils.escapeHtml(row.doctor.name)}</strong></td>
                                 <td class="sstats-colrank-colcell">${Utils.escapeHtml(row.colLabel)}</td>
@@ -3387,13 +3421,7 @@ const SurgeryStatsPage = {
     _doExportExcel() {
         try {
             const allStats = this.computeDetailedStats();
-            if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
-            SurgeryPage._ensureProcedureCatalog().then(() => {
-                if (typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
-                    App.renderCurrentPage();
-                }
-            });
-        }
+            this._ensureCatalogAndRerender();
 
         const surgeries = this.getSurgeriesInRange();
             const types = Object.keys(SURGERY_TYPES);
@@ -4164,13 +4192,7 @@ const SurgeryStatsPage = {
         try {
             Toast.info('🖼️ Đang tạo hình ảnh hồ sơ bác sĩ (2 trang: Mổ chính & Phụ mổ)...');
 
-            if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
-            SurgeryPage._ensureProcedureCatalog().then(() => {
-                if (typeof App !== 'undefined' && App.currentPage === 'surgery-stats' && App.renderCurrentPage) {
-                    App.renderCurrentPage();
-                }
-            });
-        }
+            this._ensureCatalogAndRerender();
 
         const surgeries = this.getSurgeriesInRange();
             const built = this._buildProfileExportHtml(surgeries);

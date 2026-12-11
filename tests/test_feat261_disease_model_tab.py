@@ -322,6 +322,7 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         page.evaluate(f"""async () => {{
                             document.documentElement.setAttribute('data-theme', '{'dark' if dark else 'light'}');
                             await App.navigate('surgery-stats');
+                            SurgeryStatsPage.getTodayStr = () => '2026-12-09';
                             SurgeryStatsPage.setPeriod('year');
                             SurgeryStatsPage.setActiveTab('disease_model');
                         }}""")
