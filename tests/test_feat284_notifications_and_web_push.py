@@ -114,6 +114,7 @@ class TestFeat284NotificationsAndWebPush(unittest.TestCase):
 
         src_db = json.loads((REPO_ROOT / "data" / "db.json").read_text(encoding="utf-8"))
         today_iso = cls.neng.now_vn_dt().date().isoformat()
+        week_key = cls.eng._monday_week_key_of(today_iso)
         cls.db_template = {
             "_version": 20,
             "staff": copy.deepcopy(src_db.get("staff") or []),
@@ -122,7 +123,16 @@ class TestFeat284NotificationsAndWebPush(unittest.TestCase):
             "externalDoctors": [],
             "staffStatuses": [],
             "plans": [],
-            "schedules": [],
+            "schedules": [
+                {
+                    "weekKey": week_key,
+                    "positions": {
+                        "trucKhoa": {
+                            "T2_0": 4, "T3_0": 4, "T4_0": 4, "T5_0": 4, "T6_0": 4, "T7_0": 4, "CN_0": 4
+                        }
+                    },
+                }
+            ],
             "reports16h": [],
             "reports7h": [],
             "surgeries": [

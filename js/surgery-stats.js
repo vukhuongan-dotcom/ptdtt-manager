@@ -1130,6 +1130,10 @@ const SurgeryStatsPage = {
                     Xuất hồ sơ bác sĩ
                 </button>` : ''}
                 ${(this.activeTab === 'summary' && (() => { const s = Auth.getSession(); return (s && s.isAdmin); })()) ? `
+                <button id="sstats-export-attending-btn" type="button" class="export-btn btn-export-attending" onclick="SurgeryStatsPage.exportAttendingSummaryImage()" title="Xuất hình ảnh báo cáo số ca tổng hợp của 11 Bác sĩ chính Khoa theo khung thời gian đang chọn (PNG 2K)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+                    Xuất hình báo cáo BS chính
+                </button>
                 <button class="export-btn" onclick="SurgeryStatsPage.exportExcel()" title="Xuất sổ tổng hợp ca mổ toàn khoa (Excel)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
                     Xuất sổ tổng hợp ca mổ toàn khoa
@@ -4300,6 +4304,804 @@ const SurgeryStatsPage = {
         }
     },
 
+    // ===== FEAT-311: XUẤT HÌNH BÁO CÁO SỐ CA TỔNG HỢP BÁC SĨ CHÍNH CỦA KHOA =====
+    _buildAttendingSummaryExportData() {
+        const surgeries = this.getSurgeriesInRange() || [];
+        const allStats = this.computeDetailedStats() || [];
+        const attendingStats = allStats.filter(d => d && d.isCore);
+        const colRank = this.computeColumnRankStats(surgeries, attendingStats);
+        const colRowByDocId = new Map(
+            (colRank.doctorRows || []).map(r => [this.normId(r.doctor && r.doctor.id), r])
+        );
+
+        const buckets = Array.isArray(this.COLUMN_RANK_BUCKETS)
+            ? [...this.COLUMN_RANK_BUCKETS]
+            : ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'NSTH', 'Chưa xếp loại'];
+        const typeKeys = ['chuongtrinh', 'yeucau', 'bankhan', 'robot'];
+        const approachKeys = ['mo', 'noisoi', 'robot', 'nsth'];
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const fmtVnDate = d => (!d || typeof d.getFullYear !== 'function' || isNaN(d.getTime()))
+            ? ''
+            : `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
+
+        const range = this.getDateRange();
+        const todayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+        const effectiveEnd = (this.period !== 'all' && range && range.end && range.end > todayEnd)
+            ? todayEnd
+            : (range ? range.end : null);
+        const startFmt = fmtVnDate(range ? range.start : null);
+        const endFmt = fmtVnDate(effectiveEnd);
+        const dateRangeText = (startFmt && endFmt) ? `Từ ${startFmt} đến ${endFmt}` : '';
+
+        const totalByType = { chuongtrinh: 0, yeucau: 0, bankhan: 0, robot: 0, unknown: 0 };
+        const totalByApproach = { mo: 0, noisoi: 0, robot: 0, nsth: 0, unknown: 0 };
+        const totalColCounts = {};
+        buckets.forEach(b => { totalColCounts[b] = 0; });
+
+        let attendingMainTotal = 0;
+        let attendingAssistTotal = 0;
+        let attendingActiveCount = 0;
+
+        const rows = attendingStats.map(docStat => {
+            const cases = Array.isArray(docStat.cases) ? docStat.cases : [];
+            const byType = { chuongtrinh: 0, yeucau: 0, bankhan: 0, robot: 0, unknown: 0 };
+            const byApproach = { mo: 0, noisoi: 0, robot: 0, nsth: 0, unknown: 0 };
+
+            for (const c of cases) {
+                const tKey = (typeof SurgeryMetrics !== 'undefined')
+                    ? SurgeryMetrics.resolveSurgeryType(c)
+                    : (String(c && c.surgeryType || '').trim() || 'unknown');
+                if (Object.prototype.hasOwnProperty.call(byType, tKey)) byType[tKey] += 1;
+                else byType.unknown += 1;
+
+                const aKey = (typeof SurgeryMetrics !== 'undefined')
+                    ? SurgeryMetrics.resolveApproach(c)
+                    : (String(c && c.approachType || '').trim() || 'unknown');
+                if (Object.prototype.hasOwnProperty.call(byApproach, aKey)) byApproach[aKey] += 1;
+                else byApproach.unknown += 1;
+            }
+
+            const docIdNorm = this.normId(docStat.doctor && docStat.doctor.id);
+            const colRow = colRowByDocId.get(docIdNorm);
+            const colCounts = {};
+            buckets.forEach(b => {
+                const cnt = (colRow && colRow.counts && Number(colRow.counts[b])) ? Number(colRow.counts[b]) : 0;
+                colCounts[b] = cnt;
+                totalColCounts[b] += cnt;
+            });
+
+            const total = Number(docStat.total) || 0;
+            const assistTotal = Number(docStat.assistTotal) || 0;
+            attendingMainTotal += total;
+            attendingAssistTotal += assistTotal;
+            if (total > 0 || assistTotal > 0) attendingActiveCount += 1;
+
+            typeKeys.forEach(t => { totalByType[t] += byType[t]; });
+            totalByType.unknown += byType.unknown;
+            approachKeys.forEach(a => { totalByApproach[a] += byApproach[a]; });
+            totalByApproach.unknown += byApproach.unknown;
+
+            return {
+                doctor: {
+                    id: docStat.doctor && docStat.doctor.id,
+                    name: (docStat.doctor && docStat.doctor.name) || '—',
+                    role: (docStat.doctor && docStat.doctor.role) || 'BS chính'
+                },
+                byType,
+                byApproach,
+                assistTotal,
+                total,
+                pct: 0,
+                colLabel: (colRow && colRow.colLabel) || '—',
+                colCounts,
+                highPct: (colRow && Number.isFinite(colRow.highPct)) ? colRow.highPct : 0
+            };
+        });
+
+        rows.forEach(r => {
+            r.pct = attendingMainTotal > 0 ? Math.round((r.total / attendingMainTotal) * 1000) / 10 : 0;
+        });
+
+        const misTotal = totalByApproach.noisoi + totalByApproach.robot;
+        const misPct = attendingMainTotal > 0 ? Math.round((misTotal / attendingMainTotal) * 1000) / 10 : 0;
+        const colHighTotal = (totalColCounts['PT-ĐB'] || 0) + (totalColCounts['PT-I'] || 0);
+        const colHighPct = attendingMainTotal > 0 ? Math.round((colHighTotal / attendingMainTotal) * 1000) / 10 : 0;
+        const deptMainTotal = surgeries.length;
+        const nonAttendingMainTotal = Math.max(0, deptMainTotal - attendingMainTotal);
+        const futureCount = typeof this.getScheduledFutureCount === 'function' ? this.getScheduledFutureCount() : 0;
+
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') ? Auth.getSession() : null;
+        const exporterName = (session && (session.name || session.username)) || 'Ban Chủ nhiệm Khoa';
+
+        return {
+            period: this.period,
+            periodLabel: this.getPeriodLabel(),
+            dateRangeText,
+            startFmt,
+            endFmt,
+            exportDateFmt: fmtVnDate(now),
+            exportTimeStr: `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+            exporterName,
+            buckets,
+            rows,
+            totals: {
+                attendingCount: rows.length,
+                attendingActiveCount,
+                attendingMainTotal,
+                attendingAssistTotal,
+                deptMainTotal,
+                nonAttendingMainTotal,
+                futureCount,
+                byType: totalByType,
+                byApproach: totalByApproach,
+                misTotal,
+                misPct,
+                colCounts: totalColCounts,
+                colHighTotal,
+                colHighPct
+            }
+        };
+    },
+
+    _buildAttendingSummaryExportHtml(data, opts = {}) {
+        const d = data || this._buildAttendingSummaryExportData();
+        const t = d.totals || {};
+        const esc = s => (typeof Utils !== 'undefined' && typeof Utils.escapeHtml === 'function')
+            ? Utils.escapeHtml(String(s ?? ''))
+            : String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        const rawOrigin = (opts && opts.origin !== undefined)
+            ? String(opts.origin || '')
+            : ((typeof window !== 'undefined' && window.location && window.location.origin && window.location.origin !== 'null')
+                ? window.location.origin
+                : '');
+        const baseHref = rawOrigin ? rawOrigin.replace(/\/+$/, '') + '/' : '';
+        const fontsCssHref = `${baseHref}css/fonts.css`;
+        const logoSrc = `${baseHref}img/logo-khoa.jpg`;
+
+        const fmtCell = (val, bold = false) => {
+            const num = Number(val) || 0;
+            if (num === 0) return '<span style="color:#94a3b8;font-weight:400;">0</span>';
+            return bold ? `<strong style="color:#1D2357;">${num}</strong>` : `${num}`;
+        };
+
+        const table1RowsHtml = (d.rows || []).map((row, idx) => `
+            <tr style="background:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
+                <td class="c-stt">${idx + 1}</td>
+                <td class="c-doc">
+                    <div class="doc-name">${esc(row.doctor.name)}</div>
+                    <div class="doc-role">${esc(row.doctor.role)}</div>
+                </td>
+                <td class="c-num">${fmtCell(row.byType.chuongtrinh)}</td>
+                <td class="c-num">${fmtCell(row.byType.yeucau)}</td>
+                <td class="c-num">${fmtCell(row.byType.bankhan)}</td>
+                <td class="c-num">${fmtCell(row.byType.robot)}</td>
+                <td class="c-num app-col">${fmtCell(row.byApproach.mo)}</td>
+                <td class="c-num app-col">${fmtCell(row.byApproach.noisoi)}</td>
+                <td class="c-num app-col">${fmtCell(row.byApproach.robot)}</td>
+                <td class="c-num app-col">${fmtCell(row.byApproach.nsth)}</td>
+                <td class="c-num" style="color:${row.assistTotal > 0 ? '#333C83' : '#94a3b8'};font-weight:${row.assistTotal > 0 ? '600' : '400'};">${row.assistTotal}</td>
+                <td class="c-total">${row.total}</td>
+                <td class="c-pct">${row.pct.toFixed(1)}%</td>
+            </tr>`).join('');
+
+        const table2RowsHtml = (d.rows || []).map((row, idx) => `
+            <tr style="background:${idx % 2 === 1 ? '#f8fafc' : '#ffffff'};">
+                <td class="c-stt">${idx + 1}</td>
+                <td class="c-doc-compact">
+                    <span class="doc-name-inline">${esc(row.doctor.name)}</span>
+                </td>
+                <td class="c-colcode">${esc(row.colLabel)}</td>
+                <td class="c-total">${row.total}</td>
+                ${(d.buckets || []).map(b => `<td class="c-num">${fmtCell(row.colCounts[b])}</td>`).join('')}
+                <td class="c-pct" style="font-weight:700;color:${row.highPct > 0 ? '#1D2357' : '#94a3b8'};">${row.highPct.toFixed(1)}%</td>
+            </tr>`).join('');
+
+        const reconcileParts = [];
+        reconcileParts.push(
+            `Tổng nhóm <strong>${t.attendingCount} BS chính cơ hữu</strong> (gồm ${t.attendingActiveCount}/${t.attendingCount} BS có ca): <strong>${t.attendingMainTotal}</strong> ca mổ chính`
+        );
+        if (t.nonAttendingMainTotal > 0) {
+            reconcileParts.push(
+                `Toàn Khoa trong kỳ: <strong>${t.deptMainTotal}</strong> ca (gồm thêm <strong>${t.nonAttendingMainTotal}</strong> ca do BS học viên / BS ngoài khoa mổ chính)`
+            );
+        } else {
+            reconcileParts.push(`Khớp 100% tổng toàn Khoa trong kỳ (<strong>${t.deptMainTotal}</strong> ca)`);
+        }
+        if ((t.byApproach && t.byApproach.unknown > 0) || (t.byType && t.byType.unknown > 0)) {
+            reconcileParts.push(`Chưa phân loại: đường mổ ${t.byApproach.unknown || 0} · loại PT ${t.byType.unknown || 0}`);
+        }
+        if (t.futureCount > 0) {
+            reconcileParts.push(`Không tính <strong>${t.futureCount}</strong> ca dự kiến sau ngày ${esc(d.exportDateFmt)}`);
+        }
+        const emptyNoticeHtml = t.attendingMainTotal === 0
+            ? `<div style="margin-top:8px;padding:8px 12px;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;font-size:12px;font-weight:600;color:#9b6200;">Chưa có ca phẫu thuật hoàn thành trong khung thời gian đã chọn (vẫn hiển thị đủ ${t.attendingCount} BS chính cơ hữu Khoa).</div>`
+            : '';
+
+        return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+${baseHref ? `<base href="${esc(baseHref)}">` : ''}
+<link rel="stylesheet" href="${esc(fontsCssHref)}">
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; letter-spacing: normal; }
+    body {
+        font-family: 'Be Vietnam Pro', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+        background: #ffffff;
+        color: #0f172a;
+        -webkit-font-smoothing: antialiased;
+    }
+    #capture {
+        width: 1160px;
+        background: #ffffff;
+        color: #0f172a;
+        overflow: hidden;
+    }
+    .exp-banner {
+        background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+        padding: 18px 28px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 16px;
+    }
+    .exp-brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .exp-logo-frame {
+        width: 58px;
+        height: 58px;
+        background: #ffffff;
+        border-radius: 10px;
+        padding: 4px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+    }
+    .exp-logo-frame img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        display: block;
+    }
+    .exp-org-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.25;
+        letter-spacing: normal;
+    }
+    .exp-org-sub {
+        font-size: 12.5px;
+        font-weight: 500;
+        color: #cbd5e1;
+        margin-top: 3px;
+    }
+    .exp-report-right {
+        text-align: right;
+    }
+    .exp-report-title {
+        font-size: 18px;
+        font-weight: 700;
+        color: #ffffff;
+        line-height: 1.25;
+        letter-spacing: normal;
+    }
+    .exp-report-sub {
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #e2e8f0;
+        margin-top: 4px;
+    }
+    .exp-meta-bar {
+        padding: 10px 28px;
+        background: #eff6ff;
+        border-bottom: 2px solid #dbeafe;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        font-size: 12.5px;
+        color: #1e293b;
+    }
+    .exp-meta-badge {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: #1D2357;
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 600;
+        margin-left: 8px;
+    }
+    .exp-body {
+        padding: 14px 24px 12px;
+    }
+    .kpi-row {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 10px;
+        margin-bottom: 14px;
+    }
+    .kpi-box {
+        background: #f8fafc;
+        border: 1px solid #cbd5e1;
+        border-top: 3px solid #1D2357;
+        border-radius: 8px;
+        padding: 9px 11px;
+    }
+    .kpi-box.is-mis { border-top-color: #34A357; }
+    .kpi-box.is-robot { border-top-color: #333C83; }
+    .kpi-box.is-rank { border-top-color: #1878B4; }
+    .kpi-box.is-assist { border-top-color: #7C4CD5; }
+    .kpi-lbl {
+        font-size: 11px;
+        font-weight: 600;
+        color: #475569;
+        margin-bottom: 3px;
+    }
+    .kpi-num {
+        font-size: 20px;
+        font-weight: 700;
+        color: #1D2357;
+        line-height: 1.15;
+    }
+    .kpi-sub {
+        font-size: 11px;
+        color: #64748b;
+        margin-top: 3px;
+        line-height: 1.25;
+    }
+    .section-card {
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        overflow: hidden;
+        background: #ffffff;
+        margin-bottom: 12px;
+    }
+    .section-hdr {
+        background: #f1f5f9;
+        border-bottom: 1px solid #cbd5e1;
+        padding: 8px 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+    }
+    .section-title {
+        font-size: 12.5px;
+        font-weight: 700;
+        color: #1D2357;
+        letter-spacing: normal;
+    }
+    .section-legend {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .pill-app {
+        display: inline-block;
+        padding: 2px 7px;
+        border-radius: 5px;
+        font-size: 10.5px;
+        font-weight: 700;
+    }
+    table.rep-tbl {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+    table.rep-tbl th,
+    table.rep-tbl td {
+        border: 1px solid #e2e8f0;
+        padding: 5.5px 6px;
+        font-size: 11.5px;
+        vertical-align: middle;
+    }
+    table.rep-tbl thead th {
+        background: #1D2357;
+        color: #ffffff;
+        font-weight: 700;
+        text-align: center;
+        font-size: 11px;
+        letter-spacing: normal;
+    }
+    table.rep-tbl thead th.th-group-type {
+        background: #1878B4;
+        color: #ffffff;
+    }
+    table.rep-tbl thead th.th-group-app {
+        background: #333C83;
+        color: #ffffff;
+    }
+    table.rep-tbl thead th.th-sub {
+        background: #f8fafc;
+        color: #0f172a;
+        font-size: 11px;
+        border-bottom: 2px solid #cbd5e1;
+    }
+    table.rep-tbl thead th.th-mo { border-top: 3px solid #A90042; color: #A90042; }
+    table.rep-tbl thead th.th-noisoi { border-top: 3px solid #34A357; color: #111542; background: #f0fdf4; }
+    table.rep-tbl thead th.th-robot { border-top: 3px solid #333C83; color: #333C83; }
+    table.rep-tbl thead th.th-nsth { border-top: 3px solid #7C4CD5; color: #5b21b6; }
+    table.rep-tbl thead th.th-ct { color: #1878B4; }
+    table.rep-tbl thead th.th-yc { color: #9B6200; }
+    table.rep-tbl thead th.th-bk { color: #AC011A; }
+    table.rep-tbl thead th.th-trob { color: #333C83; }
+    .c-stt { width: 38px; text-align: center; color: #64748b; font-weight: 600; }
+    .c-doc { width: 235px; text-align: left; }
+    .c-doc-compact { width: 225px; text-align: left; }
+    .doc-name { font-size: 12px; font-weight: 700; color: #0f172a; line-height: 1.25; }
+    .doc-name-inline { font-size: 11.5px; font-weight: 700; color: #0f172a; }
+    .doc-role { font-size: 10.5px; color: #64748b; line-height: 1.2; margin-top: 1px; }
+    .c-colcode { width: 135px; text-align: left; font-size: 11px; font-weight: 600; color: #334155; }
+    .c-num { text-align: center; font-variant-numeric: tabular-nums; color: #1e293b; }
+    .c-num.app-col { background: rgba(241, 245, 249, 0.35); }
+    .c-total { width: 68px; text-align: center; font-weight: 700; color: #1D2357; background: #eff6ff; font-variant-numeric: tabular-nums; }
+    .c-pct { width: 68px; text-align: center; font-variant-numeric: tabular-nums; color: #334155; font-weight: 600; }
+    table.rep-tbl tfoot td {
+        background: #dbeafe;
+        color: #1D2357;
+        font-weight: 700;
+        border-top: 2px solid #1D2357;
+        padding: 7px 6px;
+        font-size: 11.5px;
+    }
+    table.rep-tbl tfoot td.c-total {
+        background: #1D2357;
+        color: #ffffff;
+        font-size: 12.5px;
+    }
+    .reconcile-note {
+        padding: 7px 12px;
+        background: #f8fafc;
+        border-top: 1px solid #e2e8f0;
+        font-size: 11px;
+        color: #334155;
+        line-height: 1.4;
+    }
+    .exp-footer {
+        padding: 10px 28px;
+        background: #f8fafc;
+        border-top: 2px solid #cbd5e1;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 11px;
+        color: #475569;
+    }
+</style>
+</head>
+<body>
+<div id="capture">
+    <div class="exp-banner">
+        <div class="exp-brand">
+            <div class="exp-logo-frame">
+                <img src="${esc(logoSrc)}" alt="Logo Khoa Phẫu thuật Đại trực tràng">
+            </div>
+            <div>
+                <div class="exp-org-title">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                <div class="exp-org-sub">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
+            </div>
+        </div>
+        <div class="exp-report-right">
+            <div class="exp-report-title">BÁO CÁO TỔNG HỢP SỐ CA PHẪU THUẬT</div>
+            <div class="exp-report-sub">Nhóm Bác sĩ chính cơ hữu Khoa (${t.attendingCount} BS) · ${esc(d.periodLabel)}</div>
+        </div>
+    </div>
+
+    <div class="exp-meta-bar">
+        <div>
+            <strong>Khung thời gian:</strong> <span style="color:#1D2357;font-weight:700;">${esc(d.periodLabel)}</span>
+            ${d.dateRangeText ? ` · <span>${esc(d.dateRangeText)}</span>` : ''}
+            <span class="exp-meta-badge">Đủ ${t.attendingCount} BS chính cơ hữu Khoa</span>
+        </div>
+        <div>
+            <strong>Mổ chính nhóm BS chính:</strong> <span style="color:#1D2357;font-weight:700;">${t.attendingMainTotal} ca</span>
+            · <strong>Toàn Khoa:</strong> ${t.deptMainTotal} ca
+        </div>
+    </div>
+
+    <div class="exp-body">
+        <div class="kpi-row">
+            <div class="kpi-box">
+                <div class="kpi-lbl">Tổng MC nhóm BS chính</div>
+                <div class="kpi-num">${t.attendingMainTotal}</div>
+                <div class="kpi-sub">CT: ${t.byType.chuongtrinh} · YC: ${t.byType.yeucau} · BK: ${t.byType.bankhan}</div>
+            </div>
+            <div class="kpi-box is-mis">
+                <div class="kpi-lbl">Xâm lấn tối thiểu (MIS)</div>
+                <div class="kpi-num" style="color:#15803d;">${t.misPct.toFixed(1)}%</div>
+                <div class="kpi-sub">Nội soi: ${t.byApproach.noisoi} · Robot: ${t.byApproach.robot}</div>
+            </div>
+            <div class="kpi-box is-robot">
+                <div class="kpi-lbl">Phẫu thuật Robot</div>
+                <div class="kpi-num" style="color:#333C83;">${t.byApproach.robot}</div>
+                <div class="kpi-sub">Mở: ${t.byApproach.mo} · NSTH: ${t.byApproach.nsth}</div>
+            </div>
+            <div class="kpi-box is-rank">
+                <div class="kpi-lbl">Hạng cao PT-ĐB + PT-I</div>
+                <div class="kpi-num" style="color:#1878B4;">${t.colHighPct.toFixed(1)}%</div>
+                <div class="kpi-sub">${t.colHighTotal} ca (ĐB: ${t.colCounts['PT-ĐB'] || 0} · I: ${t.colCounts['PT-I'] || 0})</div>
+            </div>
+            <div class="kpi-box is-assist">
+                <div class="kpi-lbl">Tổng lượt Phụ mổ</div>
+                <div class="kpi-num" style="color:#7C4CD5;">${t.attendingAssistTotal}</div>
+                <div class="kpi-sub">${t.attendingActiveCount} / ${t.attendingCount} BS có hoạt động PT</div>
+            </div>
+        </div>
+
+        <div class="section-card">
+            <div class="section-hdr">
+                <div class="section-title">BẢNG 1 · TỔNG HỢP SỐ CA THEO BÁC SĨ CHÍNH CƠ HỮU KHOA (${t.attendingCount} BS)</div>
+                <div class="section-legend">
+                    <span class="pill-app" style="background:#A90042;color:#ffffff;">Mổ mở: ${t.byApproach.mo}</span>
+                    <span class="pill-app" style="background:#34A357;color:#111542;">Nội soi: ${t.byApproach.noisoi}</span>
+                    <span class="pill-app" style="background:#333C83;color:#ffffff;">Robot: ${t.byApproach.robot}</span>
+                    <span class="pill-app" style="background:#7C4CD5;color:#ffffff;">NSTH: ${t.byApproach.nsth}</span>
+                </div>
+            </div>
+            <table class="rep-tbl">
+                <thead>
+                    <tr>
+                        <th rowspan="2" class="c-stt">STT</th>
+                        <th rowspan="2" class="c-doc" style="text-align:left;padding-left:10px;">Bác sĩ phẫu thuật</th>
+                        <th colspan="4" class="th-group-type">LOẠI PHẪU THUẬT</th>
+                        <th colspan="4" class="th-group-app">ĐƯỜNG PHẪU THUẬT (4 NHÓM)</th>
+                        <th rowspan="2" style="width:60px;">Mổ phụ</th>
+                        <th rowspan="2" style="width:68px;">Tổng MC</th>
+                        <th rowspan="2" style="width:68px;">Tỷ lệ %</th>
+                    </tr>
+                    <tr>
+                        <th class="th-sub th-ct" style="width:48px;">CT</th>
+                        <th class="th-sub th-yc" style="width:48px;">YC</th>
+                        <th class="th-sub th-bk" style="width:48px;">BK</th>
+                        <th class="th-sub th-trob" style="width:52px;">Robot</th>
+                        <th class="th-sub th-mo" style="width:50px;">Mở</th>
+                        <th class="th-sub th-noisoi" style="width:58px;">Nội soi</th>
+                        <th class="th-sub th-robot" style="width:52px;">Robot</th>
+                        <th class="th-sub th-nsth" style="width:52px;">NSTH</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${table1RowsHtml}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="2" style="text-align:left;padding-left:10px;">TỔNG NHÓM BS CHÍNH KHOA (${t.attendingCount} BS)</td>
+                        <td class="c-num">${t.byType.chuongtrinh}</td>
+                        <td class="c-num">${t.byType.yeucau}</td>
+                        <td class="c-num">${t.byType.bankhan}</td>
+                        <td class="c-num">${t.byType.robot}</td>
+                        <td class="c-num">${t.byApproach.mo}</td>
+                        <td class="c-num">${t.byApproach.noisoi}</td>
+                        <td class="c-num">${t.byApproach.robot}</td>
+                        <td class="c-num">${t.byApproach.nsth}</td>
+                        <td class="c-num">${t.attendingAssistTotal}</td>
+                        <td class="c-total">${t.attendingMainTotal}</td>
+                        <td class="c-pct">${t.attendingMainTotal > 0 ? '100.0%' : '0.0%'}</td>
+                    </tr>
+                </tfoot>
+            </table>
+            <div class="reconcile-note">
+                ${reconcileParts.join(' · ')}
+                ${emptyNoticeHtml}
+            </div>
+        </div>
+
+        <div class="section-card" style="margin-bottom:0;">
+            <div class="section-hdr">
+                <div class="section-title">BẢNG 2 · MA TRẬN PHÂN HẠNG CỘT PHẪU THUẬT (${t.attendingCount} BÁC SĨ CHÍNH)</div>
+                <span style="font-size:11px;color:#475569;font-weight:600;">Chuẩn Danh mục DVKT BVBD · Hạng ĐB + PT-I đạt ${t.colHighPct.toFixed(1)}%</span>
+            </div>
+            <table class="rep-tbl">
+                <thead>
+                    <tr>
+                        <th class="c-stt">STT</th>
+                        <th class="c-doc-compact" style="text-align:left;padding-left:10px;">Bác sĩ mổ chính</th>
+                        <th class="c-colcode" style="text-align:left;padding-left:8px;">Cột BS</th>
+                        <th style="width:68px;">Tổng MC</th>
+                        <th style="width:66px;">PT-ĐB</th>
+                        <th style="width:60px;">PT-I</th>
+                        <th style="width:64px;">PT-II</th>
+                        <th style="width:66px;">PT-III</th>
+                        <th style="width:62px;">NSTH</th>
+                        <th style="width:74px;">Chưa XL</th>
+                        <th style="width:74px;">% ĐB+I</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    ${table2RowsHtml}
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <td colspan="3" style="text-align:left;padding-left:10px;">TỔNG NHÓM BS CHÍNH KHOA (${t.attendingCount} BS)</td>
+                        <td class="c-total">${t.attendingMainTotal}</td>
+                        ${(d.buckets || []).map(b => `<td class="c-num">${t.colCounts[b] || 0}</td>`).join('')}
+                        <td class="c-pct">${t.colHighPct.toFixed(1)}%</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+
+    <div class="exp-footer">
+        <span>Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân · Báo cáo tổng hợp (Zero-PHI)</span>
+        <span>Người xuất: <strong>${esc(d.exporterName)}</strong> · Xuất lúc ${esc(d.exportTimeStr)} ngày ${esc(d.exportDateFmt)}</span>
+    </div>
+</div>
+</body>
+</html>`;
+    },
+
+    async exportAttendingSummaryImage() {
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function') ? Auth.getSession() : null;
+        if (!session || !session.isAdmin) {
+            if (typeof Toast !== 'undefined') Toast.error('Chức năng xuất hình báo cáo BS chính chỉ dành cho Admin / BCN.');
+            return;
+        }
+
+        const btn = document.getElementById('sstats-export-attending-btn');
+        const origHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '⏳ Đang xuất hình...';
+        }
+
+        let iframe = null;
+        try {
+            if (typeof Toast !== 'undefined') {
+                Toast.info('🖼️ Đang tạo hình ảnh báo cáo số ca tổng hợp Bác sĩ chính (2K PNG)...');
+            }
+
+            if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._ensureProcedureCatalog === 'function' && !SurgeryPage._procedureCatalogCache) {
+                try {
+                    await SurgeryPage._ensureProcedureCatalog();
+                } catch (_) {}
+            }
+
+            const data = this._buildAttendingSummaryExportData();
+            const fullHtml = this._buildAttendingSummaryExportHtml(data);
+
+            iframe = document.createElement('iframe');
+            iframe.setAttribute('data-sstats-export-iframe', 'attending-summary');
+            iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1200px;height:3200px;border:none;opacity:0;pointer-events:none';
+            document.body.appendChild(iframe);
+
+            await new Promise((resolve) => {
+                let done = false;
+                const finish = () => {
+                    if (!done) {
+                        done = true;
+                        resolve();
+                    }
+                };
+                iframe.onload = finish;
+                iframe.srcdoc = fullHtml;
+                setTimeout(finish, 1500);
+            });
+
+            const doc = iframe.contentDocument;
+            if (!doc) throw new Error('Không khởi tạo được khung dựng báo cáo.');
+
+            if (doc.fonts && doc.fonts.ready) {
+                await Promise.race([
+                    doc.fonts.ready.catch(() => {}),
+                    new Promise(r => setTimeout(r, 2000))
+                ]);
+            }
+
+            const imgs = Array.from(doc.querySelectorAll('img'));
+            if (imgs.length > 0) {
+                await Promise.race([
+                    Promise.all(imgs.map(img => img.complete
+                        ? Promise.resolve()
+                        : new Promise(res => {
+                            img.addEventListener('load', res, { once: true });
+                            img.addEventListener('error', res, { once: true });
+                        }))),
+                    new Promise(r => setTimeout(r, 3000))
+                ]);
+            }
+            await new Promise(r => setTimeout(r, 120));
+
+            const captureEl = doc.getElementById('capture');
+            if (!captureEl) throw new Error('Không tìm thấy vùng chụp báo cáo.');
+
+            await Utils.loadScript('html2canvas');
+            const canvas = await html2canvas(captureEl, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                allowTaint: false,
+                imageTimeout: 15000,
+                windowWidth: 1160,
+                windowHeight: captureEl.scrollHeight + 80
+            });
+
+            this._addProfileWatermark(canvas);
+
+            const now = new Date();
+            const pad = n => String(n).padStart(2, '0');
+            const safePeriod = String(data.periodLabel || 'TongHop')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .replace(/[đĐ]/g, 'd')
+                .replace(/[^a-zA-Z0-9_\-]+/g, '_')
+                .replace(/^_+|_+$/g, '');
+            const filename = `BaoCao_BS_Chinh_PTDTT_${safePeriod || 'TongHop'}_${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}.png`;
+
+            const dataUrl = canvas.toDataURL('image/png');
+            const dlHeaders = { 'Content-Type': 'application/json' };
+            const dlToken = (typeof Auth !== 'undefined' && typeof Auth.getToken === 'function') ? Auth.getToken() : null;
+            if (dlToken) dlHeaders['Authorization'] = 'Bearer ' + dlToken;
+
+            let downloaded = false;
+            try {
+                const resp = await fetch('/api/download-image', {
+                    method: 'POST',
+                    headers: dlHeaders,
+                    body: JSON.stringify({ image: dataUrl, filename })
+                });
+                if (resp.ok) {
+                    const blob = await resp.blob();
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = filename;
+                    a.style.display = 'none';
+                    document.body.appendChild(a);
+                    a.click();
+                    await new Promise(r => setTimeout(r, 300));
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    downloaded = true;
+                }
+            } catch (dlErr) {
+                console.warn('Fallback to direct PNG download:', dlErr);
+            }
+
+            if (!downloaded) {
+                const a = document.createElement('a');
+                a.href = dataUrl;
+                a.download = filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    if (a.parentNode) a.parentNode.removeChild(a);
+                }, 300);
+            }
+
+            if (typeof Toast !== 'undefined') {
+                Toast.success(`✅ Đã xuất hình báo cáo BS chính (${canvas.width}×${canvas.height}px)!`);
+            }
+        } catch (err) {
+            console.error('Export attending summary image error:', err);
+            if (typeof Toast !== 'undefined') {
+                Toast.error('Lỗi khi xuất hình báo cáo BS chính: ' + (err && err.message ? err.message : err));
+            }
+        } finally {
+            if (iframe && iframe.parentNode) {
+                iframe.parentNode.removeChild(iframe);
+            }
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = origHtml;
+            }
+        }
+    },
+
     // ===== FEAT-239: MOBILE HELPERS & BOTTOM SHEETS =====
     toggleMobileCompare() {
         const show = this.compareDoctorId !== 'none' || this._mobileCompareOpen;
@@ -4343,6 +5145,9 @@ const SurgeryStatsPage = {
                     <span>🖨️ In / Xuất PDF Mô hình bệnh tật</span><span>In</span>
                 </button>` : ''}
                 ${isAdmin ? `
+                <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportAttendingSummaryImage()">
+                    <span>🖼️ Xuất hình báo cáo BS chính (2K PNG)</span><span>Tải về</span>
+                </button>
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportExcel()">
                     <span>📊 Xuất sổ tổng hợp ca mổ (Excel)</span><span>Tải về</span>
                 </button>` : ''}
