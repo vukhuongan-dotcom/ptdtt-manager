@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- BUG-313 (v2612111410): Sửa lỗi hiển thị mobile tại header Bảng tổng hợp năng lực PT theo Bác sĩ (xếp dọc tiêu đề & mở rộng 100% thanh lọc nhóm trên 320-430px) (`[BUG-313]`, build `v2612111410`).
+- BUG-313 (v2612111410): Sửa lỗi hiển thị mobile tại header Bảng tổng hợp năng lực PT theo Bác sĩ (xếp dọc tiêu đề & mở rộng 100% thanh lọc nhóm trên 320-430px) (`[BUG-313]`, commit `2428805`, build `v2612111410`).
 - Cố định lịch trực khoa fixture trong test_feat284 tránh xung đột Trực khoa mặc định Thứ 3 (BS 9) / Thứ 6 (BS 8) (`[BUG-312]`, commit `2e0e371`, build `v2612111328`).
 - Cố định mốc getTodayStr='2026-12-09' trong test_feat261::test_03 khi đồng hồ hệ thống qua mốc 2026-12-10 (`[BUG-310]`, commit `a09f012`).
 - Đơ trình duyệt (~18 giây) khi chuyển tab con trong Thống kê Phẫu thuật do tra cứu danh mục DVKT O(N×M) không lập chỉ mục & tính lặp 4 lần (`[BUG-309]`, commit `a09f012`, build `v2612111235`).
