@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Cố định lịch trực khoa fixture trong test_feat284 tránh xung đột Trực khoa mặc định Thứ 3 (BS 9) / Thứ 6 (BS 8) (`[BUG-312]`, build `v2612111328`).
+- Cố định lịch trực khoa fixture trong test_feat284 tránh xung đột Trực khoa mặc định Thứ 3 (BS 9) / Thứ 6 (BS 8) (`[BUG-312]`, commit `2e0e371`, build `v2612111328`).
 - Cố định mốc getTodayStr='2026-12-09' trong test_feat261::test_03 khi đồng hồ hệ thống qua mốc 2026-12-10 (`[BUG-310]`, commit `a09f012`).
 - Đơ trình duyệt (~18 giây) khi chuyển tab con trong Thống kê Phẫu thuật do tra cứu danh mục DVKT O(N×M) không lập chỉ mục & tính lặp 4 lần (`[BUG-309]`, commit `a09f012`, build `v2612111235`).
 - iPhone Air (iOS 26 standalone PWA) bị vệt mờ xám-xanh loang xuống mép trên thanh tiêu đề mobile (`[BUG-306]`, commit `2ca4ba5`, build `v2612091502`).
@@ -77,7 +77,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- FEAT-311 (v2612111328): Bổ sung tính năng Xuất hình PNG 2K Báo cáo số ca tổng hợp & ma trận hạng cột của 11 Bác sĩ chính cơ hữu Khoa tại tab Bảng Tổng Hợp Toàn Khoa; đồng bộ build markers & sửa fixture test_feat284 (BUG-312) (`[FEAT-311]`, build `v2612111328`).
+- FEAT-311 (v2612111328): Bổ sung tính năng Xuất hình PNG 2K Báo cáo số ca tổng hợp & ma trận hạng cột của 11 Bác sĩ chính cơ hữu Khoa tại tab Bảng Tổng Hợp Toàn Khoa; đồng bộ build markers & sửa fixture test_feat284 (BUG-312) (`[FEAT-311]`, commit `2e0e371`, build `v2612111328`).
 - Nâng thời gian tự đăng xuất không hoạt động từ 10 phút lên 15 phút (cảnh báo ở phút thứ 14) (`[FEAT-308]`, commit `f904446`, build `v2612102000`).
 - Đồng bộ 5 cấu hình v2.36.0 và chuẩn PTDTT tháng 12/2026 trong AGENTS.md (/learn) (`[FEAT-307]`, commit `6319bd1`).
 - Tự điền sẵn tên đăng nhập mặc định khi đã tick Ghi nhớ thiết bị này & đặt focus vào ô Mật khẩu cho Face ID 1 chạm (v2612091455) (`[FEAT-305]`, commit `6fefc40`, build `v2612091455`).
