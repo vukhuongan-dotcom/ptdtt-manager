@@ -5,7 +5,7 @@ Comprehensive Backend API + Migration + Headless Playwright E2E Suite for FEAT-2
 - Strict RBAC (BS Minh staffId=12 & BCN allowed; ĐD Trưởng staffId=3 w/ isAdmin=true blocked 403 on robot assistants while nursing schedule saves safely; approval=approved preserved)
 - Hard-block duty conflicts (trucKhoa + fixed default fallback + trucBV) & no top Mổ row auto-fill
 - Date change clears Phụ 1-3 + sends Zero-PHI notification to staffId=12; same-day slot change keeps; postpone/trash/noisoi removes from schedules.robotSurgery
-- 11/12/2026 rules: Hinotori 6 standard slots >= 2026-12-11; Da Vinci auto-retire > 2026-12-11 (2026-12-11 still allowed if quota > 0; 2026-12-12 blocked 422 & UI disabled)
+- 11/12/2026 rules: Hinotori 6 standard slots >= 2026-12-11; Da Vinci unlocked past 2026-12-11 while quota > 0 & retired == False (blocked 422 only if quota == 0 or manually retired)
 - surgery-stats.js assistSurgeon3 counting & backfill_robot_assistants_2026.py strict 1-to-1 unit tests
 - Headless Playwright Desktop (1440x900) & Mobile (390x844), Light & Dark mode, 2K PNG export width >= 2000, BUG-260 non-robot intact, 0 console/page errors.
 """
@@ -663,19 +663,26 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
         wk_r = next(s for s in db["schedules"] if s["weekKey"] == wk1)
         self.assertIn(unlinked_id, [e["surgeryId"] for e in wk_r["robotSurgery"]])
 
-    # ── Gate 5: 11/12/2026 Hinotori 6-Slot Standard & Da Vinci > 2026-12-11 Auto-Retire ──
+    # ── Gate 5: Hinotori 6-Slot Standard (>= 2026-12-11) & Da Vinci Unlocked (Manual Retire Still Enforced) ──
     def test_gate5_dec11_hinotori_6_slots_and_davinci_auto_retire(self):
         _, db_file, client = self._new_env()
-        dec11 = "2026-12-11"
-        dec12 = "2026-12-12"
+        day0 = _iso_offset(0)
+        if day0 < "2026-12-11":
+            day0 = "2026-12-11"
+        day1 = _iso_offset(1)
+        if day1 <= day0:
+            day1 = "2026-12-14"
+        day2 = _iso_offset(2)
+        if day2 <= day1:
+            day2 = "2026-12-15"
 
-        # On 2026-12-11, 6 Hinotori cases (2 per Ca 1-3) MUST have 0 HINOTORI_OVER_STANDARD_SLOTS warnings
+        # On >= 2026-12-11, 6 Hinotori cases (2 per Ca 1-3) MUST have 0 HINOTORI_OVER_STANDARD_SLOTS warnings
         surgeons_cycle = [1, 2, 4, 5, 6, 7]
         for idx, slot_name in enumerate(["Ca 1", "Ca 1", "Ca 2", "Ca 2", "Ca 3", "Ca 3"]):
             res = self._create_direct_robot(
                 client,
                 patient=f"BN HINO DEC11 {idx+1}",
-                s_date=dec11,
+                s_date=day0,
                 sys_code="H",
                 slot=slot_name,
                 surgeon_id=surgeons_cycle[idx],
@@ -687,35 +694,33 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
                 f"Unexpected Hinotori standard-slot warning on >= 2026-12-11: {warns}",
             )
 
-        # On 2026-12-11, Da Vinci is STILL allowed when quota > 0
-        d11 = self._create_direct_robot(client, patient="BN DAVINCI DEC11 OK", s_date=dec11, sys_code="D", slot="Ca 1", surgeon_id=8)
-        self.assertEqual(d11.status_code, 201, d11.get_data(as_text=True))
-        d11_code = d11.get_json()["case"]["robotCaseCode"]
-        d11_rev = d11.get_json()["case"]["caseRevision"]
+        # On >= 2026-12-11, Da Vinci is unlocked & allowed when quota > 0 and retired == False
+        d0_res = self._create_direct_robot(client, patient="BN DAVINCI DAY0 OK", s_date=day0, sys_code="D", slot="Ca 1", surgeon_id=8)
+        self.assertEqual(d0_res.status_code, 201, d0_res.get_data(as_text=True))
+        d0_code = d0_res.get_json()["case"]["robotCaseCode"]
+        d0_rev = d0_res.get_json()["case"]["caseRevision"]
 
-        # On 2026-12-12 (> 2026-12-11), Da Vinci MUST return 422 DAVINCI_RETIRED_OR_EXHAUSTED
-        d12 = self._create_direct_robot(client, patient="BN DAVINCI DEC12 FAIL", s_date=dec12, sys_code="D", slot="Ca 1", surgeon_id=9)
-        self.assertEqual(d12.status_code, 422, d12.get_data(as_text=True))
-        self.assertEqual(d12.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
+        # Subsequent day (> 2026-12-11), Da Vinci MUST also succeed (201) when unlocked!
+        d1_res = self._create_direct_robot(client, patient="BN DAVINCI DAY1 OK", s_date=day1, sys_code="D", slot="Ca 1", surgeon_id=9)
+        self.assertEqual(d1_res.status_code, 201, d1_res.get_data(as_text=True))
 
-        # Moving 2026-12-11 Da Vinci case to 2026-12-12 MUST also return 422
+        # Moving day0 Da Vinci case to day1 MUST ALSO succeed (200)
         move_d = client.patch(
-            f"/api/robot/cases/{d11_code}",
+            f"/api/robot/cases/{d0_code}",
             headers=self._headers("vcnguyen"),
             json={
                 "action": "edit_schedule",
-                "expectedRevision": d11_rev,
-                "surgeryDate": dec12,
+                "expectedRevision": d0_rev,
+                "surgeryDate": day1,
                 "robotSystem": "D",
-                "caseSlot": "Ca 1",
+                "caseSlot": "Ca 2",
                 "confirmConflict": True,
-                "conflictOverrideReason": "Test move past cutoff",
+                "conflictOverrideReason": "Test move past old cutoff",
             },
         )
-        self.assertEqual(move_d.status_code, 422, move_d.get_data(as_text=True))
-        self.assertEqual(move_d.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
+        self.assertEqual(move_d.status_code, 200, move_d.get_data(as_text=True))
 
-        # Unlinked weekly Robot PUT on 2026-12-12 with Da Vinci MUST return 422
+        # Unlinked weekly Robot PUT on day1 with Da Vinci MUST succeed (200)
         db = self._read_db(db_file)
         w12 = client.put(
             "/api/data/surgeries",
@@ -724,9 +729,43 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
                 "baseRevision": db["_revisions"]["surgeries"],
                 "items": db["surgeries"] + [{
                     "id": 9200,
+                    "patientName": "BN WEEKLY DAVINCI OK",
+                    "birthYear": 1960,
+                    "date": day1,
+                    "surgeryType": "robot",
+                    "approachType": "robot",
+                    "robotSystem": "D",
+                    "robotCaseSlot": "Ca 3",
+                    "mainSurgeon": 1,
+                    "diagnosis": "K trực tràng",
+                    "method": "PT Robot",
+                }],
+            },
+        )
+        self.assertEqual(w12.status_code, 200, w12.get_data(as_text=True))
+
+        # When BCN explicitly sets retired=True, new Da Vinci on day2 & weekly PUT with D MUST return 422 DAVINCI_RETIRED_OR_EXHAUSTED
+        cfg_rev = client.get("/api/robot/bootstrap", headers=self._headers("vkan")).get_json()["configRevision"]
+        ret_cfg = client.put(
+            "/api/robot/config",
+            headers=self._headers("vkan"),
+            json={"expectedConfigRevision": cfg_rev, "davinciQuota": {"retired": True, "retiredNote": "Test manual retire"}},
+        )
+        self.assertEqual(ret_cfg.status_code, 200, ret_cfg.get_data(as_text=True))
+        d2_fail = self._create_direct_robot(client, patient="BN DAVINCI MANUAL RETIRED", s_date=day2, sys_code="D", slot="Ca 1", surgeon_id=2)
+        self.assertEqual(d2_fail.status_code, 422, d2_fail.get_data(as_text=True))
+        self.assertEqual(d2_fail.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
+        db2 = self._read_db(db_file)
+        w14_fail = client.put(
+            "/api/data/surgeries",
+            headers=self._headers("vkan"),
+            json={
+                "baseRevision": db2["_revisions"]["surgeries"],
+                "items": db2["surgeries"] + [{
+                    "id": 9201,
                     "patientName": "BN WEEKLY DAVINCI BLOCK",
                     "birthYear": 1960,
-                    "date": dec12,
+                    "date": day2,
                     "surgeryType": "robot",
                     "approachType": "robot",
                     "robotSystem": "D",
@@ -737,8 +776,8 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
                 }],
             },
         )
-        self.assertEqual(w12.status_code, 422, w12.get_data(as_text=True))
-        self.assertEqual(w12.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
+        self.assertEqual(w14_fail.status_code, 422, w14_fail.get_data(as_text=True))
+        self.assertEqual(w14_fail.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
 
     # ── Gate 6: Historical Backfill Script Strict 1-to-1 Unit Test ──
     def test_gate6_backfill_script_dry_run_and_apply(self):
@@ -928,7 +967,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             page.wait_for_timeout(1800)
             self.assertTrue(captured_png_sizes and captured_png_sizes[0][0] >= 2000, f"Expected 2K PNG width >= 2000, got {captured_png_sizes}")
 
-            # Verify /surgery synced Phụ 1-3 AND check date > 2026-12-11 auto-disables Da Vinci chip AND BUG-260 non-robot intact
+            # Verify /surgery synced Phụ 1-3 AND check date > 2026-12-11 keeps Da Vinci chip unlocked AND BUG-260 non-robot intact
             page.evaluate("App.navigate('surgery')")
             page.wait_for_selector(".surgery-week-grid", timeout=8000)
             card_txt = page.locator(f'.surgery-week-grid .surgery-card[data-surgery-id="{sid}"] .surgery-card-surgeons').text_content() or ""
@@ -941,13 +980,13 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             page.click("#modal button:has-text('Huỷ')")
             page.wait_for_selector("#modal-overlay:not(.active)", state="attached", timeout=5000)
 
-            # Open Robot surgery edit form and change date to 2026-12-12 -> Da Vinci chip MUST be disabled!
+            # Open Robot surgery edit form and change date to 2026-12-12 -> Da Vinci chip MUST remain enabled!
             page.evaluate(f"SurgeryPage.openForm({sid})")
             page.wait_for_selector('#surg-robot-slot-group', timeout=5000)
             page.fill('#modal form[data-autosave-key^="surgery-"] input[name="date"]', "2026-12-12")
             page.dispatch_event('#modal form[data-autosave-key^="surgery-"] input[name="date"]', "change")
             page.wait_for_timeout(200)
-            self.assertTrue(page.eval_on_selector('[data-surg-robot-sys="D"]', "b => b.disabled"), "Da Vinci chip must be disabled on > 2026-12-11")
+            self.assertFalse(page.eval_on_selector('[data-surg-robot-sys="D"]', "b => b.disabled"), "Da Vinci chip must remain enabled after 2026-12-11 unlock")
             page.click("#modal button:has-text('Huỷ')")
             page.wait_for_selector("#modal-overlay:not(.active)", state="attached", timeout=5000)
 

@@ -751,7 +751,7 @@ def _validate_schedule_fields(
             raise ApprovalEngineError(
                 422,
                 "DAVINCI_RETIRED_OR_EXHAUSTED",
-                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).",
+                "Hệ thống Da Vinci đã hết dụng cụ (0 ca còn lại) hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
             )
 
     return {
@@ -2219,7 +2219,7 @@ def register_robot_schedule_routes(app, sf_mod):
             )
             past_retire = bool(r_sys == "D" and is_valid_iso_date(s_date) and is_valid_iso_date(auto_after) and s_date > auto_after)
             if r_sys == "D" and (past_retire or (is_valid_iso_date(s_date) and s_date >= eff_from and not was_surg_dq and not is_davinci_available(rcfg, target_date=s_date))):
-                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).")
+                raise ApprovalEngineError(422, "DAVINCI_RETIRED_OR_EXHAUSTED", "Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).")
 
             room = str(body.get("operatingRoom") or rcfg.get("defaultOperatingRoom") or "PM Robot").strip()
             ward_room = _normalize_ward_room(body.get("wardRoom"), required=False)
@@ -3370,6 +3370,11 @@ def register_robot_schedule_routes(app, sf_mod):
                     cur_dq["retired"] = bool(raw_dq.get("retired"))
                 if "retiredNote" in raw_dq:
                     cur_dq["retiredNote"] = str(raw_dq.get("retiredNote") or "").strip()[:200]
+                if "autoRetireAfter" in raw_dq:
+                    auto_after = str(raw_dq.get("autoRetireAfter") or "").strip()
+                    if auto_after and not is_valid_iso_date(auto_after):
+                        raise ApprovalEngineError(422, "INVALID_DAVINCI_QUOTA", "Ngày tự động ngưng Da Vinci phải rỗng hoặc đúng định dạng YYYY-MM-DD.")
+                    cur_dq["autoRetireAfter"] = auto_after
                 rcfg["davinciQuota"] = cur_dq
 
             if "hinotoriStandardDailySlots" in body:

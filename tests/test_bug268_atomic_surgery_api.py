@@ -517,14 +517,46 @@ class TestBug268AtomicSurgeryApi(unittest.TestCase):
         new_id = r_ok.get_json()["surgery"]["id"]
         rem_after_add = r_ok.get_json()["davinciSummary"]["remainingHospitalSlots"]
 
-        # Moving Da Vinci to post-2026-12-11 auto-retire date -> 422
-        r_retire = client.patch(
+        # Moving Da Vinci past old 2026-12-11 cutoff is NOW ALLOWED when quota > 0
+        r_move = client.patch(
             f"/api/surgeries/{new_id}",
             headers=hdrs,
             data=json.dumps({"date": "2026-12-12"}),
         )
-        self.assertEqual(r_retire.status_code, 422, r_retire.get_data(as_text=True))
-        self.assertEqual(r_retire.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
+        self.assertEqual(r_move.status_code, 200, r_move.get_data(as_text=True))
+
+        # Explicit BCN manual retire still blocks new Da Vinci creation on 2026-12-14 -> 422
+        rcfg_rev = client.get("/api/robot/bootstrap", headers=hdrs).get_json()["configRevision"]
+        r_cfg_off = client.put(
+            "/api/robot/config",
+            headers=hdrs,
+            data=json.dumps({"expectedConfigRevision": rcfg_rev, "davinciQuota": {"retired": True, "retiredNote": "Test BCN khóa"}}),
+        )
+        self.assertEqual(r_cfg_off.status_code, 200, r_cfg_off.get_data(as_text=True))
+        r_blocked = client.post(
+            "/api/surgeries",
+            headers=hdrs,
+            data=json.dumps({
+                "date": "2026-12-14",
+                "patientName": "BN UNLINKED BLOCKED RETIRE",
+                "birthYear": 1972,
+                "admissionId": "26007029",
+                "surgeryType": "robot",
+                "approachType": "robot",
+                "robotSystem": "D",
+                "robotCaseSlot": "Ca 1",
+                "mainSurgeon": 5,
+            }),
+        )
+        self.assertEqual(r_blocked.status_code, 422, r_blocked.get_data(as_text=True))
+        self.assertEqual(r_blocked.get_json().get("errorCode"), "DAVINCI_RETIRED_OR_EXHAUSTED")
+        rcfg_rev2 = r_cfg_off.get_json()["configRevision"]
+        r_cfg_on = client.put(
+            "/api/robot/config",
+            headers=hdrs,
+            data=json.dumps({"expectedConfigRevision": rcfg_rev2, "davinciQuota": {"retired": False, "retiredNote": ""}}),
+        )
+        self.assertEqual(r_cfg_on.status_code, 200, r_cfg_on.get_data(as_text=True))
 
         # Switching new_id to Hinotori restores Da Vinci slot
         r_switch = client.patch(

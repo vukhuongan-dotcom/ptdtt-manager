@@ -1097,7 +1097,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
                             raise ApprovalEngineError(
                                 422,
                                 'DAVINCI_RETIRED_OR_EXHAUSTED',
-                                'Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).',
+                                'Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).',
                             )
                     raw_docs = entry.get('doctors') if isinstance(entry.get('doctors'), list) else [None, None, None]
                     if _is_pos_int(entry.get('surgeryId')) and int(entry['surgeryId']) in surg_by_id:

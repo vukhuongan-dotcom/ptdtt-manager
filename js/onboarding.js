@@ -537,7 +537,7 @@ const SurgeryTutorial = {
             {
                 icon: '🤖',
                 title: 'Ca Mổ Robot, Lưu Lịch & Xem Lại Hướng Dẫn',
-                desc: 'Ca Robot từ 11/12 áp dụng 2 máy Hinotori (tối đa 6 ca/ngày, ngừng Da Vinci); phân công Phụ 1–3 do BS Minh và Ban Chủ nhiệm phụ trách. Hướng dẫn chỉ tự bật lần đầu — bấm nút "❓" bất kỳ lúc nào để mở lại.',
+                desc: 'Ca Robot từ 11/12 áp dụng 2 máy Hinotori (tối đa 6 ca/ngày) và Da Vinci theo hạn mức dụng cụ; phân công Phụ 1–3 do BS Minh và Ban Chủ nhiệm phụ trách. Hướng dẫn chỉ tự bật lần đầu — bấm nút "❓" bất kỳ lúc nào để mở lại.',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];
@@ -935,8 +935,8 @@ const RobotTutorial = {
             },
             {
                 icon: '🩺',
-                title: 'Tư Vấn, Chốt Máy Hinotori (11/12) & Phụ 1–3',
-                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; BS tư vấn chốt Hinotori (từ 11/12 chuẩn 2 máy = 6 ca/ngày, ngừng Da Vinci) hoặc Nội soi. BS Minh & Ban Chủ nhiệm gán Phụ 1–3 trực tiếp trên lịch.`,
+                title: 'Tư Vấn, Chốt Máy Robot & Phụ 1–3',
+                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; BS tư vấn chốt Hinotori (từ 11/12 chuẩn 2 máy = 6 ca/ngày) / Da Vinci (theo hạn mức) hoặc Nội soi. BS Minh & Ban Chủ nhiệm gán Phụ 1–3 trực tiếp trên lịch.`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {
@@ -1341,8 +1341,8 @@ const ScheduleTutorial = {
             },
             {
                 icon: '🤖',
-                title: 'Bảng Mổ Robot Chính Thức (11/12) & Đối Chiếu Trực',
-                desc: 'Bảng cuối trang hiện các ca Robot chính thức kèm chip "🩺 Tư vấn Robot" (từ 11/12 chạy Hinotori 6 ca/ngày, ngừng Da Vinci). Trùng Trực khoa khóa lưu; trùng Trực BV ca 2–3 Robot cảnh báo vàng nhưng vẫn cho lưu.',
+                title: 'Bảng Mổ Robot Chính Thức & Đối Chiếu Trực',
+                desc: 'Bảng cuối trang hiện các ca Robot chính thức kèm chip "🩺 Tư vấn Robot" (từ 11/12 Hinotori 6 ca/ngày + Da Vinci theo hạn mức). Trùng Trực khoa khóa lưu; trùng Trực BV ca 2–3 Robot cảnh báo vàng nhưng vẫn cho lưu.',
                 targets: ['#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary', '#schedule-page .page-header']
             },
             {

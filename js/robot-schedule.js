@@ -81,7 +81,7 @@
     };
     const DEFAULT_DAVINCI_SUMMARY = {
         effectiveFrom: '2026-12-01',
-        autoRetireAfter: '2026-12-11',
+        autoRetireAfter: '',
         initialHospitalLimit: 17,
         remainingHospitalSlots: 17,
         retired: false,
@@ -553,7 +553,7 @@
         _isDavinciSelectable(existingCase = null, targetDate = '') {
             const dq = this._davinciSummary();
             const dIso = String(targetDate || (existingCase && existingCase.surgeryDate) || '').trim();
-            const autoAfter = dq.autoRetireAfter || '2026-12-11';
+            const autoAfter = String((dq && dq.autoRetireAfter) || '').trim();
             const eff = dq.effectiveFrom || '2026-12-01';
             const wasSameDateExistingD = Boolean(
                 existingCase
@@ -1641,8 +1641,8 @@
             const dqBannerHtml = `<div id="rbt-davinci-banner" class="rbt-davinci-banner ${dq.isAvailable ? 'is-active' : 'is-retired'}">
                 <div class="rbt-davinci-banner__text">
                     ${dq.isAvailable
-                        ? `⚠️ <strong>Da Vinci (D):</strong> còn <strong>${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)}</strong> ca toàn viện từ ${fmtViDate(dq.effectiveFrom)} (tự ngưng sau 11/12/2026) · <strong>Từ 11/12:</strong> 2 máy Hinotori × 3 ca/ngày (6 ca chuẩn).`
-                        : `⛔ <strong>Da Vinci đã ngưng hoạt động</strong> (sau 11/12 hoặc hết dụng cụ) — Chỉ xếp lịch trên <strong>Hinotori</strong> (2 máy × 3 ca = 6 ca/ngày từ 11/12).${dq.retiredNote ? ` (${esc(dq.retiredNote)})` : ''}`}
+                        ? `🤖 <strong>Da Vinci (D):</strong> còn <strong>${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)}</strong> ca toàn viện từ ${fmtViDate(dq.effectiveFrom)} · <strong>Hinotori (H):</strong> 2 máy × 3 ca/ngày (6 ca chuẩn).`
+                        : `⛔ <strong>Da Vinci đã tạm ngưng hoạt động</strong> (hết dụng cụ hoặc BCN khóa) — Chỉ xếp lịch trên <strong>Hinotori</strong> (2 máy × 3 ca = 6 ca/ngày).${dq.retiredNote ? ` (${esc(dq.retiredNote)})` : ''}`}
                 </div>
                 ${p.canConfigureDavinciQuota ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_davinci_config">⚙️ Cập nhật Da Vinci</button>` : ''}
             </div>`;
@@ -2541,13 +2541,14 @@
             const dIso = String(dateIso || '').trim();
             const existingRc = excludeCode ? this._findCase(excludeCode) : (this._openCaseCode ? this._findCase(this._openCaseCode) : null);
             const dq = this._davinciSummary();
-            const dCanPick = this._isDavinciSelectable(existingRc, dIso) || Boolean(allowExistingD && !(dIso && (dq.autoRetireAfter || '2026-12-11') && dIso > (dq.autoRetireAfter || '2026-12-11')));
+            const autoAfter = String((dq && dq.autoRetireAfter) || '').trim();
+            const afterCutoff = Boolean(dIso && autoAfter && dIso > autoAfter);
+            const dCanPick = this._isDavinciSelectable(existingRc, dIso) || Boolean(allowExistingD && !afterCutoff);
             let sel = normRobotSystem(selectedSys);
             if (!dCanPick && sel === 'D') sel = 'H';
             const counts = this._countRobotDayBySystem(dIso, excludeCode);
             const systems = this._robotSystems();
             const hStd = this._effectiveHinotoriStandardSlots(dIso);
-            const afterCutoff = Boolean(dIso && dIso > (dq.autoRetireAfter || '2026-12-11'));
 
             const cards = VALID_ROBOT_SYSTEMS.map(code => {
                 const meta = systems[code] || DEFAULT_ROBOT_SYSTEM_META[code];
@@ -2555,7 +2556,7 @@
                 const std = code === 'H' ? hStd : Number(meta.standardDailySlots || 3);
                 const maxCap = Number(meta.maxDailySlots || (code === 'H' ? 6 : 3));
                 let subTxt = code === 'D'
-                    ? (dCanPick ? `${cnt}/3 ca · còn ${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)} toàn viện` : (afterCutoff ? 'Tự động ngưng sau 11/12' : 'Đã ngưng · Hết dụng cụ'))
+                    ? (dCanPick ? `${cnt}/3 ca · còn ${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)} toàn viện` : 'Đã ngưng · Hết dụng cụ')
                     : (std < maxCap ? `${cnt}/${std} ca chuẩn (tối đa ${maxCap})` : `${cnt}/${maxCap} ca/ngày`);
                 const disabled = (code === 'D' && !dCanPick);
                 return `<button type="button" class="rbt-sys-btn rbt-sys-btn--${code.toLowerCase()} ${sel === code ? 'is-selected' : ''} ${disabled ? 'is-disabled' : ''}" data-rbt-pick-system="${code}" data-rbt-date="${esc(dIso)}" ${disabled ? 'disabled' : ''}>

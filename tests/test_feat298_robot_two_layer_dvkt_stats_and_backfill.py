@@ -456,17 +456,38 @@ class TestFeat298RobotTwoLayerDvktStatsAndBackfill(unittest.TestCase):
             page.wait_for_selector("#surg-rbt-dvkt-select", state="visible", timeout=5000)
             self.assertEqual(page.locator('#surg-rbt-notice-host .surg-rbt-update-notice').count(), 1)
 
-            # Check font-size >= 12px & dismiss button height >= 44px on notice
+            # Check always-visible guide title (no 09/12 - 23/12), no close/dismiss buttons, font >= 12px, Da Vinci enabled for 2026-12-14
+            orig_form_date = page.locator('#modal form[data-autosave-key^="surgery-"] input[name="date"]').input_value()
+            page.fill('#modal form[data-autosave-key^="surgery-"] input[name="date"]', "2026-12-14")
+            page.dispatch_event('#modal form[data-autosave-key^="surgery-"] input[name="date"]', "change")
+            page.wait_for_timeout(150)
             metrics = page.evaluate("""() => {
                 const notice = document.querySelector('#surg-rbt-notice-host .surg-rbt-update-notice');
-                const btn = notice.querySelector('.surg-rbt-notice-dismiss-btn');
+                const titleEl = notice.querySelector('.surg-rbt-update-notice-title');
+                const dBtn = document.querySelector('[data-surg-robot-sys="D"]');
                 return {
                     fontSize: parseFloat(getComputedStyle(notice).fontSize),
-                    btnH: btn.getBoundingClientRect().height
+                    titleText: titleEl ? titleEl.innerText.trim() : '',
+                    closeBtnCount: notice.querySelectorAll('.surg-rbt-notice-x, .surg-rbt-notice-dismiss-btn').length,
+                    davinciDisabled: dBtn ? Boolean(dBtn.disabled) : true
                 };
             }""")
             self.assertGreaterEqual(metrics["fontSize"], 12.0)
-            self.assertGreaterEqual(metrics["btnH"], 44.0)
+            self.assertIn("Hướng dẫn: Tách riêng Phương pháp mổ & Mã DVKT Robot BVBD", metrics["titleText"])
+            self.assertNotIn("09/12", metrics["titleText"])
+            self.assertNotIn("23/12", metrics["titleText"])
+            self.assertEqual(metrics["closeBtnCount"], 0)
+            self.assertFalse(metrics["davinciDisabled"], "Da Vinci chip must be unlocked on 2026-12-14")
+            preview_path = os.environ.get("PTDTT_FEAT315_PREVIEW_PATH", "").strip()
+            if preview_path:
+                p = pathlib.Path(preview_path)
+                p.parent.mkdir(parents=True, exist_ok=True)
+                notice_loc = page.locator("#surg-rbt-notice-host .surg-rbt-update-notice")
+                notice_loc.scroll_into_view_if_needed()
+                notice_loc.screenshot(path=str(p.with_name("preview_feat315_guide_only.png")))
+                page.locator("#modal").screenshot(path=str(p))
+            page.fill('#modal form[data-autosave-key^="surgery-"] input[name="date"]', orig_form_date)
+            page.dispatch_event('#modal form[data-autosave-key^="surgery-"] input[name="date"]', "change")
 
             # Diagnosis auto-fills Field 1 without blocking
             page.locator('#modal input[name="diagnosis"]').fill("K trực tràng giữa")
@@ -531,7 +552,7 @@ class TestFeat298RobotTwoLayerDvktStatsAndBackfill(unittest.TestCase):
             self.assertEqual(page.locator('#rbt-ei-notice-host .surg-rbt-update-notice').count(), 1)
             self.assertEqual(page.locator("#rbt-ei-dvkt-select").input_value(), "ROBOT-H01")
 
-            # --- Entry Point 5: Duyệt mổ openCaseModal Step 1 + Single-click Dismiss Sync ---
+            # --- Entry Point 5: Duyệt mổ openCaseModal Step 1 + Always-Visible Check (no dismiss buttons) ---
             page.evaluate(f"""async () => {{
                 Modal.close();
                 await App.navigate('surgery-approval');
@@ -540,32 +561,20 @@ class TestFeat298RobotTwoLayerDvktStatsAndBackfill(unittest.TestCase):
             }}""")
             page.wait_for_selector("#sap-robot-2layer-box", state="visible", timeout=10000)
             self.assertEqual(page.locator('#sap-f-catalog .surg-rbt-update-notice').count(), 1)
-            # Dismiss here -> must hide in localStorage & hide across other entry points immediately
-            page.locator('#sap-f-catalog .surg-rbt-notice-dismiss-btn').click()
-            self.assertTrue(page.locator('#sap-f-catalog .surg-rbt-update-notice').is_hidden())
+            self.assertEqual(page.locator('#sap-f-catalog .surg-rbt-notice-x, #sap-f-catalog .surg-rbt-notice-dismiss-btn').count(), 0)
 
-            # Verify Point 1 no longer renders the notice after dismiss
+            # Verify Point 1 STILL renders the guide even with legacy localStorage flag and post-23/12 timestamp
             page.evaluate("""() => {
+                localStorage.setItem('ptdtt_robot_2layer_notice_v261209_dismissed:vkan', '1');
+                window.__PTDTT_ROBOT_NOTICE_NOW__ = '2026-12-24T00:00:01+07:00';
                 Modal.close();
                 App.navigate('surgery');
                 SurgeryPage.openForm();
                 document.querySelector('.surg-seg-btn[data-surg-type="robot"]').click();
             }""")
             page.wait_for_selector("#surg-rbt-dvkt-select", state="visible", timeout=5000)
-            self.assertEqual(page.locator('#surg-rbt-notice-host .surg-rbt-update-notice').count(), 0)
-
-            # Verify automatic expiry after 2026-12-23 even if localStorage flag wasn't dismissed
-            page.evaluate("""() => {
-                Object.keys(localStorage).forEach(k => {
-                    if (k.startsWith('ptdtt_robot_2layer_notice_v261209_dismissed:')) localStorage.removeItem(k);
-                });
-                window.__PTDTT_ROBOT_NOTICE_NOW__ = '2026-12-24T00:00:01+07:00';
-                Modal.close();
-                SurgeryPage.openForm();
-                document.querySelector('.surg-seg-btn[data-surg-type="robot"]').click();
-            }""")
-            page.wait_for_selector("#surg-rbt-dvkt-select", state="visible", timeout=5000)
-            self.assertEqual(page.locator('#surg-rbt-notice-host .surg-rbt-update-notice').count(), 0)
+            self.assertEqual(page.locator('#surg-rbt-notice-host .surg-rbt-update-notice').count(), 1)
+            self.assertTrue(page.locator('#surg-rbt-notice-host .surg-rbt-update-notice').is_visible())
 
             # --- Dark Mode check + Thống kê Cột Phẫu Thuật & Excel 4 Sheets ---
             page.evaluate("""() => {

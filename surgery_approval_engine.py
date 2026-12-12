@@ -444,7 +444,7 @@ ROBOT_SYSTEM_META = {
 }
 
 HINOTORI_FULL_6_EFFECTIVE_FROM = "2026-12-11"
-DAVINCI_AUTO_RETIRE_AFTER = "2026-12-11"
+DAVINCI_AUTO_RETIRE_AFTER = ""
 
 DEFAULT_DAVINCI_QUOTA = {
     "effectiveFrom": "2026-12-01",
@@ -591,6 +591,8 @@ def get_robot_config(db: dict) -> dict:
         auto_after = str(raw_dq.get("autoRetireAfter") or "").strip()
         if is_valid_iso_date(auto_after):
             dq["autoRetireAfter"] = auto_after
+        elif "autoRetireAfter" in raw_dq:
+            dq["autoRetireAfter"] = ""
         try:
             init_lim = int(raw_dq.get("initialHospitalLimit", 17))
             dq["initialHospitalLimit"] = max(0, min(init_lim, 100))
@@ -688,7 +690,7 @@ def get_davinci_quota_summary(db: dict, cfg: dict = None, today_str: str = None)
         "initialHospitalLimit": int(dq.get("initialHospitalLimit", 17) or 0),
         "remainingHospitalSlots": int(dq.get("remainingHospitalSlots", 0) or 0),
         "retired": bool(dq.get("retired")) or auto_retired,
-        "retiredNote": str(dq.get("retiredNote") or ("Tự động ngưng Da Vinci sau ngày 11/12/2026" if auto_retired else "")),
+        "retiredNote": str(dq.get("retiredNote") or (f"Tự động ngưng Da Vinci sau ngày {auto_after}" if auto_retired else "")),
         "isAvailable": is_davinci_available(cfg, today_str=today_eff),
         "deptCasesUsed": dept_used,
     }
@@ -5345,7 +5347,7 @@ def _reconcile_linked_robot_surgery_edit(
         raise ApprovalEngineError(
             422,
             "DAVINCI_RETIRED_OR_EXHAUSTED",
-            "Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).",
+            "Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
         )
 
     assist_keys_changed = any(k in changed_keys for k in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
@@ -5489,7 +5491,7 @@ def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: di
             raise ApprovalEngineError(
                 422,
                 "DAVINCI_RETIRED_OR_EXHAUSTED",
-                "Hệ thống Da Vinci đã hết dụng cụ hoặc tự động ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori (H).",
+                "Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
             )
 
         for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):

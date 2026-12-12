@@ -22,9 +22,9 @@ const SURGERY_TYPES = {
     }
 };
 
-// 2-Week Contextual Notice for 2-Layer Robot DVKT + Clinical Method Split (09/12 - 23/12/2026)
-const ROBOT_2LAYER_NOTICE_START = '2026-12-09T00:00:00+07:00';
-const ROBOT_2LAYER_NOTICE_END = '2026-12-23T23:59:59+07:00';
+// Permanent Contextual Guide for 2-Layer Robot DVKT + Clinical Method Split
+const ROBOT_2LAYER_NOTICE_START = '';
+const ROBOT_2LAYER_NOTICE_END = '';
 const ROBOT_2LAYER_NOTICE_KEY_PREFIX = 'ptdtt_robot_2layer_notice_v261209_dismissed:';
 
 // Priority doctor per day of week (getDay(): 0=Sun, 1=Mon...6=Sat)
@@ -1126,47 +1126,16 @@ const SurgeryPage = {
         return 'guest';
     },
 
-    isRobotTwoLayerNoticeDismissed(username) {
-        const user = username || this._getNoticeUsername();
-        try {
-            return localStorage.getItem(ROBOT_2LAYER_NOTICE_KEY_PREFIX + user) === '1';
-        } catch (_) {
-            return false;
-        }
+    isRobotTwoLayerNoticeDismissed() {
+        return false;
     },
 
-    isRobotTwoLayerNoticeActive(nowDate = null) {
-        try {
-            if (typeof window !== 'undefined' && window.__PTDTT_DISABLE_TUTORIALS__ === true && window.__PTDTT_FORCE_ROBOT_NOTICE__ !== true) {
-                return false;
-            }
-            if (this.isRobotTwoLayerNoticeDismissed()) return false;
-            let nowMs = NaN;
-            if (nowDate instanceof Date) {
-                nowMs = nowDate.getTime();
-            } else if (typeof window !== 'undefined' && window.__PTDTT_ROBOT_NOTICE_NOW__ != null) {
-                const raw = window.__PTDTT_ROBOT_NOTICE_NOW__;
-                nowMs = typeof raw === 'number' ? raw : Date.parse(String(raw));
-            } else {
-                nowMs = Date.now();
-            }
-            const startMs = Date.parse(ROBOT_2LAYER_NOTICE_START);
-            const endMs = Date.parse(ROBOT_2LAYER_NOTICE_END);
-            return Number.isFinite(nowMs) && nowMs >= startMs && nowMs <= endMs;
-        } catch (_) {
-            return false;
-        }
+    isRobotTwoLayerNoticeActive() {
+        return true;
     },
 
     dismissRobotTwoLayerNotice() {
-        const user = this._getNoticeUsername();
-        try {
-            localStorage.setItem(ROBOT_2LAYER_NOTICE_KEY_PREFIX + user, '1');
-        } catch (_) {}
-        document.querySelectorAll('.surg-rbt-update-notice').forEach(el => {
-            el.hidden = true;
-            el.setAttribute('aria-hidden', 'true');
-        });
+        // Luôn hiển thị cố định khung hướng dẫn 2 lớp Robot (không ẩn vĩnh viễn)
     },
 
     renderRobotTwoLayerNoticeHtml(contextKey = 'robot') {
@@ -1174,16 +1143,12 @@ const SurgeryPage = {
         return `
             <div class="surg-rbt-update-notice" data-rbt-notice-ctx="${Utils.escapeHtml(contextKey)}" role="status" aria-live="polite">
                 <div class="surg-rbt-update-notice-head">
-                    <strong class="surg-rbt-update-notice-title">✨ Cập nhật mới (09/12 – 23/12): Tách riêng Phương pháp mổ &amp; Mã DVKT Robot BVBD</strong>
-                    <button type="button" class="surg-rbt-notice-x" aria-label="Đóng thông báo cập nhật 2 lớp Robot" onclick="SurgeryPage.dismissRobotTwoLayerNotice()">&times;</button>
+                    <strong class="surg-rbt-update-notice-title">✨ Hướng dẫn: Tách riêng Phương pháp mổ &amp; Mã DVKT Robot BVBD</strong>
                 </div>
                 <ul class="surg-rbt-update-notice-list">
                     <li>Ô <strong>Phương pháp phẫu thuật</strong> ghi đúng tên kỹ thuật cụ thể (VD: Cắt trước thấp LAR, Cắt đại tràng phải) để giữ đúng hồ sơ chuyên môn và thống kê.</li>
                     <li>Ô <strong>Mã DVKT Robot BVBD</strong> tự ghép 1 trong 8 mã Hinotori (<code>PT-ĐB</code>) theo chẩn đoán hoặc kỹ thuật để tính cột phẫu thuật; ca ngoài 8 mã vẫn lưu bình thường để BCN rà soát tại Duyệt mổ.</li>
                 </ul>
-                <div class="surg-rbt-update-notice-actions">
-                    <button type="button" class="surg-rbt-notice-dismiss-btn" onclick="SurgeryPage.dismissRobotTwoLayerNotice()">Đã hiểu · Không hiện lại</button>
-                </div>
             </div>`;
     },
 
@@ -2127,12 +2092,12 @@ const SurgeryPage = {
         if (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap && RobotSchedulePage._bootstrap.davinciSummary) {
             return RobotSchedulePage._bootstrap.davinciSummary;
         }
-        return { effectiveFrom: '2026-12-01', initialHospitalLimit: 17, remainingHospitalSlots: 17, retired: false, isAvailable: true, deptCasesUsed: 0 };
+        return { effectiveFrom: '2026-12-01', autoRetireAfter: '', initialHospitalLimit: 17, remainingHospitalSlots: 17, retired: false, isAvailable: true, deptCasesUsed: 0 };
     },
 
     _isDavinciAvailableForDate(dq, existingRec = null, targetDate = '') {
         const dIso = String(targetDate || '').trim();
-        const autoAfter = (dq && dq.autoRetireAfter) || '2026-12-11';
+        const autoAfter = String((dq && dq.autoRetireAfter) || '').trim();
         const effFrom = (dq && dq.effectiveFrom) || '2026-12-01';
         const wasSameDateExistingD = Boolean(
             existingRec
@@ -2148,7 +2113,7 @@ const SurgeryPage = {
             existingRec
             && this._normalizeRobotSystemCode(existingRec.robotSystem || existingRec.robotSyncMeta?.robotSystem || '') === 'D'
             && String(existingRec.date || '') >= effFrom
-            && (!dIso || dIso <= autoAfter)
+            && (!autoAfter || !dIso || dIso <= autoAfter)
         );
     },
 
@@ -2253,10 +2218,11 @@ const SurgeryPage = {
         }
         const curSlot = ['Ca 1', 'Ca 2', 'Ca 3'].includes(String(initSlot || '')) ? String(initSlot) : '';
         const hSub = hStd < hMax ? `Chuẩn ${hStd} ca/ngày (tối đa ${hMax} · 2 chỗ/ca)` : `2 máy × 3 ca/ngày (${hMax} ca/ngày)`;
-        const afterCutoff = Boolean(dateIso && dateIso > ((dq && dq.autoRetireAfter) || '2026-12-11'));
+        const autoAfter = String((dq && dq.autoRetireAfter) || '').trim();
+        const afterCutoff = Boolean(dateIso && autoAfter && dateIso > autoAfter);
         const systems = [
             { code: 'H', label: 'Hinotori', sub: hSub },
-            { code: 'D', label: 'Da Vinci', sub: dAvail ? `Còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca` : (afterCutoff ? 'Tự động ngưng sau 11/12' : 'Đã ngưng · Hết dụng cụ'), disabled: !dAvail }
+            { code: 'D', label: 'Da Vinci', sub: dAvail ? `Còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca` : (afterCutoff ? `Tự động ngưng sau ${autoAfter}` : 'Đã ngưng · Hết dụng cụ'), disabled: !dAvail }
         ];
         const showHinotoriWarn = curSys === 'H' && hStd < hMax && curSlot === 'Ca 3';
 
@@ -2265,7 +2231,7 @@ const SurgeryPage = {
             <div class="surg-robot-slot-card">
                 <div class="surg-robot-slot-head">
                     <span class="surg-robot-slot-title">🤖 Hệ thống &amp; Ca mổ Robot</span>
-                    <span class="surg-robot-dq-note ${dAvail ? '' : 'is-retired'}">${dAvail ? `Da Vinci còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca (từ 11/12: Hinotori 6 ca/ngày)` : (afterCutoff ? '⛔ Sau 11/12/2026 tự động tắt Da Vinci — chỉ chọn Hinotori' : '⛔ Da Vinci đã ngưng — chỉ chọn Hinotori')}</span>
+                    <span class="surg-robot-dq-note ${dAvail ? '' : 'is-retired'}">${dAvail ? `Da Vinci còn ${Number(dq.remainingHospitalSlots ?? 17)}/${Number(dq.initialHospitalLimit ?? 17)} ca · Hinotori 6 ca/ngày` : '⛔ Da Vinci đã tạm ngưng hoặc hết dụng cụ — chỉ chọn Hinotori'}</span>
                 </div>
                 <div class="surg-robot-row">
                     <div>
@@ -4823,7 +4789,7 @@ const SurgeryPage = {
                 }
                 const dq = this._getDavinciSummaryFromCache();
                 if (robotSystemVal === 'D' && !this._isDavinciAvailableForDate(dq, existingRec, surgeryDate)) {
-                    Toast.error('Hệ thống Da Vinci đã hết dụng cụ hoặc ngưng hoạt động sau ngày 11/12/2026. Vui lòng chọn hệ thống Hinotori.');
+                    Toast.error('Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori.');
                     restoreBtn();
                     return;
                 }

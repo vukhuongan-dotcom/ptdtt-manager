@@ -2342,9 +2342,10 @@ const SchedulePage = {
 
     _isDavinciAvailableOnDate(dateIso) {
         const dIso = String(dateIso || '').trim();
-        if (dIso && dIso > '2026-12-11') return false;
         const dq = (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.davinciSummary)
             || (typeof SurgeryPage !== 'undefined' && SurgeryPage._procedureCatalogCache?.davinciSummary);
+        const autoAfter = String((dq && dq.autoRetireAfter) || '').trim();
+        if (dIso && autoAfter && dIso > autoAfter) return false;
         if (dq && dq.isAvailable === false) return false;
         return true;
     },
@@ -2735,7 +2736,7 @@ const SchedulePage = {
             const dAvail = this._isDavinciAvailableOnDate(dayIso);
             if (dOpt) {
                 dOpt.disabled = !dAvail;
-                dOpt.textContent = dAvail ? 'Da Vinci (D)' : 'Da Vinci (D) — Ngưng sau 11/12/2026';
+                dOpt.textContent = dAvail ? 'Da Vinci (D)' : 'Da Vinci (D) — Đã ngưng / Hết dụng cụ';
             }
             if (!dAvail && sysSel.value === 'D') {
                 sysSel.value = 'H';
@@ -2918,9 +2919,9 @@ const SchedulePage = {
                     <label class="form-label" style="font-weight:600">🤖 Hệ thống Robot</label>
                     <select class="form-select" id="robot-sys-select">
                         <option value="H" ${curSys === 'H' || !dAvailInit ? 'selected' : ''}>Hinotori (H)</option>
-                        <option value="D" ${curSys === 'D' && dAvailInit ? 'selected' : ''} ${dAvailInit ? '' : 'disabled'}>${dAvailInit ? 'Da Vinci (D)' : 'Da Vinci (D) — Ngưng sau 11/12/2026'}</option>
+                        <option value="D" ${curSys === 'D' && dAvailInit ? 'selected' : ''} ${dAvailInit ? '' : 'disabled'}>${dAvailInit ? 'Da Vinci (D)' : 'Da Vinci (D) — Đã ngưng / Hết dụng cụ'}</option>
                     </select>
-                    <div id="robot-davinci-cutoff-hint" class="text-muted" style="font-size:0.78rem;margin-top:4px" ${dAvailInit ? 'hidden' : ''}>ℹ️ Sau ngày 11/12/2026 hệ thống tự động tắt Da Vinci, chỉ chọn Hinotori (H).</div>
+                    <div id="robot-davinci-cutoff-hint" class="text-muted" style="font-size:0.78rem;margin-top:4px" ${dAvailInit ? 'hidden' : ''}>ℹ️ Hệ thống Da Vinci hiện đang tạm ngưng hoặc hết dụng cụ, chỉ chọn Hinotori (H).</div>
                 </div>
                 <div class="form-group mb-12">
                     <label class="form-label" style="font-weight:600">📝 Ghi chú ca dự phòng (tùy chọn)</label>

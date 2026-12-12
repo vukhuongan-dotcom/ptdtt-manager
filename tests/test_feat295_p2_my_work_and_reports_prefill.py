@@ -78,7 +78,8 @@ class TestFeat295Phase2MyWorkAndReports(unittest.TestCase):
         today_vn = datetime.now(timezone(timedelta(hours=7))).date()
         cls.today_iso = today_vn.isoformat()
         cls.yesterday_iso = (today_vn - timedelta(days=1)).isoformat()
-        cls.next_day_iso = (today_vn + timedelta(days=1)).isoformat()
+        # Match ReportsPage._getNextSurgeryDay(): Saturday (weekday==5) skips Sunday -> Monday (+2d)
+        cls.next_day_iso = (today_vn + timedelta(days=2 if today_vn.weekday() == 5 else 1)).isoformat()
         if today_vn.weekday() == 4:
             # On Friday, 16h report uses Saturday (+1d) and Monday (+3d)
             cls.monday_after_iso = (today_vn + timedelta(days=3)).isoformat()
