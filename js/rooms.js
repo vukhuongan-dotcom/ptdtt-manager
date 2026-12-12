@@ -1,5 +1,12 @@
 // ===== ROOM MAP PAGE =====
-// Cập nhật phân công 3 POD: POD1 (Đỏ), POD2 (Vàng), POD3 (Xanh lá) — Kỳ luân chuyển 10 tuần (05/10/2026 – 13/12/2026)
+// Cập nhật phân công 3 POD: POD1 (Đỏ), POD2 (Vàng), POD3 (Xanh lá) — Kỳ luân chuyển 10 tuần Kỳ 3 (14/12/2026 – 21/02/2027)
+const ROOM_ROTATION_CYCLE = {
+    label: 'Kỳ luân chuyển 10 tuần',
+    startDate: '14/12/2026',
+    endDate: '21/02/2027',
+    shortText: 'Kỳ luân chuyển: 14/12/2026 – 21/02/2027 (10 tuần)'
+};
+
 const POD_CONFIG = [
     {
         id: 1,
@@ -28,22 +35,22 @@ const POD_CONFIG = [
 ];
 
 const ROOM_DATA = [
-    // POD 1 (Màu Đỏ) — Luân chuyển từ POD 3 sang
-    { room: '718',  pod: 1, doctors: [{ id: 2,  role: 'chính' }, { id: 12, role: 'chính' }, { id: 46, role: 'NT' }] },
-    { room: '707',  pod: 1, doctors: [{ id: 9,  role: 'chính' }, { id: 45, role: 'NT' }] },
+    // POD 1 (Màu Đỏ) — BSNT Sang (P718), BS. HV Tú (P707)
+    { room: '718',  pod: 1, doctors: [{ id: 2,  role: 'chính' }, { id: 12, role: 'chính' }, { id: 47, role: 'NT' }] },
+    { room: '707',  pod: 1, doctors: [{ id: 9,  role: 'chính' }, { id: 50, role: 'HV' }] },
 
-    // POD 2 (Màu Vàng) — BS Tú nhận P705, BS Kiệt nhận P706, BS Phương ở lại P712A/P719 + hỗ trợ thêm P712 (2 giường) nếu full bệnh
-    { room: '705',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 50, role: 'HV' }] },
-    { room: '706',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 44, role: 'NT' }] },
+    // POD 2 (Màu Vàng) — BSNT Thành (P705), BSNT Phú (P706); giữ nguyên BS. HV Phương tại P712A/P719 + hỗ trợ thêm P712 (2 giường) nếu full bệnh
+    { room: '705',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 48, role: 'NT' }] },
+    { room: '706',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 43, role: 'NT' }] },
     { room: '711',  pod: 2, doctors: [{ id: 10, role: 'chính' }] },
     { room: '712',  pod: 2, doctors: [{ id: 10, role: 'chính' }, { id: 16, role: 'HV' }] },
     { room: '712A', pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 16, role: 'HV' }] },
     { room: '719',  pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 16, role: 'HV' }] },
 
-    // POD 3 (Màu Xanh lá) — BSNT Phú nhận P708, BSNT Thành nhận P709, BSNT Sang nhận P710
-    { room: '708',  pod: 3, doctors: [{ id: 4,  role: 'chính' }, { id: 43, role: 'NT' }] },
-    { room: '709',  pod: 3, doctors: [{ id: 11, role: 'chính' }, { id: 48, role: 'NT' }] },
-    { room: '710',  pod: 3, doctors: [{ id: 7,  role: 'chính' }, { id: 47, role: 'NT' }] },
+    // POD 3 (Màu Xanh lá) — BSNT Kiệt (P708), BSNT Luân (P709), BSNT Khôi (P710)
+    { room: '708',  pod: 3, doctors: [{ id: 4,  role: 'chính' }, { id: 44, role: 'NT' }] },
+    { room: '709',  pod: 3, doctors: [{ id: 11, role: 'chính' }, { id: 45, role: 'NT' }] },
+    { room: '710',  pod: 3, doctors: [{ id: 7,  role: 'chính' }, { id: 46, role: 'NT' }] },
 ];
 
 // Cấu hình tạm ẩn số lượng bệnh nhân (chuyển sang true để bật lại sau này)
@@ -364,6 +371,11 @@ const RoomsPage = {
                 </div>
             </div>
 
+            <div id="rooms-rotation-cycle-banner" class="rm-cycle-banner" role="status" aria-label="Kỳ luân chuyển phòng bệnh hiện tại">
+                <span class="rm-cycle-icon" aria-hidden="true">🔄</span>
+                <span class="rm-cycle-text"><strong>${this._esc(ROOM_ROTATION_CYCLE.label)}:</strong> ${this._esc(ROOM_ROTATION_CYCLE.startDate)} – ${this._esc(ROOM_ROTATION_CYCLE.endDate)}</span>
+            </div>
+
             <div class="rm-toolbar">
                 <div class="rm-pod-pills" role="group" aria-label="Lọc theo POD">${podPillsHtml}</div>
                 <div id="rooms-search-wrap" class="rm-search-wrap ${(this.mobileSearchOpen || this.searchQuery) ? 'is-mobile-open' : ''}">
@@ -664,6 +676,7 @@ const RoomsPage = {
                         <div style="text-align:right">
                             <div style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal">SƠ ĐỒ PHÒNG BỆNH (3 POD)</div>
                             <div style="font-size:14px;color:#67e8f9;font-weight:600">Tầng 7, Tòa B · Ngày ${dateFmt}</div>
+                            <div style="font-size:13px;color:#e0f2fe;font-weight:600;margin-top:4px">${this._esc(ROOM_ROTATION_CYCLE.shortText)}</div>
                         </div>
                     </div>
 

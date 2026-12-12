@@ -25,6 +25,30 @@
     gap: 10px;
 }
 
+.rm-cycle-banner {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0 0 12px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    background: #EEF2FF;
+    border: 1px solid #C7D2FE;
+    color: #1D2357;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.rm-cycle-icon {
+    flex-shrink: 0;
+}
+
+.rm-cycle-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .rm-export-btn {
     display: inline-flex;
     align-items: center;
@@ -701,7 +725,19 @@
         flex-wrap: wrap;
     }
 
+    .rm-cycle-banner {
+        margin: 0;
+        padding: 8px 12px;
+        border-radius: 10px;
+        font-size: 0.82rem;
+    }
+
     /* Dark Mode (#0C1022 Zero-Teal) */
+    [data-theme="dark"] .rm-cycle-banner {
+        background: #131A35;
+        border-color: rgba(178, 193, 253, 0.24);
+        color: #E2E8F0;
+    }
     [data-theme="dark"] .rm-pod-pill {
         background: #131A35;
         border-color: rgba(178, 193, 253, 0.18);
@@ -752,4 +788,9 @@
 [data-theme="dark"] .rm-detail-status-pill.rm-st-active {
     background: rgba(34, 197, 94, 0.22);
     color: #86efac;
+}
+[data-theme="dark"] .rm-cycle-banner {
+    background: #131A35;
+    border-color: rgba(178, 193, 253, 0.24);
+    color: #E2E8F0;
 }

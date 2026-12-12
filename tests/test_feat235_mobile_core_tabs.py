@@ -87,7 +87,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                 st["phone"] = "0909927154"
             elif st.get("id") == 12:
                 st["phone"] = "12345"
-            elif st.get("id") == 46:
+            elif st.get("id") in (46, 47):
                 st["phone"] = ""
 
         statuses = list(copy.deepcopy(cls.src_db.get("staffStatuses") or []))
@@ -657,7 +657,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                     p718_card.click()
                     page.wait_for_selector("#rm-detail-modal", timeout=4000)
 
-                    # staff id=2 has 10-digit phone ('0909927154') -> 1 tel link; staff id=12 ('12345' <9 digits) & id=46 ('') -> omitted
+                    # staff id=2 has 10-digit phone ('0909927154') -> 1 tel link; staff id=12 ('12345' <9 digits) & id=47 ('') -> omitted
                     tel_links = page.locator('#rm-detail-modal a.rm-call-btn[href^="tel:"]')
                     self.assertEqual(tel_links.count(), 1)
                     self.assertEqual(tel_links.first.get_attribute("href"), "tel:0909927154")
