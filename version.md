@@ -80,7 +80,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Kiến trúc 2 lớp DVKT & phương pháp PT lâm sàng cho Mổ mở/Nội soi + hướng dẫn 4 điểm chạm (`[FEAT-320]`, build `v2612121412`).
+- Kiến trúc 2 lớp DVKT & phương pháp PT lâm sàng cho Mổ mở/Nội soi + hướng dẫn 4 điểm chạm (`[FEAT-320]`, commit `90f2093`, build `v2612121412`).
 - Cập nhật luân chuyển Phòng bệnh 3 POD Kỳ 3 (`14/12/2026 – 21/02/2027`, 10 tuần) theo Phương án B1 (`2–2–3`, `7/7` BSNT & BS. HV Tú đổi POD, giữ nguyên BS. HV Phương tại `P712A/P719` + hỗ trợ `P712` và toàn bộ 11 BS chính) kèm dải nhãn kỳ luân chuyển trên giao diện Tab Phòng bệnh & ảnh xuất PNG (`[FEAT-319]`, commit `acea76d`, build `v2612121330`).
 - Bổ sung đồng bộ dữ liệu gia tăng theo collection & row-level `surgeriesDelta` (`GET /api/data/delta`, nhật ký `_surgeryDeltaLog`, `GET /api/data/version?revisions=1` kèm `_REVISIONS_CACHE`, Revision-Gap Guard và Smart Re-render theo tab `PAGE_COLLECTION_DEPS`), giữ nguyên polling nhẹ và `ETag 304` (`[FEAT-318]`, commit `e7693c9`, build `v2612121300`).
 - Chuyển trùng ca PTV Robot sang cảnh báo mềm màu vàng vẫn cho phép lưu & ẩn nhãn Điều phối Robot / XV chờ khỏi thẻ Lịch mổ tuần (`[FEAT-317]`, commit `4b22412`, build `v2612121022`).
