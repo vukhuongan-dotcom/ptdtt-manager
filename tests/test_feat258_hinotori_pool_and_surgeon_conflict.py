@@ -382,7 +382,7 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         db.setdefault("robotConfig", {}).setdefault("davinciQuota", {})["autoRetireAfter"] = _iso_offset(days)
         db_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    def test_04_hard_block_surgeon_conflict_h_vs_d_and_h_vs_h_no_override(self):
+    def test_04_soft_warn_surgeon_conflict_h_vs_d_and_h_vs_h_and_hard_block_machine_slots(self):
         _, db_file, client = self._new_env()
         self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(6)
@@ -391,42 +391,33 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         r1 = self._create_robot_case(client, patient="BN PTV MOT H CA1", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)
         self.assertEqual(r1.status_code, 201)
 
-        # Cross-system conflict: same surgeonId=1 on D · Ca 1 -> 409, canOverrideConflict=False
+        # Cross-system same surgeonId=1 on D · Ca 1 -> 201 ALLOWED with Zero-PHI soft warning!
         r_hd = self._create_robot_case(client, patient="BN TRUNG PTV H VA D", s_date=target_day, robot_system="D", slot="Ca 1", surgeon_id=1)
-        self.assertEqual(r_hd.status_code, 409)
-        hd_json = r_hd.get_json()
-        self.assertEqual(hd_json["code"], "SCHEDULE_SLOT_CONFLICT")
-        self.assertFalse(hd_json.get("canOverrideConflict", True))
-        self.assertEqual(hd_json.get("hardBlockReason"), "ROBOT_SURGEON_SLOT_CONFLICT")
+        self.assertEqual(r_hd.status_code, 201, r_hd.get_data(as_text=True))
+        hd_warns = [w for w in (r_hd.get_json().get("warnings") or []) if w.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT"]
+        self.assertEqual(len(hd_warns), 1)
+        for w in hd_warns:
+            self.assertNotIn("phone", w)
+            self.assertIn("chỉ cảnh báo, vẫn cho phép lưu", w.get("message", ""))
 
-        # Even if Coordinator sends confirmConflict=True + valid fingerprint, backend MUST STILL hard-block!
-        r_override_try = self._create_robot_case(
-            client,
-            patient="BN CO GANG OVERRIDE",
-            s_date=target_day,
-            robot_system="D",
-            slot="Ca 1",
-            surgeon_id=1,
-            extra={
-                "confirmConflict": True,
-                "conflictOverrideReason": "Cố gắng ghi đè ca trùng PTV",
-                "expectedConflictFingerprint": hd_json.get("conflictFingerprint"),
-            },
-        )
-        self.assertEqual(r_override_try.status_code, 409)
-        self.assertFalse(r_override_try.get_json().get("canOverrideConflict", True))
-
-        # Parallel H <-> H conflict: 2nd H slot in Ca 1 is OPEN, but SAME surgeonId=1 MUST be hard-blocked!
+        # Parallel H <-> H same surgeonId=1 on 2nd Hinotori Ca 1 slot -> 201 ALLOWED with Zero-PHI soft warning!
         r_hh = self._create_robot_case(client, patient="BN TRUNG PTV H SONG SONG", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)
-        self.assertEqual(r_hh.status_code, 409)
-        self.assertFalse(r_hh.get_json().get("canOverrideConflict", True))
-        self.assertEqual(r_hh.get_json().get("hardBlockReason"), "ROBOT_SURGEON_SLOT_CONFLICT")
+        self.assertEqual(r_hh.status_code, 201, r_hh.get_data(as_text=True))
+        hh_warns = [w for w in (r_hh.get_json().get("warnings") or []) if w.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT"]
+        self.assertGreaterEqual(len(hh_warns), 1)
+        for w in hh_warns:
+            self.assertNotIn("phone", w)
 
-        # Different surgeonId=2 on D · Ca 1 AND surgeonId=5 on second H · Ca 1 BOTH succeed!
-        self.assertEqual(self._create_robot_case(client, patient="BN PTV HAI D CA1", s_date=target_day, robot_system="D", slot="Ca 1", surgeon_id=2).status_code, 201)
-        self.assertEqual(self._create_robot_case(client, patient="BN PTV NAM H CA1", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=5).status_code, 201)
+        # Machine slot capacity STILL hard-blocked: 3rd H · Ca 1 (2/2 full) and 2nd D · Ca 1 (1/1 full) -> 409!
+        r_h_full = self._create_robot_case(client, patient="BN KIN MAY H CA1", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=5)
+        self.assertEqual(r_h_full.status_code, 409)
+        self.assertEqual(r_h_full.get_json()["code"], "SCHEDULE_SLOT_CONFLICT")
 
-    def test_05_hard_block_unlinked_weekly_surgery_put_and_cross_check(self):
+        r_d_full = self._create_robot_case(client, patient="BN KIN MAY D CA1", s_date=target_day, robot_system="D", slot="Ca 1", surgeon_id=2)
+        self.assertEqual(r_d_full.status_code, 409)
+        self.assertEqual(r_d_full.get_json()["code"], "SCHEDULE_SLOT_CONFLICT")
+
+    def test_05_soft_allow_surgeon_overlap_and_hard_block_machine_slot_weekly_put(self):
         _, db_file, client = self._new_env()
         self._extend_davinci_retire_for_test(db_file)
         target_day = _iso_offset(7)
@@ -435,9 +426,9 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         r1 = self._create_robot_case(client, patient="BN ROBOT H CA1", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)
         self.assertEqual(r1.status_code, 201)
 
-        # Direct unlinked Weekly Schedule PUT adding D · Ca 1 with SAME surgeonId=1 -> 409 hard-block!
+        # Direct unlinked Weekly Schedule PUT adding D · Ca 1 with SAME surgeonId=1 -> 200 ALLOWED (soft warning only)!
         d0 = client.get("/api/data", headers=self._headers("vkan")).get_json()
-        put_conflict = client.put(
+        put_surgeon_overlap = client.put(
             "/api/data/surgeries",
             headers=self._headers("vkan"),
             json={
@@ -460,16 +451,15 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                 "baseItems": d0["surgeries"],
             },
         )
-        self.assertEqual(put_conflict.status_code, 409)
-        self.assertFalse(put_conflict.get_json().get("canOverrideConflict", True))
-        self.assertEqual(put_conflict.get_json().get("hardBlockReason"), "ROBOT_SURGEON_SLOT_CONFLICT")
+        self.assertEqual(put_surgeon_overlap.status_code, 200, put_surgeon_overlap.get_data(as_text=True))
 
-        # Batch PUT adding two unlinked weekly Robot surgeries with SAME surgeonId=2 on same Ca 2 -> 409
-        put_batch_conflict = client.put(
+        # Batch PUT adding two unlinked weekly Robot surgeries with SAME surgeonId=2 on H · Ca 2 & D · Ca 2 -> 200 ALLOWED!
+        d1 = client.get("/api/data", headers=self._headers("vkan")).get_json()
+        put_batch_ok = client.put(
             "/api/data/surgeries",
             headers=self._headers("vkan"),
             json={
-                "items": list(d0["surgeries"]) + [
+                "items": list(d1["surgeries"]) + [
                     {
                         "id": 992582, "patientName": "BN TUAN BATCH MOT", "birthYear": 1968, "admissionId": "26992582",
                         "surgeryType": "robot", "approachType": "robot", "robotSystem": "H", "robotCaseSlot": "Ca 2",
@@ -481,21 +471,21 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                         "date": target_day, "duration": 180, "mainSurgeon": 2, "diagnosis": "K đại tràng", "method": "PT Robot",
                     },
                 ],
-                "baseRevision": d0["_revisions"]["surgeries"],
-                "baseItems": d0["surgeries"],
+                "baseRevision": d1["_revisions"]["surgeries"],
+                "baseItems": d1["surgeries"],
             },
         )
-        self.assertEqual(put_batch_conflict.status_code, 409)
-        self.assertFalse(put_batch_conflict.get_json().get("canOverrideConflict", True))
+        self.assertEqual(put_batch_ok.status_code, 200, put_batch_ok.get_data(as_text=True))
 
-        # Different surgeonId=2 on D · Ca 1 AND adding non-robot case on same week -> 200
-        put_ok = client.put(
+        # Adding a 2nd D · Ca 1 (exceeding 1/1 Da Vinci machine slot) via PUT -> STILL 409 hard-block!
+        d2 = client.get("/api/data", headers=self._headers("vkan")).get_json()
+        put_slot_full = client.put(
             "/api/data/surgeries",
             headers=self._headers("vkan"),
             json={
-                "items": list(d0["surgeries"]) + [{
+                "items": list(d2["surgeries"]) + [{
                     "id": 992584,
-                    "patientName": "BN LICH TUAN HOP LE",
+                    "patientName": "BN LICH TUAN KIN MAY D",
                     "birthYear": 1969,
                     "admissionId": "26992584",
                     "surgeryType": "robot",
@@ -504,15 +494,16 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                     "robotCaseSlot": "Ca 1",
                     "date": target_day,
                     "duration": 180,
-                    "mainSurgeon": 2,
+                    "mainSurgeon": 4,
                     "diagnosis": "K trực tràng",
                     "method": "Phẫu thuật Robot cắt trước thấp (LAR)",
                 }],
-                "baseRevision": d0["_revisions"]["surgeries"],
-                "baseItems": d0["surgeries"],
+                "baseRevision": d2["_revisions"]["surgeries"],
+                "baseItems": d2["surgeries"],
             },
         )
-        self.assertEqual(put_ok.status_code, 200, put_ok.get_data(as_text=True))
+        self.assertEqual(put_slot_full.status_code, 409)
+        self.assertFalse(put_slot_full.get_json().get("canOverrideConflict", True))
 
     def test_06_soft_warning_only_for_robot_ca1_vs_non_robot_first_case(self):
         _, _, client = self._new_env()
@@ -557,11 +548,26 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         if target_day < "2026-12-01":
             target_day = "2026-12-05"
 
-        # Seed 1 H · Ca 1 case by surgeonId=1 (so Ca 1 has 1/2 slots left AND surgeon 1 is busy at Ca 1)
+        # Seed 1 H · Ca 1 case by surgeonId=1 (Ca 1 has 1/2 slots left AND surgeon 1 is busy at Ca 1)
+        # Seed 1 D · Ca 2 case by surgeonId=2 and mark it discharge_wait to test weekly card cleanup vs Detail Modal
         r_h = self._create_robot_case(client, patient="BN HINOTORI CA MOT", s_date=target_day, robot_system="H", slot="Ca 1", surgeon_id=1)
         r_d = self._create_robot_case(client, patient="BN DAVINCI CA HAI", s_date=target_day, robot_system="D", slot="Ca 2", surgeon_id=2)
         self.assertEqual(r_h.status_code, 201)
         self.assertEqual(r_d.status_code, 201)
+        r_d_case = r_d.get_json()["case"]
+        r_d_code = r_d_case["robotCaseCode"]
+        r_d_sid = r_d_case["canonicalSurgeryId"]
+        r_dw = client.patch(
+            f"/api/robot/cases/{r_d_code}",
+            headers=self._headers("vcnguyen"),
+            json={
+                "action": "discharge_wait",
+                "expectedRevision": r_d_case["caseRevision"],
+                "plannedReadmitDate": _iso_offset(1),
+                "dischargeReason": "Theo dõi ngưng kháng đông",
+            },
+        )
+        self.assertEqual(r_dw.status_code, 200, r_dw.get_data(as_text=True))
 
         port = _find_free_port()
         srv = make_server("127.0.0.1", port, self.sf.app, threaded=True)
@@ -636,24 +642,36 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                 slot_txt = page.inner_text('#rbt-create-slot-wrap [data-rbt-pick-slot="Ca 1"]')
                 self.assertIn("1/2 chỗ", slot_txt)
 
-                # Select surgeonId=1 (busy on H · Ca 1) -> live hard-block visible & submit disabled
+                # Select surgeonId=1 (busy on H · Ca 1) -> amber soft warning visible & submit STILL ENABLED!
                 page.select_option("#rbt-inp-surgeon", "1")
                 page.wait_for_timeout(120)
-                self.assertTrue(page.is_visible("#rbt-surgeon-conflict-alert"))
-                self.assertIn("Trùng ca phẫu thuật viên", page.inner_text("#rbt-surgeon-conflict-alert"))
-                self.assertTrue(page.locator('[data-rbt-primary-submit="1"]').is_disabled())
+                self.assertTrue(page.is_visible("#rbt-surgeon-soft-warn"))
+                self.assertIn("Lưu ý trùng ca phẫu thuật viên", page.inner_text("#rbt-surgeon-soft-warn"))
+                self.assertIn("vẫn cho phép lưu", page.inner_text("#rbt-surgeon-soft-warn"))
+                self.assertFalse(page.is_visible("#rbt-surgeon-conflict-alert"))
+                self.assertFalse(page.locator('[data-rbt-primary-submit="1"]').is_disabled())
 
-                # Also switch to Da Vinci · Ca 1 with surgeonId=1 -> STILL hard-blocked!
+                # Switch to Da Vinci · Ca 1 with surgeonId=1 -> STILL amber soft warning & submit STILL ENABLED!
                 page.click('[data-rbt-pick-system="D"]')
                 page.click('[data-rbt-pick-slot="Ca 1"]')
                 page.wait_for_timeout(120)
-                self.assertTrue(page.is_visible("#rbt-surgeon-conflict-alert"))
-                self.assertTrue(page.locator('[data-rbt-primary-submit="1"]').is_disabled())
-                page.screenshot(path=str(ARTIFACT_SCRATCH / "feat258_robot_live_conflict_light.png"))
+                self.assertTrue(page.is_visible("#rbt-surgeon-soft-warn"))
+                self.assertFalse(page.is_visible("#rbt-surgeon-conflict-alert"))
+                self.assertFalse(page.locator('[data-rbt-primary-submit="1"]').is_disabled())
+                page.screenshot(path=str(ARTIFACT_SCRATCH / "feat317_robot_soft_warn_light.png"))
 
-                # Switch surgeonId=5 -> conflict clears & submit re-enabled!
+                # Select D · Ca 2 (1/1 machine slot full) -> red hard-block visible & submit disabled!
+                page.click('[data-rbt-pick-slot="Ca 2"]')
+                page.wait_for_timeout(120)
+                self.assertTrue(page.is_visible("#rbt-surgeon-conflict-alert"))
+                self.assertIn("Khung giờ đã kín", page.inner_text("#rbt-surgeon-conflict-alert"))
+                self.assertTrue(page.locator('[data-rbt-primary-submit="1"]').is_disabled())
+
+                # Switch back to D · Ca 1 + surgeonId=5 -> both alerts clear & submit enabled!
+                page.click('[data-rbt-pick-slot="Ca 1"]')
                 page.select_option("#rbt-inp-surgeon", "5")
                 page.wait_for_timeout(100)
+                self.assertFalse(page.is_visible("#rbt-surgeon-soft-warn"))
                 self.assertFalse(page.is_visible("#rbt-surgeon-conflict-alert"))
                 self.assertFalse(page.locator('[data-rbt-primary-submit="1"]').is_disabled())
                 page.evaluate("() => Modal.close(true)")
@@ -672,7 +690,7 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                 page.evaluate("() => Modal.close(true)")
                 page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')")
 
-                # Navigate to Weekly Surgery Schedule -> Dark Mode #0C1022 -> trigger hard-block on Weekly Form
+                # Navigate to Weekly Surgery Schedule -> Dark Mode #0C1022
                 page.evaluate(f"""() => {{
                     document.documentElement.setAttribute('data-theme', 'dark');
                     const mIso = SurgeryPage._getMondayOfWeek({json.dumps(target_day)});
@@ -683,7 +701,26 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                 grid_txt = page.inner_text(".surgery-week-grid")
                 self.assertIn("Hinotori · Ca 1", grid_txt)
                 self.assertIn("Da Vinci · Ca 2", grid_txt)
+                # Weekly grid cards MUST NOT render Điều phối Robot (RB-...) link badge or XV chờ badge (both compact & expanded)
+                self.assertEqual(page.locator(".surgery-week-grid .rbt-weekly-link-badge").count(), 0)
+                self.assertNotIn("XV chờ", grid_txt)
+                page.evaluate("() => SurgeryPage.toggleAllCards()")
+                page.wait_for_timeout(100)
+                self.assertEqual(page.locator(".surgery-week-grid .rbt-weekly-link-badge").count(), 0)
+                self.assertNotIn("XV chờ", page.inner_text(".surgery-week-grid"))
+                page.screenshot(path=str(ARTIFACT_SCRATCH / "feat317_weekly_clean_grid_dark.png"))
 
+                # Detail modal MUST still show link badge + RB code + XV chờ + footer button
+                page.evaluate(f"() => SurgeryPage.viewDetail({r_d_sid})")
+                page.wait_for_selector("#modal .rbt-weekly-link-badge", timeout=5000)
+                self.assertIn(r_d_code, page.inner_text("#modal .rbt-weekly-link-badge"))
+                self.assertIn("XV chờ", page.inner_text("#modal"))
+                self.assertIn("Điều phối Robot", page.inner_text("#modal .modal-footer"))
+                page.screenshot(path=str(ARTIFACT_SCRATCH / "feat317_detail_modal_has_link_dark.png"))
+                page.evaluate("() => Modal.close(true)")
+                page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')")
+
+                # Weekly form: surgeon conflict shows amber soft warning & Save remains ENABLED; full machine slot hard-blocks!
                 page.evaluate(f"() => SurgeryPage.openForm(null, {json.dumps(target_day)})")
                 page.wait_for_selector('.surg-approach-btn[data-approach="robot"]', timeout=5000)
                 page.click('.surg-approach-btn[data-approach="robot"]')
@@ -698,9 +735,18 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                     }
                 }""")
                 page.wait_for_timeout(150)
+                self.assertTrue(page.is_visible("#surg-robot-surgeon-warn"))
+                self.assertIn("Lưu ý trùng ca phẫu thuật viên", page.inner_text("#surg-robot-surgeon-warn"))
+                self.assertIn("vẫn cho phép lưu", page.inner_text("#surg-robot-surgeon-warn"))
+                self.assertFalse(page.is_visible("#surg-robot-hard-block"))
+                self.assertFalse(page.locator("#surg-submit-primary-btn").is_disabled())
+                page.screenshot(path=str(ARTIFACT_SCRATCH / "feat317_weekly_soft_warn_dark.png"))
+
+                # Switch to D · Ca 2 (1/1 machine full) -> red hard block visible & Save disabled!
+                page.click('#surg-robot-slot-group [data-surg-robot-slot="Ca 2"]')
+                page.wait_for_timeout(150)
                 self.assertTrue(page.is_visible("#surg-robot-hard-block"))
                 self.assertTrue(page.locator("#surg-submit-primary-btn").is_disabled())
-                page.screenshot(path=str(ARTIFACT_SCRATCH / "feat258_weekly_form_conflict_dark.png"))
                 self.assertEqual(cerrs, [])
                 self.assertEqual(perrs, [])
             finally:
@@ -716,6 +762,8 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
                     App.navigate('surgery');
                 }}""")
                 mpage.wait_for_selector(".surgery-mobile-day-view .surg-mobile-full-card", timeout=8000)
+                self.assertEqual(mpage.locator(".surgery-mobile-day-view .rbt-weekly-link-badge").count(), 0)
+                self.assertNotIn("XV chờ", mpage.inner_text(".surgery-mobile-day-view"))
                 for dark in (False, True):
                     mpage.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{'dark' if dark else 'light'}')")
                     mpage.wait_for_timeout(100)

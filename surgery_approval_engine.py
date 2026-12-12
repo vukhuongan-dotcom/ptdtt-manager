@@ -935,18 +935,21 @@ def check_robot_slot_conflicts_in_lock(
             continue
 
         if is_pos_int(s_surgeon) and other_surgeon == s_surgeon:
-            blocking.append({
+            other_sys_code = other_sys or s_sys
+            other_sys_lbl = "Da Vinci" if other_sys_code == "D" else ("Hinotori" if other_sys_code == "H" else "Robot")
+            doc_name = resolve_staff_name_by_id(db, other_surgeon) or "PTV đã chọn"
+            warnings.append({
                 "source": "robotCases",
                 "conflictType": "ROBOT_SURGEON_SLOT_CONFLICT",
                 "robotCaseCode": other_code,
                 "patientName": other.get("patientName"),
                 "status": other.get("status"),
                 "surgeryDate": s_date,
-                "robotSystem": other_sys or s_sys,
+                "robotSystem": other_sys_code,
                 "operatingRoom": other_room or s_room,
                 "caseSlot": other_slot,
                 "mainSurgeonId": other_surgeon,
-                "phone": other.get("phone"),
+                "message": f"Lưu ý trùng ca phẫu thuật viên: {doc_name} đã có ca {other_sys_lbl} · {other_slot} trong ngày {s_date} (chỉ cảnh báo, vẫn cho phép lưu).",
             })
 
         if same_system:
@@ -988,16 +991,20 @@ def check_robot_slot_conflicts_in_lock(
                 same_day_system_cases.append(f"S#{sid}")
             if surg_slot and surg_slot == s_slot:
                 if is_pos_int(s_surgeon) and surg.get("mainSurgeon") == s_surgeon:
-                    blocking.append({
+                    surg_sys_code = surg_sys or s_sys
+                    other_sys_lbl = "Da Vinci" if surg_sys_code == "D" else ("Hinotori" if surg_sys_code == "H" else "Robot")
+                    doc_name = resolve_staff_name_by_id(db, s_surgeon) or "PTV đã chọn"
+                    warnings.append({
                         "source": "surgeries",
                         "conflictType": "ROBOT_SURGEON_SLOT_CONFLICT",
                         "surgeryId": sid,
                         "patientName": surg.get("patientName"),
                         "surgeryDate": s_date,
-                        "robotSystem": surg_sys or s_sys,
+                        "robotSystem": surg_sys_code,
                         "caseSlot": surg_slot,
                         "mainSurgeonId": surg.get("mainSurgeon"),
                         "surgeryTime": surg.get("surgeryTime"),
+                        "message": f"Lưu ý trùng ca phẫu thuật viên: {doc_name} đã có ca {other_sys_lbl} · {surg_slot} trong ngày {s_date} (chỉ cảnh báo, vẫn cho phép lưu).",
                     })
                 if same_surg_sys:
                     same_slot_system_occupants.append({
@@ -5392,17 +5399,15 @@ def _reconcile_linked_robot_surgery_edit(
                 }
                 for c in blocking
             ]
-            has_surgeon_conf = any(c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT" for c in blocking)
             raise ApprovalEngineError(
                 409,
                 "SCHEDULE_SLOT_CONFLICT",
-                "Ngày mổ, hệ thống Robot hoặc PTV mới bị trùng slot Điều phối Robot. Vui lòng kiểm tra lại.",
+                "Ngày mổ hoặc hệ thống Robot mới đã kín chỗ Điều phối Robot. Vui lòng kiểm tra lại.",
                 {
                     "robotCaseCode": robot_code,
                     "conflicts": masked_conflicts,
                     "conflictFingerprint": fp,
                     "canOverrideConflict": False,
-                    **({"hardBlockReason": "ROBOT_SURGEON_SLOT_CONFLICT"} if has_surgeon_conf else {}),
                 },
             )
 
@@ -5589,22 +5594,6 @@ def _enforce_unlinked_weekly_robot_conflicts(db: dict, out_items: list, check_re
         )
         if not blocking:
             continue
-        surgeon_conflicts = [c for c in blocking if c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT"]
-        if surgeon_conflicts:
-            first_c = surgeon_conflicts[0]
-            doc_name = resolve_staff_name_by_id(db, first_c.get("mainSurgeonId")) or "PTV đã chọn"
-            other_sys_lbl = "Da Vinci" if first_c.get("robotSystem") == "D" else ("Hinotori" if first_c.get("robotSystem") == "H" else "Robot")
-            raise ApprovalEngineError(
-                409,
-                "SCHEDULE_SLOT_CONFLICT",
-                f"Trùng ca phẫu thuật viên: {doc_name} đã có lịch mổ {other_sys_lbl} ({first_c.get('caseSlot') or s_slot}) ngày {s_date}. Một PTV không thể mổ 2 ca Robot cùng khung giờ.",
-                {
-                    "conflicts": blocking,
-                    "conflictFingerprint": fp,
-                    "canOverrideConflict": False,
-                    "hardBlockReason": "ROBOT_SURGEON_SLOT_CONFLICT",
-                },
-            )
         if any(c.get("conflictType") == "ROBOT_DAILY_CAPACITY_EXCEEDED" for c in blocking):
             max_day = 6 if s_sys == "H" else 3
             sys_lbl = "Hinotori" if s_sys == "H" else ("Da Vinci" if s_sys == "D" else "Robot")

@@ -802,25 +802,6 @@ def _check_conflict_or_override(
             },
         )
 
-    surgeon_conflicts = [c for c in blocking if c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT"]
-    if surgeon_conflicts:
-        first_c = surgeon_conflicts[0]
-        doc_name = resolve_staff_name_by_id(db, first_c.get("mainSurgeonId")) or "PTV đã chọn"
-        other_sys = normalize_robot_system(first_c.get("robotSystem"))
-        other_sys_lbl = "Da Vinci" if other_sys == "D" else ("Hinotori" if other_sys == "H" else "Robot")
-        raise ApprovalEngineError(
-            409,
-            "SCHEDULE_SLOT_CONFLICT",
-            f"Trùng ca phẫu thuật viên: {doc_name} đã có lịch mổ {other_sys_lbl} ({first_c.get('caseSlot') or candidate.get('caseSlot')}) ngày {candidate.get('surgeryDate')}. Một PTV không thể mổ 2 ca Robot cùng khung giờ.",
-            {
-                "conflicts": _mask_conflict_list(blocking, perms),
-                "warnings": warnings,
-                "conflictFingerprint": fp,
-                "canOverrideConflict": False,
-                "hardBlockReason": "ROBOT_SURGEON_SLOT_CONFLICT",
-            },
-        )
-
     if body.get("confirmConflict") is True:
         if not perms.get("canOverrideConflict"):
             raise ApprovalEngineError(
@@ -865,7 +846,7 @@ def _check_conflict_or_override(
     raise ApprovalEngineError(
         409,
         "SCHEDULE_SLOT_CONFLICT",
-        "Khung giờ hoặc phòng mổ Robot / PTV chính đang có ca trùng lịch.",
+        "Khung giờ hoặc hệ thống / phòng mổ Robot đang có ca trùng lịch.",
         {
             "conflicts": _mask_conflict_list(blocking, perms),
             "warnings": warnings,

@@ -2727,6 +2727,12 @@
     line-height: 1.4;
 }
 
+.rbt-soft-warn--amber {
+    background: rgba(217, 119, 6, 0.12);
+    border-color: rgba(217, 119, 6, 0.42);
+    color: #92400E;
+}
+
 .rbt-hard-block-alert {
     margin-top: 8px;
     padding: 10px 12px;
@@ -2819,6 +2825,11 @@
     background: rgba(56, 189, 248, 0.16);
     border-color: rgba(56, 189, 248, 0.36);
     color: #BAE6FD;
+}
+[data-theme="dark"] .rbt-soft-warn--amber {
+    background: rgba(251, 191, 36, 0.14);
+    border-color: rgba(251, 191, 36, 0.40);
+    color: #FDE68A;
 }
 [data-theme="dark"] .rbt-hard-block-alert {
     background: #3B0A0A;

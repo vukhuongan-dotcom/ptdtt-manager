@@ -255,13 +255,12 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
         self.assertEqual(r_same_sys.get_json()["code"], "SCHEDULE_SLOT_CONFLICT")
         self.assertTrue(any(c.get("conflictType") == "ROBOT_ROOM_OR_SYSTEM_SLOT_CONFLICT" for c in r_same_sys.get_json()["conflicts"]))
 
-        # Same Ca 2 SAME surgeonId=1 across Hinotori parallel -> 409 ROBOT_SURGEON_SLOT_CONFLICT (hard block, no override)
+        # Same Ca 2 SAME surgeonId=1 across Hinotori parallel -> 201 ALLOWED with soft warning ROBOT_SURGEON_SLOT_CONFLICT
         r_h1_c2 = self._create_robot_case(client, patient="BN MAY H CA HAI", s_date=target_day, robot_system="H", slot="Ca 2", surgeon_id=1)
         self.assertEqual(r_h1_c2.status_code, 201)
         r_h2_c2_same_doc = self._create_robot_case(client, patient="BN TRUNG PTV XUYEN MAY", s_date=target_day, robot_system="H", slot="Ca 2", surgeon_id=1)
-        self.assertEqual(r_h2_c2_same_doc.status_code, 409)
-        self.assertFalse(r_h2_c2_same_doc.get_json().get("canOverrideConflict", True))
-        self.assertTrue(any(c.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT" for c in r_h2_c2_same_doc.get_json()["conflicts"]))
+        self.assertEqual(r_h2_c2_same_doc.status_code, 201, r_h2_c2_same_doc.get_data(as_text=True))
+        self.assertTrue(any(w.get("conflictType") == "ROBOT_SURGEON_SLOT_CONFLICT" for w in (r_h2_c2_same_doc.get_json().get("warnings") or [])))
 
     def test_tc02_hinotori_soft_warning_and_capacity_4_to_6(self):
         _, db_file, client = self._new_env()

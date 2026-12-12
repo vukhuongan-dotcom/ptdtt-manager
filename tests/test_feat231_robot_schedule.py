@@ -264,6 +264,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
         ward_room="B708",
         surgeon_id=1,
         decider="nphuu",
+        robot_system=None,
     ):
         s_date = s_date or _iso_offset(2)
         r = client.post(
@@ -302,10 +303,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
         self.assertEqual(r2.status_code, 200, r2.get_data(as_text=True))
         rc = r2.get_json()["case"]
 
-        r3 = client.patch(
-            f"/api/robot/cases/{code}",
-            headers=self._headers(decider),
-            json={
+        dec_payload = {
                 "action": "decide_consult",
                 "expectedRevision": rc["caseRevision"],
                 "decision": "robot",
@@ -313,7 +311,13 @@ class TestFeat231RobotSchedule(unittest.TestCase):
                 "caseSlot": slot,
                 "mainSurgeonId": surgeon_id,
                 "consultNote": "BN đồng ý mổ Robot",
-            },
+        }
+        if robot_system:
+            dec_payload["robotSystem"] = robot_system
+        r3 = client.patch(
+            f"/api/robot/cases/{code}",
+            headers=self._headers(decider),
+            json=dec_payload,
         )
         self.assertEqual(r3.status_code, 200, r3.get_data(as_text=True))
         return r3.get_json()["case"]
@@ -566,7 +570,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
     def test_tc_r04_discharge_wait_slot_preservation_and_idempotent_reminder(self):
         _, data_file, client = self._new_env(sandbox_only=False)
         s_date = _iso_offset(5)
-        rc = self._create_scheduled_robot_case(client, patient="BN Xuất Viện Chờ", s_date=s_date, slot="Ca 2")
+        rc = self._create_scheduled_robot_case(client, patient="BN Xuất Viện Chờ", s_date=s_date, slot="Ca 2", robot_system="D")
         code = rc["robotCaseCode"]
         sid = rc["canonicalSurgeryId"]
 
@@ -595,7 +599,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
         self.assertTrue(any(s["id"] == sid for s in data_now["surgeries"]))
         self.assertFalse(any(s["id"] == sid for s in data_now.get("surgeriesTrash", [])))
 
-        # Another case trying same date + Ca 2 MUST hit 409 slot conflict (slot preserved!)
+        # Another case trying same date + Da Vinci Ca 2 MUST hit 409 slot conflict (slot preserved!)
         r_conf = client.post(
             "/api/robot/cases",
             headers=self._headers("vcnguyen"),
@@ -606,8 +610,9 @@ class TestFeat231RobotSchedule(unittest.TestCase):
                 "labsReadyConfirmed": True,
                 "diagnosis": "K trực tràng",
                 "surgeryDate": s_date,
+                "robotSystem": "D",
                 "caseSlot": "Ca 2",
-                "mainSurgeonId": 1,
+                "mainSurgeonId": 2,
             },
         )
         self.assertEqual(r_conf.status_code, 409)
@@ -660,7 +665,7 @@ class TestFeat231RobotSchedule(unittest.TestCase):
         # Direct legacy trash blocked -> 409 on active Robot-linked surgery
         self.assertEqual(client.post(f"/api/surgeries/{sid}/trash", headers=self._headers("vkan")).status_code, 409)
 
-        # Concurrent Robot slot creation on same date+slot -> exactly 1 succeeds, 1 conflicts
+        # Concurrent Da Vinci slot creation on same date+slot -> exactly 1 succeeds, 1 conflicts
         s_day = _iso_offset(7)
         def _race(idx: int):
             c_local = self.sf.app.test_client()
@@ -674,8 +679,9 @@ class TestFeat231RobotSchedule(unittest.TestCase):
                     "labsReadyConfirmed": True,
                     "diagnosis": "K trực tràng",
                     "surgeryDate": s_day,
+                    "robotSystem": "D",
                     "caseSlot": "Ca 1",
-                    "mainSurgeonId": 1,
+                    "mainSurgeonId": idx,
                 },
             ).status_code
 

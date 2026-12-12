@@ -2637,6 +2637,7 @@
             <div id="rbt-hinotori-soft-warn" class="rbt-soft-warn" ${showHinotoriWarn ? '' : 'hidden'}>
                 ℹ️ Lưu ý: <strong>Hinotori</strong> định mức chuẩn ${stdCap} ca/ngày (Ca 1–2) — ca tăng cường thứ 5–6 (Ca 3) vẫn được phép xếp (tối đa ${maxCap} ca/ngày).
             </div>
+            <div id="rbt-surgeon-soft-warn" class="rbt-soft-warn rbt-soft-warn--amber" role="status" hidden></div>
             <div id="rbt-surgeon-conflict-alert" class="rbt-hard-block-alert" role="alert" hidden></div>
             <div id="rbt-firstcase-soft-warn" class="rbt-soft-warn" hidden></div>`;
         },
@@ -2644,15 +2645,15 @@
         _evaluateModalScheduleConflicts() {
             const mode = this._openModalMode;
             if (!['create_case', 'decide_consult', 'edit_schedule', 'link_surgery'].includes(mode)) {
-                return { hardMsg: '', firstCaseWarn: '' };
+                return { hardMsg: '', surgeonWarn: '', firstCaseWarn: '' };
             }
             if (mode === 'decide_consult') {
                 const dec = document.getElementById('rbt-inp-decision')?.value || 'robot';
-                if (dec !== 'robot') return { hardMsg: '', firstCaseWarn: '' };
+                if (dec !== 'robot') return { hardMsg: '', surgeonWarn: '', firstCaseWarn: '' };
             }
             if (mode === 'edit_schedule') {
                 const rc = this._openCaseCode ? this._findCase(this._openCaseCode) : null;
-                if (rc && rc.status === 'da_xep_noisoi') return { hardMsg: '', firstCaseWarn: '' };
+                if (rc && rc.status === 'da_xep_noisoi') return { hardMsg: '', surgeonWarn: '', firstCaseWarn: '' };
             }
 
             let dateIso = '';
@@ -2677,7 +2678,7 @@
             const slotVal = document.getElementById('rbt-inp-slot')?.value || 'Ca 1';
             const entries = this._collectRobotDayEntries(dateIso, this._openCaseCode || '');
 
-            let hardMsg = '';
+            let surgeonWarn = '';
             if (surgeonId > 0 && slotVal && dateIso) {
                 const hit = entries.find(e => e.mainSurgeonId === surgeonId && e.caseSlot === slotVal);
                 if (hit) {
@@ -2685,11 +2686,12 @@
                     const docName = docObj ? [docObj.title, docObj.name].filter(Boolean).join(' ') : 'PTV đã chọn';
                     const otherSys = hit.robotSystem ? fmtSystemFullName(hit.robotSystem, this._robotSystems()) : 'Robot';
                     const pat = (typeof Utils !== 'undefined' && Utils.normalizePatientName) ? Utils.normalizePatientName(hit.patientName) : hit.patientName;
-                    hardMsg = `⛔ <strong>Trùng ca phẫu thuật viên (Chặn cứng):</strong> ${esc(docName)} đã có lịch mổ <strong>${esc(otherSys)} · ${esc(slotVal)}</strong> (BN ${esc(pat)}) ngày ${fmtViDate(dateIso)}. Một PTV không thể mổ 2 ca Robot cùng khung giờ — vui lòng đổi Ca mổ, đổi PTV hoặc đổi Ngày.`;
+                    surgeonWarn = `⚠️ <strong>Lưu ý trùng ca phẫu thuật viên:</strong> ${esc(docName)} đã có lịch mổ <strong>${esc(otherSys)} · ${esc(slotVal)}</strong> (BN ${esc(pat)}) ngày ${fmtViDate(dateIso)}. Chỉ cảnh báo, vẫn cho phép lưu.`;
                 }
             }
 
-            if (!hardMsg && rSys && dateIso) {
+            let hardMsg = '';
+            if (rSys && dateIso) {
                 const systems = this._robotSystems();
                 const sysMeta = systems[rSys] || DEFAULT_ROBOT_SYSTEM_META[rSys];
                 const slotsPerCase = Number(sysMeta.slotsPerCaseSlot || (rSys === 'H' ? 2 : 1));
@@ -2727,14 +2729,19 @@
                 }
             }
 
-            return { hardMsg, firstCaseWarn };
+            return { hardMsg, surgeonWarn, firstCaseWarn };
         },
 
         _refreshRobotModalAlerts() {
+            const surgeonWarnEl = document.getElementById('rbt-surgeon-soft-warn');
             const alertEl = document.getElementById('rbt-surgeon-conflict-alert');
             const fcEl = document.getElementById('rbt-firstcase-soft-warn');
             const submitBtn = document.querySelector('#modal [data-rbt-primary-submit="1"]');
-            const { hardMsg, firstCaseWarn } = this._evaluateModalScheduleConflicts();
+            const { hardMsg, surgeonWarn, firstCaseWarn } = this._evaluateModalScheduleConflicts();
+            if (surgeonWarnEl) {
+                surgeonWarnEl.innerHTML = surgeonWarn;
+                surgeonWarnEl.hidden = !surgeonWarn;
+            }
             if (alertEl) {
                 alertEl.innerHTML = hardMsg;
                 alertEl.hidden = !hardMsg;
@@ -3241,7 +3248,7 @@
                 const { hardMsg } = this._evaluateModalScheduleConflicts();
                 if (hardMsg) {
                     this._refreshRobotModalAlerts();
-                    notifyToast('Không thể lưu vì trùng ca phẫu thuật viên hoặc kín công suất Robot.', 'error');
+                    notifyToast('Không thể lưu vì khung giờ hoặc công suất hệ thống Robot đã kín.', 'error');
                     return;
                 }
                 payload.surgeryDate = document.getElementById('rbt-inp-date')?.value || '';
@@ -3536,7 +3543,7 @@
                 const { hardMsg } = this._evaluateModalScheduleConflicts();
                 if (hardMsg) {
                     this._refreshRobotModalAlerts();
-                    notifyToast('Không thể lưu vì trùng ca phẫu thuật viên hoặc kín công suất Robot.', 'error');
+                    notifyToast('Không thể lưu vì khung giờ hoặc công suất hệ thống Robot đã kín.', 'error');
                     return;
                 }
                 body.surgeryDate = document.getElementById('rbt-inp-date')?.value || '';
@@ -3847,7 +3854,7 @@
                 const { hardMsg } = this._evaluateModalScheduleConflicts();
                 if (hardMsg) {
                     this._refreshRobotModalAlerts();
-                    notifyToast('Không thể lưu vì trùng ca phẫu thuật viên hoặc kín công suất Robot.', 'error');
+                    notifyToast('Không thể lưu vì khung giờ hoặc công suất hệ thống Robot đã kín.', 'error');
                     return;
                 }
                 body.robotSystem = pickedSys;
@@ -3945,7 +3952,7 @@
             const { hardMsg } = this._evaluateModalScheduleConflicts();
             if (hardMsg) {
                 this._refreshRobotModalAlerts();
-                notifyToast('Không thể liên kết vì trùng ca phẫu thuật viên hoặc kín công suất Robot.', 'error');
+                notifyToast('Không thể liên kết vì khung giờ hoặc công suất hệ thống Robot đã kín.', 'error');
                 return;
             }
             if (btnEl) btnEl.disabled = true;
@@ -4366,7 +4373,7 @@
                 const conflicts = data.conflicts || [];
                 const isHardBlocked = (data.canOverrideConflict === false)
                     || err.code === 'ROBOT_DAILY_CAPACITY_EXCEEDED'
-                    || conflicts.some(c => c.conflictType === 'ROBOT_SURGEON_SLOT_CONFLICT' || c.conflictType === 'ROBOT_DAILY_CAPACITY_EXCEEDED');
+                    || conflicts.some(c => c.conflictType === 'ROBOT_DAILY_CAPACITY_EXCEEDED');
                 this._conflictState = isHardBlocked ? null : {
                     fingerprint: data.conflictFingerprint || '',
                     conflicts
@@ -4379,9 +4386,9 @@
                     }).join('');
                     if (isHardBlocked) {
                         host.innerHTML = `<div class="rbt-hard-block-alert" style="margin-top:12px;">
-                            <strong>⛔ Chặn cứng — không thể ghi đè:</strong> ${esc(err.message || 'Trùng ca phẫu thuật viên hoặc kín công suất hệ thống Robot.')}
+                            <strong>⛔ Chặn cứng — không thể ghi đè:</strong> ${esc(err.message || 'Kín công suất hoặc khung giờ hệ thống Robot.')}
                             ${items ? `<ul class="rbt-conflict-list" style="margin-top:6px;">${items}</ul>` : ''}
-                            <div style="margin-top:6px;font-size:0.80rem;">Vui lòng đổi <strong>Ca mổ</strong>, <strong>PTV chính</strong> hoặc <strong>Ngày mổ</strong>.</div>
+                            <div style="margin-top:6px;font-size:0.80rem;">Vui lòng đổi <strong>Ca mổ</strong>, <strong>Hệ thống Robot</strong> hoặc <strong>Ngày mổ</strong>.</div>
                         </div>`;
                     } else {
                         host.innerHTML = `<div class="rbt-conflict-box" style="margin-top:12px;">

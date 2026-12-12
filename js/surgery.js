@@ -639,12 +639,6 @@ const SurgeryPage = {
                                     ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                 </div>
                                 ${(desktopRobotSysBadge || desktopTrucBvBadge) ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}${desktopTrucBvBadge ? ` ${desktopTrucBvBadge}` : ''}</div>` : ''}
-                                ${s.robotCaseId ? (() => {
-                                    const isNsSync = (s.robotSyncMeta && s.robotSyncMeta.scheduledApproach === 'noisoi') || s.approachType === 'noisoi';
-                                    const isXvWait = s.robotSyncMeta && s.robotSyncMeta.inpatientState === 'xuat_vien_cho';
-                                    const rd = (s.robotSyncMeta && s.robotSyncMeta.plannedReadmitDate) ? `${s.robotSyncMeta.plannedReadmitDate.slice(8, 10)}/${s.robotSyncMeta.plannedReadmitDate.slice(5, 7)}` : '';
-                                    return `<div><button type="button" class="rbt-weekly-link-badge" onclick="event.stopPropagation();RobotSchedulePage.openFromWeeklySchedule('${Utils.escapeHtml(s.robotCaseId)}')" title="Mở hồ sơ Điều phối Robot liên kết">${isNsSync ? '🔬 ĐP Nội soi' : '🤖 Điều phối Robot'} (${Utils.escapeHtml(s.robotCaseId)})</button>${isXvWait ? ` <span class="rbt-badge rbt-badge--amber">🏠 XV chờ${rd ? ` · Nhập ${rd}` : ''}</span>` : ''}</div>`;
-                                })() : ''}
                                 ${showCaseApproval ? `<div class="surgery-card-compact-approval">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 <div class="surgery-card-detail">
                                     <div class="surgery-card-meta-row">
@@ -2251,6 +2245,7 @@ const SurgeryPage = {
                     ℹ️ Lưu ý: <strong>Hinotori</strong> định mức chuẩn ${hStd} ca/ngày (Ca 1–2) — ca tăng cường thứ 5–6 (Ca 3) vẫn được phép chọn (tối đa ${hMax} ca/ngày).
                 </div>
                 <div id="surg-robot-firstcase-warn" class="surg-col-hint is-info" style="margin-top:8px;display:none;"></div>
+                <div id="surg-robot-surgeon-warn" class="surg-col-hint is-warn" role="status" style="margin-top:8px;display:none;"></div>
                 <div id="surg-robot-hard-block" class="surg-robot-hard-block" role="alert" style="margin-top:8px;display:none;"></div>
             </div>`;
     },
@@ -2324,11 +2319,11 @@ const SurgeryPage = {
 
     _evaluateRobotLiveAlerts() {
         const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
-        if (!form) return { hardMsg: '', hinotoriWarn: '', firstCaseWarn: '', trucBvWarn: '' };
+        if (!form) return { hardMsg: '', surgeonWarn: '', hinotoriWarn: '', firstCaseWarn: '', trucBvWarn: '' };
         const stype = form.querySelector('select[name="surgeryType"]')?.value || '';
         const ap = document.getElementById('surgery-approach')?.value || '';
         const isRobot = (stype === 'robot' || ap === 'robot');
-        if (!isRobot) return { hardMsg: '', hinotoriWarn: '', firstCaseWarn: '', trucBvWarn: '' };
+        if (!isRobot) return { hardMsg: '', surgeonWarn: '', hinotoriWarn: '', firstCaseWarn: '', trucBvWarn: '' };
 
         const keyAttr = form.getAttribute('data-autosave-key') || '';
         const editingId = keyAttr.startsWith('surgery-') && !keyAttr.startsWith('surgery-new')
@@ -2360,7 +2355,7 @@ const SurgeryPage = {
         );
         const dayRobot = sameDay.filter(s => s.approachType === 'robot' || s.surgeryType === 'robot');
 
-        let hardMsg = '';
+        let surgeonWarn = '';
         if (surgeonId > 0 && slotVal && dateIso) {
             const surgeonHit = dayRobot.find(s => {
                 const sSlot = String(s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : '')).trim();
@@ -2371,11 +2366,12 @@ const SurgeryPage = {
                 const hInfo = this._getRobotSystemSlotInfo(surgeonHit);
                 const otherSysLbl = hInfo.sysLabel || 'Robot';
                 const patName = (typeof Utils !== 'undefined' && Utils.normalizePatientName) ? Utils.normalizePatientName(surgeonHit.patientName || '') : (surgeonHit.patientName || '');
-                hardMsg = `⛔ <strong>Trùng ca phẫu thuật viên (Chặn cứng):</strong> ${Utils.escapeHtml(docName)} đã có ca <strong>${Utils.escapeHtml(otherSysLbl)} · ${Utils.escapeHtml(slotVal)}</strong> (BN ${Utils.escapeHtml(patName)}) trong ngày ${dateIso.split('-').reverse().join('/')}. Một PTV không thể mổ 2 ca Robot cùng khung giờ.`;
+                surgeonWarn = `⚠️ <span><strong>Lưu ý trùng ca phẫu thuật viên:</strong> ${Utils.escapeHtml(docName)} đã có ca <strong>${Utils.escapeHtml(otherSysLbl)} · ${Utils.escapeHtml(slotVal)}</strong> (BN ${Utils.escapeHtml(patName)}) trong ngày ${dateIso.split('-').reverse().join('/')}. Chỉ cảnh báo, vẫn cho phép lưu.</span>`;
             }
         }
 
-        if (!hardMsg && sysVal && dateIso) {
+        let hardMsg = '';
+        if (sysVal && dateIso) {
             const sysCases = dayRobot.filter(s => this._normalizeRobotSystemCode(s.robotSystem || s.robotSyncMeta?.robotSystem) === sysVal);
             const maxDay = sysVal === 'H' ? hMax : 3;
             const slotsPerCase = sysVal === 'H' ? 2 : 1;
@@ -2422,11 +2418,11 @@ const SurgeryPage = {
                 : `⚠️ <span><strong>Lưu ý trùng lịch Trực BV (${Utils.escapeHtml(slotVal)}):</strong> ${trucBvWarns.map(w => `Phụ ${w.slot} (${Utils.escapeHtml(w.fullName || w.shortName)})`).join(', ')} đang có lịch Trực BV trong ngày — vẫn được phép lưu phân công.</span>`)
             : '';
 
-        return { hardMsg, hinotoriWarn, firstCaseWarn, trucBvWarn };
+        return { hardMsg, surgeonWarn, hinotoriWarn, firstCaseWarn, trucBvWarn };
     },
 
     _updateRobotLiveAlerts() {
-        const { hardMsg, hinotoriWarn, firstCaseWarn, trucBvWarn } = this._evaluateRobotLiveAlerts();
+        const { hardMsg, surgeonWarn, hinotoriWarn, firstCaseWarn, trucBvWarn } = this._evaluateRobotLiveAlerts();
         this._robotHardBlocked = Boolean(hardMsg);
 
         const warnEl = document.getElementById('surg-robot-hinotori-warn');
@@ -2438,6 +2434,11 @@ const SurgeryPage = {
         if (fcEl) {
             fcEl.innerHTML = firstCaseWarn;
             fcEl.style.display = firstCaseWarn ? '' : 'none';
+        }
+        const swEl = document.getElementById('surg-robot-surgeon-warn');
+        if (swEl) {
+            swEl.innerHTML = surgeonWarn;
+            swEl.style.display = surgeonWarn ? '' : 'none';
         }
         const tbvEl = document.getElementById('surg-robot-trucbv-warn');
         if (tbvEl) {
@@ -4796,7 +4797,7 @@ const SurgeryPage = {
                 const { hardMsg } = this._evaluateRobotLiveAlerts();
                 if (hardMsg) {
                     this._updateRobotLiveAlerts();
-                    Toast.error('Không thể lưu: PTV bị trùng ca Robot cùng khung giờ hoặc hệ thống đã kín chỗ.');
+                    Toast.error('Không thể lưu: hệ thống Robot hoặc khung giờ Ca mổ đã kín chỗ.');
                     restoreBtn();
                     return;
                 }
