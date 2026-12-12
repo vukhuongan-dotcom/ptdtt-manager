@@ -5,7 +5,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 11; // Increment this when SAMPLE data changes (v11: fix staff ID calculation & resolve Châu/Sang ID collision)
-const CLIENT_BUILD = 2612121022;
+const CLIENT_BUILD = 2612121300;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -35,6 +35,10 @@ const Store = {
     _pollBound: false,
     _onlineBound: false,
     _lastEtag: null,         // P2.4: ETag từ lần GET /api/data gần nhất
+    _etagOwnerKey: null,     // FEAT-318: chủ sở hữu của sync metadata hiện tại
+    _syncScopeSig: null,     // FEAT-318: mã băm phạm vi quyền để chống lệch cache giữa tài khoản/sandbox
+    _lastContentHash: null,  // FEAT-318: mã băm 24 khóa đồng bộ để phát hiện thay đổi out-of-band
+    _activeSyncPromise: null,
     _loadedFromLocalStorage: false,
     _localPersistTimer: null,
     _localPersistIdleId: null,
@@ -89,26 +93,59 @@ const Store = {
     _flushScheduledLocalPersist() {
         if (!this._pendingLocalPersist) return;
         this._saveLocal();
+        if (gapDetected) {
+            Promise.resolve().then(() => this._syncDeltaFromServer(true)).catch(() => {});
+        }
     },
 
     _persistEtag(etag) {
-        if (!etag) return;
-        this._lastEtag = etag;
+        if (etag !== undefined) {
+            this._lastEtag = etag ? String(etag) : null;
+        }
         const owner = this._getCurrentOwnerInfo();
         if (!owner || !owner.ownerKey) return;
+        this._etagOwnerKey = owner.ownerKey;
         try {
-            localStorage.setItem(ETAG_KEY, JSON.stringify({ ownerKey: owner.ownerKey, etag: String(etag) }));
+            localStorage.setItem(ETAG_KEY, JSON.stringify({
+                ownerKey: owner.ownerKey,
+                etag: this._lastEtag || null,
+                scopeSig: this._syncScopeSig || null,
+                contentHash: this._lastContentHash || null,
+                revisions: this._serverRevisions ? { ...this._serverRevisions } : null
+            }));
+        } catch (_) {}
+    },
+
+    _invalidateEtagKeepDeltaMeta() {
+        this._lastEtag = null;
+        const owner = this._getCurrentOwnerInfo();
+        if (!owner || !owner.ownerKey) return;
+        this._etagOwnerKey = owner.ownerKey;
+        try {
+            localStorage.setItem(ETAG_KEY, JSON.stringify({
+                ownerKey: owner.ownerKey,
+                etag: null,
+                scopeSig: this._syncScopeSig || null,
+                contentHash: this._lastContentHash || null,
+                revisions: this._serverRevisions ? { ...this._serverRevisions } : null
+            }));
         } catch (_) {}
     },
 
     clearEtag() {
         this._lastEtag = null;
+        this._etagOwnerKey = null;
+        this._syncScopeSig = null;
+        this._lastContentHash = null;
         try { localStorage.removeItem(ETAG_KEY); } catch (_) {}
     },
 
     _restorePersistedEtag() {
         if (!this._loadedFromLocalStorage) {
             this._lastEtag = null;
+            this._etagOwnerKey = null;
+            this._syncScopeSig = null;
+            this._lastContentHash = null;
             return null;
         }
         const owner = this._getCurrentOwnerInfo();
@@ -116,17 +153,51 @@ const Store = {
         try {
             if (!localStorage.getItem(STORE_KEY)) return null;
             const raw = localStorage.getItem(ETAG_KEY);
-            if (!raw) return null;
+            if (!raw) {
+                if (this._data && this._data._syncScopeSig && this._data._revisions) {
+                    this._etagOwnerKey = owner.ownerKey;
+                    this._syncScopeSig = String(this._data._syncScopeSig);
+                    this._lastContentHash = this._data._contentHash ? String(this._data._contentHash) : null;
+                    this._serverRevisions = { ...this._data._revisions };
+                }
+                return null;
+            }
             const parsed = JSON.parse(raw);
-            if (parsed && parsed.ownerKey === owner.ownerKey && parsed.etag) {
-                this._lastEtag = String(parsed.etag);
+            if (parsed && parsed.ownerKey === owner.ownerKey) {
+                this._etagOwnerKey = owner.ownerKey;
+                this._lastEtag = parsed.etag ? String(parsed.etag) : null;
+                this._syncScopeSig = parsed.scopeSig ? String(parsed.scopeSig) : (this._data?._syncScopeSig || null);
+                this._lastContentHash = parsed.contentHash ? String(parsed.contentHash) : (this._data?._contentHash || null);
+                if (parsed.revisions && typeof parsed.revisions === 'object') {
+                    this._serverRevisions = { ...parsed.revisions };
+                } else if (this._data?._revisions && typeof this._data._revisions === 'object') {
+                    this._serverRevisions = { ...this._data._revisions };
+                }
                 return this._lastEtag;
             }
             if (parsed && parsed.ownerKey && parsed.ownerKey !== owner.ownerKey) {
                 localStorage.removeItem(ETAG_KEY);
+                this._etagOwnerKey = null;
+                this._syncScopeSig = null;
+                this._lastContentHash = null;
             }
         } catch (_) {}
         return null;
+    },
+
+    _buildDeltaHeaders() {
+        if (!this._loadedFromLocalStorage || this._pendingSaveAfterSync) return {};
+        const owner = this._getCurrentOwnerInfo();
+        if (!owner || !owner.ownerKey || this._etagOwnerKey !== owner.ownerKey) return {};
+        if (!this._syncScopeSig || !this._serverRevisions || Object.keys(this._serverRevisions).length === 0) return {};
+        const headers = {
+            'X-Delta-Revisions': JSON.stringify(this._serverRevisions),
+            'X-Sync-Scope': this._syncScopeSig
+        };
+        if (this._lastContentHash) {
+            headers['X-Content-Hash'] = this._lastContentHash;
+        }
+        return headers;
     },
 
     _clone(value) {
@@ -926,6 +997,7 @@ const Store = {
                         if (!this._serverRevisions) this._serverRevisions = {};
                         this._serverRevisions[collection] = result.revision;
                     }
+                    this._invalidateEtagKeepDeltaMeta();
                     if (Array.isArray(result.items)) {
                         if (!this._serverSyncedData) this._serverSyncedData = {};
                         this._serverSyncedData[collection] = this._clone(result.items);
@@ -1072,14 +1144,287 @@ const Store = {
         return { ok: errors.length === 0, errors };
     },
 
-    _syncFromServer(quiet) {
-        if (this._syncing) return this._initialSyncPromise || Promise.resolve();
+    _applySurgeriesDeltaToArray(baseList, surgeriesDelta, deletedIdsSet) {
+        const list = Array.isArray(baseList) ? baseList : [];
+        const hasDeleted = deletedIdsSet && deletedIdsSet.size > 0;
+        if (!surgeriesDelta || typeof surgeriesDelta !== 'object') return list;
+        if (surgeriesDelta.mode === 'full') {
+            const fullItems = Array.isArray(surgeriesDelta.items) ? surgeriesDelta.items : [];
+            return hasDeleted
+                ? fullItems.filter(s => s && !deletedIdsSet.has(s.id))
+                : this._clone(fullItems);
+        }
+        const removed = new Set((surgeriesDelta.deletedIds || []).map(x => String(x)));
+        const next = [];
+        const indexById = new Map();
+        for (const item of list) {
+            if (!item || item.id == null) continue;
+            if (removed.has(String(item.id)) || (hasDeleted && deletedIdsSet.has(item.id))) continue;
+            indexById.set(String(item.id), next.length);
+            next.push(this._clone(item));
+        }
+        for (const rec of (surgeriesDelta.upserted || [])) {
+            if (!rec || rec.id == null) continue;
+            if (hasDeleted && deletedIdsSet.has(rec.id)) continue;
+            const key = String(rec.id);
+            const cloned = this._clone(rec);
+            if (indexById.has(key)) {
+                next[indexById.get(key)] = cloned;
+            } else {
+                indexById.set(key, next.length);
+                next.push(cloned);
+            }
+        }
+        return next;
+    },
+
+    _applyFullSnapshot(serverData, receivedEtag, prevEtag, quiet) {
+        if (!serverData || typeof serverData !== 'object' || Array.isArray(serverData)) return;
+        serverData._version = DATA_VERSION;
+        if (serverData._revision) {
+            this._serverVersion = serverData._revision;
+        }
+        if (serverData._revisions && typeof serverData._revisions === 'object') {
+            this._serverRevisions = { ...(serverData._revisions || {}) };
+        }
+        if (serverData._syncScopeSig) {
+            this._syncScopeSig = String(serverData._syncScopeSig);
+        }
+        if (serverData._contentHash) {
+            this._lastContentHash = String(serverData._contentHash);
+        }
+        this._serverSyncedData = this._clone(serverData);
+
+        this._dirtyCollections.forEach(col => {
+            if (this._pendingMeta[col]) {
+                const colRev = this._serverRevisions?.[col] ?? this._serverVersion;
+                if (this._pendingMeta[col].baseRevision == null && colRev != null) {
+                    this._pendingMeta[col].baseRevision = colRev;
+                }
+                if (!Array.isArray(this._pendingMeta[col].baseItems) && Array.isArray(serverData[col])) {
+                    this._pendingMeta[col].baseItems = this._clone(serverData[col]);
+                }
+            }
+        });
+
+        if (this._deletedIds.size > 0 && serverData.surgeries) {
+            serverData.surgeries = serverData.surgeries.filter(s => !this._deletedIds.has(s.id));
+        }
+        const nextData = this._pendingSaveAfterSync
+            ? this._mergeServerIntoLocal(serverData)
+            : this._dirtyCollections.size
+                ? this._preserveDirtyCollections(serverData)
+                : serverData;
+        const etagChanged = Boolean(receivedEtag && prevEtag && receivedEtag !== prevEtag);
+        const revChanged = Boolean(nextData._revision && this._data && nextData._revision !== this._data._revision);
+        let changed = !this._hasLoadedServerOnce || !this._loadedFromLocalStorage || etagChanged || revChanged || (this._dirtyCollections.size > 0);
+        if (!changed) {
+            changed = JSON.stringify(this._data) !== JSON.stringify(nextData);
+        }
+        if (changed) {
+            nextData._version = DATA_VERSION;
+            this._data = nextData;
+            this._loadedFromLocalStorage = true;
+            this._scheduleLocalPersist();
+            if (!quiet) console.log('[Store] Synced from server ✅');
+            const appEl = typeof document !== 'undefined' ? document.getElementById('app') : null;
+            if (!appEl || appEl.style.display !== 'none') {
+                if (typeof App !== 'undefined' && App.updateNavVisibility) {
+                    App.updateNavVisibility();
+                }
+                if (typeof App !== 'undefined' && App.renderCurrentPage) {
+                    App.renderCurrentPage();
+                }
+            }
+        }
+        this._serverAvailable = true;
+        this._hasLoadedServerOnce = true;
+        if (receivedEtag) {
+            this._persistEtag(receivedEtag);
+        }
+    },
+
+    _applyDeltaPayload(deltaData, receivedEtag, quiet) {
+        if (!deltaData || typeof deltaData !== 'object') return false;
+        if (!this._data || typeof this._data !== 'object') {
+            this.init();
+        }
+        if (!this._serverSyncedData || typeof this._serverSyncedData !== 'object') {
+            this._serverSyncedData = this._clone(this._data) || {};
+        }
+        const sd = deltaData.surgeriesDelta;
+        if (sd && sd.mode === 'patch' && !Array.isArray(this._serverSyncedData.surgeries)) {
+            return false;
+        }
+
+        const wasLoadedBefore = this._hasLoadedServerOnce;
+        if (deltaData._revisions && typeof deltaData._revisions === 'object') {
+            this._serverRevisions = { ...(this._serverRevisions || {}), ...deltaData._revisions };
+            this._data._revisions = { ...(this._serverRevisions || {}) };
+            this._serverSyncedData._revisions = { ...(this._serverRevisions || {}) };
+        }
+        if (deltaData._syncScopeSig) {
+            this._syncScopeSig = String(deltaData._syncScopeSig);
+            this._data._syncScopeSig = this._syncScopeSig;
+            this._serverSyncedData._syncScopeSig = this._syncScopeSig;
+        }
+        if (deltaData._contentHash) {
+            this._lastContentHash = String(deltaData._contentHash);
+            this._data._contentHash = this._lastContentHash;
+            this._serverSyncedData._contentHash = this._lastContentHash;
+        }
+        if (deltaData._lastModified) {
+            this._data._lastModified = deltaData._lastModified;
+            this._serverSyncedData._lastModified = deltaData._lastModified;
+        }
+        if (deltaData.version) {
+            this._serverVersion = deltaData.version;
+        }
+
+        if (deltaData.nextIds && typeof deltaData.nextIds === 'object') {
+            if (!this._data.nextIds) this._data.nextIds = {};
+            if (!this._serverSyncedData.nextIds) this._serverSyncedData.nextIds = {};
+            for (const [k, v] of Object.entries(deltaData.nextIds)) {
+                this._serverSyncedData.nextIds[k] = v;
+                if (!this._dirtyCollections.has(k)) {
+                    this._data.nextIds[k] = v;
+                }
+            }
+        }
+
+        const collectionsObj = (deltaData.collections && typeof deltaData.collections === 'object') ? deltaData.collections : {};
+        for (const [col, val] of Object.entries(collectionsObj)) {
+            this._serverSyncedData[col] = this._clone(val);
+            if (this._dirtyCollections.has(col)) {
+                if (this._pendingMeta[col]) {
+                    const colRev = this._serverRevisions?.[col] ?? this._serverVersion;
+                    if (this._pendingMeta[col].baseRevision == null && colRev != null) {
+                        this._pendingMeta[col].baseRevision = colRev;
+                    }
+                    if (!Array.isArray(this._pendingMeta[col].baseItems) && Array.isArray(val)) {
+                        this._pendingMeta[col].baseItems = this._clone(val);
+                    }
+                }
+            } else {
+                this._data[col] = this._clone(val);
+            }
+        }
+
+        if (sd && typeof sd === 'object') {
+            this._serverSyncedData.surgeries = this._applySurgeriesDeltaToArray(
+                this._serverSyncedData.surgeries,
+                sd,
+                null
+            );
+            if (this._dirtyCollections.has('surgeries')) {
+                if (this._pendingMeta.surgeries) {
+                    if (this._pendingMeta.surgeries.baseRevision == null && this._serverRevisions?.surgeries != null) {
+                        this._pendingMeta.surgeries.baseRevision = this._serverRevisions.surgeries;
+                    }
+                    if (!Array.isArray(this._pendingMeta.surgeries.baseItems)) {
+                        this._pendingMeta.surgeries.baseItems = this._clone(this._serverSyncedData.surgeries);
+                    }
+                }
+            } else {
+                this._data.surgeries = this._applySurgeriesDeltaToArray(
+                    this._data.surgeries,
+                    sd,
+                    this._deletedIds
+                );
+            }
+        }
+
+        this._data._version = DATA_VERSION;
+        this._serverAvailable = true;
+        this._hasLoadedServerOnce = true;
+        this._loadedFromLocalStorage = true;
+        this._persistEtag(receivedEtag || deltaData.etag || this._lastEtag);
+        this._scheduleLocalPersist();
+
+        const changedCols = Array.isArray(deltaData.changedCollections) ? deltaData.changedCollections : [];
+        if (!quiet && changedCols.length > 0) {
+            console.log('[Store] Delta synced collections:', changedCols.join(', '));
+        }
+
+        const appEl = typeof document !== 'undefined' ? document.getElementById('app') : null;
+        if (!appEl || appEl.style.display !== 'none') {
+            const navSensitive = ['staff', 'surgeryApprovalConfig', 'approvalDelegations'];
+            if (!wasLoadedBefore || changedCols.some(c => navSensitive.includes(c))) {
+                if (typeof App !== 'undefined' && App.updateNavVisibility) {
+                    App.updateNavVisibility();
+                }
+            }
+            const shouldRender = !wasLoadedBefore || (
+                typeof App !== 'undefined' && typeof App.shouldRenderForCollections === 'function'
+                    ? App.shouldRenderForCollections(changedCols)
+                    : changedCols.length > 0
+            );
+            if (shouldRender) {
+                if (typeof App !== 'undefined' && App.renderCurrentPage) {
+                    App.renderCurrentPage();
+                }
+            } else if (changedCols.includes('notifications') && typeof Notifications !== 'undefined' && Notifications.updateBell) {
+                Notifications.updateBell();
+            }
+        }
+        return true;
+    },
+
+    _syncDeltaFromServer(quiet) {
+        if (this._syncing) return this._activeSyncPromise || this._initialSyncPromise || Promise.resolve();
+        const deltaHeaders = this._buildDeltaHeaders();
+        if (!deltaHeaders['X-Delta-Revisions']) {
+            return this._syncFromServer(quiet, { forceFull: true });
+        }
+        this._syncing = true;
+        let receivedEtag = null;
+        const deltaPromise = this._api('/api/data/delta', {
+            headers: deltaHeaders
+        }).then(async r => {
+            const etag = r.headers.get('ETag');
+            if (etag) receivedEtag = etag;
+            return r.json();
+        }).then(payload => {
+            if (payload && payload._delta === true) {
+                const applied = this._applyDeltaPayload(payload, receivedEtag, quiet);
+                if (!applied) {
+                    this._syncing = false;
+                    this._activeSyncPromise = null;
+                    return this._syncFromServer(quiet, { forceFull: true });
+                }
+            } else if (payload && typeof payload === 'object') {
+                this._applyFullSnapshot(payload, receivedEtag, this._lastEtag, quiet);
+            }
+            this._syncing = false;
+            this._activeSyncPromise = null;
+        }).catch(e => {
+            if (e.message !== 'Unauthorized') {
+                this._serverAvailable = false;
+            }
+            this._syncing = false;
+            this._activeSyncPromise = null;
+            if (!quiet) console.log('[Store] Delta sync failed, keeping local state:', e.message);
+            if (e.message !== 'Unauthorized' && e.message !== 'StaleClient') {
+                throw e;
+            }
+        });
+        this._activeSyncPromise = deltaPromise;
+        return deltaPromise;
+    },
+
+    _syncFromServer(quiet, opts = {}) {
+        if (this._syncing) return this._activeSyncPromise || this._initialSyncPromise || Promise.resolve();
         this._syncing = true;
         if (!this._lastEtag) this._restorePersistedEtag();
         const prevEtag = this._lastEtag;
         let receivedEtag = null;
+        const reqHeaders = {};
+        if (!opts.forceFull) {
+            if (this._lastEtag) reqHeaders['If-None-Match'] = this._lastEtag;
+            Object.assign(reqHeaders, this._buildDeltaHeaders());
+        }
         const syncPromise = this._api('/api/data', {
-            headers: this._lastEtag ? { 'If-None-Match': this._lastEtag } : {}
+            headers: reqHeaders
         }).then(async r => {
             // P2.4: 304 Not Modified — data không đổi, dùng lại _data hiện tại
             if (r.status === 304) {
@@ -1087,90 +1432,45 @@ const Store = {
                 this._serverAvailable = true;
                 this._hasLoadedServerOnce = true;
                 this._syncing = false;
+                this._activeSyncPromise = null;
                 return;
             }
-            // Lưu ETag bền vững theo tài khoản để cold start nhận 304
             const etag = r.headers.get('ETag');
             if (etag) {
                 receivedEtag = etag;
-                this._persistEtag(etag);
             }
             return r.json();
         }).then(serverData => {
             if (serverData === undefined) return; // 304 đã xử lý ở trên
-            if (serverData && typeof serverData === 'object' && !Array.isArray(serverData)) {
-                serverData._version = DATA_VERSION;
-                if (serverData._revision) {
-                    this._serverVersion = serverData._revision;
+            if (serverData && serverData._delta === true) {
+                const applied = this._applyDeltaPayload(serverData, receivedEtag, quiet);
+                if (!applied) {
+                    this._syncing = false;
+                    this._activeSyncPromise = null;
+                    return this._syncFromServer(quiet, { forceFull: true });
                 }
-                if (serverData._revisions && typeof serverData._revisions === 'object') {
-                    this._serverRevisions = { ...(this._serverRevisions || {}), ...serverData._revisions };
-                }
-                this._serverSyncedData = this._clone(serverData);
-
-                // Ensure any pending collection without baseRevision/baseItems gets anchored to first server snapshot if not yet set
-                this._dirtyCollections.forEach(col => {
-                    if (this._pendingMeta[col]) {
-                        const colRev = this._serverRevisions?.[col] ?? this._serverVersion;
-                        if (this._pendingMeta[col].baseRevision == null && colRev != null) {
-                            this._pendingMeta[col].baseRevision = colRev;
-                        }
-                        if (!Array.isArray(this._pendingMeta[col].baseItems) && Array.isArray(serverData[col])) {
-                            this._pendingMeta[col].baseItems = this._clone(serverData[col]);
-                        }
-                    }
-                });
-
-                // Remove any locally-deleted IDs from server data before applying
-                if (this._deletedIds.size > 0 && serverData.surgeries) {
-                    serverData.surgeries = serverData.surgeries.filter(s => !this._deletedIds.has(s.id));
-                }
-                const nextData = this._pendingSaveAfterSync
-                    ? this._mergeServerIntoLocal(serverData)
-                    : this._dirtyCollections.size
-                        ? this._preserveDirtyCollections(serverData)
-                        : serverData;
-                const etagChanged = Boolean(receivedEtag && prevEtag && receivedEtag !== prevEtag);
-                const revChanged = Boolean(nextData._revision && this._data && nextData._revision !== this._data._revision);
-                let changed = !this._hasLoadedServerOnce || !this._loadedFromLocalStorage || etagChanged || revChanged || (this._dirtyCollections.size > 0);
-                if (!changed) {
-                    changed = JSON.stringify(this._data) !== JSON.stringify(nextData);
-                }
-                if (changed) {
-                    nextData._version = DATA_VERSION;
-                    this._data = nextData;
-                    this._loadedFromLocalStorage = true;
-                    this._scheduleLocalPersist();
-                    if (!quiet) console.log('[Store] Synced from server ✅');
-                    const appEl = typeof document !== 'undefined' ? document.getElementById('app') : null;
-                    if (!appEl || appEl.style.display !== 'none') {
-                        if (typeof App !== 'undefined' && App.updateNavVisibility) {
-                            App.updateNavVisibility();
-                        }
-                        if (typeof App !== 'undefined' && App.renderCurrentPage) {
-                            App.renderCurrentPage();
-                        }
-                    }
-                }
-                this._serverAvailable = true;
-                this._hasLoadedServerOnce = true;
+            } else {
+                this._applyFullSnapshot(serverData, receivedEtag, prevEtag, quiet);
             }
             const shouldRetrySave = this._pendingSaveAfterSync;
             this._pendingSaveAfterSync = false;
             this._syncing = false;
+            this._activeSyncPromise = null;
             if (shouldRetrySave) this._syncToServer();
         }).catch(e => {
             if (e.message !== 'Unauthorized') {
                 this._serverAvailable = false;
             }
             this._syncing = false;
+            this._activeSyncPromise = null;
             if (!quiet) console.log('[Store] Server not available, using localStorage');
             if (e.message !== 'Unauthorized' && e.message !== 'StaleClient') {
                 throw e;
             }
         });
+        this._activeSyncPromise = syncPromise;
         // Also update version tracking
-        this._api('/api/data/version').then(r => r.json()).then(v => {
+        this._api('/api/data/version?revisions=1').then(r => r.json()).then(v => {
             if (v.version) this._serverVersion = v.version;
             if (typeof Notifications !== 'undefined' && typeof Notifications.onVersionHeartbeat === 'function') {
                 Notifications.onVersionHeartbeat(v);
@@ -1205,7 +1505,7 @@ const Store = {
         this._checkingUpdates = true;
         this._lastVersionCheckAt = now;
 
-        this._api('/api/data/version').then(r => r.json()).then(v => {
+        this._api('/api/data/version?revisions=1').then(r => r.json()).then(v => {
             if (typeof Notifications !== 'undefined' && typeof Notifications.onVersionHeartbeat === 'function') {
                 Notifications.onVersionHeartbeat(v);
             }
@@ -1224,8 +1524,28 @@ const Store = {
                 return;
             }
             if (v.version !== this._serverVersion) {
-                console.log('[Store] 🔄 Data changed on server! Syncing...');
                 this._serverVersion = v.version;
+                if (this._hasLoadedServerOnce && v.revisions && typeof v.revisions === 'object' && v.scopeSig) {
+                    if (v.scopeSig !== this._syncScopeSig) {
+                        console.log('[Store] 🔄 Scope changed — full sync...');
+                        this._syncFromServer(true, { forceFull: true });
+                        return;
+                    }
+                    const changedKeys = Object.keys(v.revisions).filter(
+                        k => Number(v.revisions[k]) !== Number(this._serverRevisions?.[k])
+                    );
+                    if (changedKeys.length === 0) {
+                        if (v.contentHash && this._lastContentHash && v.contentHash !== this._lastContentHash) {
+                            console.log('[Store] 🔄 Content hash changed out-of-band — full sync...');
+                            this._syncFromServer(true, { forceFull: true });
+                        }
+                        return;
+                    }
+                    console.log('[Store] 🔄 Delta changed on server:', changedKeys.join(', '));
+                    this._syncDeltaFromServer(true);
+                    return;
+                }
+                console.log('[Store] 🔄 Data changed on server! Syncing...');
                 this._syncFromServer(true);
             }
         }).catch(() => { }).finally(() => {
@@ -1301,12 +1621,38 @@ const Store = {
         return this._data[collection][idx];
     },
 
+    _advanceRevisionChecked(col, newRev) {
+        if (newRev == null) return false;
+        const nextNum = Number(newRev);
+        if (!Number.isFinite(nextNum)) return false;
+        if (!this._serverRevisions) this._serverRevisions = {};
+        const prev = this._serverRevisions[col];
+        if (prev == null) {
+            this._serverRevisions[col] = nextNum;
+            return false;
+        }
+        const prevNum = Number(prev);
+        if (nextNum <= prevNum + 1) {
+            this._serverRevisions[col] = nextNum;
+            return false;
+        }
+        // Gap detected (another user mutated between our baseline and this response):
+        // keep prevNum so delta sync fetches the missing intermediate revisions!
+        return true;
+    },
+
     applyRobotAssistSyncResult(res) {
         if (!res || typeof res !== 'object' || !this._data) return;
         if (!this._serverRevisions) this._serverRevisions = {};
         if (!this._serverSyncedData) this._serverSyncedData = {};
-        if (res.surgeriesRevision != null) this._serverRevisions.surgeries = res.surgeriesRevision;
-        if (res.schedulesRevision != null) this._serverRevisions.schedules = res.schedulesRevision;
+        let gapDetected = false;
+        if (res.surgeriesRevision != null) {
+            gapDetected = this._advanceRevisionChecked('surgeries', res.surgeriesRevision) || gapDetected;
+        }
+        if (res.schedulesRevision != null) {
+            gapDetected = this._advanceRevisionChecked('schedules', res.schedulesRevision) || gapDetected;
+        }
+        this._invalidateEtagKeepDeltaMeta();
 
         const upsertInList = (list, rec, matchKey = 'id') => {
             if (!Array.isArray(list) || !rec) return;
@@ -1333,6 +1679,9 @@ const Store = {
         if (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap && typeof RobotSchedulePage.refresh === 'function') {
             Promise.resolve().then(() => RobotSchedulePage.refresh(true)).catch(() => {});
         }
+        if (gapDetected) {
+            Promise.resolve().then(() => this._syncDeltaFromServer(true)).catch(() => {});
+        }
     },
 
     async patchRobotAssistants(payload) {
@@ -1356,13 +1705,25 @@ const Store = {
         this._serverAvailable = true;
         if (res.version) this._serverVersion = res.version;
         if (!this._serverRevisions) this._serverRevisions = {};
+        let gapDetected = false;
         if (res.revisions && typeof res.revisions === 'object') {
-            this._serverRevisions = { ...this._serverRevisions, ...res.revisions };
+            for (const [k, v] of Object.entries(res.revisions)) {
+                if (k === 'surgeries' || k === 'schedules') continue;
+                gapDetected = this._advanceRevisionChecked(k, v) || gapDetected;
+            }
         }
-        if (res.surgeriesRevision != null) this._serverRevisions.surgeries = res.surgeriesRevision;
-        if (res.schedulesRevision != null) this._serverRevisions.schedules = res.schedulesRevision;
+        if (res.surgeriesRevision != null) {
+            gapDetected = this._advanceRevisionChecked('surgeries', res.surgeriesRevision) || gapDetected;
+        } else if (res.revisions && res.revisions.surgeries != null) {
+            gapDetected = this._advanceRevisionChecked('surgeries', res.revisions.surgeries) || gapDetected;
+        }
+        if (res.schedulesRevision != null) {
+            gapDetected = this._advanceRevisionChecked('schedules', res.schedulesRevision) || gapDetected;
+        } else if (res.revisions && res.revisions.schedules != null) {
+            gapDetected = this._advanceRevisionChecked('schedules', res.revisions.schedules) || gapDetected;
+        }
         if (res.robotCasesRevision != null) this._serverRevisions.robotCases = res.robotCasesRevision;
-        this.clearEtag();
+        this._invalidateEtagKeepDeltaMeta();
 
         if (!this._serverSyncedData) this._serverSyncedData = {};
         const upsertInList = (list, rec, matchKey = 'id') => {
@@ -1414,6 +1775,9 @@ const Store = {
         }
 
         this._saveLocal();
+        if (gapDetected) {
+            Promise.resolve().then(() => this._syncDeltaFromServer(true)).catch(() => {});
+        }
     },
 
     async saveSurgeryAtomic(id, payload, opts = {}) {

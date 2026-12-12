@@ -34,6 +34,30 @@ const App = {
         'surgery-approval': SurgeryApprovalPage,
     },
 
+    _pageCollectionDeps: {
+        dashboard: ['surgeries', 'staff', 'staffStatuses', 'schedules', 'reports7h', 'reports16h', 'plans', 'tasks', 'patients', 'surgeryApprovalConfig'],
+        surgery: ['surgeries', 'surgeriesTrash', 'staff', 'externalDoctors', 'schedules', 'surgeryApprovalConfig', 'surgicalColumnSchedules'],
+        'robot-schedule': ['surgeries', 'staff', 'schedules', 'surgeryApprovalConfig'],
+        'surgery-approval': ['surgeries', 'staff', 'surgeryApprovalConfig', 'approvalDelegations', 'surgicalColumnSchedules'],
+        schedule: ['schedules', 'staff', 'staffStatuses', 'surgeries'],
+        reports: ['reports7h', 'reports16h', 'staff', 'surgeries'],
+        'surgery-stats': ['surgeries', 'staff', 'externalDoctors', 'departedStaff'],
+        staff: ['staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses'],
+        'staff-tracking': ['staff', 'staffStatuses'],
+        rooms: ['staff', 'staffStatuses'],
+        plans: ['plans', 'staff'],
+        research: ['shcmSchedule', 'shcmSettings', 'plans', 'staff'],
+        conferences: ['conferences', 'staff'],
+        nckh: ['nckhItems', 'staff'],
+    },
+
+    shouldRenderForCollections(changedCollections) {
+        if (!Array.isArray(changedCollections) || changedCollections.length === 0) return false;
+        const deps = this._pageCollectionDeps[this.currentPage];
+        if (!deps) return true;
+        return changedCollections.some(col => deps.includes(col));
+    },
+
     _loadedScripts: new Set(),
     _modulePromises: {},
     _navSeq: 0,

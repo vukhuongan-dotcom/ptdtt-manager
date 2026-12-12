@@ -77,6 +77,17 @@ WRITE_COLLECTIONS = {
     'conferences', 'nckhItems', 'specialTeams'
 }
 
+# FEAT-318: All 24 synchronized collections/dicts tracked by revision & delta sync
+DELTA_SYNC_KEYS = tuple(sorted(
+    WRITE_COLLECTIONS | {'surgicalColumnSchedules', 'surgeryApprovalConfig', 'approvalDelegations'}
+))
+_SURGERY_DELTA_LOG_MAX = 250
+_SURGERY_DELTA_RESET_THRESHOLD = 200
+
+_REVISIONS_CACHE: dict[tuple, tuple[dict[str, int], str, dict]] = {}
+_REVISIONS_CACHE_LOCK = threading.Lock()
+_REVISIONS_CACHE_MAX = 16
+
 # ────────────────────────────── Flask App ──────────────────────────────
 app = Flask(__name__, static_folder=None)
 
@@ -237,6 +248,145 @@ def save_data(data):
             os.fsync(f.fileno())
         os.replace(tmp, DATA_FILE)
 
+def _get_data_stat_sig():
+    try:
+        st = os.stat(DATA_FILE)
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
+def _extract_delta_revisions(data: dict) -> dict[str, int]:
+    revs = (data or {}).get('_revisions')
+    if not isinstance(revs, dict):
+        revs = {}
+    out = {}
+    for col in DELTA_SYNC_KEYS:
+        try:
+            out[col] = int(revs.get(col, 1) or 1)
+        except (TypeError, ValueError):
+            out[col] = 1
+    return out
+
+
+def _compute_sync_content_hash(data: dict) -> str:
+    subset = {}
+    for col in DELTA_SYNC_KEYS:
+        if col in data:
+            subset[col] = data[col]
+        elif col in WRITE_COLLECTIONS:
+            subset[col] = []
+        else:
+            subset[col] = {}
+    raw = json.dumps(subset, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    return hashlib.sha256(raw.encode('utf-8')).hexdigest()[:16]
+
+
+def _compute_sync_scope_sig(live_user: dict, allow_sbx: bool) -> str:
+    seed = (
+        f"uid:{(live_user or {}).get('staffId')}:"
+        f"adm:{int(bool(_is_admin(live_user or {})))}:"
+        f"sa:{int(bool((live_user or {}).get('isSuperAdmin')))}:"
+        f"sbx:{int(bool(allow_sbx))}"
+    )
+    return hashlib.sha256(seed.encode('utf-8')).hexdigest()[:16]
+
+
+def _store_revisions_cache(stat_sig, revs: dict[str, int], content_hash: str, approval_cfg: dict) -> None:
+    if stat_sig is None:
+        return
+    cache_key = (DATA_FILE, stat_sig)
+    with _REVISIONS_CACHE_LOCK:
+        stale_keys = [k for k in _REVISIONS_CACHE if k[0] == DATA_FILE and k[1] != stat_sig]
+        for sk in stale_keys:
+            _REVISIONS_CACHE.pop(sk, None)
+        if len(_REVISIONS_CACHE) >= _REVISIONS_CACHE_MAX:
+            oldest_key = next(iter(_REVISIONS_CACHE))
+            _REVISIONS_CACHE.pop(oldest_key, None)
+        _REVISIONS_CACHE[cache_key] = (copy.deepcopy(revs), content_hash, copy.deepcopy(approval_cfg))
+
+
+def _get_cached_revisions_meta(data: dict | None = None) -> tuple[dict[str, int], str, dict]:
+    stat_sig = _get_data_stat_sig()
+    if stat_sig is not None:
+        cache_key = (DATA_FILE, stat_sig)
+        with _REVISIONS_CACHE_LOCK:
+            hit = _REVISIONS_CACHE.get(cache_key)
+        if hit is not None:
+            return hit
+    if data is None:
+        data = load_data()
+        stat_sig = _get_data_stat_sig()
+    revs = _extract_delta_revisions(data)
+    content_hash = _compute_sync_content_hash(data)
+    raw_cfg = data.get('surgeryApprovalConfig')
+    approval_cfg = copy.deepcopy(raw_cfg) if isinstance(raw_cfg, dict) else {}
+    _store_revisions_cache(stat_sig, revs, content_hash, approval_cfg)
+    return revs, content_hash, approval_cfg
+
+
+def _record_atomic_delta_metadata(raw_before: str | None, after_data: dict) -> None:
+    if not raw_before or not isinstance(after_data, dict):
+        return
+    try:
+        before_db = json.loads(raw_before)
+    except Exception:
+        return
+    if not isinstance(before_db, dict):
+        return
+
+    before_revs = before_db.get('_revisions') if isinstance(before_db.get('_revisions'), dict) else {}
+    revs = after_data.setdefault('_revisions', {})
+    for col in DELTA_SYNC_KEYS:
+        if before_db.get(col) != after_data.get(col):
+            try:
+                prev_r = int(before_revs.get(col, 1) or 1)
+            except (TypeError, ValueError):
+                prev_r = 1
+            try:
+                cur_r = int(revs.get(col, 1) or 1)
+            except (TypeError, ValueError):
+                cur_r = 1
+            if cur_r <= prev_r:
+                revs[col] = prev_r + 1
+
+    try:
+        prev_surg_rev = int(before_revs.get('surgeries', 1) or 1)
+    except (TypeError, ValueError):
+        prev_surg_rev = 1
+    try:
+        new_surg_rev = int(revs.get('surgeries', 1) or 1)
+    except (TypeError, ValueError):
+        new_surg_rev = 1
+
+    surg_changed = before_db.get('surgeries') != after_data.get('surgeries')
+    if surg_changed or new_surg_rev > prev_surg_rev:
+        bmap = {
+            s['id']: s
+            for s in (before_db.get('surgeries') or [])
+            if isinstance(s, dict) and s.get('id') is not None
+        }
+        amap = {
+            s['id']: s
+            for s in (after_data.get('surgeries') or [])
+            if isinstance(s, dict) and s.get('id') is not None
+        }
+        upserted_ids = [sid for sid, rec in amap.items() if sid not in bmap or bmap[sid] != rec]
+        deleted_ids = [sid for sid in bmap if sid not in amap]
+
+        dlog = after_data.get('_surgeryDeltaLog')
+        if not isinstance(dlog, list):
+            dlog = []
+        dlog = [e for e in dlog if isinstance(e, dict) and int(e.get('rev', 0) or 0) < new_surg_rev]
+        if (new_surg_rev - prev_surg_rev) > 1 or (len(upserted_ids) + len(deleted_ids) > _SURGERY_DELTA_RESET_THRESHOLD):
+            dlog.append({'rev': new_surg_rev, 'reset': True})
+        else:
+            dlog.append({'rev': new_surg_rev, 'u': upserted_ids, 'd': deleted_ids})
+        if len(dlog) > _SURGERY_DELTA_LOG_MAX:
+            dlog = dlog[-_SURGERY_DELTA_LOG_MAX:]
+        after_data['_surgeryDeltaLog'] = dlog
+
+
 class atomic_update:
     """Context manager for atomic read-modify-write on db.json.
     Holds cross-process file lock for the entire duration.
@@ -247,16 +397,20 @@ class atomic_update:
     """
     def __init__(self):
         self._data = None
+        self._raw_before = None
     def __enter__(self):
         _ensure_data_dir()
         self._fd = open(_DB_LOCK_FILE, 'a+')
         fcntl.flock(self._fd, fcntl.LOCK_EX)
         with open(DATA_FILE, 'r', encoding='utf-8') as f:
-            self._data = json.load(f)
+            raw_text = f.read()
+        self._raw_before = raw_text
+        self._data = json.loads(raw_text)
         return self._data
     def __exit__(self, exc_type, exc_val, exc_tb):
         try:
             if exc_type is None and self._data is not None:
+                _record_atomic_delta_metadata(self._raw_before, self._data)
                 self._data['_lastModified'] = datetime.now().isoformat()
                 tmp = DATA_FILE + '.tmp'
                 with open(tmp, 'w', encoding='utf-8') as f:
@@ -264,6 +418,12 @@ class atomic_update:
                     f.flush()
                     os.fsync(f.fileno())
                 os.replace(tmp, DATA_FILE)
+                stat_sig = _get_data_stat_sig()
+                revs = _extract_delta_revisions(self._data)
+                content_hash = _compute_sync_content_hash(self._data)
+                raw_cfg = self._data.get('surgeryApprovalConfig')
+                approval_cfg = copy.deepcopy(raw_cfg) if isinstance(raw_cfg, dict) else {}
+                _store_revisions_cache(stat_sig, revs, content_hash, approval_cfg)
         finally:
             fcntl.flock(self._fd, fcntl.LOCK_UN)
             self._fd.close()
@@ -1413,6 +1573,7 @@ _STRIP_DB_FIELDS = {
     '_lastApprovalJournalSeq', '_lastApprovalJournalHash',
     '_lastAttributionJournalSeq', '_lastAttributionJournalHash',
     'robotCases', 'robotConfig', 'surgeriesArchivedInactive',
+    '_surgeryDeltaLog',
 }
 
 _DATA_SNAPSHOT_CACHE: dict[tuple, tuple[str, str]] = {}
@@ -1420,28 +1581,10 @@ _DATA_SNAPSHOT_CACHE_LOCK = threading.Lock()
 _DATA_SNAPSHOT_CACHE_MAX = 16
 
 
-@app.route('/api/data', methods=['GET'])
-@require_auth
-def get_data():
-    """Return the JSON database filtered per authenticated user (Fail-Closed, per-user ETag)"""
-    data = load_data()
-    try:
-        live_user = resolve_live_user_fail_closed(
-            request.headers.get('Authorization', ''),
-            _verify_jwt,
-            AUTH_FILE,
-            data,
-            _save_auth,
-        )
-    except ApprovalEngineError as e:
-        return jsonify(e.to_dict()), e.status_code
-
-    allow_sbx = bool(can_user_access_sandbox(live_user, data))
-    try:
-        st = os.stat(DATA_FILE)
-        stat_sig = (st.st_mtime_ns, st.st_size, st.st_ino)
-    except OSError:
-        stat_sig = None
+def _get_or_build_full_snapshot(data: dict, live_user: dict, allow_sbx: bool) -> tuple[str, str, str, str, dict[str, int]]:
+    revs, content_hash, _ = _get_cached_revisions_meta(data)
+    scope_sig = _compute_sync_scope_sig(live_user, allow_sbx)
+    stat_sig = _get_data_stat_sig()
 
     cache_key = None
     cached_hit = None
@@ -1459,33 +1602,232 @@ def get_data():
 
     if cached_hit is not None:
         etag, data_str = cached_hit
+        return etag, data_str, scope_sig, content_hash, revs
+
+    safe_data = filter_db_payload_for_user(data, live_user, _STRIP_DB_FIELDS)
+    safe_data['_revisions'] = revs
+    safe_data['_syncScopeSig'] = scope_sig
+    safe_data['_contentHash'] = content_hash
+
+    data_str = json.dumps(safe_data, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
+    etag_seed = (
+        f"uid:{live_user.get('staffId')}:adm:{int(bool(_is_admin(live_user)))}:"
+        f"sa:{int(bool(live_user.get('isSuperAdmin')))}:sbx:{int(allow_sbx)}:"
+    ) + data_str
+    etag = '"' + hashlib.md5(etag_seed.encode('utf-8')).hexdigest() + '"'
+    if cache_key is not None:
+        with _DATA_SNAPSHOT_CACHE_LOCK:
+            stale_keys = [k for k in _DATA_SNAPSHOT_CACHE if k[0] == DATA_FILE and k[1] != stat_sig]
+            for sk in stale_keys:
+                _DATA_SNAPSHOT_CACHE.pop(sk, None)
+            if len(_DATA_SNAPSHOT_CACHE) >= _DATA_SNAPSHOT_CACHE_MAX:
+                oldest_key = next(iter(_DATA_SNAPSHOT_CACHE))
+                _DATA_SNAPSHOT_CACHE.pop(oldest_key, None)
+            _DATA_SNAPSHOT_CACHE[cache_key] = (etag, data_str)
+    return etag, data_str, scope_sig, content_hash, revs
+
+
+def _filter_single_delta_key(key: str, raw_val, data: dict, live_user: dict, allow_sbx: bool):
+    filtered = filter_db_payload_for_user(
+        {
+            key: raw_val,
+            'surgeryApprovalConfig': data.get('surgeryApprovalConfig'),
+        },
+        live_user,
+        _STRIP_DB_FIELDS,
+    )
+    return filtered.get(key, [] if key in WRITE_COLLECTIONS else {})
+
+
+def _build_surgeries_delta(data: dict, live_user: dict, allow_sbx: bool, from_rev: int | None, to_rev: int) -> dict:
+    dlog = data.get('_surgeryDeltaLog') or []
+    if (
+        isinstance(from_rev, int)
+        and from_rev >= 1
+        and to_rev > from_rev
+        and isinstance(dlog, list)
+    ):
+        by_rev = {}
+        for entry in dlog:
+            if isinstance(entry, dict) and entry.get('rev') is not None:
+                try:
+                    by_rev[int(entry['rev'])] = entry
+                except (TypeError, ValueError):
+                    continue
+        covered = True
+        touched_upserts = set()
+        touched_deletes = set()
+        for r in range(from_rev + 1, to_rev + 1):
+            ent = by_rev.get(r)
+            if not ent or ent.get('reset'):
+                covered = False
+                break
+            for sid in (ent.get('u') or []):
+                touched_upserts.add(sid)
+            for sid in (ent.get('d') or []):
+                touched_deletes.add(sid)
+        if covered:
+            current_map = {
+                s['id']: s
+                for s in (data.get('surgeries') or [])
+                if isinstance(s, dict) and s.get('id') is not None
+            }
+            upserted = []
+            for sid in sorted(touched_upserts, key=lambda x: str(x)):
+                rec = current_map.get(sid)
+                if isinstance(rec, dict) and (allow_sbx or rec.get('isTestSandboxCase') is not True):
+                    upserted.append(rec)
+                    touched_deletes.discard(sid)
+                else:
+                    touched_deletes.add(sid)
+            return {
+                'mode': 'patch',
+                'fromRev': from_rev,
+                'toRev': to_rev,
+                'upserted': upserted,
+                'deletedIds': sorted(touched_deletes, key=lambda x: str(x)),
+            }
+
+    return {
+        'mode': 'full',
+        'fromRev': from_rev,
+        'toRev': to_rev,
+        'items': _filter_single_delta_key('surgeries', data.get('surgeries', []), data, live_user, allow_sbx),
+    }
+
+
+def _build_delta_payload(
+    data: dict,
+    live_user: dict,
+    allow_sbx: bool,
+    etag: str,
+    scope_sig: str,
+    content_hash: str,
+    server_revs: dict[str, int],
+    client_revs: dict | None,
+    client_scope_sig: str | None,
+    client_content_hash: str | None = None,
+    if_none_match: str | None = None,
+    explicit_collections: list[str] | None = None,
+) -> dict | None:
+    if explicit_collections is not None:
+        changed_cols = list(explicit_collections)
     else:
-        revisions = data.get('_revisions', {})
-        safe_data = filter_db_payload_for_user(data, live_user, _STRIP_DB_FIELDS)
-        safe_data['_revisions'] = {col: int(revisions.get(col, 1)) for col in WRITE_COLLECTIONS}
+        if not client_scope_sig or client_scope_sig != scope_sig:
+            return None
+        if not isinstance(client_revs, dict) or not client_revs:
+            return None
+        changed_cols = []
+        for col in DELTA_SYNC_KEYS:
+            if col not in client_revs:
+                changed_cols.append(col)
+                continue
+            try:
+                cli_r = int(client_revs.get(col))
+            except (TypeError, ValueError):
+                changed_cols.append(col)
+                continue
+            if int(server_revs.get(col, 1)) != cli_r:
+                changed_cols.append(col)
+        if not changed_cols:
+            if client_content_hash:
+                if client_content_hash != content_hash:
+                    return None
+            elif if_none_match and if_none_match != etag:
+                return None
 
-        data_str = json.dumps(safe_data, ensure_ascii=False, separators=(',', ':'), sort_keys=True)
-        etag_seed = f"uid:{live_user.get('staffId')}:adm:{int(bool(_is_admin(live_user)))}:sa:{int(bool(live_user.get('isSuperAdmin')))}:sbx:{int(allow_sbx)}:" + data_str
-        etag = '"' + hashlib.md5(etag_seed.encode('utf-8')).hexdigest() + '"'
-        if cache_key is not None:
-            with _DATA_SNAPSHOT_CACHE_LOCK:
-                stale_keys = [k for k in _DATA_SNAPSHOT_CACHE if k[0] == DATA_FILE and k[1] != stat_sig]
-                for sk in stale_keys:
-                    _DATA_SNAPSHOT_CACHE.pop(sk, None)
-                if len(_DATA_SNAPSHOT_CACHE) >= _DATA_SNAPSHOT_CACHE_MAX:
-                    oldest_key = next(iter(_DATA_SNAPSHOT_CACHE))
-                    _DATA_SNAPSHOT_CACHE.pop(oldest_key, None)
-                _DATA_SNAPSHOT_CACHE[cache_key] = (etag, data_str)
+    collections_out = {}
+    for col in changed_cols:
+        if col == 'surgeries':
+            continue
+        default_val = [] if col in WRITE_COLLECTIONS else {}
+        collections_out[col] = _filter_single_delta_key(col, data.get(col, default_val), data, live_user, allow_sbx)
 
-    if request.headers.get('If-None-Match') == etag:
+    payload = {
+        '_delta': True,
+        '_syncScopeSig': scope_sig,
+        '_contentHash': content_hash,
+        '_revisions': server_revs,
+        '_lastModified': data.get('_lastModified'),
+        'version': _get_file_version(),
+        'etag': etag,
+        'nextIds': data.get('nextIds', {}),
+        'changedCollections': changed_cols,
+        'collections': collections_out,
+    }
+    if 'surgeries' in changed_cols:
+        to_rev = int(server_revs.get('surgeries', 1))
+        from_rev = None
+        if explicit_collections is None and isinstance(client_revs, dict) and 'surgeries' in client_revs:
+            try:
+                from_rev = int(client_revs['surgeries'])
+            except (TypeError, ValueError):
+                from_rev = None
+        payload['surgeriesDelta'] = _build_surgeries_delta(data, live_user, allow_sbx, from_rev, to_rev)
+    return payload
+
+
+@app.route('/api/data', methods=['GET'])
+@require_auth
+def get_data():
+    """Return the JSON database filtered per authenticated user (Fail-Closed, per-user ETag, optional delta)"""
+    data = load_data()
+    try:
+        live_user = resolve_live_user_fail_closed(
+            request.headers.get('Authorization', ''),
+            _verify_jwt,
+            AUTH_FILE,
+            data,
+            _save_auth,
+        )
+    except ApprovalEngineError as e:
+        return jsonify(e.to_dict()), e.status_code
+
+    allow_sbx = bool(can_user_access_sandbox(live_user, data))
+    etag, data_str, scope_sig, content_hash, server_revs = _get_or_build_full_snapshot(data, live_user, allow_sbx)
+    if_none_match = request.headers.get('If-None-Match')
+
+    if if_none_match == etag:
         resp_304 = make_response('', 304)
         resp_304.headers['ETag'] = etag
         resp_304.headers['Vary'] = 'Authorization'
         resp_304.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
         return resp_304
+
+    raw_delta_revs = request.headers.get('X-Delta-Revisions', '').strip()
+    if raw_delta_revs:
+        try:
+            client_revs = json.loads(raw_delta_revs)
+        except Exception:
+            client_revs = None
+        delta_payload = _build_delta_payload(
+            data,
+            live_user,
+            allow_sbx,
+            etag,
+            scope_sig,
+            content_hash,
+            server_revs,
+            client_revs,
+            request.headers.get('X-Sync-Scope', '').strip(),
+            request.headers.get('X-Content-Hash', '').strip() or None,
+            if_none_match=if_none_match,
+        )
+        if delta_payload is not None:
+            s_mode = (delta_payload.get('surgeriesDelta') or {}).get('mode')
+            if not (s_mode == 'full' and len(delta_payload.get('changedCollections') or []) > 10):
+                resp_delta = make_response(json.dumps(delta_payload, ensure_ascii=False, separators=(',', ':')))
+                resp_delta.headers['Content-Type'] = 'application/json; charset=utf-8'
+                resp_delta.headers['ETag'] = etag
+                resp_delta.headers['X-Sync-Mode'] = 'delta'
+                resp_delta.headers['Vary'] = 'Authorization'
+                resp_delta.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
+                return resp_delta
+
     resp = make_response(data_str)
     resp.headers['Content-Type'] = 'application/json; charset=utf-8'
     resp.headers['ETag'] = etag
+    resp.headers['X-Sync-Mode'] = 'full'
     resp.headers['Vary'] = 'Authorization'
     resp.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
     return resp
@@ -1671,7 +2013,7 @@ def put_data():
 
 @app.route('/api/data/version', methods=['GET'])
 def get_data_version():
-    """Lightweight version check — merges unreadCount + notifRev for authenticated Pilot users (C4)."""
+    """Lightweight version check — merges unreadCount + notifRev for Pilot users (C4) and optional revisions (FEAT-318)."""
     out = {'version': _get_file_version()}
     auth_hdr = request.headers.get('Authorization', '')
     if auth_hdr.startswith('Bearer '):
@@ -1689,6 +2031,12 @@ def get_data_version():
                     out['notifRev'] = nrev
                 except Exception:
                     pass
+            if request.args.get('revisions') == '1':
+                revs, content_hash, approval_cfg = _get_cached_revisions_meta()
+                allow_sbx = bool(can_user_access_sandbox(payload, {'surgeryApprovalConfig': approval_cfg}))
+                out['revisions'] = revs
+                out['scopeSig'] = _compute_sync_scope_sig(payload, allow_sbx)
+                out['contentHash'] = content_hash
     return jsonify(out)
 
 @app.route('/api/download-image', methods=['POST'])
@@ -1752,6 +2100,76 @@ def get_surgeries_filtered():
         return jsonify(filtered)
 
     return jsonify(surgeries)
+
+@app.route('/api/data/delta', methods=['GET'])
+@require_auth
+def get_data_delta():
+    """Return incremental collection/row-level delta or full fallback filtered per authenticated user (FEAT-318)."""
+    explicit_param = request.args.get('collections')
+    explicit_collections = None
+    if explicit_param is not None:
+        explicit_collections = [c.strip() for c in explicit_param.split(',') if c.strip()]
+        unknown = [c for c in explicit_collections if c not in DELTA_SYNC_KEYS]
+        if unknown:
+            return jsonify({'error': f'Unknown collection(s): {", ".join(unknown)}'}), 400
+
+    data = load_data()
+    try:
+        live_user = resolve_live_user_fail_closed(
+            request.headers.get('Authorization', ''),
+            _verify_jwt,
+            AUTH_FILE,
+            data,
+            _save_auth,
+        )
+    except ApprovalEngineError as e:
+        return jsonify(e.to_dict()), e.status_code
+
+    allow_sbx = bool(can_user_access_sandbox(live_user, data))
+    etag, data_str, scope_sig, content_hash, server_revs = _get_or_build_full_snapshot(data, live_user, allow_sbx)
+
+    client_revs = None
+    raw_delta_revs = request.headers.get('X-Delta-Revisions', '').strip()
+    if raw_delta_revs:
+        try:
+            client_revs = json.loads(raw_delta_revs)
+        except Exception:
+            client_revs = None
+
+    delta_payload = _build_delta_payload(
+        data,
+        live_user,
+        allow_sbx,
+        etag,
+        scope_sig,
+        content_hash,
+        server_revs,
+        client_revs,
+        request.headers.get('X-Sync-Scope', '').strip(),
+        request.headers.get('X-Content-Hash', '').strip() or None,
+        if_none_match=request.headers.get('If-None-Match'),
+        explicit_collections=explicit_collections,
+    )
+
+    if delta_payload is None:
+        full_obj = json.loads(data_str)
+        full_obj['_delta'] = False
+        resp_full = make_response(json.dumps(full_obj, ensure_ascii=False, separators=(',', ':')))
+        resp_full.headers['Content-Type'] = 'application/json; charset=utf-8'
+        resp_full.headers['ETag'] = etag
+        resp_full.headers['X-Sync-Mode'] = 'full'
+        resp_full.headers['Vary'] = 'Authorization'
+        resp_full.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
+        return resp_full
+
+    resp = make_response(json.dumps(delta_payload, ensure_ascii=False, separators=(',', ':')))
+    resp.headers['Content-Type'] = 'application/json; charset=utf-8'
+    resp.headers['ETag'] = etag
+    resp.headers['X-Sync-Mode'] = 'delta'
+    resp.headers['Vary'] = 'Authorization'
+    resp.headers['Cache-Control'] = 'private, no-cache, no-store, must-revalidate'
+    return resp
+
 
 @app.route('/api/data/<collection>', methods=['GET'])
 @require_auth
