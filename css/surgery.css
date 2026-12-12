@@ -3066,6 +3066,199 @@
     border-color: rgba(252, 211, 77, 0.45);
 }
 
+/* FEAT-320: Open & Laparoscopic 2-Layer DVKT Box, Quick Detail Chips & Outside Catalog Escape Hatch */
+.surg-std-dvkt-box {
+    box-sizing: border-box;
+    max-width: 100%;
+    position: relative;
+}
+.surg-std-dvkt-search-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+}
+.surg-std-dvkt-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 0.88rem;
+}
+.surg-std-dvkt-clear-btn {
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid rgba(15, 23, 42, 0.18);
+    background: #FFFFFF;
+    color: #334155;
+    font-size: 1.15rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.surg-std-dvkt-clear-btn[hidden] {
+    display: none !important;
+}
+.surg-std-dvkt-list {
+    margin-top: 6px;
+    max-height: 220px;
+    overflow-y: auto;
+    border: 1px solid rgba(15, 23, 42, 0.16);
+    border-radius: 8px;
+    background: #FFFFFF;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.12);
+    display: flex;
+    flex-direction: column;
+}
+.surg-std-dvkt-list[hidden] {
+    display: none !important;
+}
+.surg-std-dvkt-opt {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 0;
+    border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    background: transparent;
+    color: #0F172A;
+    font-family: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+}
+.surg-std-dvkt-opt:last-child {
+    border-bottom: 0;
+}
+.surg-std-dvkt-opt:hover,
+.surg-std-dvkt-opt.is-selected {
+    background: #EFF6FF;
+}
+.surg-std-dvkt-opt-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.35;
+}
+.surg-std-dvkt-empty {
+    padding: 10px 12px;
+    font-size: 0.84rem;
+    color: #475569;
+}
+.surg-std-dvkt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 8px;
+}
+.surg-std-dvkt-outside-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #D97706;
+    background: #FFFBEB;
+    color: #92400E;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.surg-std-dvkt-outside-btn.is-active {
+    background: #FEF3C7;
+    border-color: #B45309;
+    box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+}
+.surg-std-detail-chips {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px dashed rgba(15, 23, 42, 0.14);
+}
+.surg-std-detail-chips[hidden] {
+    display: none !important;
+}
+.surg-std-detail-label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 6px;
+}
+.surg-std-detail-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.surg-detail-chip {
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1px solid #93C5FD;
+    background: #EFF6FF;
+    color: #1E3A8A;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
+}
+.surg-detail-chip:hover {
+    background: #DBEAFE;
+}
+
+[data-theme="dark"] .surg-std-dvkt-clear-btn {
+    background: #0C1022;
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #E2E8F0;
+}
+[data-theme="dark"] .surg-std-dvkt-list {
+    background: #0C1022;
+    border-color: rgba(148, 163, 184, 0.32);
+}
+[data-theme="dark"] .surg-std-dvkt-opt {
+    color: #F1F5F9;
+    border-bottom-color: rgba(148, 163, 184, 0.18);
+}
+[data-theme="dark"] .surg-std-dvkt-opt:hover,
+[data-theme="dark"] .surg-std-dvkt-opt.is-selected {
+    background: #1B254B;
+}
+[data-theme="dark"] .surg-std-dvkt-empty {
+    color: #CBD5E1;
+}
+[data-theme="dark"] .surg-std-dvkt-outside-btn {
+    background: rgba(146, 64, 14, 0.35);
+    border-color: rgba(252, 211, 77, 0.55);
+    color: #FDE68A;
+}
+[data-theme="dark"] .surg-std-dvkt-outside-btn.is-active {
+    background: rgba(180, 83, 9, 0.55);
+    box-shadow: 0 0 0 2px rgba(252, 211, 77, 0.35);
+}
+[data-theme="dark"] .surg-std-detail-chips {
+    border-top-color: rgba(148, 163, 184, 0.25);
+}
+[data-theme="dark"] .surg-std-detail-label {
+    color: #CBD5E1;
+}
+[data-theme="dark"] .surg-detail-chip {
+    background: #1B254B;
+    border-color: rgba(96, 165, 250, 0.5);
+    color: #BFDBFE;
+}
+[data-theme="dark"] .surg-detail-chip:hover {
+    background: #233163;
+}
+
+
 
 
 

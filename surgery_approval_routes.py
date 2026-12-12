@@ -586,6 +586,8 @@ def register_surgery_approval_routes(app, sf_mod):
                 "catalogVersion": catalog.get("catalogVersion", ""),
                 "procedures": catalog.get("procedures") or [],
                 "robotClinicalTemplates": catalog.get("robotClinicalTemplates") or [],
+                "clinicalProcedureTemplates": catalog.get("clinicalProcedureTemplates") or [],
+                "genericDvktQuickDetails": catalog.get("genericDvktQuickDetails") or {},
                 "attendingColumns": base_attending,
                 "robotCertifiedStaffIds": resolved_latest.get("robotCertifiedStaffIds") or pm.get("robotCertifiedStaffIds") or [1],
                 "overColumnPolicy": pm.get("overColumnPolicy") or {},

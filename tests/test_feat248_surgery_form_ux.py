@@ -584,7 +584,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             ctx.close()
 
     def test_10_feat249_custom_method_pick_equivalent_dvkt_and_save(self):
-        """TC-249-02: Saving custom method opens #surgery-dvkt-dialog with <=5 matches; picking one replaces method and saves."""
+        """TC-249-02 (FEAT-320 2-layer): Picking a DVKT in #surgery-dvkt-dialog attaches dvktEntryId+procedureClass while preserving verbatim clinical method."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
         try:
             page.evaluate(
@@ -623,11 +623,17 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     return {
                         modalClosed: !document.getElementById('modal-overlay').classList.contains('active'),
                         savedMethod: rec ? rec.method : null,
+                        savedDvktEntryId: rec ? rec.dvktEntryId : '',
+                        savedDvktOfficialName: rec ? rec.dvktOfficialName : '',
+                        savedProcedureClass: rec ? rec.procedureClass : '',
                     };
                 }"""
             )
             self.assertTrue(saved["modalClosed"])
-            self.assertEqual(saved["savedMethod"], dlg_info["firstText"])
+            self.assertEqual(saved["savedMethod"], "Cắt đại tràng phải nội soi")
+            self.assertTrue(saved["savedDvktEntryId"])
+            self.assertEqual(saved["savedDvktOfficialName"], dlg_info["firstText"])
+            self.assertTrue(saved["savedProcedureClass"])
         finally:
             ctx.close()
 

@@ -3174,10 +3174,19 @@ const SurgeryStatsPage = {
         let dvktCode = String(s.dvktCode || '').trim();
         let dvktOfficialName = String(s.dvktOfficialName || '').trim();
         let dvktEntryId = String(s.dvktEntryId || s.clinicalClassification?.procedureClass?.confirmedCatalogEntryId || '').trim();
+        if (dvktEntryId.toUpperCase() === 'OUTSIDE_CATALOG') {
+            return {
+                rankBucket: 'Chưa xếp loại',
+                dvktCode: '',
+                dvktOfficialName: '',
+                dvktEntryId: 'OUTSIDE_CATALOG'
+            };
+        }
         const idx = (sp && typeof sp._getProcedureCatalogIndex === 'function') ? sp._getProcedureCatalogIndex() : null;
-        if (idx && (!dvktCode || !dvktOfficialName)) {
+        let resolvedRankBucket = rankBucket;
+        if (idx && (s.dvktEntryId || !dvktCode || !dvktOfficialName)) {
             let entry = dvktEntryId ? idx.byId.get(dvktEntryId) : null;
-            if (!entry && s.method && typeof sp._normSearch === 'function') {
+            if (!entry && !dvktEntryId && s.method && typeof sp._normSearch === 'function') {
                 const nm = sp._normSearch(s.method);
                 entry = idx.byGroupAndNorm.get(`${app}\0${nm}`) || idx.byNorm.get(nm) || null;
             }
@@ -3185,12 +3194,15 @@ const SurgeryStatsPage = {
                 dvktEntryId = dvktEntryId || entry.catalogEntryId || '';
                 dvktCode = dvktCode || (Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '';
                 dvktOfficialName = dvktOfficialName || entry.officialName || '';
+                if (s.dvktEntryId && resolvedRankBucket === 'Chưa xếp loại' && entry.procedureClass && entry.procedureClass !== 'unclassified') {
+                    resolvedRankBucket = this._normalizeRankBucket(entry.procedureClass);
+                }
             }
         } else if (!idx) {
             const procs = sp?._procedureCatalogCache?.procedures;
-            if (Array.isArray(procs) && procs.length && (!dvktCode || !dvktOfficialName)) {
+            if (Array.isArray(procs) && procs.length && (s.dvktEntryId || !dvktCode || !dvktOfficialName)) {
                 let entry = dvktEntryId ? procs.find(p => p.catalogEntryId === dvktEntryId) : null;
-                if (!entry && s.method && typeof sp._normSearch === 'function') {
+                if (!entry && !dvktEntryId && s.method && typeof sp._normSearch === 'function') {
                     const nm = sp._normSearch(s.method);
                     entry = procs.find(p => p.approachGroup === app && sp._normSearch(p.officialName) === nm)
                         || procs.find(p => sp._normSearch(p.officialName) === nm);
@@ -3199,10 +3211,13 @@ const SurgeryStatsPage = {
                     dvktEntryId = dvktEntryId || entry.catalogEntryId || '';
                     dvktCode = dvktCode || (Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '';
                     dvktOfficialName = dvktOfficialName || entry.officialName || '';
+                    if (s.dvktEntryId && resolvedRankBucket === 'Chưa xếp loại' && entry.procedureClass && entry.procedureClass !== 'unclassified') {
+                        resolvedRankBucket = this._normalizeRankBucket(entry.procedureClass);
+                    }
                 }
             }
         }
-        return { rankBucket, dvktCode, dvktOfficialName, dvktEntryId };
+        return { rankBucket: resolvedRankBucket, dvktCode, dvktOfficialName, dvktEntryId };
     },
 
     _getSurgeonColumnShortLabel(docId, todayIso = '') {

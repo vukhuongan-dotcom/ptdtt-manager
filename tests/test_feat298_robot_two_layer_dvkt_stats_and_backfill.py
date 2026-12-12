@@ -331,8 +331,8 @@ class TestFeat298RobotTwoLayerDvktStatsAndBackfill(unittest.TestCase):
 
     def test_01_catalog_2026_v3_and_backend_resolution_and_backfill(self) -> None:
         cat = json.loads((REPO_ROOT / "data" / "procedure_catalog_2026_v1.json").read_text(encoding="utf-8"))
-        self.assertEqual(cat.get("catalogVersion"), "2026.v3")
-        self.assertEqual(len(cat.get("procedures") or []), 317)
+        self.assertEqual(cat.get("catalogVersion"), "2026.v4")
+        self.assertEqual(len(cat.get("procedures") or []), 321)
         tpls = cat.get("robotClinicalTemplates") or []
         self.assertEqual(len(tpls), 21)
 
@@ -397,7 +397,7 @@ class TestFeat298RobotTwoLayerDvktStatsAndBackfill(unittest.TestCase):
         # Catalog endpoint returns robotClinicalTemplates
         rcat = client.get("/api/surgery/procedure-catalog", headers=hdrs)
         self.assertEqual(rcat.status_code, 200)
-        self.assertEqual(rcat.get_json().get("catalogVersion"), "2026.v3")
+        self.assertEqual(rcat.get_json().get("catalogVersion"), "2026.v4")
         self.assertEqual(len(rcat.get_json().get("robotClinicalTemplates") or []), 21)
 
         # Approval draft patch on ROBOT-H01..H08 syncs top-level dvktEntryId AND linked robotCase without overwriting method!

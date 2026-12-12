@@ -530,8 +530,8 @@ const SurgeryTutorial = {
             },
             {
                 icon: '🩺',
-                title: 'Chẩn Đoán, Gợi Ý Phương Pháp BVBD & Ê-kíp Mổ',
-                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; chạm ô Phương pháp phẫu thuật để nhận 5 gợi ý danh mục Bệnh viện Bình Dân phù hợp nhất, chọn bác sĩ theo thẻ tên và xem cảnh báo vượt cột nếu có.',
+                title: 'Chẩn Đoán, Phương Pháp Mổ 2 Lớp BVBD & Ê-kíp',
+                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; ghi rõ Phương pháp phẫu thuật lâm sàng ở ô trên, hệ thống tự ghép Mã DVKT Bệnh viện Bình Dân ở ô bên dưới (hoặc chọn 1 chạm Ngoài danh mục BVBD) để phân cột mà không mất chi tiết chuyên môn.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {

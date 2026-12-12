@@ -1,5 +1,5 @@
 {
-  "catalogVersion": "2026.v3",
+  "catalogVersion": "2026.v4",
   "ruleVersion": "2026.10.v4",
   "scope": "departmental_step1_only",
   "zeroHisCoupling": true,
@@ -4793,6 +4793,73 @@
       "dvktCodes": [
         "03.4157.1207"
       ]
+    },
+    {
+      "catalogEntryId": "PTNS-SUP-01",
+      "aliases": [
+        "PTNS cắt túi mật",
+        "Cắt túi mật nội soi",
+        "Nội soi cắt túi mật",
+        "Laparoscopic cholecystectomy"
+      ],
+      "rowIndex": 119,
+      "sheetCode": "SUP-01",
+      "officialName": "Phẫu thuật nội soi cắt túi mật",
+      "normalizedName": "phẫu thuật nội soi cắt túi mật",
+      "approachGroup": "noisoi",
+      "procedureClass": "PT-I",
+      "dvktCodes": []
+    },
+    {
+      "catalogEntryId": "PTNS-SUP-02",
+      "aliases": [
+        "PTNS thoát vị bẹn",
+        "PTNS TAPP",
+        "PTNS TEP",
+        "TAPP",
+        "TEP",
+        "Phục hồi thành bẹn nội soi"
+      ],
+      "rowIndex": 120,
+      "sheetCode": "SUP-02",
+      "officialName": "Phẫu thuật nội soi điều trị thoát vị bẹn (TAPP/TEP)",
+      "normalizedName": "phẫu thuật nội soi điều trị thoát vị bẹn (tapp/tep)",
+      "approachGroup": "noisoi",
+      "procedureClass": "PT-I",
+      "dvktCodes": []
+    },
+    {
+      "catalogEntryId": "PTNS-SUP-03",
+      "aliases": [
+        "PTNS thoát vị thành bụng",
+        "PTNS thoát vị vết mổ",
+        "IPOM",
+        "IPOM plus",
+        "PTNS IPOM"
+      ],
+      "rowIndex": 121,
+      "sheetCode": "SUP-03",
+      "officialName": "Phẫu thuật nội soi điều trị thoát vị thành bụng (IPOM)",
+      "normalizedName": "phẫu thuật nội soi điều trị thoát vị thành bụng (ipom)",
+      "approachGroup": "noisoi",
+      "procedureClass": "PT-I",
+      "dvktCodes": []
+    },
+    {
+      "catalogEntryId": "MO-SUP-01",
+      "aliases": [
+        "Đóng hậu môn nhân tạo",
+        "Đóng HMNT",
+        "Mở bụng đóng HMNT",
+        "Đóng hậu môn nhân tạo mổ mở"
+      ],
+      "rowIndex": 192,
+      "sheetCode": "SUP-01",
+      "officialName": "Mổ mở đóng hậu môn nhân tạo",
+      "normalizedName": "mổ mở đóng hậu môn nhân tạo",
+      "approachGroup": "mo",
+      "procedureClass": "PT-I",
+      "dvktCodes": []
     }
   ],
   "robotClinicalTemplates": [
@@ -5189,5 +5256,496 @@
         "sacropexy"
       ]
     }
-  ]
+  ],
+  "clinicalProcedureTemplates": [
+    {
+      "id": "STD-MO-01",
+      "label": "Cắt trĩ dao siêu âm / Saint Mark / Laser / Ligasure",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-137",
+      "methodKeywords": [
+        "cat tri dao sieu am",
+        "dao sieu am",
+        "harmonic",
+        "ligasure",
+        "saint mark",
+        "st mark",
+        "tri laser",
+        "tao hinh mo tri laser",
+        "tao hinh mo tri bang laser",
+        "lhp"
+      ]
+    },
+    {
+      "id": "STD-MO-02",
+      "label": "Cắt trĩ kinh điển Milligan–Morgan / Ferguson",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-136",
+      "methodKeywords": [
+        "milligan",
+        "morgan",
+        "ferguson",
+        "cat tri kinh dien"
+      ]
+    },
+    {
+      "id": "STD-MO-03",
+      "label": "Phẫu thuật Longo / khâu treo trĩ",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-140",
+      "methodKeywords": [
+        "longo",
+        "khau treo tri"
+      ]
+    },
+    {
+      "id": "STD-MO-04",
+      "label": "Khâu treo triệt mạch trĩ THD",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-141",
+      "methodKeywords": [
+        "thd",
+        "triet mach tri"
+      ]
+    },
+    {
+      "id": "STD-MO-05",
+      "label": "Lấy toàn bộ trĩ vòng",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-138",
+      "methodKeywords": [
+        "tri vong",
+        "lay toan bo tri vong"
+      ]
+    },
+    {
+      "id": "STD-MO-06",
+      "label": "Rò hậu môn đơn giản / cắt mô xơ / mở ngỏ đường rò",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-144",
+      "methodKeywords": [
+        "cat mo xo duong ro",
+        "mo xo duong ro",
+        "mo ngo duong ro",
+        "ro hau mon don gian",
+        "cat duong ro don gian",
+        "ap xe canh hau mon"
+      ]
+    },
+    {
+      "id": "STD-MO-07",
+      "label": "Rò hậu môn phức tạp / LIFT / Laser FiLaC",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-145",
+      "methodKeywords": [
+        "ro hau mon phuc tap",
+        "ro phuc tap",
+        "lift",
+        "dong ro laser",
+        "filac",
+        "vat niem mac"
+      ]
+    },
+    {
+      "id": "STD-MO-08",
+      "label": "Rò hậu môn đặt chỉ chờ Seton",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-146",
+      "methodKeywords": [
+        "seton",
+        "chi cho",
+        "dat chi cho"
+      ]
+    },
+    {
+      "id": "STD-MO-09",
+      "label": "Cắt đốt Condyloma / sùi mào gà ống hậu môn",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-153",
+      "methodKeywords": [
+        "condyloma",
+        "condylome",
+        "sui mao ga",
+        "u nhu ong hau mon"
+      ]
+    },
+    {
+      "id": "STD-MO-10",
+      "label": "Sa trực tràng đường hậu môn (Thiersch / Delorme / Altemeier)",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-123",
+      "methodKeywords": [
+        "thiersch",
+        "delorme",
+        "altemeier",
+        "sa truc trang qua duong hau mon",
+        "sa truc trang duong hau mon"
+      ]
+    },
+    {
+      "id": "STD-MO-11",
+      "label": "Đóng hồi tràng ra da / đóng mở thông ruột non",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-080",
+      "methodKeywords": [
+        "dong hoi trang",
+        "hoi trang ra da",
+        "dong mo thong ruot non",
+        "dong ileostomy"
+      ]
+    },
+    {
+      "id": "STD-MO-12",
+      "label": "Mổ mở đóng hậu môn nhân tạo / Hartmann Reversal",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-SUP-01",
+      "methodKeywords": [
+        "dong hau mon nhan tao",
+        "dong hmnt",
+        "dong dai trang ra da",
+        "hartmann reversal mo mo"
+      ]
+    },
+    {
+      "id": "STD-MO-13",
+      "label": "Mổ mở làm hậu môn nhân tạo",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-111",
+      "methodKeywords": [
+        "lam hau mon nhan tao",
+        "mo hau mon nhan tao",
+        "lam hmnt",
+        "mo hmnt"
+      ]
+    },
+    {
+      "id": "STD-MO-14",
+      "label": "Phục hồi thành bẹn đặt lưới Mesh (Lichtenstein)",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-164",
+      "methodKeywords": [
+        "lichtenstein",
+        "phuc hoi thanh ben",
+        "thoat vi ben dat luoi",
+        "thoat vi ben mesh",
+        "luoi progrip"
+      ]
+    },
+    {
+      "id": "STD-MO-15",
+      "label": "Điều trị thoát vị bẹn 2 bên (mổ mở)",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-166",
+      "methodKeywords": [
+        "thoat vi ben 2 ben",
+        "thoat vi ben hai ben"
+      ]
+    },
+    {
+      "id": "STD-MO-16",
+      "label": "Phục hồi thành bụng / thoát vị vết mổ đặt lưới Mesh",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-168",
+      "methodKeywords": [
+        "thoat vi vet mo",
+        "phuc hoi thanh bung",
+        "thanh bung mesh",
+        "rives stoppa",
+        "sublay",
+        "onlay"
+      ]
+    },
+    {
+      "id": "STD-MO-17",
+      "label": "Thoát vị thành bụng / thoát vị rốn (mổ mở)",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-169",
+      "methodKeywords": [
+        "thoat vi thanh bung",
+        "thoat vi ron",
+        "thoat vi duong trang giua"
+      ]
+    },
+    {
+      "id": "STD-MO-18",
+      "label": "Mổ mở cắt đoạn trực tràng / cắt trước thấp LAR",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-114",
+      "malignancyDvktEntryId": "MO-116",
+      "methodKeywords": [
+        "cat doan truc trang",
+        "cat truoc thap mo mo",
+        "cat truoc thap"
+      ]
+    },
+    {
+      "id": "STD-MO-19",
+      "label": "Mổ mở cắt cụt trực tràng APR / Miles",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-119",
+      "methodKeywords": [
+        "cat cut truc trang",
+        "miles",
+        "apr"
+      ]
+    },
+    {
+      "id": "STD-NS-01",
+      "label": "PTNS cắt túi mật",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-SUP-01",
+      "methodKeywords": [
+        "cat tui mat",
+        "tui mat noi soi",
+        "cholecystectomy"
+      ]
+    },
+    {
+      "id": "STD-NS-02",
+      "label": "PTNS thoát vị bẹn TAPP / TEP",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-SUP-02",
+      "methodKeywords": [
+        "tapp",
+        "tep",
+        "ptns thoat vi ben",
+        "noi soi thoat vi ben",
+        "thoat vi ben noi soi",
+        "phuc hoi thanh ben noi soi"
+      ]
+    },
+    {
+      "id": "STD-NS-03",
+      "label": "PTNS thoát vị thành bụng / vết mổ IPOM",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-SUP-03",
+      "methodKeywords": [
+        "ipom",
+        "ptns thoat vi thanh bung",
+        "ptns thoat vi vet mo",
+        "noi soi thoat vi thanh bung",
+        "thoat vi thanh bung noi soi"
+      ]
+    },
+    {
+      "id": "STD-NS-04",
+      "label": "PTNS cắt ruột thừa",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-187",
+      "methodKeywords": [
+        "cat ruot thua",
+        "ruot thua noi soi"
+      ]
+    },
+    {
+      "id": "STD-NS-05",
+      "label": "PTNS cắt đại tràng phải",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-193",
+      "malignancyDvktEntryId": "PTNS-194",
+      "methodKeywords": [
+        "cat dai trang phai"
+      ]
+    },
+    {
+      "id": "STD-NS-06",
+      "label": "PTNS cắt đại tràng phải mở rộng",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-195",
+      "malignancyDvktEntryId": "PTNS-196",
+      "methodKeywords": [
+        "cat dai trang phai mo rong",
+        "dai trang phai mo rong"
+      ]
+    },
+    {
+      "id": "STD-NS-07",
+      "label": "PTNS cắt đại tràng trái",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-199",
+      "malignancyDvktEntryId": "PTNS-200",
+      "methodKeywords": [
+        "cat dai trang trai"
+      ]
+    },
+    {
+      "id": "STD-NS-08",
+      "label": "PTNS cắt đại tràng Sigma / chậu hông",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-201",
+      "malignancyDvktEntryId": "PTNS-202",
+      "methodKeywords": [
+        "cat dai trang sigma",
+        "dai trang sigma",
+        "dai trang chau hong"
+      ]
+    },
+    {
+      "id": "STD-NS-09",
+      "label": "PTNS cắt đoạn đại trực tràng / cắt trước AR",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-215",
+      "malignancyDvktEntryId": "PTNS-216",
+      "methodKeywords": [
+        "cat doan dai truc trang",
+        "cat truoc ar",
+        "cat truoc cao"
+      ]
+    },
+    {
+      "id": "STD-NS-10",
+      "label": "PTNS cắt trước thấp LAR / cắt trực tràng thấp",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-217",
+      "malignancyDvktEntryId": "PTNS-218",
+      "methodKeywords": [
+        "cat truoc thap",
+        "lar",
+        "cat truc trang thap",
+        "tme",
+        "isr"
+      ]
+    },
+    {
+      "id": "STD-NS-11",
+      "label": "PTNS cắt cụt trực tràng APR / Miles",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-221",
+      "malignancyDvktEntryId": "PTNS-222",
+      "methodKeywords": [
+        "cat cut truc trang",
+        "apr",
+        "miles",
+        "nga bung va tang sinh mon"
+      ]
+    },
+    {
+      "id": "STD-NS-12",
+      "label": "PTNS phẫu thuật Hartmann",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-223",
+      "malignancyDvktEntryId": "PTNS-224",
+      "methodKeywords": [
+        "ptns hartmann",
+        "phau thuat hartmann",
+        "dong mom cut truc trang"
+      ]
+    },
+    {
+      "id": "STD-NS-13",
+      "label": "PTNS đóng hậu môn nhân tạo / Hartmann Reversal",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-214",
+      "methodKeywords": [
+        "hartmann reversal",
+        "dong hau mon nhan tao",
+        "dong hmnt",
+        "tai lap luu thong"
+      ]
+    },
+    {
+      "id": "STD-NS-14",
+      "label": "PTNS làm / mở hậu môn nhân tạo",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-212",
+      "methodKeywords": [
+        "lam hau mon nhan tao",
+        "mo hau mon nhan tao",
+        "lam hmnt",
+        "mo hmnt"
+      ]
+    },
+    {
+      "id": "STD-NS-15",
+      "label": "PTNS cắt bán phần dưới dạ dày + nạo hạch D2",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-162",
+      "methodKeywords": [
+        "cat ban phan duoi da day",
+        "cat da day nao hach d2",
+        "nao hach d2"
+      ]
+    }
+  ],
+  "genericDvktQuickDetails": {
+    "MO-137": [
+      "Phẫu thuật cắt trĩ bằng dao siêu âm",
+      "Phẫu thuật cắt trĩ Saint Mark",
+      "Tạo hình mô trĩ bằng Laser (LHP)",
+      "Phẫu thuật cắt trĩ bằng Ligasure"
+    ],
+    "MO-144": [
+      "Phẫu thuật cắt mô xơ đường rò hậu môn",
+      "Mở ngỏ đường rò hậu môn đơn giản",
+      "Cắt đường rò hậu môn + nạo ổ áp xe"
+    ],
+    "MO-145": [
+      "Phẫu thuật đóng đường rò hậu môn bằng Laser (FiLaC)",
+      "Phẫu thuật thắt đường rò gian cơ thắt (LIFT)",
+      "Cắt đường rò phức tạp + chuyển vạt niêm mạc"
+    ],
+    "MO-146": [
+      "Phẫu thuật rò hậu môn đặt chỉ chờ Seton dẫn lưu",
+      "Phẫu thuật rò hậu môn thắt cắt Seton từ từ",
+      "Cắt mô xơ đường rò + đặt Seton"
+    ],
+    "MO-164": [
+      "Phục hồi thành bẹn đặt lưới nhân tạo (Lichtenstein)",
+      "Phục hồi thành bẹn đặt lưới tự dính ProGrip",
+      "Mổ mở điều trị thoát vị bẹn nghẹt + đặt lưới"
+    ],
+    "MO-168": [
+      "Phục hồi thành bụng đặt lưới nhân tạo (Sublay/Rives-Stoppa)",
+      "Phục hồi thành bụng đặt lưới nhân tạo (Onlay)",
+      "Mổ mở xử trí thoát vị vết mổ thành bụng"
+    ],
+    "MO-169": [
+      "Phục hồi thoát vị rốn đặt lưới nhân tạo",
+      "Khâu phục hồi thoát vị đường trắng giữa",
+      "Phục hồi thành bụng đặt lưới Mesh"
+    ],
+    "MO-080": [
+      "Mổ mở đóng hồi tràng ra da nối tận-tận",
+      "Mổ mở đóng hồi tràng ra da nối bên-bên",
+      "Mổ mở đóng mở thông hỗng tràng"
+    ],
+    "MO-SUP-01": [
+      "Mổ mở đóng hậu môn nhân tạo đại tràng ngang",
+      "Mổ mở đóng hậu môn nhân tạo kiểu Hartmann (Hartmann Reversal)",
+      "Mổ mở đóng hậu môn nhân tạo đại tràng Sigma"
+    ],
+    "PTNS-SUP-02": [
+      "PTNS điều trị thoát vị bẹn đặt lưới ngả trước phúc mạc (TAPP)",
+      "PTNS điều trị thoát vị bẹn ngoài phúc mạc (TEP)",
+      "PTNS thoát vị bẹn 2 bên (TAPP)"
+    ],
+    "PTNS-SUP-03": [
+      "PTNS điều trị thoát vị thành bụng đặt lưới IPOM",
+      "PTNS điều trị thoát vị vết mổ đặt lưới IPOM Plus",
+      "PTNS khâu đóng cổ túi + đặt lưới IPOM"
+    ],
+    "PTNS-201": [
+      "PTNS cắt đại tràng Sigma nối máy EEA",
+      "PTNS cắt đại tràng Sigma nạo hạch",
+      "PTNS cắt đại tràng Sigma điều trị túi thừa"
+    ],
+    "PTNS-202": [
+      "PTNS cắt đại tràng Sigma nạo vét hạch D3 + nối máy",
+      "PTNS cắt đại tràng chậu hông nạo hạch CME"
+    ],
+    "PTNS-214": [
+      "PTNS đóng hậu môn nhân tạo (Hartmann Reversal)",
+      "PTNS tái lập lưu thông tiêu hóa nối máy EEA",
+      "PTNS đóng hậu môn nhân tạo đại tràng ngang"
+    ],
+    "PTNS-217": [
+      "PTNS cắt trước thấp trực tràng (LAR) nối máy",
+      "PTNS cắt trực tràng thấp + mở hồi tràng bảo vệ"
+    ],
+    "PTNS-218": [
+      "PTNS cắt trước thấp trực tràng (LAR) + TME + nạo hạch D3",
+      "PTNS cắt trước thấp (LAR) + mở hồi tràng ra da bảo vệ",
+      "PTNS cắt trực tràng nối đại tràng - ống hậu môn (ISR)"
+    ]
+  }
 }

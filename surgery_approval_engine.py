@@ -3611,16 +3611,63 @@ def resolve_robot_dvkt_from_catalog(
     return {"dvktEntryId": "", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
 
 
+def resolve_standard_dvkt_from_catalog(
+    catalog: dict,
+    *,
+    dvkt_entry_id: str = "",
+    approach_type: str = "",
+) -> dict:
+    """
+    Resolves canonical Open/Lap (mo/noisoi) BVBD DVKT fields from catalog WITHOUT altering clinical method text.
+    Server-authoritative: derives dvktCode, dvktOfficialName, and procedureClass from catalog entry only
+    (anti-forgery / SYN-TC-08) and preserves explicit OUTSIDE_CATALOG.
+    """
+    eid_u = str(dvkt_entry_id or "").strip().upper()
+    if eid_u == "OUTSIDE_CATALOG":
+        return {"dvktEntryId": "OUTSIDE_CATALOG", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
+    if not eid_u or eid_u.startswith("ROBOT-"):
+        return {"dvktEntryId": "", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
+
+    app = str(approach_type or "").strip().lower()
+    procs = [p for p in ((catalog or {}).get("procedures") or []) if p.get("approachGroup") != "robot"]
+    # Prefer entry matching approach_type when specified, fall back to any non-robot entry ID match
+    matched = None
+    for p in procs:
+        if str(p.get("catalogEntryId") or "").strip().upper() == eid_u:
+            if app in ("mo", "noisoi") and p.get("approachGroup") == app:
+                matched = p
+                break
+            if matched is None:
+                matched = p
+    if not matched:
+        return {"dvktEntryId": "", "dvktCode": "", "dvktOfficialName": "", "procedureClass": ""}
+
+    payload = _extract_robot_dvkt_payload(matched)
+    if payload.get("procedureClass") == "unclassified":
+        payload["procedureClass"] = ""
+    return payload
+
+
 def normalize_robot_dvkt_fields(rec: dict, catalog: dict) -> dict:
-    """Normalizes the 4 Robot DVKT fields on a surgery record without overwriting method."""
+    """Normalizes the 4 DVKT fields on Robot, Open (mo), Lap (noisoi), or NSTH surgery records without overwriting method."""
     if not isinstance(rec, dict):
         return rec
     is_robot = rec.get("approachType") == "robot" or rec.get("surgeryType") == "robot"
     if not is_robot:
-        eid_u = str(rec.get("dvktEntryId") or "").strip().upper()
-        if eid_u.startswith("ROBOT-") or eid_u == "OUTSIDE_CATALOG":
+        app = str(rec.get("approachType") or "").strip().lower()
+        if app == "nsth":
             for fk in ROBOT_DVKT_FIELDS:
                 rec[fk] = ""
+            return rec
+        eid_raw = str(rec.get("dvktEntryId") or "").strip()
+        if eid_raw:
+            resolved = resolve_standard_dvkt_from_catalog(
+                catalog,
+                dvkt_entry_id=eid_raw,
+                approach_type=app,
+            )
+            for fk in ROBOT_DVKT_FIELDS:
+                rec[fk] = resolved[fk]
         return rec
 
     resolved = resolve_robot_dvkt_from_catalog(
@@ -3636,7 +3683,7 @@ def normalize_robot_dvkt_fields(rec: dict, catalog: dict) -> dict:
 
 def suggest_procedure_from_method(catalog: dict, method: str, approach_type: str, diagnosis: str = "", dvkt_entry_id: str = ""):
     """
-    Matches free-text method / clinical technique against BVBD procedure catalog (including 2-layer Hinotori Robot DVKT).
+    Matches free-text method / clinical technique against BVBD procedure catalog (including 2-layer Hinotori Robot & Open/Lap DVKT).
     Never auto-confirms; returns (suggestedCatalogCode, suggestedClass, candidateMatches).
     """
     if approach_type == "nsth":
@@ -3656,6 +3703,21 @@ def suggest_procedure_from_method(catalog: dict, method: str, approach_type: str
             return eid, (res.get("procedureClass") or "PT-ĐB"), matched or robot_procs[:1]
         if eid == "OUTSIDE_CATALOG":
             return None, "unknown_ambiguous", []
+
+    if approach_type in ("mo", "noisoi") and str(dvkt_entry_id or "").strip():
+        eid_raw = str(dvkt_entry_id or "").strip()
+        if eid_raw.upper() == "OUTSIDE_CATALOG":
+            return None, "unknown_ambiguous", []
+        std_res = resolve_standard_dvkt_from_catalog(
+            catalog,
+            dvkt_entry_id=eid_raw,
+            approach_type=approach_type,
+        )
+        std_eid = std_res.get("dvktEntryId") or ""
+        if std_eid:
+            matched = [p for p in (catalog.get("procedures") or []) if p.get("catalogEntryId") == std_eid]
+            cls = std_res.get("procedureClass") or "unknown_ambiguous"
+            return std_eid, cls, matched[:1]
 
     norm = normalize_vn_text(method)
     if not norm:

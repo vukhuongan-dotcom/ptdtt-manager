@@ -819,6 +819,28 @@ const SurgeryPage = {
                     <div class="surgery-detail-label">Mã DVKT Robot BVBD</div>
                     <div class="surgery-detail-value">${dvktText}</div>
                 </div>`;
+                })() : ((s.approachType === 'mo' || s.approachType === 'noisoi') && (s.dvktEntryId || s.dvktOfficialName)) ? (() => {
+                    const eidRaw = String(s.dvktEntryId || '').trim();
+                    const isOut = eidRaw.toUpperCase() === 'OUTSIDE_CATALOG';
+                    let offName = String(s.dvktOfficialName || '').trim();
+                    let cls = String(s.procedureClass || '').trim();
+                    if (!isOut && (!offName || !cls)) {
+                        const idx = this._getProcedureCatalogIndex();
+                        const entry = (idx && eidRaw) ? idx.byId.get(eidRaw) : null;
+                        if (entry) {
+                            offName = offName || String(entry.officialName || '').trim();
+                            cls = cls || String(entry.procedureClass || '').trim();
+                        }
+                    }
+                    if (!isOut && !offName) return '';
+                    const clsClean = (cls && cls !== 'unclassified') ? cls : '';
+                    const dvktVal = isOut
+                        ? '<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục BVBD · BCN duyệt sau</span>'
+                        : `${Utils.escapeHtml(offName)}${clsClean ? ` (${Utils.escapeHtml(clsClean)})` : ''}`;
+                    return `<div class="surgery-detail-row">
+                    <div class="surgery-detail-label">Mã DVKT BVBD</div>
+                    <div class="surgery-detail-value">${dvktVal}</div>
+                </div>`;
                 })() : ''}
                 <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Xếp loại phẫu thuật</div>
@@ -949,6 +971,8 @@ const SurgeryPage = {
                         catalogVersion: data.catalogVersion || '',
                         procedures: data.procedures,
                         robotClinicalTemplates: Array.isArray(data.robotClinicalTemplates) ? data.robotClinicalTemplates : [],
+                        clinicalProcedureTemplates: Array.isArray(data.clinicalProcedureTemplates) ? data.clinicalProcedureTemplates : [],
+                        genericDvktQuickDetails: (data.genericDvktQuickDetails && typeof data.genericDvktQuickDetails === 'object') ? data.genericDvktQuickDetails : {},
                         attendingColumns: data.attendingColumns || {},
                         robotCertifiedStaffIds: Array.isArray(data.robotCertifiedStaffIds) ? data.robotCertifiedStaffIds : [1],
                         overColumnPolicy: data.overColumnPolicy || {},
@@ -964,6 +988,11 @@ const SurgeryPage = {
                     document.querySelectorAll('[data-rbt-dvkt-host="1"]').forEach(hostEl => {
                         if (typeof hostEl._rbtDvktHydrate === 'function') {
                             try { hostEl._rbtDvktHydrate(); } catch (_) {}
+                        }
+                    });
+                    document.querySelectorAll('[data-std-dvkt-host="1"]').forEach(hostEl => {
+                        if (typeof hostEl._stdDvktHydrate === 'function') {
+                            try { hostEl._stdDvktHydrate(); } catch (_) {}
                         }
                     });
                     if (document.querySelector('#modal form[data-autosave-key^="surgery-"]')) {
@@ -1142,6 +1171,20 @@ const SurgeryPage = {
                 <ul class="surg-rbt-update-notice-list">
                     <li>Ô <strong>Phương pháp phẫu thuật</strong> ghi đúng tên kỹ thuật cụ thể (VD: Cắt trước thấp LAR, Cắt đại tràng phải) để giữ đúng hồ sơ chuyên môn và thống kê.</li>
                     <li>Ô <strong>Mã DVKT Robot BVBD</strong> tự ghép 1 trong 8 mã Hinotori (<code>PT-ĐB</code>) theo chẩn đoán hoặc kỹ thuật để tính cột phẫu thuật; ca ngoài 8 mã vẫn lưu bình thường để BCN rà soát tại Duyệt mổ.</li>
+                </ul>
+            </div>`;
+    },
+
+    renderStandardTwoLayerNoticeHtml(contextKey = 'surgery') {
+        const totalDvkt = (this._procedureCatalogCache?.procedures || []).length || 321;
+        return `
+            <div class="surg-rbt-update-notice" data-std-notice-ctx="${Utils.escapeHtml(contextKey)}" role="status" aria-live="polite">
+                <div class="surg-rbt-update-notice-head">
+                    <strong class="surg-rbt-update-notice-title">✨ Hướng dẫn: Tách riêng Phương pháp mổ &amp; Mã DVKT BVBD (Mổ mở / Nội soi)</strong>
+                </div>
+                <ul class="surg-rbt-update-notice-list">
+                    <li>Ô <strong>Phương pháp phẫu thuật</strong> ghi đúng tên kỹ thuật cụ thể (VD: Cắt trĩ dao siêu âm, Cắt mô xơ đường rò, PTNS thoát vị bẹn TAPP, Đóng hồi tràng ra da) để giữ trọn chi tiết chuyên môn; chạm các chip chi tiết 1 chạm bên dưới nếu cần bổ sung nhanh.</li>
+                    <li>Ô <strong>Mã DVKT BVBD</strong> tự động ghép mã trong ${totalDvkt} danh mục BVBD để tính cột phẫu thuật (<code>PT-ĐB</code>/<code>PT-I</code>/<code>PT-II</code>/<code>PT-III</code>); nếu ca đặc biệt chưa khớp, bác sĩ tìm nhanh không dấu hoặc bấm 1 chạm <strong>“Ngoài danh mục BVBD”</strong> để vẫn lưu bình thường cho BCN rà soát tại Duyệt mổ.</li>
                 </ul>
             </div>`;
     },
@@ -1644,6 +1687,484 @@ const SurgeryPage = {
                 });
             }
         }
+        this._syncSurgeryFormStandardDvktHost(existingRec);
+    },
+
+    getStandardDvktEntries(approachGroup = '') {
+        const procs = this._procedureCatalogCache?.procedures;
+        if (!Array.isArray(procs) || !procs.length) return [];
+        const grp = String(approachGroup || '').trim().toLowerCase();
+        if (grp === 'mo' || grp === 'noisoi') {
+            return procs.filter(p => p && p.approachGroup === grp);
+        }
+        return procs.filter(p => p && p.approachGroup !== 'robot');
+    },
+
+    getClinicalProcedureTemplates(approachGroup = '') {
+        const tpls = this._procedureCatalogCache?.clinicalProcedureTemplates;
+        if (!Array.isArray(tpls)) return [];
+        const grp = String(approachGroup || '').trim().toLowerCase();
+        if (grp === 'mo' || grp === 'noisoi') {
+            return tpls.filter(t => t && t.approachGroup === grp);
+        }
+        return tpls.filter(t => t && t.approachGroup !== 'robot');
+    },
+
+    getGenericDvktQuickDetails(dvktEntryId = '') {
+        const eid = String(dvktEntryId || '').trim();
+        if (!eid) return [];
+        const map = this._procedureCatalogCache?.genericDvktQuickDetails;
+        if (!map || typeof map !== 'object') return [];
+        const list = map[eid];
+        return Array.isArray(list) ? list : [];
+    },
+
+    _isMalignantClinicalContext(methodText = '', diagText = '') {
+        const combined = this._normSearch(`${methodText || ''} ${diagText || ''}`);
+        if (!combined) return false;
+        return /(?:^|\s)(k|ung thu|carcinoma|ca|nao hach|nao vet hach|hach d2|hach d3|cme|tme)(?=\s|$)/.test(combined);
+    },
+
+    resolveStandardDvktForForm(opts = {}) {
+        const {
+            approachType = '',
+            dvktEntryId = '',
+            method = '',
+            diagnosis = ''
+        } = opts || {};
+        const empty = { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '', source: 'unmatched' };
+        const grp = this._mapApproachToCatalogGroup(approachType);
+        if (grp === 'robot' || approachType === 'nsth') return empty;
+
+        const explicit = String(dvktEntryId || '').trim();
+        if (explicit.toUpperCase() === 'OUTSIDE_CATALOG') {
+            return { dvktEntryId: 'OUTSIDE_CATALOG', dvktCode: '', dvktOfficialName: '', procedureClass: '', source: 'outside' };
+        }
+
+        const idx = this._getProcedureCatalogIndex();
+        const procs = this._procedureCatalogCache?.procedures || [];
+        const findById = (eid) => {
+            if (!eid) return null;
+            const hit = idx ? idx.byId.get(eid) : procs.find(p => p && p.catalogEntryId === eid);
+            return (hit && hit.approachGroup !== 'robot') ? hit : null;
+        };
+        const toPayload = (entry, source) => {
+            if (!entry) return empty;
+            const cls = (entry.procedureClass && entry.procedureClass !== 'unclassified') ? entry.procedureClass : '';
+            return {
+                dvktEntryId: String(entry.catalogEntryId || '').trim(),
+                dvktCode: (Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) ? String(entry.dvktCodes[0]).trim() : '',
+                dvktOfficialName: String(entry.officialName || '').trim(),
+                procedureClass: cls,
+                source
+            };
+        };
+
+        if (explicit) {
+            const explicitEntry = findById(explicit);
+            if (explicitEntry) return toPayload(explicitEntry, 'explicit');
+        }
+
+        const normM = this._normSearch(method);
+        if (!normM) return empty;
+
+        // 1. Exact officialName / alias match (preferring current approachGroup)
+        const stdProcs = this.getStandardDvktEntries(grp);
+        for (let i = 0; i < stdProcs.length; i++) {
+            const p = stdProcs[i];
+            if (this._normSearch(p.officialName || '') === normM) return toPayload(p, 'exact_method');
+            if (Array.isArray(p.aliases)) {
+                for (let j = 0; j < p.aliases.length; j++) {
+                    if (this._normSearch(p.aliases[j] || '') === normM) return toPayload(p, 'exact_method');
+                }
+            }
+        }
+        if (grp) {
+            const allStd = this.getStandardDvktEntries('');
+            for (let i = 0; i < allStd.length; i++) {
+                const p = allStd[i];
+                if (this._normSearch(p.officialName || '') === normM) return toPayload(p, 'exact_method');
+            }
+        }
+
+        // 2. Template match for clinical techniques (longest keyword match wins)
+        const tpls = this.getClinicalProcedureTemplates(grp);
+        let bestTpl = null;
+        let bestKwLen = 0;
+        for (let i = 0; i < tpls.length; i++) {
+            const tpl = tpls[i];
+            const kws = Array.isArray(tpl?.methodKeywords) ? tpl.methodKeywords : [];
+            for (let j = 0; j < kws.length; j++) {
+                const kw = this._normSearch(kws[j]);
+                if (!kw) continue;
+                if (normM.includes(kw) && kw.length > bestKwLen) {
+                    bestKwLen = kw.length;
+                    bestTpl = tpl;
+                }
+            }
+        }
+        if (bestTpl) {
+            const useMal = Boolean(bestTpl.malignancyDvktEntryId) && this._isMalignantClinicalContext(method, diagnosis);
+            const targetId = useMal ? bestTpl.malignancyDvktEntryId : bestTpl.dvktEntryId;
+            const entry = findById(targetId) || findById(bestTpl.dvktEntryId);
+            if (entry) return toPayload(entry, 'template_method');
+        }
+
+        return empty;
+    },
+
+    _filterStandardDvktEntries(query = '', approachGroup = '', limit = 12) {
+        const pool = this.getStandardDvktEntries(approachGroup);
+        if (!pool.length) return [];
+        const qNorm = this._normSearch(query);
+        const tokens = qNorm ? qNorm.split(' ').filter(Boolean) : [];
+        if (!tokens.length) {
+            const quickIds = new Set(Object.keys(this._procedureCatalogCache?.genericDvktQuickDetails || {}));
+            const prioritized = pool.filter(p => quickIds.has(p.catalogEntryId));
+            const rest = pool.filter(p => !quickIds.has(p.catalogEntryId));
+            return prioritized.concat(rest).slice(0, limit);
+        }
+        const scored = [];
+        for (let i = 0; i < pool.length; i++) {
+            const p = pool[i];
+            const pn = this._normSearch(p.officialName || '');
+            const idn = this._normSearch(p.catalogEntryId || '');
+            const aliasStr = Array.isArray(p.aliases) ? this._normSearch(p.aliases.join(' ')) : '';
+            const codeStr = Array.isArray(p.dvktCodes) ? this._normSearch(p.dvktCodes.join(' ')) : '';
+            const hay = `${idn} ${pn} ${aliasStr} ${codeStr}`;
+            if (!tokens.every(tk => hay.includes(tk))) continue;
+            let score = 0;
+            if (qNorm && (idn === qNorm || pn === qNorm)) score += 100;
+            if (qNorm && (pn.includes(qNorm) || aliasStr.includes(qNorm))) score += 40;
+            scored.push({ p, score });
+        }
+        scored.sort((a, b) => (b.score - a.score) || ((a.p.rowIndex || 999) - (b.p.rowIndex || 999)));
+        return scored.slice(0, limit).map(x => x.p);
+    },
+
+    renderStandardDvktFieldHtml(opts = {}) {
+        const {
+            approachType = 'mo',
+            selectedEntryId = '',
+            methodText = '',
+            diagText = ''
+        } = opts || {};
+        const totalDvkt = (this._procedureCatalogCache?.procedures || []).length || 321;
+        const resolved = this.resolveStandardDvktForForm({
+            approachType,
+            dvktEntryId: selectedEntryId,
+            method: methodText,
+            diagnosis: diagText
+        });
+        const effId = resolved.dvktEntryId || '';
+        const isUserLocked = Boolean(selectedEntryId && (selectedEntryId === 'OUTSIDE_CATALOG' || effId === selectedEntryId));
+        return `
+            <div class="surg-rbt-dvkt-box surg-std-dvkt-box" id="surg-std-dvkt-box">
+                <div class="surg-rbt-dvkt-head">
+                    <label class="form-label" for="surg-std-dvkt-input" style="margin:0;">Mã DVKT BVBD (Phân cột phẫu thuật)</label>
+                    <span class="surg-rbt-dvkt-badge-slot" data-std-dvkt-badge="1"></span>
+                </div>
+                <input type="hidden" id="surg-std-dvkt-id" name="dvktEntryId" value="${Utils.escapeHtml(effId)}" ${isUserLocked ? 'data-user-locked="1"' : ''}>
+                <div class="surg-std-dvkt-search-row">
+                    <input type="search" id="surg-std-dvkt-input" class="form-input surg-std-dvkt-input" autocomplete="off"
+                        placeholder="Tìm không dấu trong ${totalDvkt} DVKT BVBD (VD: cat tri, ro hau mon, TAPP, tui mat)..."
+                        aria-label="Tìm mã DVKT BVBD cho Mổ mở và Nội soi">
+                    <button type="button" id="surg-std-dvkt-clear-btn" class="surg-std-dvkt-clear-btn" aria-label="Xóa mã DVKT đã chọn" title="Xóa chọn mã DVKT" hidden>×</button>
+                </div>
+                <div id="surg-std-dvkt-list" class="surg-std-dvkt-list" role="listbox" hidden></div>
+                <div class="surg-std-dvkt-actions">
+                    <button type="button" id="surg-std-dvkt-outside-btn" class="surg-std-dvkt-outside-btn ${effId === 'OUTSIDE_CATALOG' ? 'is-active' : ''}"
+                        aria-pressed="${effId === 'OUTSIDE_CATALOG' ? 'true' : 'false'}">✍️ Ngoài danh mục BVBD (BCN duyệt sau)</button>
+                </div>
+                <div id="surg-clinical-detail-chips" class="surg-std-detail-chips" hidden></div>
+                <div class="surg-rbt-dvkt-hint" data-std-dvkt-hint="1"></div>
+            </div>`;
+    },
+
+    _renderStandardQuickDetailChips(hostEl, dvktEntryId) {
+        if (!hostEl) return;
+        const chipsEl = hostEl.querySelector('#surg-clinical-detail-chips');
+        if (!chipsEl) return;
+        const chips = this.getGenericDvktQuickDetails(dvktEntryId);
+        if (!chips.length) {
+            chipsEl.hidden = true;
+            chipsEl.innerHTML = '';
+            delete chipsEl.dataset.renderedForId;
+            return;
+        }
+        if (chipsEl.dataset.renderedForId === dvktEntryId && !chipsEl.hidden && chipsEl.children.length > 0) {
+            return;
+        }
+        chipsEl.dataset.renderedForId = dvktEntryId;
+        chipsEl.innerHTML = `
+            <span class="surg-std-detail-label">Gợi ý chi tiết kỹ thuật 1 chạm (giữ nguyên Mã DVKT):</span>
+            <div class="surg-std-detail-chip-row">
+                ${chips.map((txt, idx) => `<button type="button" class="surg-detail-chip" data-detail-idx="${idx}">${Utils.escapeHtml(txt)}</button>`).join('')}
+            </div>`;
+        chipsEl.querySelectorAll('.surg-detail-chip').forEach((btn, idx) => {
+            btn.addEventListener('click', () => {
+                const chosen = chips[idx] || '';
+                if (!chosen) return;
+                const idInp = hostEl.querySelector('#surg-std-dvkt-id');
+                if (idInp && dvktEntryId) {
+                    idInp.value = dvktEntryId;
+                    idInp.dataset.userLocked = '1';
+                }
+                const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+                const methEl = form ? form.querySelector('input[name="method"]') : null;
+                if (methEl) {
+                    methEl.value = chosen;
+                    methEl.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                this._hideAutocomplete('method');
+                this._refreshStandardDvktBadgeAndHint(hostEl, dvktEntryId, chosen);
+                this._updateColumnHint();
+            });
+        });
+        chipsEl.hidden = false;
+    },
+
+    _refreshStandardDvktBadgeAndHint(hostEl, effId = '', methodText = '') {
+        if (!hostEl) return;
+        const idInp = hostEl.querySelector('#surg-std-dvkt-id');
+        const val = String(effId != null ? effId : (idInp?.value || '')).trim();
+        const clearBtn = hostEl.querySelector('#surg-std-dvkt-clear-btn');
+        const outBtn = hostEl.querySelector('#surg-std-dvkt-outside-btn');
+        const badgeSlot = hostEl.querySelector('[data-std-dvkt-badge="1"]');
+        const hintSlot = hostEl.querySelector('[data-std-dvkt-hint="1"]');
+
+        const isOut = val.toUpperCase() === 'OUTSIDE_CATALOG';
+        const idx = this._getProcedureCatalogIndex();
+        const entry = (!isOut && val && idx) ? idx.byId.get(val) : (!isOut && val ? (this._procedureCatalogCache?.procedures || []).find(p => p && p.catalogEntryId === val) : null);
+
+        if (clearBtn) clearBtn.hidden = !val;
+        if (outBtn) {
+            outBtn.classList.toggle('is-active', isOut);
+            outBtn.setAttribute('aria-pressed', isOut ? 'true' : 'false');
+        }
+        if (badgeSlot) {
+            if (entry) {
+                const cls = (entry.procedureClass && entry.procedureClass !== 'unclassified') ? entry.procedureClass : 'Chưa PL';
+                badgeSlot.innerHTML = `<span class="surg-rbt-dvkt-pill is-linked" title="${Utils.escapeHtml(entry.officialName || '')}">${Utils.escapeHtml(entry.catalogEntryId)} · ${Utils.escapeHtml(cls)}</span>`;
+            } else if (isOut) {
+                badgeSlot.innerHTML = '<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục · BCN duyệt sau</span>';
+            } else {
+                badgeSlot.innerHTML = '<span class="surg-rbt-dvkt-pill is-pending">Chưa chọn mã DVKT</span>';
+            }
+        }
+        if (hintSlot) {
+            if (entry) {
+                const codePart = (Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) ? `${entry.dvktCodes[0]} · ` : `${entry.catalogEntryId} · `;
+                const clsPart = (entry.procedureClass && entry.procedureClass !== 'unclassified') ? entry.procedureClass : 'Chưa xếp loại';
+                hintSlot.innerHTML = `<span class="is-ok">✅ ${Utils.escapeHtml(entry.officialName || '')} (${Utils.escapeHtml(codePart + clsPart)})</span>`;
+            } else if (isOut) {
+                hintSlot.innerHTML = '<span class="is-warn">⚠️ Ca ngoài danh mục BVBD — vẫn lưu bình thường để BCN đối chiếu tại Duyệt mổ.</span>';
+            } else {
+                const hasMeth = Boolean(String(methodText || '').trim());
+                hintSlot.innerHTML = `<span class="${hasMeth ? 'is-warn' : ''}">${hasMeth ? '⚠️ Chưa khớp mã DVKT — gõ tìm không dấu ở trên hoặc bấm “Ngoài danh mục BVBD” (hoặc bấm Lưu để xem 5 gợi ý).' : 'Gõ chẩn đoán hoặc phương pháp phẫu thuật ở trên để tự động ghép mã DVKT.'}</span>`;
+            }
+        }
+        this._renderStandardQuickDetailChips(hostEl, entry ? entry.catalogEntryId : '');
+    },
+
+    readStandardDvktPayload(approachType = '', methodText = '', diagText = '') {
+        const empty = { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
+        if (approachType !== 'mo' && approachType !== 'noisoi') return empty;
+        const idEl = document.getElementById('surg-std-dvkt-id');
+        let rawVal = String(idEl ? idEl.value : '').trim();
+        if (!rawVal && this._pendingDialogDvktId) {
+            rawVal = String(this._pendingDialogDvktId).trim();
+        }
+        this._pendingDialogDvktId = '';
+        if (rawVal.toUpperCase() === 'OUTSIDE_CATALOG') {
+            return { dvktEntryId: 'OUTSIDE_CATALOG', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
+        }
+        if (rawVal) {
+            const res = this.resolveStandardDvktForForm({
+                approachType,
+                dvktEntryId: rawVal,
+                method: methodText,
+                diagnosis: diagText
+            });
+            return {
+                dvktEntryId: res.dvktEntryId || '',
+                dvktCode: res.dvktCode || '',
+                dvktOfficialName: res.dvktOfficialName || '',
+                procedureClass: res.procedureClass || ''
+            };
+        }
+        const exact = this._findExactDvktProcedure(methodText, approachType);
+        if (exact && exact.approachGroup !== 'robot') {
+            const cls = (exact.procedureClass && exact.procedureClass !== 'unclassified') ? exact.procedureClass : '';
+            return {
+                dvktEntryId: String(exact.catalogEntryId || '').trim(),
+                dvktCode: (Array.isArray(exact.dvktCodes) && exact.dvktCodes[0]) ? String(exact.dvktCodes[0]).trim() : '',
+                dvktOfficialName: String(exact.officialName || '').trim(),
+                procedureClass: cls
+            };
+        }
+        return empty;
+    },
+
+    _syncSurgeryFormStandardDvktHost(existingRec = null) {
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const dvktHost = document.getElementById('surg-std-dvkt-host');
+        const noticeHost = document.getElementById('surg-std-notice-host');
+        if (!form) return;
+        const stype = form.querySelector('select[name="surgeryType"]')?.value || '';
+        const ap = document.getElementById('surgery-approach')?.value || '';
+        const isStd = (ap === 'mo' || ap === 'noisoi') && stype !== 'robot';
+
+        if (noticeHost) {
+            noticeHost.hidden = !isStd;
+            noticeHost.innerHTML = isStd ? this.renderStandardTwoLayerNoticeHtml('surgery') : '';
+        }
+        if (!dvktHost) return;
+        dvktHost.hidden = !isStd;
+        if (!isStd) return;
+
+        const diagEl = form.querySelector('input[name="diagnosis"]');
+        const methEl = form.querySelector('input[name="method"]');
+        const grp = ap;
+
+        const bindAndHydrate = () => {
+            const curIdEl = dvktHost.querySelector('#surg-std-dvkt-id');
+            let curVal = curIdEl ? String(curIdEl.value || '').trim() : '';
+            const wasLocked = Boolean(curIdEl && curIdEl.dataset.userLocked === '1');
+            const prevGrp = dvktHost.dataset.lastApproachGroup || '';
+            const switchedGroup = Boolean(prevGrp && prevGrp !== grp);
+
+            if (switchedGroup && curVal && curVal !== 'OUTSIDE_CATALOG') {
+                const idx = this._getProcedureCatalogIndex();
+                const curEntry = idx ? idx.byId.get(curVal) : null;
+                if (curEntry && curEntry.approachGroup !== grp) {
+                    curVal = '';
+                }
+            }
+            const seedExplicit = curVal || existingRec?.dvktEntryId || existingRec?.clinicalClassification?.procedureClass?.confirmedCatalogEntryId || '';
+            const methText = methEl ? String(methEl.value || '').trim() : '';
+            const diagText = diagEl ? String(diagEl.value || '').trim() : '';
+
+            dvktHost.dataset.lastApproachGroup = grp;
+            dvktHost.innerHTML = this.renderStandardDvktFieldHtml({
+                approachType: grp,
+                selectedEntryId: seedExplicit,
+                methodText: methText,
+                diagText: diagText
+            });
+
+            const idInp = dvktHost.querySelector('#surg-std-dvkt-id');
+            if (idInp && wasLocked && !switchedGroup && curVal) {
+                idInp.dataset.userLocked = '1';
+            }
+            const searchInp = dvktHost.querySelector('#surg-std-dvkt-input');
+            const listEl = dvktHost.querySelector('#surg-std-dvkt-list');
+            const clearBtn = dvktHost.querySelector('#surg-std-dvkt-clear-btn');
+            const outBtn = dvktHost.querySelector('#surg-std-dvkt-outside-btn');
+
+            const renderFilteredDropdown = (q) => {
+                if (!listEl) return;
+                const activeGrp = document.getElementById('surgery-approach')?.value || grp;
+                const matches = this._filterStandardDvktEntries(q, activeGrp, 12);
+                if (!matches.length) {
+                    listEl.innerHTML = '<div class="surg-std-dvkt-empty">Không thấy mã khớp — có thể bấm “Ngoài danh mục BVBD”.</div>';
+                    listEl.hidden = false;
+                    return;
+                }
+                const curSelId = idInp ? idInp.value : '';
+                listEl.innerHTML = matches.map(p => {
+                    const cls = (p.procedureClass && p.procedureClass !== 'unclassified') ? p.procedureClass : 'Chưa PL';
+                    const isSel = curSelId === p.catalogEntryId;
+                    return `<button type="button" class="surg-std-dvkt-opt ${isSel ? 'is-selected' : ''}" role="option" aria-selected="${isSel ? 'true' : 'false'}" data-std-eid="${Utils.escapeHtml(p.catalogEntryId)}">
+                        <span class="surg-std-dvkt-opt-name">${Utils.escapeHtml(p.officialName || '')}</span>
+                        <span class="surg-rbt-dvkt-pill ${isSel ? 'is-linked' : ''}">${Utils.escapeHtml(p.catalogEntryId)} · ${Utils.escapeHtml(cls)}</span>
+                    </button>`;
+                }).join('');
+                listEl.querySelectorAll('.surg-std-dvkt-opt').forEach(optBtn => {
+                    optBtn.addEventListener('mousedown', (ev) => {
+                        ev.preventDefault();
+                        const chosenId = optBtn.dataset.stdEid || '';
+                        if (idInp) {
+                            idInp.value = chosenId;
+                            idInp.dataset.userLocked = '1';
+                        }
+                        if (searchInp) searchInp.value = '';
+                        listEl.hidden = true;
+                        this._refreshStandardDvktBadgeAndHint(dvktHost, chosenId, methEl?.value || '');
+                        this._updateColumnHint();
+                    });
+                });
+                listEl.hidden = false;
+            };
+
+            if (searchInp) {
+                searchInp.addEventListener('focus', () => renderFilteredDropdown(searchInp.value));
+                searchInp.addEventListener('input', () => renderFilteredDropdown(searchInp.value));
+                searchInp.addEventListener('blur', () => {
+                    setTimeout(() => { if (listEl) listEl.hidden = true; }, 160);
+                });
+            }
+            if (clearBtn && idInp) {
+                clearBtn.addEventListener('click', () => {
+                    idInp.value = '';
+                    delete idInp.dataset.userLocked;
+                    if (searchInp) searchInp.value = '';
+                    this._refreshStandardDvktBadgeAndHint(dvktHost, '', methEl?.value || '');
+                    this._updateColumnHint();
+                });
+            }
+            if (outBtn && idInp) {
+                outBtn.addEventListener('click', () => {
+                    idInp.value = 'OUTSIDE_CATALOG';
+                    idInp.dataset.userLocked = '1';
+                    if (listEl) listEl.hidden = true;
+                    this._refreshStandardDvktBadgeAndHint(dvktHost, 'OUTSIDE_CATALOG', methEl?.value || '');
+                    this._updateColumnHint();
+                });
+            }
+            this._refreshStandardDvktBadgeAndHint(dvktHost, idInp ? idInp.value : '', methText);
+        };
+
+        dvktHost._stdDvktHydrate = bindAndHydrate;
+        if (!dvktHost.querySelector('#surg-std-dvkt-box') || dvktHost.dataset.lastApproachGroup !== grp) {
+            bindAndHydrate();
+        } else {
+            const idInp = dvktHost.querySelector('#surg-std-dvkt-id');
+            this._refreshStandardDvktBadgeAndHint(dvktHost, idInp ? idInp.value : '', methEl?.value || '');
+        }
+
+        const autoSyncFromInputs = () => {
+            const curAp = document.getElementById('surgery-approach')?.value || '';
+            const curStype = form.querySelector('select[name="surgeryType"]')?.value || '';
+            if ((curAp !== 'mo' && curAp !== 'noisoi') || curStype === 'robot') return;
+            const idInp = dvktHost.querySelector('#surg-std-dvkt-id');
+            if (!idInp || idInp.dataset.userLocked === '1') return;
+            const pickedId = String(methEl?.dataset?.pickedDvktId || '').trim();
+            if (pickedId && !pickedId.startsWith('ROBOT-')) {
+                idInp.value = pickedId;
+                delete methEl.dataset.pickedDvktId;
+            } else {
+                const res = this.resolveStandardDvktForForm({
+                    approachType: curAp,
+                    method: methEl ? methEl.value : '',
+                    diagnosis: diagEl ? diagEl.value : ''
+                });
+                idInp.value = res.dvktEntryId || '';
+            }
+            this._refreshStandardDvktBadgeAndHint(dvktHost, idInp.value, methEl ? methEl.value : '');
+            this._updateColumnHint();
+        };
+
+        if (methEl && methEl.dataset.stdSyncBound !== '1') {
+            methEl.dataset.stdSyncBound = '1';
+            methEl.addEventListener('input', autoSyncFromInputs);
+            methEl.addEventListener('change', autoSyncFromInputs);
+        }
+        if (diagEl && diagEl.dataset.stdSyncBound !== '1') {
+            diagEl.dataset.stdSyncBound = '1';
+            diagEl.addEventListener('input', autoSyncFromInputs);
+            diagEl.addEventListener('change', autoSyncFromInputs);
+        }
     },
 
     resolveProcedureClassForCase(s) {
@@ -1661,8 +2182,19 @@ const SurgeryPage = {
             if (rDvkt.dvktEntryId === 'OUTSIDE_CATALOG') return '';
             if (rDvkt.procedureClass && rDvkt.procedureClass !== 'unclassified') return rDvkt.procedureClass;
         }
+        const eidRaw = String(s.dvktEntryId || '').trim();
+        if (eidRaw.toUpperCase() === 'OUTSIDE_CATALOG') return '';
         const explicit = String(s.procedureClass || s.dvktClass || s.matchedClass || '').trim();
         if (explicit && explicit !== 'unclassified') return explicit;
+        if (eidRaw) {
+            const idxEarly = this._getProcedureCatalogIndex();
+            const entryById = idxEarly
+                ? idxEarly.byId.get(eidRaw)
+                : (Array.isArray(this._procedureCatalogCache?.procedures) ? this._procedureCatalogCache.procedures.find(p => p && p.catalogEntryId === eidRaw) : null);
+            if (entryById && entryById.procedureClass && entryById.procedureClass !== 'unclassified') {
+                return entryById.procedureClass;
+            }
+        }
         const normMethod = this._normSearch(s.method || '');
         if (!normMethod) return '';
         const idx = this._getProcedureCatalogIndex();
@@ -2749,11 +3281,16 @@ const SurgeryPage = {
         return items.slice(0, 10);
     },
 
-    _findExactDvktProcedure(methodStr) {
+    _findExactDvktProcedure(methodStr, approachType = '') {
         const procs = this._procedureCatalogCache?.procedures;
         if (!Array.isArray(procs) || !procs.length) return null;
         const norm = this._normSearch(methodStr);
         if (!norm) return null;
+        const grp = this._mapApproachToCatalogGroup(approachType);
+        if (grp) {
+            const hit = procs.find(p => p.approachGroup === grp && this._normSearch(p.officialName) === norm);
+            if (hit) return hit;
+        }
         return procs.find(p => this._normSearch(p.officialName) === norm) || null;
     },
 
@@ -2844,7 +3381,7 @@ const SurgeryPage = {
         this._closeDvktConfirmDialog(false);
         this._dvktDialogContext = { rawMethod, approachType, currentId: currentId || 0 };
         const initialMatches = this._findSimilarDvktProcedures(rawMethod, approachType, 5, false);
-        const totalDvkt = (this._procedureCatalogCache?.procedures || []).length || 317;
+        const totalDvkt = (this._procedureCatalogCache?.procedures || []).length || 321;
 
         const overlay = document.createElement('div');
         overlay.id = 'surgery-dvkt-dialog';
@@ -2855,17 +3392,17 @@ const SurgeryPage = {
         overlay.innerHTML = `
             <div class="surg-dvkt-dialog">
                 <div class="surg-dvkt-head">
-                    <h4 id="surg-dvkt-title" class="surg-dvkt-title">📋 Đối chiếu Dịch vụ kỹ thuật (DVKT) BVBD</h4>
-                    <p class="surg-dvkt-desc">Chọn 1 DVKT tương đương trong danh mục BVBD để BCN khoa đánh giá đúng phân cột phẫu thuật, hoặc giữ nguyên phương án tự nhập.</p>
+                    <h4 id="surg-dvkt-title" class="surg-dvkt-title">📋 Chọn Mã DVKT BVBD hoặc Xác nhận Ngoài Danh Mục</h4>
+                    <p class="surg-dvkt-desc">Chọn 1 mã DVKT bên dưới chỉ để xếp hạng cột phẫu thuật — tên kỹ thuật lâm sàng bạn đã gõ được giữ nguyên 100%, hoặc bấm Ngoài danh mục BVBD để BCN rà soát sau.</p>
                 </div>
                 <div class="surg-dvkt-current">
-                    Phương án tự nhập: <strong>${Utils.escapeHtml(rawMethod)}</strong>
+                    Phương pháp lâm sàng (giữ nguyên): <strong>${Utils.escapeHtml(rawMethod)}</strong>
                 </div>
                 <input type="search" id="surg-dvkt-search" class="surg-dvkt-search" placeholder="Tìm nhanh trong ${totalDvkt} DVKT BVBD..." aria-label="Tìm trong ${totalDvkt} dịch vụ kỹ thuật BVBD" oninput="SurgeryPage._filterDvktDialog(this.value)">
                 <div id="surg-dvkt-list" class="surg-dvkt-list" role="listbox"></div>
                 <div class="surg-dvkt-footer">
                     <button type="button" class="btn btn-secondary" onclick="SurgeryPage._closeDvktConfirmDialog(true)">Quay lại sửa</button>
-                    <button type="button" id="surg-dvkt-keep-custom-btn" class="btn btn-primary" onclick="SurgeryPage._keepCustomMethodAndSave()">Vẫn lưu phương án tự nhập</button>
+                    <button type="button" id="surg-dvkt-keep-custom-btn" class="btn btn-primary" onclick="SurgeryPage._keepCustomMethodAndSave()">Ngoài danh mục BVBD · Giữ nguyên phương án tự nhập</button>
                 </div>
             </div>
         `;
@@ -2914,16 +3451,22 @@ const SurgeryPage = {
         const proc = this._dvktDialogMatches && this._dvktDialogMatches[idx];
         const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
         if (proc && form) {
+            const eid = String(proc.catalogEntryId || '').trim();
+            this._pendingDialogDvktId = eid;
+            const stdIdEl = document.getElementById('surg-std-dvkt-id');
+            const stdHostEl = document.getElementById('surg-std-dvkt-host');
             const methodInp = form.querySelector('input[name="method"]');
+            if (stdIdEl) {
+                stdIdEl.value = eid;
+                stdIdEl.dataset.userLocked = '1';
+                this._refreshStandardDvktBadgeAndHint(stdHostEl, eid, methodInp?.value || '');
+            }
             if (methodInp) {
-                methodInp.value = proc.officialName || '';
                 if (proc.procedureClass && proc.procedureClass !== 'unclassified') {
                     methodInp.dataset.matchedClass = proc.procedureClass;
                 } else {
                     delete methodInp.dataset.matchedClass;
                 }
-                methodInp.dispatchEvent(new Event('input', { bubbles: true }));
-                methodInp.dispatchEvent(new Event('change', { bubbles: true }));
             }
             this._updateColumnHint();
         }
@@ -2936,6 +3479,16 @@ const SurgeryPage = {
 
     _keepCustomMethodAndSave() {
         const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        this._pendingDialogDvktId = 'OUTSIDE_CATALOG';
+        const stdIdEl = document.getElementById('surg-std-dvkt-id');
+        const stdHostEl = document.getElementById('surg-std-dvkt-host');
+        const methodInp = form ? form.querySelector('input[name="method"]') : null;
+        if (stdIdEl) {
+            stdIdEl.value = 'OUTSIDE_CATALOG';
+            stdIdEl.dataset.userLocked = '1';
+            this._refreshStandardDvktBadgeAndHint(stdHostEl, 'OUTSIDE_CATALOG', methodInp?.value || '');
+        }
+        this._updateColumnHint();
         this._pendingDvktConfirmed = true;
         this._closeDvktConfirmDialog(false);
         if (form) {
@@ -3583,23 +4136,35 @@ const SurgeryPage = {
             return;
         }
 
-        // Match method against catalog or explicit dataset class
-        let matchedClass = methodInp?.dataset?.matchedClass || '';
+        // Match DVKT from standard 2-layer box first for mo/noisoi, else fallback to catalog/dataset class
+        let matchedClass = '';
+        const stdIdVal = String(document.getElementById('surg-std-dvkt-id')?.value || '').trim();
         const catalogProcs = Array.isArray(this._procedureCatalogCache?.procedures)
             ? this._procedureCatalogCache.procedures
             : [];
-        const normMethod = this._normSearch(methodVal);
-        if (!matchedClass && normMethod && catalogProcs.length) {
-            const exact = catalogProcs.find(p => this._normSearch(p.officialName) === normMethod);
-            if (exact) {
-                matchedClass = exact.procedureClass || '';
-            } else if (normMethod.length >= 8) {
-                const fuzzy = catalogProcs.find(p => {
-                    const pn = this._normSearch(p.officialName);
-                    const appOk = !approachVal || p.approachGroup === approachVal || (approachVal === 'robot' && p.approachGroup === 'noisoi');
-                    return appOk && pn.length >= 8 && (pn.includes(normMethod) || normMethod.includes(pn));
-                });
-                if (fuzzy) matchedClass = fuzzy.procedureClass || '';
+        if ((approachVal === 'mo' || approachVal === 'noisoi') && stdIdVal) {
+            if (stdIdVal.toUpperCase() !== 'OUTSIDE_CATALOG') {
+                const idx = this._getProcedureCatalogIndex();
+                const stdEntry = idx ? idx.byId.get(stdIdVal) : catalogProcs.find(p => p && p.catalogEntryId === stdIdVal);
+                if (stdEntry && stdEntry.procedureClass && stdEntry.procedureClass !== 'unclassified') {
+                    matchedClass = stdEntry.procedureClass;
+                }
+            }
+        } else {
+            matchedClass = methodInp?.dataset?.matchedClass || '';
+            const normMethod = this._normSearch(methodVal);
+            if (!matchedClass && normMethod && catalogProcs.length) {
+                const exact = catalogProcs.find(p => this._normSearch(p.officialName) === normMethod);
+                if (exact) {
+                    matchedClass = exact.procedureClass || '';
+                } else if (normMethod.length >= 8) {
+                    const fuzzy = catalogProcs.find(p => {
+                        const pn = this._normSearch(p.officialName);
+                        const appOk = !approachVal || p.approachGroup === approachVal || (approachVal === 'robot' && p.approachGroup === 'noisoi');
+                        return appOk && pn.length >= 8 && (pn.includes(normMethod) || normMethod.includes(pn));
+                    });
+                    if (fuzzy) matchedClass = fuzzy.procedureClass || '';
+                }
             }
         }
 
@@ -3672,6 +4237,7 @@ const SurgeryPage = {
         this._openApprovalAfterSave = false;
         this._addNextAfterSave = false;
         this._pendingDvktConfirmed = false;
+        this._pendingDialogDvktId = '';
         if (typeof SurgeryTutorial !== 'undefined') SurgeryTutorial.close({ silent: true });
         const all = this.getAllSurgeries();
         const s = id ? all.find(x => String(x.id) === String(id)) : null;
@@ -3843,6 +4409,9 @@ const SurgeryPage = {
                     <div id="surg-rbt-notice-host" ${initApproach === 'robot' ? '' : 'hidden'}>
                         ${initApproach === 'robot' ? this.renderRobotTwoLayerNoticeHtml('surgery') : ''}
                     </div>
+                    <div id="surg-std-notice-host" ${(initApproach === 'mo' || initApproach === 'noisoi') ? '' : 'hidden'}>
+                        ${(initApproach === 'mo' || initApproach === 'noisoi') ? this.renderStandardTwoLayerNoticeHtml('surgery') : ''}
+                    </div>
                     <div class="form-row surg-row-clinical-2col">
                         <div class="form-group">
                             <label class="form-label">Chẩn đoán</label>
@@ -3869,6 +4438,7 @@ const SurgeryPage = {
                         </div>
                     </div>
                     <div id="surg-rbt-dvkt-host" data-rbt-dvkt-host="1" ${initApproach === 'robot' ? '' : 'hidden'}></div>
+                    <div id="surg-std-dvkt-host" data-std-dvkt-host="1" ${(initApproach === 'mo' || initApproach === 'noisoi') ? '' : 'hidden'}></div>
                 </div>
 
                 <!-- Card 4: Ê-kíp Phẫu thuật & Phân cột -->
@@ -4804,13 +5374,16 @@ const SurgeryPage = {
             }
 
             const rawMethod = String(f.get('method') || '').trim();
+            const diagText = String(f.get('diagnosis') || '').trim();
             const hasCatalog = Array.isArray(this._procedureCatalogCache?.procedures) && this._procedureCatalogCache.procedures.length > 0;
+            const stdDvktPayload = (approachType === 'mo' || approachType === 'noisoi')
+                ? this.readStandardDvktPayload(approachType, rawMethod, diagText)
+                : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
             const needDvktCheck = !this._pendingDvktConfirmed
-                && approachType !== 'nsth'
-                && approachType !== 'robot'
+                && (approachType === 'mo' || approachType === 'noisoi')
                 && Boolean(rawMethod)
                 && hasCatalog
-                && !this._findExactDvktProcedure(rawMethod);
+                && !stdDvktPayload.dvktEntryId;
             this._pendingDvktConfirmed = false;
             if (needDvktCheck) {
                 if (openApprovalAfter) this._openApprovalAfterSave = true;
@@ -4820,7 +5393,7 @@ const SurgeryPage = {
                 return;
             }
             const robotDvktPayload = (approachType === 'robot')
-                ? this.readRobotDvktPayload('surg-rbt-dvkt-select', rawMethod, String(f.get('diagnosis') || '').trim())
+                ? this.readRobotDvktPayload('surg-rbt-dvkt-select', rawMethod, diagText)
                 : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
 
             // Item 7: Audit trail — who created/updated this record
@@ -4903,7 +5476,9 @@ const SurgeryPage = {
                 method: f.get('method') || '',
                 ...(approachType === 'robot'
                     ? robotDvktPayload
-                    : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' }),
+                    : ((approachType === 'mo' || approachType === 'noisoi')
+                        ? stdDvktPayload
+                        : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' })),
                 notes: f.get('notes') || '',
                 isFirstCase: robotCaseSlotVal ? (robotCaseSlotVal === 'Ca 1') : !!f.get('isFirstCase'),
                 ...(isSandboxCase ? { isTestSandboxCase: true } : {})

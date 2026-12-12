@@ -260,14 +260,14 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
     def test_01_static_catalog_contract_no_prices_no_training(self) -> None:
         raw_text = (REPO_ROOT / "data" / "procedure_catalog_2026_v1.json").read_text(encoding="utf-8")
         cat = json.loads(raw_text)
-        self.assertEqual(cat.get("catalogVersion"), "2026.v3")
+        self.assertEqual(cat.get("catalogVersion"), "2026.v4")
         procs = cat.get("procedures") or []
-        self.assertEqual(len(procs), 317)
+        self.assertEqual(len(procs), 321)
         self.assertEqual(len(cat.get("robotClinicalTemplates") or []), 21)
 
         robot_procs = [p for p in procs if p.get("approachGroup") == "robot"]
-        self.assertEqual([p.get("approachGroup") for p in procs].count("mo"), 191)
-        self.assertEqual([p.get("approachGroup") for p in procs].count("noisoi"), 118)
+        self.assertEqual([p.get("approachGroup") for p in procs].count("mo"), 192)
+        self.assertEqual([p.get("approachGroup") for p in procs].count("noisoi"), 121)
         self.assertEqual(len(robot_procs), 8)
         self.assertEqual([p.get("officialName") for p in robot_procs], EXPECTED_HINOTORI_NAMES)
 

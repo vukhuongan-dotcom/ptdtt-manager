@@ -206,10 +206,10 @@ console.log(JSON.stringify(sandbox.out));
         sap_js = (REPO_ROOT / "js" / "surgery-approval.js").read_text(encoding="utf-8")
         sap_css = SURGERY_APPROVAL_CSS.read_text(encoding="utf-8")
         catalog_json = json.loads((REPO_ROOT / "data" / "procedure_catalog_2026_v1.json").read_text(encoding="utf-8"))
-        self.assertEqual(len(catalog_json.get("procedures") or []), 317)
+        self.assertEqual(len(catalog_json.get("procedures") or []), 321)
         groups = [p.get("approachGroup") for p in (catalog_json.get("procedures") or [])]
-        self.assertEqual(groups.count("mo"), 191)
-        self.assertEqual(groups.count("noisoi"), 118)
+        self.assertEqual(groups.count("mo"), 192)
+        self.assertEqual(groups.count("noisoi"), 121)
         self.assertEqual(groups.count("robot"), 8)
 
         for required_symbol in (
