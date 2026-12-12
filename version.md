@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- BUG-316: Fix test_feat295 lệch ngày mổ tiếp theo khi chạy vào Thứ Bảy (_getNextSurgeryDay) (`[BUG-316]`, build `v2612120924`).
+- BUG-316: Fix test_feat295 lệch ngày mổ tiếp theo khi chạy vào Thứ Bảy (_getNextSurgeryDay) (`[BUG-316]`, commit `070c437`, build `v2612120924`).
 - BUG-314 (v2612111652): Sửa lỗi tràn bảng Ma Trận 2 Tầng Mô hình bệnh tật ra ngoài khung thẻ và cân đối cột Mã ICD-10 / Nhóm bệnh lý (`[BUG-314]`, commit `edadb9e`, build `v2612111652`).
 - BUG-313 (v2612111410): Sửa lỗi hiển thị mobile tại header Bảng tổng hợp năng lực PT theo Bác sĩ (xếp dọc tiêu đề & mở rộng 100% thanh lọc nhóm trên 320-430px) (`[BUG-313]`, commit `2428805`, build `v2612111410`).
 - Cố định lịch trực khoa fixture trong test_feat284 tránh xung đột Trực khoa mặc định Thứ 3 (BS 9) / Thứ 6 (BS 8) (`[BUG-312]`, commit `2e0e371`, build `v2612111328`).
