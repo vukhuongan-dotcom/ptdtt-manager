@@ -175,117 +175,72 @@ const SchedulePage = {
         return all.find(s => s.weekKey === weekKey) || null;
     },
 
+    _buildFixedPositionsForWeek(weekKey) {
+        const wk = String(weekKey || '');
+        const isPostOct26 = Boolean(wk && wk >= '2026-10-26');
+        const tkT5 = isPostOct26 ? 7 : 8;     // >= 2026-10-26: BS Vĩnh Phú (7) trực T5; trước đó: BS Quy (8)
+        const tkT6 = isPostOct26 ? 8 : 7;     // >= 2026-10-26: BS Quy (8) trực T6; trước đó: BS Vĩnh Phú (7)
+        const pkB020T2 = isPostOct26 ? 8 : 7; // >= 2026-10-26: BS Quy (8) khám B020 T2
+        const pkK001T6 = isPostOct26 ? 7 : 8; // >= 2026-10-26: BS Vĩnh Phú (7) khám K001 T6
+
+        const fixed = {
+            trucKhoa: { T5_0: tkT5, T6_0: tkT6 },
+            sieuAm: { T5_0: tkT5, T6_0: tkT6 },
+            pkB023: {
+                T2_0: 5, T2_1: 5,
+                T3_0: 1, T3_1: 1,
+                T4_0: 4, T4_1: 4,
+                T5_0: 2, T5_1: 2,
+                T6_0: 6, T6_1: 6
+            },
+            pkB020: { T2_0: pkB020T2, T2_1: pkB020T2, T3_0: 2 },
+            pkK001: { T2_0: 2, T2_1: 9, T6_0: pkK001T6, T6_1: pkK001T6 },
+        };
+
+        if (wk >= '2026-08-03') {
+            fixed.trucBCN = { T2_0: 2, T3_0: 1, T4_0: 1, T5_0: 2, T6_0: 1, T7_0: 1, CN_0: 2 };
+            fixed.trucKhoa = {
+                T2_0: 4, T3_0: 9, T4_0: 6, T5_0: tkT5, T6_0: tkT6,
+                T2_2: 46, T3_2: 44, T4_2: 16, T5_2: 45, T6_2: 43,
+                T2_3: 48, T3_3: 50, T4_3: 47
+            };
+            fixed.sieuAm = { T2_0: 4, T3_0: 9, T4_0: 6, T5_0: tkT5, T6_0: tkT6 };
+
+            const monday = new Date((wk || '2026-08-03') + 'T00:00:00');
+            const baseMonday = new Date('2026-08-03T00:00:00');
+            const diffWeeks = Math.round((monday - baseMonday) / (7 * 24 * 3600 * 1000));
+            const isKip1 = (Math.abs(diffWeeks) % 2 === 0);
+            fixed.mo = {
+                T2_0: 1, T3_0: 4, T4_0: 2, T5_0: 1, T6_0: 5,
+                ...(isKip1
+                    ? { T7_1: 46, T7_2: 45, T7_3: 48 }
+                    : { T7_1: 44, T7_2: 43, T7_3: 47 })
+            };
+        }
+        return fixed;
+    },
+
+    _shouldFallbackToDefaultPos(schedule, posKey) {
+        if (!schedule || !schedule.positions || typeof schedule.positions !== 'object') return true;
+        const hasAnySavedCell = Object.values(schedule.positions).some(
+            grp => grp && typeof grp === 'object' && Object.keys(grp).length > 0
+        );
+        if (!hasAnySavedCell) return true;
+        const fixedDoctorGroups = ['trucKhoa', 'sieuAm', 'pkB023', 'pkB020', 'pkK001', 'mo', 'trucBCN'];
+        if (!fixedDoctorGroups.includes(posKey)) return false;
+        const curGrp = schedule.positions[posKey];
+        if (curGrp && typeof curGrp === 'object' && Object.keys(curGrp).length > 0) return false;
+        const hasAnyCoreDoctorGroup = ['pkB023', 'pkB020', 'pkK001', 'mo', 'trucBCN'].some(
+            k => schedule.positions[k] && typeof schedule.positions[k] === 'object' && Object.keys(schedule.positions[k]).length > 0
+        );
+        return !hasAnyCoreDoctorGroup;
+    },
+
     getDefaultCellVal(posKey, cellKey, weekKey) {
-        if (posKey === 'sieuAm') {
-            return this.getDefaultCellVal('trucKhoa', cellKey, weekKey);
-        }
-        // Quy tắc phân công Học viên cố định (bắt đầu từ tuần 2026-08-03)
-        if (weekKey >= '2026-08-03') {
-            // Trực BCN Khoa cố định: An (T2, T5, CN), Hữu (T3, T4, T6, T7)
-            if (posKey === 'trucBCN') {
-                if (cellKey === 'T2_0') return 2; // BS Khương An
-                if (cellKey === 'T3_0') return 1; // BS Hữu
-                if (cellKey === 'T4_0') return 1; // BS Hữu
-                if (cellKey === 'T5_0') return 2; // BS Khương An
-                if (cellKey === 'T6_0') return 1; // BS Hữu
-                if (cellKey === 'T7_0') return 1; // BS Hữu
-                if (cellKey === 'CN_0') return 2; // BS Khương An
-            }
-
-            // Mổ chính ca đầu tiên mỗi ngày (Slot 0 T2-T6): Hữu (T2, T5), Tuấn (T3), An (T4), Hậu (T6)
-            if (posKey === 'mo' && !cellKey.startsWith('T7_') && cellKey.endsWith('_0')) {
-                if (cellKey === 'T2_0') return 1; // BS Hữu
-                if (cellKey === 'T3_0') return 4; // BS Tuấn
-                if (cellKey === 'T4_0') return 2; // BS Khương An
-                if (cellKey === 'T5_0') return 1; // BS Hữu
-                if (cellKey === 'T6_0') return 5; // BS Hậu
-            }
-
-            if (posKey === 'trucKhoa') {
-                // Vị trí BS thứ 1 (Slot 0 - Trưởng kíp trực khoa): Tuấn - M.Đức - Nguyện - Quy - V. Phú (T2 -> T6)
-                if (cellKey === 'T2_0') return 4; // BS Tuấn
-                if (cellKey === 'T3_0') return 9; // BS M.Đức
-                if (cellKey === 'T4_0') return 6; // BS Nguyện
-                if (cellKey === 'T5_0') return 8; // BS Quy
-                if (cellKey === 'T6_0') return 7; // BS V. Phú
-
-                // Vị trí BS thứ 3 (Slot 2): Khôi - Kiệt - Phương - Luân - Phú (T2 -> T6)
-                if (cellKey === 'T2_2') return 46; // Khôi
-                if (cellKey === 'T3_2') return 44; // Kiệt
-                if (cellKey === 'T4_2') return 16; // Phương
-                if (cellKey === 'T5_2') return 45; // Luân
-                if (cellKey === 'T6_2') return 43; // Phú
-
-                // Vị trí BS thứ 4 (Slot 3): Thành - Tú - Sang (T2 -> T4)
-                if (cellKey === 'T2_3') return 48; // Thành
-                if (cellKey === 'T3_3') return 50; // Tú
-                if (cellKey === 'T4_3') return 47; // Sang
-            }
-
-            if (posKey === 'mo' && cellKey.startsWith('T7_')) {
-                // Phân công mổ thứ 7: chừa trống vị trí đầu tiên dành cho BS chính, luân phiên 1 kíp mỗi tuần
-                const monday = new Date((weekKey || '2026-08-03') + 'T00:00:00');
-                const baseMonday = new Date('2026-08-03T00:00:00');
-                const diffWeeks = Math.round((monday - baseMonday) / (7 * 24 * 3600 * 1000));
-                const isKip1 = (Math.abs(diffWeeks) % 2 === 0);
-
-                if (cellKey === 'T7_0') return ''; // Vị trí đầu tiên chừa trống cho bác sĩ chính
-                if (isKip1) {
-                    // Kíp 1: Khôi (46), Luân (45), Thành (48)
-                    if (cellKey === 'T7_1') return 46;
-                    if (cellKey === 'T7_2') return 45;
-                    if (cellKey === 'T7_3') return 48;
-                } else {
-                    // Kíp 2: Kiệt (44), Phú (43), Sang (47)
-                    if (cellKey === 'T7_1') return 44;
-                    if (cellKey === 'T7_2') return 43;
-                    if (cellKey === 'T7_3') return 47;
-                }
-            }
-        }
-
-        if (weekKey >= '2026-10-26') {
-            if (posKey === 'pkK001') {
-                if (cellKey === 'T2_0') return 2; // BS Khương An
-                if (cellKey === 'T2_1') return 9; // BS Minh Đức
-                if (cellKey === 'T6_0' || cellKey === 'T6_1') return 7; // BS Vĩnh Phú (đổi lại sau 3 tháng)
-            }
-            if (posKey === 'pkB020') {
-                if (cellKey === 'T2_0' || cellKey === 'T2_1') return 8; // BS Quy (đổi lại sau 3 tháng)
-                if (cellKey === 'T3_0') return 2; // BS Khương An
-            }
-            if (posKey === 'trucKhoa') {
-                if (cellKey === 'T5_0') return 7; // BS Vĩnh Phú (đổi lại sau 3 tháng)
-                if (cellKey === 'T6_0') return 8; // BS Quy (đổi lại sau 3 tháng)
-            }
-            if (posKey === 'pkB023') {
-                if (cellKey === 'T2_0' || cellKey === 'T2_1') return 5; // BS Hậu
-                if (cellKey === 'T3_0' || cellKey === 'T3_1') return 1; // BS Hữu
-                if (cellKey === 'T4_0' || cellKey === 'T4_1') return 4; // BS Tuấn
-                if (cellKey === 'T5_0' || cellKey === 'T5_1') return 2; // BS Khương An
-                if (cellKey === 'T6_0' || cellKey === 'T6_1') return 6; // BS Nguyện
-            }
-        } else {
-            if (posKey === 'pkK001') {
-                if (cellKey === 'T2_0') return 2; // BS Khương An
-                if (cellKey === 'T2_1') return 9; // BS Minh Đức
-                if (cellKey === 'T6_0' || cellKey === 'T6_1') return 8; // BS Quy (từ 27/07)
-            }
-            if (posKey === 'pkB020') {
-                if (cellKey === 'T2_0' || cellKey === 'T2_1') return 7; // BS Vĩnh Phú (từ 27/07)
-                if (cellKey === 'T3_0') return 2; // BS Khương An
-            }
-            if (posKey === 'trucKhoa') {
-                if (cellKey === 'T5_0') return 8; // BS Quy (từ 27/07)
-                if (cellKey === 'T6_0') return 7; // BS Vĩnh Phú (từ 27/07)
-            }
-            if (posKey === 'pkB023') {
-                if (cellKey === 'T2_0' || cellKey === 'T2_1') return 5; // BS Hậu
-                if (cellKey === 'T3_0' || cellKey === 'T3_1') return 1; // BS Hữu
-                if (cellKey === 'T4_0' || cellKey === 'T4_1') return 4; // BS Tuấn
-                if (cellKey === 'T5_0' || cellKey === 'T5_1') return 2; // BS Khương An
-                if (cellKey === 'T6_0' || cellKey === 'T6_1') return 6; // BS Nguyện
-            }
+        const fixed = this._buildFixedPositionsForWeek(weekKey);
+        const grp = fixed[posKey];
+        if (grp && Object.prototype.hasOwnProperty.call(grp, cellKey)) {
+            return grp[cellKey];
         }
         return '';
     },
@@ -748,7 +703,7 @@ const SchedulePage = {
                     if (dirtyPositions) {
                         val = (dirtyData && cellKey in dirtyData) ? dirtyData[cellKey] : '';
                     } else {
-                        val = (baseData && cellKey in baseData) ? baseData[cellKey] : (schedule ? '' : this.getDefaultCellVal(pos.key, cellKey, weekKey));
+                        val = (baseData && cellKey in baseData) ? baseData[cellKey] : (this._shouldFallbackToDefaultPos(schedule, pos.key) ? this.getDefaultCellVal(pos.key, cellKey, weekKey) : '');
                     }
                     if (val) effectivePositions[pos.key][cellKey] = parseInt(val);
                 });
@@ -1628,7 +1583,7 @@ const SchedulePage = {
                 const cellKey = `${dayKey}_${slot}`;
                 const val = dirtyPositions
                     ? ((dirtyData && cellKey in dirtyData) ? dirtyData[cellKey] : '')
-                    : ((data && cellKey in data) ? data[cellKey] : (schedule ? '' : this.getDefaultCellVal(pos.key, cellKey, weekKey)));
+                    : ((data && cellKey in data) ? data[cellKey] : (this._shouldFallbackToDefaultPos(schedule, pos.key) ? this.getDefaultCellVal(pos.key, cellKey, weekKey) : ''));
                 const slotLabel = pos.slotLabels ? pos.slotLabels[slot] : '';
                 const leadClass = isLeadSlot ? ' schedule-lead-slot' : '';
 
@@ -1788,11 +1743,11 @@ const SchedulePage = {
                     <span>PNG</span>
                 </button>
                 ${isAdmin ? `
-                <button type="button" class="sched-sheet-btn" onclick="Modal.close();SchedulePage.copyFromPrevWeek()">
+                <button type="button" class="sched-sheet-btn" onclick="Modal.close();setTimeout(()=>SchedulePage.copyFromPrevWeek(),0)">
                     <span>${this._ico('copy', 15)} Sao chép lịch từ tuần trước</span>
                     <span>Tuần trước</span>
                 </button>
-                <button type="button" class="sched-sheet-btn is-danger" onclick="Modal.close();SchedulePage.clearSchedule()">
+                <button type="button" class="sched-sheet-btn is-danger" onclick="Modal.close();setTimeout(()=>SchedulePage.clearSchedule(),0)">
                     <span>${this._ico('trash', 15)} Xoá các vị trí linh hoạt tuần này</span>
                     <span>Xoá</span>
                 </button>` : ''}
@@ -1960,6 +1915,9 @@ const SchedulePage = {
     },
 
     onCellChange(el) {
+        if (typeof ScheduleTutorial !== 'undefined' && ScheduleTutorial._isOpen) {
+            ScheduleTutorial.close({ silent: true });
+        }
         this.pushUndoState();
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
@@ -2138,6 +2096,9 @@ const SchedulePage = {
     },
 
     async saveSchedule() {
+        if (typeof ScheduleTutorial !== 'undefined' && ScheduleTutorial._isOpen) {
+            ScheduleTutorial.close({ silent: true });
+        }
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         if (!this.canEditSchedule(weekKey)) {
@@ -2209,6 +2170,7 @@ const SchedulePage = {
     },
 
     async clearSchedule() {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         if (!this.canEditSchedule(weekKey)) {
@@ -2227,42 +2189,9 @@ const SchedulePage = {
 
         this.pushUndoState();
 
-        const clearedPositions = {};
-        if (weekKey >= '2026-08-03') {
-            clearedPositions.trucBCN = {
-                T2_0: 2, T3_0: 1, T4_0: 1, T5_0: 2, T6_0: 1, T7_0: 1, CN_0: 2
-            };
-
-            clearedPositions.trucKhoa = {
-                T2_0: 4, T3_0: 9, T4_0: 6, T5_0: 8, T6_0: 7,
-                T2_2: 46, T3_2: 44, T4_2: 16, T5_2: 45, T6_2: 43,
-                T2_3: 48, T3_3: 50, T4_3: 47
-            };
-
-            clearedPositions.sieuAm = {
-                T2_0: 4, T3_0: 9, T4_0: 6, T5_0: 8, T6_0: 7
-            };
-
-            clearedPositions.pkB023 = {
-                T2_0: 5, T2_1: 5,
-                T3_0: 1, T3_1: 1,
-                T4_0: 4, T4_1: 4,
-                T5_0: 2, T5_1: 2,
-                T6_0: 6, T6_1: 6
-            };
-            clearedPositions.pkB020 = { T2_0: 7, T2_1: 7, T3_0: 2 };
-            clearedPositions.pkK001 = { T2_0: 2, T2_1: 9, T6_0: 8, T6_1: 8 };
-
-            const monday = new Date((weekKey || '2026-08-03') + 'T00:00:00');
-            const baseMonday = new Date('2026-08-03T00:00:00');
-            const diffWeeks = Math.round((monday - baseMonday) / (7 * 24 * 3600 * 1000));
-            const isKip1 = (Math.abs(diffWeeks) % 2 === 0);
-
-            clearedPositions.mo = {
-                T2_0: 1, T3_0: 4, T4_0: 2, T5_0: 1, T6_0: 5,
-                ...(isKip1 ? { T7_1: 46, T7_2: 45, T7_3: 48 } : { T7_1: 44, T7_2: 43, T7_3: 47 })
-            };
-        }
+        const clearedPositions = weekKey >= '2026-08-03'
+            ? this._buildFixedPositionsForWeek(weekKey)
+            : {};
 
         const keepRobot = weekKey >= '2026-11-30'
             ? (this.getScheduleData(weekKey)?.robotSurgery || [])
@@ -3032,6 +2961,7 @@ const SchedulePage = {
     },
 
     async copyFromPrevWeek() {
+        if (typeof ScheduleTutorial !== 'undefined') ScheduleTutorial.close({ silent: true });
         const dates = this.getWeekDates(this.weekOffset);
         const weekKey = this.getWeekKey(dates);
         if (!this.canEditSchedule(weekKey)) {
@@ -3053,7 +2983,7 @@ const SchedulePage = {
 
         const confirmed = await Confirm.show({
             title: 'Sao chép lịch tuần trước',
-            message: 'Sao chép các vị trí linh hoạt từ tuần trước vào tuần này?<br>Các <strong>vị trí trực khoa cố định, lịch mổ Thứ 7</strong> được giữ nguyên và <strong>không sao chép ghi chú nghỉ phép tuần cũ</strong> để tránh cảnh báo nhầm.',
+            message: 'Sao chép các vị trí linh hoạt từ tuần trước vào tuần này?<br>Các <strong>vị trí trực khoa cố định, phòng khám, lịch mổ Thứ 7, lịch trực Điều dưỡng/Hộ lý và thẻ ghi chú đã có của tuần này</strong> được giữ nguyên; <strong>không sao chép ghi chú nghỉ phép tuần cũ</strong>.',
             icon: '📋',
             type: 'warning',
             confirmText: 'Sao chép lịch',
@@ -3063,98 +2993,54 @@ const SchedulePage = {
 
         this.pushUndoState();
 
-        // Copy data directly in store (do NOT carry over old week's leave/absence notes)
+        const existingSchedule = this.getScheduleData(weekKey);
+        const existingNotesState = this._getEffectiveNotesState(weekKey, existingSchedule);
+        const copiedNoteItems = Array.isArray(existingNotesState.noteItems) ? existingNotesState.noteItems : [];
+        const copiedFreeNotes = typeof existingNotesState.freeNotes === 'string' ? existingNotesState.freeNotes : '';
+        const copiedNotes = this._compileScheduleNotes(copiedNoteItems, copiedFreeNotes);
+
         const copiedPositions = JSON.parse(JSON.stringify(prevSchedule.positions));
-        const copiedNotes = '';
-        const copiedNoteItems = [];
-        const copiedFreeNotes = '';
         const copiedRobot = weekKey >= '2026-11-30'
-            ? (this.getScheduleData(weekKey)?.robotSurgery || [])
+            ? (existingSchedule?.robotSurgery || [])
             : (prevSchedule.robotSurgery ? JSON.parse(JSON.stringify(prevSchedule.robotSurgery)) : []);
 
-        // Không sao chép lịch trực Điều dưỡng & Hộ lý từ tuần 2026-08-10
+        // Giữ nguyên lịch trực Điều dưỡng & Hộ lý hiện có của tuần đích (không sao chép từ tuần cũ, không xóa của ĐD Trưởng)
         if (weekKey >= '2026-08-10') {
-            copiedPositions.trucDD = {};
-            copiedPositions.trucHL = {};
+            copiedPositions.trucDD = existingSchedule?.positions?.trucDD ? JSON.parse(JSON.stringify(existingSchedule.positions.trucDD)) : {};
+            copiedPositions.trucHL = existingSchedule?.positions?.trucHL ? JSON.parse(JSON.stringify(existingSchedule.positions.trucHL)) : {};
         }
 
-        // Bảo vệ các vị trí cố định từ tuần 2026-08-03 không bị ghi đè
+        // Bảo vệ & áp dụng đồng bộ các vị trí cố định qua SSoT _buildFixedPositionsForWeek(weekKey)
         if (weekKey >= '2026-08-03') {
-            // Trực BCN Khoa cố định: An (T2, T5, CN), Hữu (T3, T4, T6, T7)
-            copiedPositions.trucBCN = {
-                'T2_0': 2, 'T3_0': 1, 'T4_0': 1, 'T5_0': 2, 'T6_0': 1, 'T7_0': 1, 'CN_0': 2
-            };
+            const fixed = this._buildFixedPositionsForWeek(weekKey);
+            copiedPositions.trucBCN = { ...(fixed.trucBCN || {}) };
+            copiedPositions.trucKhoa = { ...(copiedPositions.trucKhoa || {}), ...(fixed.trucKhoa || {}) };
+            copiedPositions.sieuAm = { ...(fixed.sieuAm || {}) };
+            copiedPositions.pkB023 = { ...(fixed.pkB023 || {}) };
+            copiedPositions.pkB020 = { ...(fixed.pkB020 || {}) };
+            copiedPositions.pkK001 = { ...(fixed.pkK001 || {}) };
 
-            if (!copiedPositions.trucKhoa) copiedPositions.trucKhoa = {};
-            // Trưởng kíp Trực khoa (Slot 0): Tuấn - M.Đức - Nguyện - Quy - V.Phú
-            copiedPositions.trucKhoa['T2_0'] = 4; // Tuấn
-            copiedPositions.trucKhoa['T3_0'] = 9; // M.Đức
-            copiedPositions.trucKhoa['T4_0'] = 6; // Nguyện
-            copiedPositions.trucKhoa['T5_0'] = 8; // Quy
-            copiedPositions.trucKhoa['T6_0'] = 7; // V.Phú
-
-            // Vị trí BS thứ 3 (Slot 2): Khôi - Kiệt - Phương - Luân - Phú
-            copiedPositions.trucKhoa['T2_2'] = 46; // Khôi
-            copiedPositions.trucKhoa['T3_2'] = 44; // Kiệt
-            copiedPositions.trucKhoa['T4_2'] = 16; // Phương
-            copiedPositions.trucKhoa['T5_2'] = 45; // Luân
-            copiedPositions.trucKhoa['T6_2'] = 43; // Phú
-
-            // Vị trí BS thứ 4 (Slot 3): Thành - Tú - Sang
-            copiedPositions.trucKhoa['T2_3'] = 48; // Thành
-            copiedPositions.trucKhoa['T3_3'] = 50; // Tú
-            copiedPositions.trucKhoa['T4_3'] = 47; // Sang
-
-            // Siêu âm sáng (đồng bộ với Trưởng kíp)
-            copiedPositions.sieuAm = {
-                'T2_0': 4, 'T3_0': 9, 'T4_0': 6, 'T5_0': 8, 'T6_0': 7
-            };
-
-            // Lịch phòng khám cố định (xóa hoàn toàn dữ liệu phòng khám từ tuần cũ để không bị ghi đè)
-            copiedPositions.pkB023 = {
-                'T2_0': 5, 'T2_1': 5, // BS Hậu
-                'T3_0': 1, 'T3_1': 1, // BS Hữu
-                'T4_0': 4, 'T4_1': 4, // BS Tuấn
-                'T5_0': 2, 'T5_1': 2, // BS Khương An
-                'T6_0': 6, 'T6_1': 6  // BS Nguyện
-            };
-            copiedPositions.pkB020 = {
-                'T2_0': 7, 'T2_1': 7, // BS Vĩnh Phú
-                'T3_0': 2            // BS Khương An
-            };
-            copiedPositions.pkK001 = {
-                'T2_0': 2, 'T2_1': 9, // BS Khương An & BS Minh Đức
-                'T6_0': 8, 'T6_1': 8  // BS Quy
-            };
-
-            // Mổ chính ca đầu tiên mỗi ngày (Slot 0 T2-T6): Hữu (T2, T5), Tuấn (T3), An (T4), Hậu (T6)
             if (!copiedPositions.mo) copiedPositions.mo = {};
-            copiedPositions.mo['T2_0'] = 1; // Hữu
-            copiedPositions.mo['T3_0'] = 4; // Tuấn
-            copiedPositions.mo['T4_0'] = 2; // An
-            copiedPositions.mo['T5_0'] = 1; // Hữu
-            copiedPositions.mo['T6_0'] = 5; // Hậu
-
-            // Lịch mổ Thứ 7 (T7): chừa trống vị trí đầu tiên, luân phiên Kíp 1 & Kíp 2
-            const monday = new Date((weekKey || '2026-08-03') + 'T00:00:00');
-            const baseMonday = new Date('2026-08-03T00:00:00');
-            const diffWeeks = Math.round((monday - baseMonday) / (7 * 24 * 3600 * 1000));
-            const isKip1 = (Math.abs(diffWeeks) % 2 === 0);
-
-            // Clear previous T7 slots
             Object.keys(copiedPositions.mo).forEach(k => {
                 if (k.startsWith('T7_')) delete copiedPositions.mo[k];
             });
+            Object.assign(copiedPositions.mo, fixed.mo || {});
 
-            if (isKip1) {
-                copiedPositions.mo['T7_1'] = 46; // Khôi
-                copiedPositions.mo['T7_2'] = 45; // Luân
-                copiedPositions.mo['T7_3'] = 48; // Thành
-            } else {
-                copiedPositions.mo['T7_1'] = 44; // Kiệt
-                copiedPositions.mo['T7_2'] = 43; // Phú
-                copiedPositions.mo['T7_3'] = 47; // Sang
-            }
+            // Gỡ các ô mổ linh hoạt (slot >= 1 T2–T6) nếu BS đó trùng Trực khoa cố định cùng ngày (vd BS Phú trực T5)
+            DAYS.slice(0, 5).forEach(dayKey => {
+                const tkSet = new Set();
+                for (let sl = 0; sl < 4; sl++) {
+                    const sid = parseInt(copiedPositions.trucKhoa[`${dayKey}_${sl}`], 10);
+                    if (sid > 0) tkSet.add(sid);
+                }
+                for (let sl = 1; sl < 9; sl++) {
+                    const ck = `${dayKey}_${sl}`;
+                    const mid = parseInt(copiedPositions.mo[ck], 10);
+                    if (mid > 0 && tkSet.has(mid)) {
+                        delete copiedPositions.mo[ck];
+                    }
+                }
+            });
         }
 
         const saved = await this._upsertSchedule(weekKey, dates, { positions: copiedPositions, notes: copiedNotes, noteItems: copiedNoteItems, freeNotes: copiedFreeNotes, robotSurgery: copiedRobot });
@@ -3212,7 +3098,7 @@ const SchedulePage = {
                         const dayKey = DAYS[dayIdx];
                         const cellKey = `${dayKey}_${slot}`;
                         const posData = schedule?.positions?.[pos.key];
-                        const staffId = (posData && cellKey in posData) ? posData[cellKey] : (schedule ? '' : this.getDefaultCellVal(pos.key, cellKey, weekKey));
+                        const staffId = (posData && cellKey in posData) ? posData[cellKey] : (this._shouldFallbackToDefaultPos(schedule, pos.key) ? this.getDefaultCellVal(pos.key, cellKey, weekKey) : '');
                         let name = '';
                         if (staffId) {
                             const member = staff.find(s => s.id === parseInt(staffId));

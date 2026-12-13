@@ -36,6 +36,7 @@
 .toast.hide {
     transform: translateX(120%);
     opacity: 0;
+    pointer-events: none !important;
 }
 
 .toast-icon {

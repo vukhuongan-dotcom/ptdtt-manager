@@ -123,10 +123,12 @@
 
 /* Select in cells */
 .schedule-select {
+    display: block;
     width: 100%;
-    padding: 4px 2px;
+    min-height: 32px;
+    padding: 5px 4px;
     background: transparent;
-    border: 1px solid transparent;
+    border: 1px dashed rgba(148, 163, 184, 0.35);
     border-radius: 4px;
     color: var(--text-muted);
     font-family: inherit;
@@ -151,6 +153,13 @@
 .schedule-select.has-value {
     color: var(--text-primary);
     font-weight: 500;
+    border-color: transparent;
+}
+[data-theme="dark"] .schedule-select {
+    border-color: rgba(148, 163, 184, 0.25);
+}
+[data-theme="dark"] .schedule-select.has-value {
+    border-color: transparent;
 }
 
 /* Lead position: bold first slot for Mổ and Trực khoa */

@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612131424`
+> 📌 **Current Build Stamp:** `2612131637`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- BUG-325 (v2612131637): Sửa lỗi khóa chọn BS Quy phụ mổ Robot Thứ 5 (mã chết lịch trực T5/T6) và lỗi sao chép, hiển thị rỗng, cản click vị trí BS trên Lịch phân công tuần (`[BUG-325]`, build `v2612131637`).
 - BUG-322 (v2612131332): Khắc phục lỗi đồng hồ #live-clock chữ trắng nền trắng trên Mobile chế độ Sáng và bổ sung kiểm thử tương phản WCAG >= 4.5:1 trên Sáng/Tối #0C1022 (`[BUG-322]`, commit `61877d7`, build `v2612131332`).
 - BUG-316: Fix test_feat295 lệch ngày mổ tiếp theo khi chạy vào Thứ Bảy (_getNextSurgeryDay) (`[BUG-316]`, commit `070c437`, build `v2612120924`).
 - BUG-314 (v2612111652): Sửa lỗi tràn bảng Ma Trận 2 Tầng Mô hình bệnh tật ra ngoài khung thẻ và cân đối cột Mã ICD-10 / Nhóm bệnh lý (`[BUG-314]`, commit `edadb9e`, build `v2612111652`).
