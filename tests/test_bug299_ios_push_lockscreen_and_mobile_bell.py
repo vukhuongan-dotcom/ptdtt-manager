@@ -633,8 +633,41 @@ class TestBug299IosPushLockscreenAndMobileBell(unittest.TestCase):
             # Sound toggle defaults to checked (ON)
             self.assertTrue(page.is_checked("#notif-inapp-sound-toggle"))
 
-            # Alert sound plays for urgent & important, NEVER for info!
+            # FEAT-326: Automated browser (navigator.webdriver === true) must skip alert audio & unlock
+            notif_src = (REPO_ROOT / "js" / "notifications.js").read_text(encoding="utf-8")
+            self.assertIn("navigator.webdriver === true", notif_src)
+            res_webdriver = page.evaluate("""() => {
+                window.__audioPlayCalls = [];
+                Notifications._lastSoundPlayedAt = 0;
+                Notifications._unlockAudioContext();
+                const wdUrg = Notifications.playInAppAlertSound('urgent');
+                const wdForce = Notifications.playInAppAlertSound('urgent', { force: true });
+                const wdFallback = Notifications._playWebAudioFallbackChime();
+                return {
+                    webdriver: navigator.webdriver,
+                    wdUrg,
+                    wdForce,
+                    wdFallback,
+                    alertAudioEl: Notifications._alertAudioEl,
+                    audioCtx: Notifications._audioCtx,
+                    audioUnlocked: Notifications._audioUnlocked,
+                    audioUnlockHandler: Notifications._audioUnlockHandler,
+                    count: window.__audioPlayCalls.length,
+                };
+            }""")
+            self.assertTrue(res_webdriver["webdriver"], res_webdriver)
+            self.assertFalse(res_webdriver["wdUrg"], res_webdriver)
+            self.assertFalse(res_webdriver["wdForce"], res_webdriver)
+            self.assertFalse(res_webdriver["wdFallback"], res_webdriver)
+            self.assertIsNone(res_webdriver["alertAudioEl"], res_webdriver)
+            self.assertIsNone(res_webdriver["audioCtx"], res_webdriver)
+            self.assertFalse(res_webdriver["audioUnlocked"], res_webdriver)
+            self.assertIsNone(res_webdriver["audioUnlockHandler"], res_webdriver)
+            self.assertEqual(res_webdriver["count"], 0, res_webdriver)
+
+            # Alert sound plays for urgent & important, NEVER for info in normal (non-webdriver) browsers!
             res_sound = page.evaluate("""() => {
+                Object.defineProperty(navigator, 'webdriver', { configurable: true, get: () => false });
                 window.__audioPlayCalls = [];
                 Notifications._lastSoundPlayedAt = 0;
                 const rUrg = Notifications.playInAppAlertSound('urgent');

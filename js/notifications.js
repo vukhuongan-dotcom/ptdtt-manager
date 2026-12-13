@@ -664,8 +664,12 @@ const Notifications = {
         return true;
     },
 
+    _isAutomatedBrowser() {
+        return typeof navigator !== 'undefined' && navigator.webdriver === true;
+    },
+
     _bindAudioUnlockOnce() {
-        if (typeof document === 'undefined' || this._audioUnlockHandler) return;
+        if (this._isAutomatedBrowser() || typeof document === 'undefined' || this._audioUnlockHandler) return;
         const unlock = () => {
             this._unlockAudioContext();
             ['pointerdown', 'touchstart', 'click'].forEach(ev => {
@@ -680,6 +684,7 @@ const Notifications = {
     },
 
     _unlockAudioContext() {
+        if (this._isAutomatedBrowser()) return;
         try {
             if (typeof Audio !== 'undefined' && !this._alertAudioEl) {
                 this._alertAudioEl = new Audio('/sounds/notif-alert.wav');
@@ -712,6 +717,7 @@ const Notifications = {
     },
 
     _playWebAudioFallbackChime() {
+        if (this._isAutomatedBrowser()) return false;
         try {
             const Ctx = (typeof window !== 'undefined') && (window.AudioContext || window.webkitAudioContext);
             if (!Ctx) return false;
@@ -741,6 +747,7 @@ const Notifications = {
     },
 
     playInAppAlertSound(priority = 'important', opts = {}) {
+        if (this._isAutomatedBrowser()) return false;
         const force = Boolean(opts && opts.force);
         const normPrio = String(priority || 'important').toLowerCase();
         if (!force) {
