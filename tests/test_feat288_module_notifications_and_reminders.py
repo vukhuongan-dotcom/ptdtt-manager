@@ -279,7 +279,7 @@ class TestFeat288ModuleNotificationsAndReminders(unittest.TestCase):
         cur_end = cur_mon + timedelta(days=6)
         past_mon = cur_mon - timedelta(days=14)
         past_end = past_mon + timedelta(days=6)
-        next_mon = cur_mon + timedelta(days=7)
+        next_mon = cur_mon + timedelta(days=14 if today_d.weekday() >= 5 else 7)
         next_end = next_mon + timedelta(days=6)
 
         day_toks = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]

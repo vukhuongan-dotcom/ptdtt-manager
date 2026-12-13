@@ -554,7 +554,58 @@ const App = {
         }
     },
 
-    // Hide nav items based on role
+    // Hide nav items based on role & mark 5 mobile pinned tabs + "Khác" active state
+    _getMobilePinnedPages() {
+        const showApproval = typeof SurgeryApprovalPage !== 'undefined'
+            && typeof SurgeryApprovalPage.isFeatureVisibleForCurrentUser === 'function'
+            && SurgeryApprovalPage.isFeatureVisibleForCurrentUser();
+        return showApproval
+            ? ['dashboard', 'surgery', 'robot-schedule', 'surgery-approval', 'schedule']
+            : ['dashboard', 'surgery', 'robot-schedule', 'reports', 'schedule'];
+    },
+
+    _syncMobileMoreActiveState() {
+        const moreBtn = document.getElementById('nav-mobile-more');
+        if (!moreBtn) return;
+        const pinned = this._getMobilePinnedPages();
+        const isMoreActive = Boolean(this.currentPage && !pinned.includes(this.currentPage));
+        moreBtn.classList.toggle('active', isMoreActive);
+        if (isMoreActive) {
+            moreBtn.setAttribute('aria-current', 'page');
+        } else {
+            moreBtn.removeAttribute('aria-current');
+        }
+    },
+
+    openMobileMoreNavSheet() {
+        this.closeMobileAccountMenu();
+        const pinned = this._getMobilePinnedPages();
+        const items = [...document.querySelectorAll('.sidebar-nav .nav-item')].filter(el => {
+            const pid = el.dataset.page;
+            if (!pid || pid === 'patients' || pid === 'tasks') return false;
+            if (el.style.display === 'none') return false;
+            return !pinned.includes(pid);
+        });
+        const esc = (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml.bind(Utils) : (s => String(s || ''));
+        const buttonsHtml = items.map(el => {
+            const pageId = el.dataset.page;
+            const label = (el.querySelector('span')?.textContent || el.getAttribute('aria-label') || pageId).trim();
+            const svgEl = el.querySelector('svg.nav-icon');
+            const iconHtml = svgEl
+                ? svgEl.outerHTML
+                : (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('grid', 20) : '');
+            const isActive = this.currentPage === pageId ? ' is-active' : '';
+            return `<button type="button" class="mobile-more-nav-item${isActive}" data-more-page="${esc(pageId)}" onclick="Modal.close(); App.navigate('${esc(pageId)}')">
+                <span class="mobile-more-nav-ico" aria-hidden="true">${iconHtml}</span>
+                <span class="mobile-more-nav-label">${esc(label)}</span>
+            </button>`;
+        }).join('');
+        const html = `<div class="mobile-more-nav-grid" role="navigation" aria-label="Các phân hệ khác">${buttonsHtml}</div>`;
+        if (typeof Modal !== 'undefined' && typeof Modal.open === 'function') {
+            Modal.open('Danh mục khác', html);
+        }
+    },
+
     updateNavVisibility() {
         const isAdmin = this.isAdmin();
         const isSuperAdmin = this.isSuperAdmin();
@@ -586,6 +637,14 @@ const App = {
                 this.navigate('dashboard');
             }
         }
+        const pinned = this._getMobilePinnedPages();
+        document.querySelectorAll('.sidebar-nav .nav-item').forEach(item => {
+            const pid = item.dataset.page;
+            const isVisible = item.style.display !== 'none';
+            const isPinned = Boolean(isVisible && pid && pinned.includes(pid));
+            item.setAttribute('data-mobile-pinned', isPinned ? '1' : '0');
+        });
+        this._syncMobileMoreActiveState();
         this._updateMobileNavScrollFades();
     },
 
@@ -694,7 +753,7 @@ const App = {
         const staffRec = (typeof Store !== 'undefined' && Store.getById)
             ? (Store.getById('staff', Number(session.staffId)) || null)
             : null;
-        const avatarColor = (staffRec && staffRec.color) || session.color || 'var(--gradient-accent)';
+        const avatarColor = (staffRec && staffRec.color) || session.color || 'var(--primary-fill)';
         const displayName = session.name || session.username || 'Tài khoản';
         const initials = (typeof Utils !== 'undefined' && Utils.getInitials) ? Utils.getInitials(displayName) : 'NV';
         const hasPhoto = session.staffId && (typeof STAFF_PHOTO_IDS !== 'undefined') && STAFF_PHOTO_IDS.has(Number(session.staffId));
@@ -702,7 +761,7 @@ const App = {
         const escName = (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(displayName) : displayName;
 
         const avatarInner = hasPhoto
-            ? `<img src="img/staff/${Number(session.staffId)}.webp${photoVer}" alt="" width="34" height="34" loading="lazy" class="staff-avatar-img" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><span class="staff-avatar-sm" style="display:none;background:${avatarColor}">${initials}</span>`
+            ? `<img src="img/staff/${Number(session.staffId)}.webp${photoVer}" alt="" width="34" height="34" loading="eager" class="staff-avatar-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.textContent=fb.dataset.initials||'';fb.style.display='flex';}"><span class="staff-avatar-sm" data-initials="${initials}" style="display:none;background:${avatarColor}"></span>`
             : `<span class="staff-avatar-sm" style="background:${avatarColor}">${initials}</span>`;
 
         area.innerHTML = `
@@ -778,12 +837,12 @@ const App = {
             ${isPilot ? `
             <button type="button" role="menuitem" class="mobile-account-menu-item" id="mobile-push-settings-btn"
                 onclick="App.closeMobileAccountMenu(); Notifications._openPilotDrawer('mobile'); Notifications._switchPilotView('settings');">
-                <span class="mobile-account-menu-ico" aria-hidden="true">⚙️</span>
+                <span class="mobile-account-menu-ico" aria-hidden="true">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('settings', 16) : ''}</span>
                 <span>Cài đặt Push &amp; Chẩn đoán</span>
             </button>` : ''}
             <button type="button" role="menuitem" class="mobile-account-menu-item" id="mobile-change-pw-btn"
                 onclick="App.closeMobileAccountMenu(); Auth.openChangePassword();">
-                <span class="mobile-account-menu-ico" aria-hidden="true">🔑</span>
+                <span class="mobile-account-menu-ico" aria-hidden="true">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('key', 16) : ''}</span>
                 <span>Đổi mật khẩu</span>
             </button>
         `;
@@ -913,18 +972,18 @@ const App = {
                 <span class="notif-bell-label">Thông báo</span>
             </div>
             <div class="user-info" id="user-info-toggle">
-                ${Utils.renderAvatar({ id: session.staffId, name: session.name, color: session.color || 'var(--gradient-accent)' }, 'sm', { extraClass: 'user-avatar' })}
+                ${Utils.renderAvatar({ id: session.staffId, name: session.name, color: session.color || 'var(--primary-fill)' }, 'sm', { extraClass: 'user-avatar' })}
                 <div class="user-details">
                     <span class="user-name">${session.title} ${session.name}</span>
                     <span class="user-role">${session.role}</span>
                 </div>
             </div>
             ${session.isSuperAdmin ? `<div class="sidebar-admin-btns">
-                <button class="btn btn-secondary btn-sm sidebar-admin-btns__btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">&#128273;<span class="sidebar-btn-text"> Đổi MK</span></button>
-                <button class="btn btn-secondary btn-sm sidebar-admin-btns__btn" onclick="Auth.openManagePasswords()" aria-label="Quản lý tài khoản" title="Quản lý tài khoản">&#128101;<span class="sidebar-btn-text"> Quản lý TK</span></button>
+                <button class="btn btn-secondary btn-sm sidebar-admin-btns__btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('key', 14) : ''}<span class="sidebar-btn-text"> Đổi MK</span></button>
+                <button class="btn btn-secondary btn-sm sidebar-admin-btns__btn" onclick="Auth.openManagePasswords()" aria-label="Quản lý tài khoản" title="Quản lý tài khoản">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('users', 14) : ''}<span class="sidebar-btn-text"> Quản lý TK</span></button>
             </div>
-            <button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="App.openAuditLog()" aria-label="Lịch sử hoạt động" title="Lịch sử hoạt động">&#128203;<span class="sidebar-btn-text"> Lịch sử hoạt động</span></button>` : `<button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">&#128273;<span class="sidebar-btn-text"> Đổi mật khẩu</span></button>`}
-            <button class="btn btn-secondary btn-sm sidebar-full-btn-spaced" onclick="Onboarding.start()" aria-label="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">&#10067;<span class="sidebar-btn-text"> Hướng dẫn sử dụng</span></button>
+            <button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="App.openAuditLog()" aria-label="Lịch sử hoạt động" title="Lịch sử hoạt động">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('clipboard', 14) : ''}<span class="sidebar-btn-text"> Lịch sử hoạt động</span></button>` : `<button class="btn btn-secondary btn-sm sidebar-full-btn" onclick="Auth.openChangePassword()" aria-label="Đổi mật khẩu" title="Đổi mật khẩu cá nhân">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('key', 14) : ''}<span class="sidebar-btn-text"> Đổi mật khẩu</span></button>`}
+            <button class="btn btn-secondary btn-sm sidebar-full-btn-spaced" onclick="Onboarding.start()" aria-label="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('help-circle', 14) : ''}<span class="sidebar-btn-text"> Hướng dẫn sử dụng</span></button>
             <button class="logout-btn" id="logout-btn" aria-label="Đăng xuất" title="Đăng xuất">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="logout-btn-icon" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                 <span class="sidebar-btn-text">Đăng xuất</span>
@@ -1108,8 +1167,9 @@ const App = {
             }
         });
 
+        this._syncMobileMoreActiveState();
         this.updateMobileHeaderTitle(page);
-        if (activeItem && window.innerWidth <= 768) {
+        if (activeItem && window.innerWidth <= 768 && activeItem.getAttribute('data-mobile-pinned') !== '0') {
             const reduceMotion = typeof window.matchMedia === 'function'
                 && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
             try {
@@ -1137,12 +1197,14 @@ const App = {
         if (this._lazyModules[page]) {
             const mainContent = document.getElementById('main-content');
             if (mainContent) {
-                mainContent.innerHTML = `
-                    <div class="card" role="status" aria-live="polite" style="padding: 40px 20px; text-align: center;">
-                        <div class="fc-spinner" style="margin: 0 auto 12px;"></div>
-                        <p style="color: var(--text-muted); margin: 0;">Đang tải phân hệ...</p>
-                    </div>
-                `;
+                mainContent.innerHTML = (typeof Utils !== 'undefined' && typeof Utils.renderSkeleton === 'function')
+                    ? Utils.renderSkeleton({ rows: 4, height: 56 })
+                    : `
+                        <div class="card" role="status" aria-live="polite" style="padding: 40px 20px; text-align: center;">
+                            <div class="fc-spinner" style="margin: 0 auto 12px;"></div>
+                            <p style="color: var(--text-muted); margin: 0;">Đang tải phân hệ...</p>
+                        </div>
+                    `;
                 mainContent.style.opacity = '1';
             }
             const t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
@@ -1158,14 +1220,20 @@ const App = {
                 if (seq === this._navSeq && this.currentPage === page) {
                     const mc = document.getElementById('main-content');
                     if (mc) {
-                        mc.innerHTML = `
-                            <div class="card sstats-empty-state-card" style="padding: 40px 20px; text-align: center;">
-                                <div class="sstats-empty-icon" style="font-size: 2rem; margin-bottom: 12px;">📡</div>
-                                <h3 style="margin-bottom: 8px; color: var(--text-primary);">Không thể tải phân hệ</h3>
-                                <p style="color: var(--text-muted); font-size: 0.85rem;">Vui lòng kiểm tra kết nối mạng và thử lại.</p>
-                                <button type="button" class="btn btn-primary" onclick="App.navigate('${page}')" style="margin-top: 12px;">Thử lại</button>
-                            </div>
-                        `;
+                        mc.innerHTML = (typeof Utils !== 'undefined' && typeof Utils.renderErrorState === 'function')
+                            ? Utils.renderErrorState({
+                                title: 'Không thể tải phân hệ',
+                                detail: 'Vui lòng kiểm tra kết nối mạng và thử lại.',
+                                retryOnClick: `App.navigate('${page}')`
+                            })
+                            : `
+                                <div class="card sstats-empty-state-card" style="padding: 40px 20px; text-align: center;">
+                                    <div class="sstats-empty-icon" style="margin-bottom: 12px;">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('alert-triangle', 28) : ''}</div>
+                                    <h3 style="margin-bottom: 8px; color: var(--text-primary);">Không thể tải phân hệ</h3>
+                                    <p style="color: var(--text-muted); font-size: 0.85rem;">Vui lòng kiểm tra kết nối mạng và thử lại.</p>
+                                    <button type="button" class="btn btn-primary" onclick="App.navigate('${page}')" style="margin-top: 12px;">Thử lại</button>
+                                </div>
+                            `;
                         mc.style.opacity = '1';
                     }
                 }
@@ -1201,8 +1269,9 @@ const App = {
             // Add data freshness timestamp
             const timestamp = document.createElement('div');
             timestamp.className = 'data-timestamp';
-            timestamp.innerHTML = `<span>📡 Dữ liệu cập nhật lúc ${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} — ${new Date().toLocaleDateString('vi-VN')}</span>`;
-            timestamp.style.cssText = 'text-align:right;padding:12px 0 4px;font-size:0.75rem;color:var(--text-muted);opacity:0.6;';
+            const syncIcon = typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('activity', 13) : '';
+            timestamp.innerHTML = `<span style="display:inline-flex;align-items:center;gap:5px;">${syncIcon} Dữ liệu cập nhật lúc <span class="tnum">${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })} — ${new Date().toLocaleDateString('vi-VN')}</span></span>`;
+            timestamp.style.cssText = 'text-align:right;padding:12px 0 4px;font-size:0.8rem;color:var(--text-muted);opacity:0.75;';
             mainContent.appendChild(timestamp);
 
             // Run post-render hooks
@@ -1219,14 +1288,20 @@ const App = {
             }
         } catch (err) {
             console.error('[App] Render page error:', err);
-            mainContent.innerHTML = `
-                <div class="card sstats-empty-state-card" style="padding: 40px 20px; text-align: center;">
-                    <div class="sstats-empty-icon" style="font-size: 2rem; margin-bottom: 12px;">⚠️</div>
-                    <h3 style="margin-bottom: 8px; color: var(--text-primary);">Đã xảy ra sự cố khi tải trang</h3>
-                    <p style="color: var(--text-muted); font-size: 0.85rem;">${err.message}</p>
-                    <button class="btn btn-primary" onclick="App.renderCurrentPage()" style="margin-top: 12px;">Tải lại trang</button>
-                </div>
-            `;
+            mainContent.innerHTML = (typeof Utils !== 'undefined' && typeof Utils.renderErrorState === 'function')
+                ? Utils.renderErrorState({
+                    title: 'Đã xảy ra sự cố khi tải trang',
+                    detail: (err && err.message) ? err.message : 'Vui lòng thử tải lại trang.',
+                    retryOnClick: 'App.renderCurrentPage()'
+                })
+                : `
+                    <div class="card sstats-empty-state-card" style="padding: 40px 20px; text-align: center;">
+                        <div class="sstats-empty-icon" style="margin-bottom: 12px;">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('alert-triangle', 28) : ''}</div>
+                        <h3 style="margin-bottom: 8px; color: var(--text-primary);">Đã xảy ra sự cố khi tải trang</h3>
+                        <p style="color: var(--text-muted); font-size: 0.85rem;">${err.message}</p>
+                        <button type="button" class="btn btn-primary" onclick="App.renderCurrentPage()" style="margin-top: 12px;">Tải lại trang</button>
+                    </div>
+                `;
             mainContent.style.opacity = '1';
         }
     },

@@ -658,12 +658,13 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 5px;
     font-size: 0.82rem;
     font-weight: 600;
     color: var(--text-secondary);
     border-radius: 6px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease), box-shadow var(--transition-fast, 140ms ease);
 }
 .sched-view-btn.active {
     background: var(--surface-card);
@@ -691,7 +692,7 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
     justify-content: center;
     gap: 2px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
     min-height: 48px;
 }
 .schedule-day-pill.active {
@@ -961,11 +962,11 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
         gap: 8px;
         padding: 8px 10px;
         min-height: 58px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        border-radius: 12px;
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #schedule-page > .page-header > div:first-child {
@@ -1273,24 +1274,24 @@ tr[data-group] .schedule-pos-label { background: rgba(0,0,0,0.02); }
 
     /* Dark Mode #0C1022 Zero-Teal */
     [data-theme="dark"] #schedule-page > .page-header {
-        background: linear-gradient(135deg, #0C1022 0%, #131A35 60%, #1878B4 100%);
-        border: 1px solid rgba(178, 193, 253, 0.16);
+        background: var(--primary-fill, #5867C0);
+        border: 1px solid var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] .sched-robot-mobile-summary,
     [data-theme="dark"] .sched-my-day-group,
     [data-theme="dark"] .sched-sheet-btn {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.16);
-        color: #E2E8F0;
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
 
     [data-theme="dark"] .sched-my-pos-row,
     [data-theme="dark"] .sched-picker-slot-row,
     [data-theme="dark"] .sched-picker-select {
-        background-color: #0C1022;
-        border-color: rgba(178, 193, 253, 0.16);
-        color: #E2E8F0;
+        background-color: var(--surface-2, #0C1022);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
 
     [data-theme="dark"] .schedule-duty-pill.sched-pill-self {

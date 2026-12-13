@@ -286,7 +286,7 @@ class TestBug260AssistSurgeonCollapsible(unittest.TestCase):
                 selectVal: document.querySelector('#modal form select[name="assistSurgeon1"]').value,
             })""")
             self.assertEqual(picked_state["bodyDisplay"], "none")
-            self.assertEqual(picked_state["btnText"], "✎ Đổi BS phụ 1")
+            self.assertEqual(picked_state["btnText"], "Đổi BS phụ 1")
             self.assertEqual(picked_state["expandedAttr"], "false")
             self.assertEqual(picked_state["selectVal"], "4")
             self.assertIn("Tuấn", picked_state["pillText"])
@@ -314,7 +314,7 @@ class TestBug260AssistSurgeonCollapsible(unittest.TestCase):
                 selectVal: document.querySelector('#modal form select[name="assistSurgeon1"]').value,
             })""")
             self.assertEqual(edit_state["bodyDisplay"], "none")
-            self.assertEqual(edit_state["btnText"], "✎ Đổi BS phụ 1")
+            self.assertEqual(edit_state["btnText"], "Đổi BS phụ 1")
             self.assertEqual(edit_state["selectVal"], "4")
             self.assertIn("Tuấn", edit_state["pillText"])
 

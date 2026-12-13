@@ -318,7 +318,7 @@ const StaffTrackingPage = {
         const mobileFilterStrip = `
             <div class="st-mobile-filter-strip" role="region" aria-label="Bộ lọc nhanh nhân sự">
                 ${filterBtns}
-                <button type="button" class="filter-btn st-only-absent-btn ${this.onlyAbsent ? 'active' : ''}" data-st-only-absent="1" onclick="StaffTrackingPage.toggleOnlyAbsent()">🔴 Chỉ xem người vắng</button>
+                <button type="button" class="filter-btn st-only-absent-btn ${this.onlyAbsent ? 'active' : ''}" data-st-only-absent="1" onclick="StaffTrackingPage.toggleOnlyAbsent()">${this._ico('filter', 14)} Chỉ xem người vắng</button>
             </div>`;
 
         const mobileSearchBar = (this.mobileSearchOpen || this.searchQuery) ? `
@@ -335,14 +335,14 @@ const StaffTrackingPage = {
                 <p class="page-subtitle">Trạng thái nhân viên theo ${this.viewMode === 'week' ? 'tuần' : 'tháng'}</p>
             </div>
             <div class="st-mobile-hdr-tools">
-                <button type="button" class="st-mobile-icon-btn ${this.mobileSearchOpen || this.searchQuery ? 'is-active' : ''}" data-st-action="toggle-search" onclick="StaffTrackingPage.toggleMobileSearch()" aria-label="Tìm kiếm nhân viên" title="Tìm kiếm">${this.mobileSearchOpen ? '✕' : '🔍'}</button>
-                <button type="button" class="st-mobile-icon-btn ${this.onlyAbsent ? 'is-active' : ''}" data-st-action="toggle-absent-hdr" onclick="StaffTrackingPage.toggleOnlyAbsent()" aria-label="Chỉ xem người vắng" title="Chỉ xem người vắng">🔴</button>
+                <button type="button" class="st-mobile-icon-btn ${this.mobileSearchOpen || this.searchQuery ? 'is-active' : ''}" data-st-action="toggle-search" onclick="StaffTrackingPage.toggleMobileSearch()" aria-label="Tìm kiếm nhân viên" title="Tìm kiếm">${this.mobileSearchOpen ? this._ico('x', 18) : this._ico('search', 18)}</button>
+                <button type="button" class="st-mobile-icon-btn ${this.onlyAbsent ? 'is-active' : ''}" data-st-action="toggle-absent-hdr" onclick="StaffTrackingPage.toggleOnlyAbsent()" aria-label="Chỉ xem người vắng" title="Chỉ xem người vắng">${this._ico('filter', 18)}</button>
             </div>
         </div>
 
         <div class="st-mobile-mode-bar" role="tablist" aria-label="Chế độ xem di động">
-            <button type="button" class="st-mobile-mode-btn ${this.mobileViewMode === 'day' ? 'is-active' : ''}" role="tab" aria-selected="${this.mobileViewMode === 'day' ? 'true' : 'false'}" data-st-mode="day" onclick="StaffTrackingPage.setMobileView('day')">📅 Theo ngày</button>
-            <button type="button" class="st-mobile-mode-btn ${this.mobileViewMode === 'grid' ? 'is-active' : ''}" role="tab" aria-selected="${this.mobileViewMode === 'grid' ? 'true' : 'false'}" data-st-mode="grid" onclick="StaffTrackingPage.setMobileView('grid')">📋 Lưới tuần/tháng</button>
+            <button type="button" class="st-mobile-mode-btn ${this.mobileViewMode === 'day' ? 'is-active' : ''}" role="tab" aria-selected="${this.mobileViewMode === 'day' ? 'true' : 'false'}" data-st-mode="day" onclick="StaffTrackingPage.setMobileView('day')">${this._ico('calendar', 14)} Theo ngày</button>
+            <button type="button" class="st-mobile-mode-btn ${this.mobileViewMode === 'grid' ? 'is-active' : ''}" role="tab" aria-selected="${this.mobileViewMode === 'grid' ? 'true' : 'false'}" data-st-mode="grid" onclick="StaffTrackingPage.setMobileView('grid')">${this._ico('grid', 14)} Lưới tuần/tháng</button>
         </div>
 
         ${this._renderTodaySummary(allStaff, isAdmin)}
@@ -364,8 +364,8 @@ const StaffTrackingPage = {
 
         <div class="st-controls">
             <div class="st-view-tabs">
-                <button class="st-tab ${this.viewMode === 'week' ? 'active' : ''}" onclick="StaffTrackingPage.setView('week')">📅 Tuần</button>
-                <button class="st-tab ${this.viewMode === 'month' ? 'active' : ''}" onclick="StaffTrackingPage.setView('month')">🗓 Tháng</button>
+                <button class="st-tab ${this.viewMode === 'week' ? 'active' : ''}" onclick="StaffTrackingPage.setView('week')">${this._ico('calendar', 14)} Tuần</button>
+                <button class="st-tab ${this.viewMode === 'month' ? 'active' : ''}" onclick="StaffTrackingPage.setView('month')">${this._ico('calendar', 14)} Tháng</button>
             </div>
             <div class="calendar-nav">
                 <button class="btn-icon" onclick="StaffTrackingPage.prev()" aria-label="Kỳ trước" title="Kỳ trước">${Utils.chevronLeft()}</button>
@@ -400,6 +400,21 @@ const StaffTrackingPage = {
         </div>
         </div>
         `;
+    },
+
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
+
+    _statusSvg(key, size = 18) {
+        const iconMap = {
+            active: 'check-circle',
+            leave: 'calendar',
+            sick: 'alert-triangle',
+            business: 'external-link',
+            dayoff: 'clock',
+        };
+        return this._ico(iconMap[key] || 'check-circle', size);
     },
 
     _statusColor(status) {
@@ -540,7 +555,7 @@ const StaffTrackingPage = {
                         <button type="button" class="st-quick-status-btn ${currentStatus === key ? 'active' : ''} st-btn-${key}" 
                                 data-st-status-btn="${key}"
                                 onclick="StaffTrackingPage._selectQuickStatus('${key}')">
-                            <span class="st-status-icon">${val.icon}</span>
+                            <span class="st-status-icon">${this._statusSvg(key, 19)}</span>
                             <span class="st-status-text">${displayLabel}</span>
                         </button>`;
                     }).join('')}

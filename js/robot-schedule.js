@@ -11,6 +11,9 @@
 (function (global) {
     'use strict';
 
+    const _ico = (name, size = 15, extraClass = '') =>
+        (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size, extraClass) : '');
+
     const DEFAULT_WARD_ROOMS = [
         'B705', 'B706', 'B707', 'B708', 'B709', 'B710',
         'B711', 'B712', 'B712A', 'B718', 'B719', 'ngoai_tru'
@@ -1608,14 +1611,14 @@
             else if (p.canCreateConsult) roleLabel = 'BS Khu vực';
 
             const subtabs = [
-                { id: 'consult', label: 'Lịch tư vấn & Chờ xếp', icon: '🩺', count: countConsult },
-                { id: 'week', label: 'Lịch mổ đã xếp', icon: '📅', count: countWeek },
-                { id: 'ward', label: 'Theo dõi phòng & XV chờ', icon: '🏥', count: countWait || countWard },
-                { id: 'declined_postponed', label: 'Không mổ / Hoãn / Rác', icon: '⏸️', count: countDeclined },
-                { id: 'completed', label: 'Đã mổ & Thống kê', icon: '📊', count: countCompleted }
+                { id: 'consult', label: 'Lịch tư vấn & Chờ xếp', icon: _ico('stethoscope', 15), count: countConsult },
+                { id: 'week', label: 'Lịch mổ đã xếp', icon: _ico('calendar', 15), count: countWeek },
+                { id: 'ward', label: 'Theo dõi phòng & XV chờ', icon: _ico('building', 15), count: countWait || countWard },
+                { id: 'declined_postponed', label: 'Không mổ / Hoãn / Rác', icon: _ico('clock', 15), count: countDeclined },
+                { id: 'completed', label: 'Đã mổ & Thống kê', icon: _ico('bar-chart', 15), count: countCompleted }
             ];
             if (p.canConfigureCoordinators || p.canConfigureDavinciQuota) {
-                subtabs.push({ id: 'config', label: 'Cấu hình', icon: '⚙️', count: '' });
+                subtabs.push({ id: 'config', label: 'Cấu hình', icon: _ico('settings', 15), count: '' });
             }
 
             if (!subtabs.some(st => st.id === this._subtab)) {
@@ -1644,7 +1647,7 @@
                         ? `🤖 <strong>Da Vinci (D):</strong> còn <strong>${Number(dq.remainingHospitalSlots)}/${Number(dq.initialHospitalLimit)}</strong> ca toàn viện từ ${fmtViDate(dq.effectiveFrom)} · <strong>Hinotori (H):</strong> 2 máy × 3 ca/ngày (6 ca chuẩn).`
                         : `⛔ <strong>Da Vinci đã tạm ngưng hoạt động</strong> (hết dụng cụ hoặc BCN khóa) — Chỉ xếp lịch trên <strong>Hinotori</strong> (2 máy × 3 ca = 6 ca/ngày).${dq.retiredNote ? ` (${esc(dq.retiredNote)})` : ''}`}
                 </div>
-                ${p.canConfigureDavinciQuota ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_davinci_config">⚙️ Cập nhật Da Vinci</button>` : ''}
+                ${p.canConfigureDavinciQuota ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_davinci_config">${_ico('settings', 14)} Cập nhật Da Vinci</button>` : ''}
             </div>`;
 
             const bodyHtml = this._renderActiveSubtab(cases.filter(matchesSearch), todayIso);
@@ -1653,21 +1656,21 @@
                 <header class="rbt-header">
                     <div class="rbt-header__title-wrap">
                         <h2 class="rbt-header__title">
-                            <span class="rbt-header__title-text">🤖&nbsp;Điều phối Lịch mổ Robot</span>
+                            <span class="rbt-header__title-text">${_ico('bot', 18)}&nbsp;Điều phối Lịch mổ Robot</span>
                             <span class="rbt-role-pill">${esc(roleLabel)}</span>
                         </h2>
                         <p class="rbt-header__sub">Quy trình 5 bước: BS Khu vực gửi TV → ĐP xếp lịch TV → BS Tư vấn (TS. Hữu / BS. An / BS. Hậu) chốt Robot / Nội soi / Không mổ → BS phòng theo dõi &amp; XV chờ giữ slot.</p>
                     </div>
                     <div class="rbt-header__actions rbt-desktop-only-flex">
-                        <button type="button" id="rbt-tutorial-btn" class="btn rbt-btn-outline-light" data-rbt-action="open_tutorial" title="Xem hướng dẫn 8 bước">❓ Hướng dẫn</button>
-                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="copy_zalo_consult">📋 Copy lịch TV Zalo</button>
-                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="open_print_modal">🖨️ In P.CTXH (A5)</button>
-                        ${p.canCreateConsult ? `<button type="button" class="btn rbt-btn-light" data-rbt-action="open_create_consult">➕ Gửi ca tư vấn</button>` : ''}
-                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="refresh" title="Tải lại">🔄</button>
+                        <button type="button" id="rbt-tutorial-btn" class="btn rbt-btn-outline-light" data-rbt-action="open_tutorial" title="Xem hướng dẫn 8 bước">${_ico('help-circle', 15)} Hướng dẫn</button>
+                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="copy_zalo_consult">${_ico('clipboard', 15)} Copy lịch TV Zalo</button>
+                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="open_print_modal">${_ico('printer', 15)} In P.CTXH (A5)</button>
+                        ${p.canCreateConsult ? `<button type="button" class="btn rbt-btn-light" data-rbt-action="open_create_consult">${_ico('plus', 15)} Gửi ca tư vấn</button>` : ''}
+                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="refresh" title="Tải lại" aria-label="Tải lại">${_ico('refresh', 15)}</button>
                     </div>
                     <div class="rbt-mobile-hdr-tools rbt-mobile-only-flex">
                         <button type="button" id="rbt-mobile-tutorial-pill" class="rbt-mobile-icon-btn" data-rbt-action="open_tutorial" aria-label="Hướng dẫn">?</button>
-                        <button type="button" class="rbt-mobile-icon-btn ${this._mobileSearchOpen ? 'is-active' : ''}" data-rbt-action="toggle_mobile_search" aria-label="Tìm kiếm">🔍</button>
+                        <button type="button" class="rbt-mobile-icon-btn ${this._mobileSearchOpen ? 'is-active' : ''}" data-rbt-action="toggle_mobile_search" aria-label="Tìm kiếm">${_ico('search', 16)}</button>
                         <button type="button" id="rbt-mobile-fab" class="rbt-fab rbt-mobile-only-flex rbt-mobile-fab-hdr" data-rbt-action="open_create_consult" aria-label="Gửi ca tư vấn" ${p.canCreateConsult ? '' : 'hidden'}>+</button>
                         <button type="button" class="rbt-mobile-icon-btn rbt-mobile-more" data-rbt-action="open_mobile_menu" aria-label="Menu mở rộng">⋮</button>
                     </div>
@@ -1829,18 +1832,18 @@
                     </div>
                     <div class="rbt-card-actions">
                         ${(c.status === 'cho_xep_tu_van' || c.status === 'can_nhac') && p.canScheduleConsult
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">📅 Xếp lịch TV</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">${_ico('calendar', 13)} Xếp lịch TV</button>`
                             : ''}
                         ${c.status === 'da_xep_tu_van' && p.canScheduleConsult
-                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">📅 Đổi lịch TV</button>`
+                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">${_ico('calendar', 13)} Đổi lịch TV</button>`
                             : ''}
                         ${p.canDecideConsult
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_decide_consult" data-rbt-code="${esc(code)}">🩺 Nhập KQ tư vấn</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_decide_consult" data-rbt-code="${esc(code)}">${_ico('stethoscope', 13)} Nhập KQ tư vấn</button>`
                             : ''}
-                        ${tel ? `<a href="${esc(tel)}" class="rbt-btn-call" title="Gọi BN">📞 Gọi</a>` : ''}
+                        ${tel ? `<a href="${esc(tel)}" class="rbt-btn-call" title="Gọi BN">${_ico('phone', 13)} Gọi</a>` : ''}
                         <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
                         ${this._canSoftDeleteCase(c)
-                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs rbt-btn-danger-outline" data-rbt-action="open_confirm_delete" data-rbt-code="${esc(code)}">🗑️ Xóa</button>`
+                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs rbt-btn-danger-outline" data-rbt-action="open_confirm_delete" data-rbt-code="${esc(code)}">${_ico('trash', 13)} Xóa</button>`
                             : ''}
                     </div>
                 </article>`;
@@ -1858,10 +1861,10 @@
                             <option value="all" ${docFilter === 'all' ? 'selected' : ''}>Tất cả BS tư vấn</option>
                             ${consultants.map(cn => `<option value="${cn.id}" ${docFilter === String(cn.id) ? 'selected' : ''}>${esc(cn.shortName || cn.name)}</option>`).join('')}
                         </select>
-                        <button type="button" class="btn btn-secondary" data-rbt-action="copy_zalo_consult">📋 Copy lịch TV Zalo</button>
-                        ${p.canCreateConsult ? `<button type="button" class="btn btn-primary" data-rbt-action="open_create_consult">➕ Gửi ca tư vấn</button>` : ''}
-                        ${(p.canCreateConsult && p.canAccessSandbox) ? `<button type="button" id="rbt-open-sandbox-btn" class="btn btn-secondary rbt-btn-sandbox" data-rbt-action="open_create_sandbox_consult">🧪 Ca giả lập</button>` : ''}
-                        ${p.canDirectCreateCase ? `<button type="button" class="btn btn-secondary" data-rbt-action="open_create_case">⚡ Xếp thẳng ca Robot</button>` : ''}
+                        <button type="button" class="btn btn-secondary" data-rbt-action="copy_zalo_consult">${_ico('clipboard', 15)} Copy lịch TV Zalo</button>
+                        ${p.canCreateConsult ? `<button type="button" class="btn btn-primary" data-rbt-action="open_create_consult">${_ico('plus', 15)} Gửi ca tư vấn</button>` : ''}
+                        ${(p.canCreateConsult && p.canAccessSandbox) ? `<button type="button" id="rbt-open-sandbox-btn" class="btn btn-secondary rbt-btn-sandbox" data-rbt-action="open_create_sandbox_consult">${_ico('flask', 15)} Ca giả lập</button>` : ''}
+                        ${p.canDirectCreateCase ? `<button type="button" class="btn btn-secondary" data-rbt-action="open_create_case">${_ico('zap', 15)} Xếp thẳng ca Robot</button>` : ''}
                     </div>
                     ${this._renderSearchBarHtml()}
                 </div>
@@ -1869,7 +1872,7 @@
                 <div class="rbt-consult-split">
                     ${showSched ? `<section class="rbt-consult-col">
                         <div class="rbt-section-hdr">
-                            <h3>📅 Đã xếp lịch Tư vấn Robot</h3>
+                            <h3>${_ico('calendar', 16)} Đã xếp lịch Tư vấn Robot</h3>
                             <span class="rbt-badge rbt-badge--ocean">${schedList.length} ca</span>
                         </div>
                         ${schedList.length
@@ -1879,12 +1882,12 @@
 
                     ${showNeed ? `<section class="rbt-consult-col">
                         <div class="rbt-section-hdr">
-                            <h3>📥 Chờ Điều phối xếp lịch TV &amp; Cân nhắc lại</h3>
+                            <h3>${_ico('download', 16)} Chờ Điều phối xếp lịch TV &amp; Cân nhắc lại</h3>
                             <span class="rbt-badge rbt-badge--amber">${needList.length} ca</span>
                         </div>
                         ${needList.length
                             ? `<div class="rbt-cards-stack">${needList.map(renderConsultCard).join('')}</div>`
-                            : `<div class="rbt-empty">Không có hồ sơ chờ xếp lịch tư vấn. BS khu vực bấm "➕ Gửi ca tư vấn" khi BN đủ XN tiền phẫu.</div>`}
+                            : `<div class="rbt-empty">Không có hồ sơ chờ xếp lịch tư vấn. BS khu vực bấm "Gửi ca tư vấn" khi BN đủ XN tiền phẫu.</div>`}
                     </section>` : ''}
                 </div>
             </div>`;
@@ -1951,14 +1954,14 @@
                     </div>
                     <div class="rbt-card-actions">
                         <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
-                        ${isRobot ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">🖨️ In A5</button>` : ''}
-                        ${isRobot && this._canEditRobotAssistants() ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">👨‍⚕️ Phụ 1–3</button>` : ''}
+                        ${isRobot ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 13)} In A5</button>` : ''}
+                        ${isRobot && this._canEditRobotAssistants() ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 13)} Phụ 1–3</button>` : ''}
                         ${p.canEditSchedule ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">Sửa lịch</button>` : ''}
                         ${p.canManageInpatientWait && c.inpatientState !== 'xuat_vien_cho'
-                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">🏠 XV chờ</button>`
+                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 13)} XV chờ</button>`
                             : ''}
                         ${p.canManageInpatientWait && c.inpatientState === 'xuat_vien_cho'
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">✅ Nhập lại</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">${_ico('check-circle', 13)} Nhập lại</button>`
                             : ''}
                     </div>
                 </article>`;
@@ -2066,7 +2069,7 @@
                             <option value="D" ${this._weekSystemFilter === 'D' ? 'selected' : ''}>Da Vinci</option>
                             <option value="unset" ${this._weekSystemFilter === 'unset' ? 'selected' : ''}>Chưa chọn máy</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" data-rbt-action="open_print_modal">🖨️ In P.CTXH</button>
+                        <button type="button" class="btn btn-secondary" data-rbt-action="open_print_modal">${_ico('printer', 15)} In P.CTXH</button>
                     </div>
                     ${this._renderSearchBarHtml()}
                 </div>
@@ -2140,12 +2143,12 @@
                     </div>
                     <div class="rbt-card-actions">
                         <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
-                        ${c.status === 'da_xep_robot' ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">🖨️ In A5 CTXH</button>` : ''}
+                        ${c.status === 'da_xep_robot' ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 13)} In A5 CTXH</button>` : ''}
                         ${isSched && p.canManageInpatientWait && c.inpatientState !== 'xuat_vien_cho'
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">🏠 Cho XV chờ &amp; Hẹn nhập lại</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 13)} Cho XV chờ &amp; Hẹn nhập lại</button>`
                             : ''}
                         ${isSched && p.canManageInpatientWait && c.inpatientState === 'xuat_vien_cho'
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">✅ Xác nhận đã nhập lại</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">${_ico('check-circle', 13)} Xác nhận đã nhập lại</button>`
                             : ''}
                     </div>
                 </article>`;
@@ -2164,7 +2167,7 @@
                             <option value="xuat_vien_cho" ${this._wardQuickFilter === 'xuat_vien_cho' ? 'selected' : ''}>Đang XV chờ &amp; giữ slot</option>
                             <option value="mine" ${this._wardQuickFilter === 'mine' ? 'selected' : ''}>Ca tôi gửi / phụ trách</option>
                         </select>
-                        ${p.canCreateConsult ? `<button type="button" class="btn btn-primary" data-rbt-action="open_create_consult">➕ Gửi ca tư vấn mới</button>` : ''}
+                        ${p.canCreateConsult ? `<button type="button" class="btn btn-primary" data-rbt-action="open_create_consult">${_ico('plus', 15)} Gửi ca tư vấn mới</button>` : ''}
                     </div>
                     ${this._renderSearchBarHtml()}
                 </div>
@@ -2217,16 +2220,16 @@
                     <div class="rbt-card-actions">
                         <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
                         ${(c.status === 'khong_dong_y_mo' || c.status === 'hoan_mo') && (p.canScheduleConsult || p.canDecideConsult)
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="reopen_consult" data-rbt-code="${esc(code)}">🔄 Mở lại tư vấn</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="reopen_consult" data-rbt-code="${esc(code)}">${_ico('refresh', 13)} Mở lại tư vấn</button>`
                             : ''}
                         ${c.status !== 'da_xoa' && p.canSoftDelete
-                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="soft_delete" data-rbt-code="${esc(code)}">🗑️ Thùng rác</button>`
+                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="soft_delete" data-rbt-code="${esc(code)}">${_ico('trash', 13)} Thùng rác</button>`
                             : ''}
                         ${c.status === 'da_xoa' && p.canSoftDelete
-                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="restore_trash" data-rbt-code="${esc(code)}">♻️ Khôi phục</button>`
+                            ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="restore_trash" data-rbt-code="${esc(code)}">${_ico('recycle', 13)} Khôi phục</button>`
                             : ''}
                         ${c.status === 'da_xoa' && p.canArchiveDeleted
-                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="archive_delete" data-rbt-code="${esc(code)}">📦 Lưu trữ ẩn</button>`
+                            ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="archive_delete" data-rbt-code="${esc(code)}">${_ico('folder', 13)} Lưu trữ ẩn</button>`
                             : ''}
                     </div>
                 </article>`;
@@ -2390,7 +2393,7 @@
             const hMeta = (this._robotSystems() && this._robotSystems().H) || DEFAULT_ROBOT_SYSTEM_META.H;
             const hStdCap = Number(hMeta.standardDailySlots || 4) === 6 ? 6 : 4;
             const hinotoriCardHtml = `<div class="rbt-config-section rbt-hinotori-cfg-card" style="margin-bottom:16px;">
-                <h3 style="margin-bottom:6px;">⚡ Công suất định mức Hệ thống Hinotori (H)</h3>
+                <h3 style="margin-bottom:6px;">${_ico('zap', 16)} Công suất định mức Hệ thống Hinotori (H)</h3>
                 <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:12px;">2 máy Hinotori hoạt động song song mỗi khung giờ (tối đa 2 chỗ/Ca · tối đa 6 ca/ngày). Định mức chuẩn hiện tại là 4 ca/ngày (Ca 1 &amp; Ca 2); khi mở rộng lên 6 ca/ngày, cảnh báo mềm cho ca thứ 5–6 (Ca 3) sẽ tự động tắt.</p>
                 <div class="rbt-hinotori-cap-group" role="radiogroup" aria-label="Công suất định mức Hinotori">
                     <label class="rbt-check-card">
@@ -2405,7 +2408,7 @@
             </div>`;
 
             const davinciCardHtml = `<div class="rbt-config-section rbt-davinci-cfg-card">
-                <h3 style="margin-bottom:6px;">🛡️ Hạn mức &amp; Trạng thái Hệ thống Da Vinci (D) từ ${fmtViDate(dq.effectiveFrom)}</h3>
+                <h3 style="margin-bottom:6px;">${_ico('shield', 16)} Hạn mức &amp; Trạng thái Hệ thống Da Vinci (D) từ ${fmtViDate(dq.effectiveFrom)}</h3>
                 <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:12px;">Theo thông báo bệnh viện, Da Vinci chỉ còn dụng cụ cho 17 ca toàn viện từ 01/12/2026. Khi số ca còn lại về 0 hoặc bật Ngưng hoạt động, hệ thống sẽ khóa chọn Da Vinci cho ca mới (chỉ cho xếp Hinotori).</p>
                 <div class="rbt-form-grid">
                     <div>
@@ -2427,7 +2430,7 @@
             </div>`;
 
             const bcnSectionHtml = isBcn ? `<div class="rbt-config-section" style="margin-top:18px;">
-                <h3>⚙️ Cấu hình Điều phối viên &amp; Bác sĩ Tư vấn Robot</h3>
+                <h3>${_ico('settings', 16)} Cấu hình Điều phối viên &amp; Bác sĩ Tư vấn Robot</h3>
                 <p class="rbt-header__sub" style="color:var(--text-secondary,#475569);margin-bottom:14px;">Chọn các tài khoản Điều phối viên xếp lịch (Bước 2) và danh sách Bác sĩ tư vấn phẫu thuật Robot (Bước 3, mặc định: TS. Hữu, BS. An, BS. Hậu).</p>
                 <div class="rbt-form-grid">
                     <div class="rbt-form-grid--full">
@@ -2883,14 +2886,14 @@
                 mExt.forEach(d => htmlParts.push(renderExtChip(d)));
                 const exactHit = [...mInt, ...mExt].some(d => foldVi(d.fullName) === q || foldVi(d.name) === q);
                 if (!exactHit) {
-                    htmlParts.push(`<button type="button" class="rbt-doc-chip rbt-doc-chip--manual" data-rbt-use-manual-query="${esc(prefix)}">✍️ Dùng tên nhập tay "${esc(rawSearch)}"</button>`);
+                    htmlParts.push(`<button type="button" class="rbt-doc-chip rbt-doc-chip--manual" data-rbt-use-manual-query="${esc(prefix)}">${_ico('edit', 13)} Dùng tên nhập tay "${esc(rawSearch)}"</button>`);
                 }
             } else if (tab === 'internal') {
                 internal.forEach(d => htmlParts.push(renderIntChip(d)));
-                htmlParts.push(`<button type="button" class="rbt-doc-chip rbt-doc-chip--manual" data-rbt-adm-tab="manual" data-rbt-prefix="${esc(prefix)}">✍️ Nhập tay BS khác</button>`);
+                htmlParts.push(`<button type="button" class="rbt-doc-chip rbt-doc-chip--manual" data-rbt-adm-tab="manual" data-rbt-prefix="${esc(prefix)}">${_ico('edit', 13)} Nhập tay BS khác</button>`);
             } else if (tab === 'external') {
                 external.forEach(d => htmlParts.push(renderExtChip(d)));
-                htmlParts.push(`<button type="button" class="rbt-doc-chip rbt-doc-chip--manual" data-rbt-adm-tab="manual" data-rbt-prefix="${esc(prefix)}">✍️ Nhập tay BS khác</button>`);
+                htmlParts.push(`<button type="button" class="rbt-doc-chip rbt-doc-chip--manual" data-rbt-adm-tab="manual" data-rbt-prefix="${esc(prefix)}">${_ico('edit', 13)} Nhập tay BS khác</button>`);
             } else {
                 htmlParts.push(`<span class="rbt-adm-manual-hint">Nhập tên bác sĩ cho nhập ở ô bên dưới rồi lưu hồ sơ.</span>`);
             }
@@ -2914,8 +2917,8 @@
 
                 <label class="form-label">Nguồn bệnh nhân *</label>
                 <div class="rbt-seg-group rbt-seg-group--2" role="group" aria-label="Nguồn bệnh nhân">
-                    <button type="button" class="rbt-seg-btn ${src === 'cap_cuu' ? 'is-selected' : ''}" data-rbt-pick-source="cap_cuu" data-rbt-prefix="${esc(prefix)}">🚨 Cấp cứu</button>
-                    <button type="button" class="rbt-seg-btn ${src === 'phong_kham' ? 'is-selected' : ''}" data-rbt-pick-source="phong_kham" data-rbt-prefix="${esc(prefix)}">🏥 Phòng khám</button>
+                    <button type="button" class="rbt-seg-btn ${src === 'cap_cuu' ? 'is-selected' : ''}" data-rbt-pick-source="cap_cuu" data-rbt-prefix="${esc(prefix)}">${_ico('ambulance', 15)} Cấp cứu</button>
+                    <button type="button" class="rbt-seg-btn ${src === 'phong_kham' ? 'is-selected' : ''}" data-rbt-pick-source="phong_kham" data-rbt-prefix="${esc(prefix)}">${_ico('building', 15)} Phòng khám</button>
                 </div>
 
                 <div id="${esc(prefix)}-adm-doc-panel" class="rbt-adm-doc-panel" ${src === 'phong_kham' ? '' : 'hidden'}>
@@ -2927,7 +2930,7 @@
                         <div class="rbt-doc-tabs" role="tablist" aria-label="Nhóm bác sĩ">
                             <button type="button" class="rbt-doc-tab ${tab === 'internal' ? 'is-selected' : ''}" data-rbt-adm-tab="internal" data-rbt-prefix="${esc(prefix)}">Khoa PTĐTT (${internal.length})</button>
                             <button type="button" class="rbt-doc-tab ${tab === 'external' ? 'is-selected' : ''}" data-rbt-adm-tab="external" data-rbt-prefix="${esc(prefix)}">BS ngoài khoa (${external.length})</button>
-                            <button type="button" class="rbt-doc-tab ${tab === 'manual' ? 'is-selected' : ''}" data-rbt-adm-tab="manual" data-rbt-prefix="${esc(prefix)}">✍️ Nhập tay</button>
+                            <button type="button" class="rbt-doc-tab ${tab === 'manual' ? 'is-selected' : ''}" data-rbt-adm-tab="manual" data-rbt-prefix="${esc(prefix)}">${_ico('edit', 14)} Nhập tay</button>
                         </div>
                         <input id="${esc(prefix)}-adm-doc-search" type="search" class="form-input rbt-adm-search" data-rbt-adm-search="1" data-rbt-prefix="${esc(prefix)}" placeholder="Tìm nhanh BS (gõ không dấu, VD: an, huu, chuc)..." autocomplete="off" enterkeyhint="search">
                     </div>
@@ -3020,16 +3023,16 @@
             const useSandbox = Boolean(opts && opts.sandbox && p.canAccessSandbox);
             const isLaptop = this._isLaptopPointer();
             const title = isDirect
-                ? '⚡ Tạo trực tiếp ca Lịch mổ Robot'
-                : (useSandbox ? '🧪 Tạo ca giả lập vận hành thử [TEST]' : '🩺 Bước 1 · Gửi bệnh nhân Tư vấn PT Nội soi / Robot');
+                ? 'Tạo trực tiếp ca Lịch mổ Robot'
+                : (useSandbox ? 'Tạo ca giả lập vận hành thử [TEST]' : 'Bước 1 · Gửi bệnh nhân Tư vấn PT Nội soi / Robot');
             const modalMode = isDirect ? 'create_case' : 'create_consult';
 
             const sandboxBoxHtml = p.canAccessSandbox ? `<div class="rbt-sandbox-box">
                 <label class="rbt-sandbox-box__label">
                     <input id="rbt-inp-sandbox" type="checkbox" ${useSandbox ? 'checked' : ''}>
-                    <span><strong>🧪 Tạo ca giả lập [TEST]</strong> · Tự điền đầy đủ thông tin để vận hành thử</span>
+                    <span><strong>${_ico('flask', 15)} Tạo ca giả lập [TEST]</strong> · Tự điền đầy đủ thông tin để vận hành thử</span>
                 </label>
-                <button type="button" id="rbt-btn-autofill-sandbox" class="btn btn-secondary rbt-btn-xs" data-rbt-action="autofill_sandbox">⚡ Điền mẫu khác</button>
+                <button type="button" id="rbt-btn-autofill-sandbox" class="btn btn-secondary rbt-btn-xs" data-rbt-action="autofill_sandbox">${_ico('zap', 13)} Điền mẫu khác</button>
             </div>` : '';
 
             const genderPicker = this._renderSegmentedSelectHtml('rbt-inp-gender', [
@@ -3319,11 +3322,11 @@
                     <input type="hidden" id="rbt-inp-consult-session" value="${esc(sess)}">
                     <div class="rbt-slot-pills rbt-session-pills">
                         <button type="button" class="rbt-slot-pill ${sess === 'sang' ? 'is-selected' : ''}" data-rbt-pick-session="sang">
-                            <strong>🌅 Buổi Sáng (07:30 – 11:30)</strong>
+                            <strong>${_ico('clock', 14)} Buổi Sáng (07:30 – 11:30)</strong>
                             <span id="rbt-sess-count-sang" class="rbt-slot-pill__sub">${sCnt ? `Đang có ${sCnt} ca` : 'Trống'}</span>
                         </button>
                         <button type="button" class="rbt-slot-pill ${sess === 'chieu' ? 'is-selected' : ''}" data-rbt-pick-session="chieu">
-                            <strong>🌇 Buổi Chiều (13:00 – 16:30)</strong>
+                            <strong>${_ico('clock', 14)} Buổi Chiều (13:00 – 16:30)</strong>
                             <span id="rbt-sess-count-chieu" class="rbt-slot-pill__sub">${cCnt ? `Đang có ${cCnt} ca` : 'Trống'}</span>
                         </button>
                     </div>
@@ -3341,7 +3344,7 @@
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_schedule_consult" data-rbt-code="${esc(code)}">Lưu lịch tư vấn <kbd class="rbt-kbd-hint">⌘/Ctrl+↵</kbd></button>`;
 
             this._markModalOpen('schedule_consult', code);
-            openRobotModal(`📅 Bước 2 · Xếp lịch tư vấn (${code})`, html, footer, { size: 'md', mode: 'schedule_consult' });
+            openRobotModal(`Bước 2 · Xếp lịch tư vấn (${code})`, html, footer, { size: 'md', mode: 'schedule_consult' });
         },
 
         async _submitScheduleConsult(code, btnEl) {
@@ -3397,22 +3400,22 @@
             <label class="form-label">Chọn kết quả sau tư vấn *</label>
             <div class="rbt-decision-grid">
                 <button type="button" class="rbt-decision-card ${defDec === 'robot' ? 'is-selected' : ''}" data-rbt-pick-decision="robot">
-                    <span class="rbt-decision-card__icon">🤖</span>
+                    <span class="rbt-decision-card__icon">${_ico('bot', 22)}</span>
                     <strong>Mổ Robot</strong>
                     <small>Đồng bộ Lịch tuần + P.CTXH A5</small>
                 </button>
                 <button type="button" class="rbt-decision-card ${defDec === 'noisoi' ? 'is-selected' : ''}" data-rbt-pick-decision="noisoi">
-                    <span class="rbt-decision-card__icon">🔬</span>
+                    <span class="rbt-decision-card__icon">${_ico('activity', 22)}</span>
                     <strong>Chuyển Nội soi</strong>
                     <small>Xếp ngày &amp; PTV chính, không tốn slot Robot</small>
                 </button>
                 <button type="button" class="rbt-decision-card ${defDec === 'can_nhac' ? 'is-selected' : ''}" data-rbt-pick-decision="can_nhac">
-                    <span class="rbt-decision-card__icon">⏳</span>
+                    <span class="rbt-decision-card__icon">${_ico('clock', 22)}</span>
                     <strong>Đang cân nhắc</strong>
                     <small>Chuyển lại ĐP hẹn tư vấn lần sau</small>
                 </button>
                 <button type="button" class="rbt-decision-card rbt-decision-card--danger ${defDec === 'khong_mo' ? 'is-selected' : ''}" data-rbt-pick-decision="khong_mo">
-                    <span class="rbt-decision-card__icon">❌</span>
+                    <span class="rbt-decision-card__icon">${_ico('x', 22)}</span>
                     <strong>Không đồng ý mổ</strong>
                     <small>Ghi nhận lý do để BS phòng theo dõi</small>
                 </button>
@@ -3499,7 +3502,7 @@
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_decide_consult" data-rbt-code="${esc(code)}">Chốt kết quả tư vấn <kbd class="rbt-kbd-hint">⌘/Ctrl+↵</kbd></button>`;
 
             this._markModalOpen('decide_consult', code);
-            openRobotModal(`🩺 Bước 3 · Kết quả tư vấn (${code})`, html, footer, { size: 'wide', mode: 'decide_consult' });
+            openRobotModal(`Bước 3 · Kết quả tư vấn (${code})`, html, footer, { size: 'wide', mode: 'decide_consult' });
             this._refreshRobotModalAlerts();
             if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.bindClinicalAutocompletePair === 'function') {
                 SurgeryPage.bindClinicalAutocompletePair({
@@ -3603,7 +3606,7 @@
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_discharge_wait" data-rbt-code="${esc(code)}">Xác nhận Xuất viện chờ <kbd class="rbt-kbd-hint">⌘/Ctrl+↵</kbd></button>`;
 
             this._markModalOpen('discharge_wait', code);
-            openRobotModal(`🏠 Bước 4 · Xuất viện chờ giữ slot (${code})`, html, footer, { size: 'md', mode: 'discharge_wait' });
+            openRobotModal(`Bước 4 · Xuất viện chờ giữ slot (${code})`, html, footer, { size: 'md', mode: 'discharge_wait' });
         },
 
         async _submitDischargeWait(code, btnEl) {
@@ -3704,7 +3707,7 @@
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_edit_info" data-rbt-code="${esc(code)}">Lưu thông tin <kbd class="rbt-kbd-hint">⌘/Ctrl+↵</kbd></button>`;
 
             this._markModalOpen('edit_info', code);
-            openRobotModal(`✏️ Sửa thông tin hồ sơ (${code})`, html, footer, { size: 'wide', mode: 'edit_info' });
+            openRobotModal(`Sửa thông tin hồ sơ (${code})`, html, footer, { size: 'wide', mode: 'edit_info' });
             if (typeof Utils !== 'undefined' && typeof Utils.bindPatientNameUppercaseInput === 'function') {
                 Utils.bindPatientNameUppercaseInput(document.getElementById('rbt-ei-name'));
             }
@@ -3823,7 +3826,7 @@
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_edit_schedule" data-rbt-code="${esc(code)}">Cập nhật lịch mổ <kbd class="rbt-kbd-hint">⌘/Ctrl+↵</kbd></button>`;
 
             this._markModalOpen('edit_schedule', code);
-            openRobotModal(`🗓️ Điều chỉnh lịch mổ (${code})`, html, footer, { size: 'md', mode: 'edit_schedule' });
+            openRobotModal(`Điều chỉnh lịch mổ (${code})`, html, footer, { size: 'md', mode: 'edit_schedule' });
             this._refreshRobotModalAlerts();
         },
 
@@ -3890,7 +3893,7 @@
             const footer = `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
                 <button type="button" class="btn btn-danger" data-rbt-primary-submit="1" data-rbt-action="submit_postpone" data-rbt-code="${esc(code)}">Xác nhận hoãn mổ</button>`;
             this._markModalOpen('postpone', code);
-            openRobotModal(`⏸️ Hoãn ca phẫu thuật (${code})`, html, footer, { size: 'sm', mode: 'postpone' });
+            openRobotModal(`Hoãn ca phẫu thuật (${code})`, html, footer, { size: 'sm', mode: 'postpone' });
         },
 
         async _submitPostpone(code, btnEl) {
@@ -3934,7 +3937,7 @@
             const footer = `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
                 <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_link_surgery" data-rbt-extra="${s.id}">Liên kết hồ sơ Robot</button>`;
             this._markModalOpen('link_surgery', String(s.id));
-            openRobotModal(`🔗 Liên kết ca Lịch mổ tuần (#${s.id})`, html, footer, { size: 'md', mode: 'link_surgery' });
+            openRobotModal(`Liên kết ca Lịch mổ tuần (#${s.id})`, html, footer, { size: 'md', mode: 'link_surgery' });
             this._refreshRobotModalAlerts();
         },
 
@@ -4015,9 +4018,9 @@
                 <input id="rbt-del-reason" type="text" class="form-input" value="Xóa ca chờ tư vấn" placeholder="VD: Nhập trùng hồ sơ / BN hủy khám" enterkeyhint="done">
             </div>`;
             const footer = `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                <button type="button" class="btn btn-danger" data-rbt-primary-submit="1" data-rbt-action="confirm_soft_delete" data-rbt-code="${esc(code)}">🗑️ Xác nhận Xóa</button>`;
+                <button type="button" class="btn btn-danger" data-rbt-primary-submit="1" data-rbt-action="confirm_soft_delete" data-rbt-code="${esc(code)}">${_ico('trash', 15)} Xác nhận Xóa</button>`;
             this._markModalOpen('confirm_delete', code);
-            openRobotModal(`🗑️ Xóa ca chờ tư vấn (${code})`, html, footer, { size: 'sm', mode: 'confirm_delete' });
+            openRobotModal(`Xóa ca chờ tư vấn (${code})`, html, footer, { size: 'sm', mode: 'confirm_delete' });
         },
 
         openCaseSheetModal(code) {
@@ -4072,67 +4075,67 @@
                 `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>`
             ];
             if (rc.status === 'da_xep_robot') {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">🖨️ In P.CTXH A5</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 14)} In P.CTXH A5</button>`);
                 if (this._canEditRobotAssistants()) {
-                    footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">👨‍⚕️ Phân công Phụ 1–3</button>`);
+                    footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–3</button>`);
                 }
             }
             if (p.canScheduleConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">📅 Xếp lịch TV</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">${_ico('calendar', 14)} Xếp lịch TV</button>`);
             }
             if (p.canDecideConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_decide_consult" data-rbt-code="${esc(code)}">🩺 Nhập KQ tư vấn</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_decide_consult" data-rbt-code="${esc(code)}">${_ico('stethoscope', 14)} Nhập KQ tư vấn</button>`);
             }
             if (isSched && p.canEditSchedule) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">🗓️ Sửa lịch mổ</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">${_ico('calendar', 14)} Sửa lịch mổ</button>`);
             }
             if (isSched && p.canManageInpatientWait && rc.inpatientState !== 'xuat_vien_cho') {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">🏠 XV chờ</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 14)} XV chờ</button>`);
             }
             if (isSched && p.canManageInpatientWait && rc.inpatientState === 'xuat_vien_cho') {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">✅ Nhập lại</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">${_ico('check-circle', 14)} Nhập lại</button>`);
             }
             if (isSched && (p.canEditSchedule || p.canManageInpatientWait)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_postpone" data-rbt-code="${esc(code)}">⏸️ Hoãn mổ</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_postpone" data-rbt-code="${esc(code)}">${_ico('clock', 14)} Hoãn mổ</button>`);
             }
             if (isSched && p.canEditSchedule) {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="mark_completed" data-rbt-code="${esc(code)}">✅ Đã mổ</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="mark_completed" data-rbt-code="${esc(code)}">${_ico('check-circle', 14)} Đã mổ</button>`);
             }
             if (canReopen) {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="reopen_consult" data-rbt-code="${esc(code)}">🔄 Mở lại TV</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="reopen_consult" data-rbt-code="${esc(code)}">${_ico('refresh', 14)} Mở lại TV</button>`);
             }
             if (p.canManageRobot || p.canCreateConsult) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_info" data-rbt-code="${esc(code)}">✏️ Sửa thông tin</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_info" data-rbt-code="${esc(code)}">${_ico('edit', 14)} Sửa thông tin</button>`);
             }
             if (rc.status !== 'da_xoa' && this._canSoftDeleteCase(rc)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary rbt-btn-danger-outline" data-rbt-action="open_confirm_delete" data-rbt-code="${esc(code)}">🗑️ Xóa</button>`);
+                footerBtns.push(`<button type="button" class="btn btn-secondary rbt-btn-danger-outline" data-rbt-action="open_confirm_delete" data-rbt-code="${esc(code)}">${_ico('trash', 14)} Xóa</button>`);
             }
 
             this._markModalOpen('detail', code);
-            openRobotModal(`📋 Chi tiết hồ sơ ${code}`, html, footerBtns.join(''), { size: 'md', mode: 'detail' });
+            openRobotModal(`Chi tiết hồ sơ ${code}`, html, footerBtns.join(''), { size: 'md', mode: 'detail' });
         },
 
         openMobileMenuModal() {
             const p = this._perms();
             const html = `<div class="rbt-sheet-list">
                 <button type="button" id="rbt-mobile-menu-tutorial-btn" class="rbt-sheet-item rbt-sheet-item--guide" data-rbt-action="open_tutorial">
-                    <span>❓ Hướng dẫn thao tác 7 bước</span>
+                    <span>${_ico('help-circle', 15)} Hướng dẫn thao tác 7 bước</span>
                     <small>Xem tour hướng dẫn ngay trên tab</small>
                 </button>
                 <button type="button" class="rbt-sheet-item" data-rbt-action="copy_zalo_consult">
-                    <span>📋 Copy lịch tư vấn gửi Zalo</span>
+                    <span>${_ico('clipboard', 15)} Copy lịch tư vấn gửi Zalo</span>
                     <small>Không kèm SĐT (Zero-PHI)</small>
                 </button>
                 <button type="button" class="rbt-sheet-item" data-rbt-action="open_print_modal">
-                    <span>🖨️ In Giấy giới thiệu P.CTXH (A5)</span>
+                    <span>${_ico('printer', 15)} In Giấy giới thiệu P.CTXH (A5)</span>
                     <small>Mẫu Màu / Laser Trắng Đen</small>
                 </button>
                 ${p.canDirectCreateCase ? `<button type="button" class="rbt-sheet-item rbt-sheet-item--primary" data-rbt-action="open_create_case">
-                    <span>⚡ Tạo thẳng ca Lịch mổ Robot</span>
+                    <span>${_ico('zap', 15)} Tạo thẳng ca Lịch mổ Robot</span>
                     <small>Dành cho ĐP / BCN</small>
                 </button>` : ''}
                 <button type="button" class="rbt-sheet-item" data-rbt-action="refresh">
-                    <span>🔄 Làm mới dữ liệu</span>
+                    <span>${_ico('refresh', 15)} Làm mới dữ liệu</span>
                     <small>Đồng bộ từ máy chủ</small>
                 </button>
             </div>`;
@@ -4193,7 +4196,7 @@
 
             this._markModalOpen('zalo_copy', null);
             openRobotModal(
-                '📋 Lịch tư vấn gửi Zalo (Zero-PHI)',
+                'Lịch tư vấn gửi Zalo (Zero-PHI)',
                 `<p>Trình duyệt chặn copy tự động — vui lòng bấm chọn và sao chép khung dưới đây:</p>
                 <textarea class="form-input" rows="10" readonly onclick="this.select()">${esc(text)}</textarea>`,
                 `<button type="button" class="btn btn-primary" onclick="Modal.close()">Đóng</button>`
@@ -4246,10 +4249,10 @@
             <div id="rbt-print-preview-host" style="margin-top:14px;"></div>`;
 
             const footer = `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>
-                <button type="button" class="btn btn-primary" data-rbt-action="execute_print_pctxh">🖨️ In ngay (A5)</button>`;
+                <button type="button" class="btn btn-primary" data-rbt-action="execute_print_pctxh">${_ico('printer', 15)} In ngay (A5)</button>`;
 
             this._markModalOpen('print_pctxh', targetCode || null);
-            openRobotModal('🖨️ In Giấy giới thiệu qua P.CTXH (Khổ A5)', html, footer, { size: 'wide', mode: 'print_pctxh' });
+            openRobotModal('In Giấy giới thiệu qua P.CTXH (Khổ A5)', html, footer, { size: 'wide', mode: 'print_pctxh' });
             this._syncPrintPreviewFromModal();
         },
 
@@ -4481,9 +4484,9 @@
             </div>
             <div id="rbt-ast-trucbv-warn" class="surg-col-hint is-warn" role="status" style="margin-top:10px;display:none;"></div>`;
             const footer = `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_robot_assistants" data-rbt-code="${esc(code)}">💾 Lưu Phụ 1–3</button>`;
+                <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_robot_assistants" data-rbt-code="${esc(code)}">${_ico('save', 15)} Lưu Phụ 1–3</button>`;
             this._markModalOpen('edit_assistants', code);
-            openRobotModal(`👨‍⚕️ Phân công Phụ 1–3 (${code})`, html, footer, { size: 'md', mode: 'edit_assistants' });
+            openRobotModal(`Phân công Phụ 1–3 (${code})`, html, footer, { size: 'md', mode: 'edit_assistants' });
             const refreshWarn = () => {
                 const warnBox = document.getElementById('rbt-ast-trucbv-warn');
                 if (!warnBox) return;

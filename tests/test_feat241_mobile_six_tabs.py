@@ -423,6 +423,11 @@ class TestFeat241MobileSixTabs(unittest.TestCase):
     def _navigate_tab(self, page, tab_name: str, wait_selector: str):
         page.evaluate(f"() => App.navigate('{tab_name}')")
         page.wait_for_selector(wait_selector, timeout=8000)
+        if tab_name == "staff":
+            page.wait_for_function(
+                "() => Boolean(typeof StaffPage !== 'undefined' && StaffPage._columnSchedulesLoaded === true && document.querySelector('#staff-page > .page-header'))",
+                timeout=8000,
+            )
 
     def _assert_no_overflow(self, page, label: str):
         metrics = page.evaluate(

@@ -630,7 +630,7 @@ const Auth = {
         const mandatory = Boolean(opts.mandatory || session.mustChangePassword);
         const closeBtn = document.getElementById('modal-close');
         if (closeBtn) closeBtn.style.display = mandatory ? 'none' : '';
-        Modal.open(mandatory ? '🔐 Đổi mật khẩu bắt buộc lần đầu' : '🔑 Đổi mật khẩu cá nhân', `
+        Modal.open(mandatory ? 'Đổi mật khẩu bắt buộc lần đầu' : 'Đổi mật khẩu cá nhân', `
             ${mandatory ? `<div class="sap-banner-info" style="margin-bottom:12px;padding:10px 12px;border-radius:8px;background:rgba(24,120,180,0.1);border-left:4px solid #1878B4;font-size:0.86rem;line-height:1.45;">
                 Tài khoản <strong>${Utils.escapeHtml(session.title ? session.title + ' ' + session.name : session.name)}</strong> đang dùng mật khẩu mặc định trùng tên đăng nhập. Vui lòng đặt mật khẩu cá nhân mới (tối thiểu ${this.PASSWORD_MIN_LENGTH} ký tự, gồm chữ cái và chữ số) để ghi nhận trách nhiệm chuẩn bị / duyệt mổ chính xác.
             </div>` : ''}
@@ -693,7 +693,7 @@ const Auth = {
             this._switchPromptOpen = true;
             const curSession = this.getSession();
             const curLabel = curSession ? `${curSession.title ? curSession.title + ' ' : ''}${curSession.name}` : 'tài khoản hiện tại';
-            Modal.open('⚠️ Hồ sơ chuẩn bị mổ chưa lưu nháp', `
+            Modal.open('Hồ sơ chuẩn bị mổ chưa lưu nháp', `
                 <div style="font-size:0.9rem;line-height:1.5;margin-bottom:14px;">
                     Bạn đang có thay đổi chưa lưu trên hồ sơ duyệt mổ dưới phiên của <strong>${Utils.escapeHtml(curLabel)}</strong>.
                     Trước khi đăng xuất, vui lòng chọn:
@@ -701,7 +701,7 @@ const Auth = {
                 <div class="modal-footer" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
                     <button type="button" class="btn btn-secondary" onclick="Auth._cancelQuickSwitchPrompt()">Ở lại tiếp tục</button>
                     <button type="button" class="btn btn-secondary" onclick="Auth._proceedQuickSwitch(false)">Hủy thay đổi chưa lưu</button>
-                    <button type="button" class="btn btn-primary" onclick="Auth._proceedQuickSwitch(true)">💾 Lưu nháp rồi đăng xuất</button>
+                    <button type="button" class="btn btn-primary" onclick="Auth._proceedQuickSwitch(true)">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('save', 15) : ''} Lưu nháp rồi đăng xuất</button>
                 </div>
             `);
             return;
@@ -750,7 +750,7 @@ const Auth = {
         if (!session || !session.isSuperAdmin) return;
 
         // Show loading
-        Modal.open('👥 Quản lý tài khoản nhân viên', `
+        Modal.open('Quản lý tài khoản nhân viên', `
             <div class="auth-loading">
                 <div class="spinner"></div>
                 <p class="auth-loading-text">Đang tải danh sách tài khoản...</p>
@@ -759,7 +759,7 @@ const Auth = {
 
         const accounts = await this._fetchAccounts();
         if (accounts.length === 0) {
-            Modal.open('👥 Quản lý tài khoản nhân viên', `
+            Modal.open('Quản lý tài khoản nhân viên', `
                 <div class="auth-empty">
                     <p>Không thể tải danh sách tài khoản. Vui lòng thử lại.</p>
                 </div>
@@ -791,14 +791,14 @@ const Auth = {
                 <td class="auth-td-user">${a.username}</td>
                 <td class="auth-td-badge">${badge}</td>
                 <td class="auth-td-actions">
-                    ${!isSelf ? `<button class="btn btn-secondary btn-sm auth-btn-mk" onclick="Auth.openResetPasswordFor('${a.username}','${a.name}')">🔑 MK</button>
-                    <button class="btn btn-sm" style="margin-left:4px;background:${a.isAdmin ? '#ef4444' : '#22c55e'};color:#fff;border:none;cursor:pointer;font-size:var(--text-xxs,0.6667rem)" onclick="Auth.toggleAdmin('${a.username}')">${a.isAdmin ? '🔒 Bỏ Admin' : '🔓 Cấp Admin'}</button>` :
+                    ${!isSelf ? `<button class="btn btn-secondary btn-sm auth-btn-mk" onclick="Auth.openResetPasswordFor('${a.username}','${a.name}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('key', 14) : ''} MK</button>
+                    <button class="btn btn-sm" style="margin-left:4px;background:${a.isAdmin ? '#ef4444' : '#22c55e'};color:#fff;border:none;cursor:pointer;font-size:var(--text-xxs,0.8rem)" onclick="Auth.toggleAdmin('${a.username}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(a.isAdmin ? 'lock' : 'unlock', 14) : ''} ${a.isAdmin ? 'Bỏ Admin' : 'Cấp Admin'}</button>` :
                     '<span class="auth-td-self">—</span>'}
                 </td>
             </tr>`;
         }).join('');
 
-        Modal.open('👥 Quản lý tài khoản nhân viên', `
+        Modal.open('Quản lý tài khoản nhân viên', `
             <div style="max-height:60vh;overflow-y:auto">
             <table style="width:100%;border-collapse:collapse;font-size:0.82rem">
                 <thead><tr style="border-bottom:2px solid var(--border);background:var(--bg-secondary)">
@@ -810,8 +810,8 @@ const Auth = {
                 <tbody>${rows}</tbody>
             </table>
             </div>
-            <div style="margin-top:8px;padding:8px;background:var(--bg-secondary);border-radius:6px;font-size:0.78rem;color:var(--text-secondary)">
-                <strong>🔐 Bảo mật:</strong> Mật khẩu không được hiển thị. Dùng nút 🔑 MK để đặt lại mật khẩu cho nhân viên.
+            <div style="margin-top:8px;padding:8px;background:var(--bg-secondary);border-radius:6px;font-size:0.8rem;color:var(--text-secondary)">
+                <strong>Bảo mật:</strong> Mật khẩu không được hiển thị. Dùng nút MK để đặt lại mật khẩu cho nhân viên.
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-primary" onclick="Modal.close()">Đóng</button>
@@ -868,7 +868,7 @@ const LoginPage = {
         const eyeOff = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>`;
         return `
         <div class="login-page">
-            <button class="login-theme-toggle" onclick="App.toggleTheme()"
+            <button type="button" class="login-theme-toggle" onclick="App.toggleTheme()"
                 title="${this._isDark() ? 'Giao diện sáng' : 'Giao diện tối'}"
                 aria-label="${this._isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}">
                 ${this._isDark()
@@ -876,43 +876,60 @@ const LoginPage = {
                     : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>`
                 }
             </button>
-            <div class="login-card">
-                <div class="login-logo">
-                    <div class="login-logo-icon">
-                        <img src="img/logo-khoa.jpg" alt="Logo">
-                    </div>
-                    <h1>Khoa Phẫu thuật Đại trực tràng</h1>
-                    <p>Bệnh viện Bình Dân — Đăng nhập hệ thống</p>
-                </div>
-
-                <div class="login-error" id="login-error" role="alert"></div>
-                <div class="login-hint" id="login-hint" role="note" aria-live="polite"></div>
-
-                <form class="login-form" id="login-form" onsubmit="LoginPage.handleLogin(event)">
-                    <div class="form-group">
-                        <label class="form-label" for="login-username">Tên đăng nhập</label>
-                        <input class="form-input" type="text" id="login-username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next" value="${safePrefill}" placeholder="vd: vkan" required ${hasPrefill ? '' : 'autofocus'}>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label" for="login-password">Mật khẩu</label>
-                        <div class="pw-toggle-wrap">
-                            <input class="form-input" type="password" id="login-password" name="password" autocomplete="current-password" enterkeyhint="done" placeholder="••••••" required ${hasPrefill ? 'autofocus' : ''}>
-                            <button type="button" class="pw-toggle-btn login-pw-toggle" id="login-pw-toggle"
-                                onclick="LoginPage.togglePassword()" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện/ẩn mật khẩu">
-                                <span class="eye-on">${eyeOn}</span><span class="eye-off">${eyeOff}</span>
-                            </button>
+            <div class="login-shell">
+                <div class="login-editorial-pane">
+                    <div class="login-brand-row">
+                        <div class="login-logo-icon">
+                            <img src="img/logo-khoa.jpg" alt="Logo Khoa Phẫu thuật Đại trực tràng">
                         </div>
+                        <span class="login-hosp-label">Bệnh viện Bình Dân</span>
                     </div>
-                    <div class="login-remember-row">
-                        <input type="checkbox" id="login-remember" ${rememberChecked ? 'checked' : ''}>
-                        <label for="login-remember">Ghi nhớ thiết bị này</label>
-                        ${showClearBtn ? `<button type="button" id="login-clear-remembered-btn" onclick="LoginPage.clearRememberedUser()" style="margin-left:auto;background:none;border:none;color:var(--text-link,#006095);font-size:0.8rem;font-weight:600;cursor:pointer;padding:6px 8px;min-height:44px;display:inline-flex;align-items:center;">Đổi tài khoản</button>` : ''}
+                    <div class="login-editorial-body">
+                        <h1 class="login-hero-title">Khoa Phẫu thuật Đại trực tràng</h1>
+                        <div class="login-editorial-rule" aria-hidden="true"></div>
+                        <p class="login-hero-sub">Bệnh viện Bình Dân · Hệ thống Điều hành Lâm sàng &amp; Phẫu thuật</p>
                     </div>
-                    <button type="submit" class="login-btn">Đăng nhập</button>
-                </form>
+                    <div class="login-editorial-foot">
+                        <span>PTDTT Manager</span>
+                        <span>·</span>
+                        <span>Quản lý Khoa Nội trú &amp; Phẫu thuật</span>
+                    </div>
+                </div>
+                <div class="login-card">
+                    <div class="login-form-head">
+                        <h2>Đăng nhập hệ thống</h2>
+                        <p>Sử dụng tài khoản nội bộ được cấp để truy cập bảng điều hành.</p>
+                    </div>
 
-                <div class="login-footer">
-                    © 2026 Khoa Phẫu thuật Đại trực tràng · Bệnh viện Bình Dân
+                    <div class="login-error" id="login-error" role="alert"></div>
+                    <div class="login-hint" id="login-hint" role="note" aria-live="polite"></div>
+
+                    <form class="login-form" id="login-form" onsubmit="LoginPage.handleLogin(event)">
+                        <div class="form-group">
+                            <label class="form-label" for="login-username">Tên đăng nhập</label>
+                            <input class="form-input" type="text" id="login-username" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" inputmode="text" enterkeyhint="next" value="${safePrefill}" placeholder="vd: vkan" required ${hasPrefill ? '' : 'autofocus'}>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label" for="login-password">Mật khẩu</label>
+                            <div class="pw-toggle-wrap">
+                                <input class="form-input" type="password" id="login-password" name="password" autocomplete="current-password" enterkeyhint="done" placeholder="••••••" required ${hasPrefill ? 'autofocus' : ''}>
+                                <button type="button" class="pw-toggle-btn login-pw-toggle" id="login-pw-toggle"
+                                    onclick="LoginPage.togglePassword()" aria-label="Hiện mật khẩu" aria-pressed="false" title="Hiện/ẩn mật khẩu">
+                                    <span class="eye-on">${eyeOn}</span><span class="eye-off">${eyeOff}</span>
+                                </button>
+                            </div>
+                        </div>
+                        <div class="login-remember-row">
+                            <input type="checkbox" id="login-remember" ${rememberChecked ? 'checked' : ''}>
+                            <label for="login-remember">Ghi nhớ thiết bị này</label>
+                            ${showClearBtn ? `<button type="button" id="login-clear-remembered-btn" onclick="LoginPage.clearRememberedUser()" class="login-clear-btn">Đổi tài khoản</button>` : ''}
+                        </div>
+                        <button type="submit" class="login-btn">Đăng nhập</button>
+                    </form>
+
+                    <div class="login-footer">
+                        © 2026 Khoa Phẫu thuật Đại trực tràng · Bệnh viện Bình Dân
+                    </div>
                 </div>
             </div>
         </div>
@@ -961,7 +978,7 @@ const LoginPage = {
         const originalText = loginBtn ? loginBtn.innerHTML : '';
         if (loginBtn) {
             loginBtn.disabled = true;
-            loginBtn.innerHTML = '⏳ Đang đăng nhập...';
+            loginBtn.innerHTML = `${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('clock', 16) : ''} Đang đăng nhập...`;
         }
 
         const remember = document.getElementById('login-remember')?.checked || false;

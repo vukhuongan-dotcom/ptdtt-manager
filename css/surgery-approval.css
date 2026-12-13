@@ -7,7 +7,10 @@
    ===================================================================== */
 
 .sap-ico {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
     line-height: 1;
     flex-shrink: 0;
 }
@@ -34,7 +37,7 @@
     flex-direction: column !important;
     overflow: hidden !important;
     background: var(--surface-1);
-    box-shadow: -8px 0 32px rgba(12, 16, 34, 0.24);
+    box-shadow: var(--shadow-float, 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06));
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -557,9 +560,11 @@
     min-width: 22px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: 9999px;
     font-size: 13px;
     font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
     background: var(--surface-3);
     color: var(--text-heading);
 }
@@ -1177,7 +1182,7 @@
 .sap-right-pane {
     padding: 16px 18px 24px 18px;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: clip;
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -1485,15 +1490,40 @@
     color: #FFFFFF;
 }
 
-/* ── Catalog Search + "Hay dùng" 90-day Frequent Chips + Full 309-Procedure Browser (BƯỚC 2.8 & FEAT-205) ── */
+/* ── Catalog Search + "Hay dùng" 90-day Frequent Chips + Full 321-Procedure Browser (BƯỚC 2.8 & FEAT-205) ── */
+.sap-std-2layer-box,
+#sap-std-2layer-box,
+#sap-robot-2layer-box,
+.sap-custom-proc-box {
+    margin: 8px 0 10px;
+    padding: 10px 14px;
+    border: none;
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    border-left: 3px solid var(--primary-fill, #1D2357);
+    border-radius: 0 8px 8px 0;
+    background: var(--surface-2);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sap-std-2layer-box code,
+#sap-std-2layer-box code,
+#sap-robot-2layer-box code,
+.sap-dvkt-code {
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
 .sap-frequent-procs {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px 10px;
-    border-radius: 9px;
-    background: var(--surface-2);
-    border: 1px solid var(--border-subtle);
+    padding: 10px 0 6px;
+    border-top: 1px solid var(--border-subtle);
+    background: transparent;
 }
 
 .sap-catalog-search-row {
@@ -1515,10 +1545,9 @@
 
 .sap-catalog-browser {
     margin-top: 8px;
-    padding: 10px;
-    border-radius: 10px;
-    background: var(--surface-2);
-    border: 1px solid var(--border-default);
+    padding: 10px 0 0;
+    border-top: 1px solid var(--border-default);
+    background: transparent;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1551,7 +1580,7 @@
 .sap-catalog-empty {
     padding: 14px 12px;
     border-radius: 8px;
-    background: var(--surface-1);
+    background: var(--surface-2);
     border: 1px dashed var(--border-default);
     color: var(--text-primary);
     font-size: 13.5px;
@@ -1564,8 +1593,10 @@
 .sap-catalog-results {
     max-height: 220px;
     overflow-y: auto;
-    border: 1px solid var(--border-default);
-    border-radius: 8px;
+    border: none;
+    border-top: 1px solid var(--border-default);
+    border-bottom: 1px solid var(--border-default);
+    border-radius: 0;
     background: var(--surface-1);
     display: flex;
     flex-direction: column;
@@ -1627,6 +1658,9 @@
 }
 
 .sap-catalog-opt-idx {
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
     font-weight: 600;
     color: var(--text-heading);
     margin-right: 4px;
@@ -1643,7 +1677,10 @@
     background: var(--surface-2);
     color: var(--text-primary);
     border-color: var(--border-subtle);
-    font-weight: 500;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-weight: 600;
     white-space: nowrap;
 }
 
@@ -1764,11 +1801,11 @@
 .sap-seg-control {
     display: inline-flex;
     flex-wrap: wrap;
-    border-radius: 10px;
+    border-radius: 8px;
     border: 1px solid var(--border-default);
-    background: var(--surface-1);
-    padding: 2px;
-    gap: 2px;
+    background: var(--surface-3);
+    padding: 3px;
+    gap: 3px;
     max-width: 100%;
 }
 
@@ -2024,7 +2061,7 @@
     border: 1.5px solid var(--border-strong);
     border-radius: 12px;
     padding: 6px;
-    box-shadow: 0 10px 28px rgba(12, 16, 34, 0.25);
+    box-shadow: var(--shadow-float, 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06));
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -2267,7 +2304,7 @@
         flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
-        overflow-x: hidden;
+        overflow-x: clip;
         -webkit-overflow-scrolling: touch;
     }
 
@@ -2659,11 +2696,11 @@
         gap: 8px;
         padding: 8px 12px;
         min-height: 58px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        border-radius: 12px;
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #surgery-approval-page > .page-header > div:first-child {
@@ -2865,8 +2902,8 @@
 
     /* Dark Mode #0C1022 Zero-Teal */
     [data-theme="dark"] #surgery-approval-page > .page-header {
-        background: linear-gradient(135deg, #0C1022 0%, #131A35 60%, #1878B4 100%);
-        border: 1px solid rgba(178, 193, 253, 0.16);
+        background: var(--surface-1, #13192E);
+        border: 1px solid var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] .sap-mobile-item-card,

@@ -19,7 +19,10 @@ textarea:focus-visible,
 }
 
 /* U2: 14px → 15px — cải thiện readability, WCAG 1.4.4 */
-html { font-size: 15px; }
+html {
+    font-size: 15px;
+    overflow-x: clip;
+}
 small { font-size: max(0.85em, 0.8rem); }
 
 body {
@@ -27,7 +30,8 @@ body {
     background: var(--bg-primary);
     color: var(--text-primary);
     line-height: 1.6;
-    overflow: hidden;
+    overflow-x: clip;
+    overflow-y: hidden;
     height: 100vh;
 }
 body.modal-open {
@@ -39,8 +43,13 @@ h1, h2, h3, h4, h5, h6, .page-title, .brand-name, .btn, .nav-item, .logo-title, 
     font-family: var(--font-display);
 }
 
-table, .stat-value, .kpi-value, .schedule-table, .surgery-table, .badge, .number, td, th {
+table, table td, .tnum, .stat-value, .kpi-value, .dvkt-code, .case-code, .pill-count, .schedule-table, .surgery-table, .badge, .number, td, th {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+.dvkt-code, .case-code {
+    font-family: var(--font-mono);
 }
 
 /* U2: Selection color — brand-aware */
@@ -86,18 +95,7 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 .page-title {
     font-size: 1.75rem;
     font-weight: 700;
-    background: var(--gradient-primary);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-}
-
-[data-theme="dark"] .page-title {
-    background: none;
-    -webkit-background-clip: border-box;
-    background-clip: border-box;
-    -webkit-text-fill-color: var(--text-primary);
-    color: var(--text-primary);
+    color: var(--text-heading, var(--text-primary));
 }
 
 .page-subtitle {
@@ -118,14 +116,14 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
     font-size: 0.875rem;
     font-weight: 500;
     cursor: pointer;
-    transition: background var(--transition-normal), color var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal);
+    transition: background-color var(--transition-normal), color var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-fast);
     text-decoration: none;
 }
 
 .btn-primary {
     background: var(--primary-fill);
     color: var(--on-primary);
-    box-shadow: var(--shadow-glow-primary);
+    box-shadow: none;
 }
 .btn-primary:hover {
     transform: translateY(-1px);
@@ -185,26 +183,24 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
 
 /* Cards */
 .card {
-    background: var(--glass-bg);
-    backdrop-filter: blur(12px);
-    border: 1px solid var(--glass-border);
+    background: var(--surface-card, var(--surface-1));
+    border: 1px solid var(--border-default, var(--border));
     border-radius: var(--border-radius);
     padding: 24px;
-    box-shadow: var(--glass-shadow);
-    transition: background var(--transition-normal), box-shadow var(--transition-normal), transform var(--transition-normal);
+    box-shadow: var(--shadow-card);
+    transition: background-color var(--transition-normal), border-color var(--transition-normal), box-shadow var(--transition-normal);
 }
-.card:hover { border-color: rgba(0,0,0,0.12); }
+.card:hover { border-color: var(--border-strong, var(--border)); }
 
 /* Inputs */
 .form-group { margin-bottom: 16px; min-width: 0; max-width: 100%; }
 .form-label {
     display: block;
     font-size: 0.8rem;
-    font-weight: 500;
+    font-weight: 600;
     color: var(--text-muted);
     margin-bottom: 6px;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.02em;
 }
 .form-input, .form-select, .form-textarea {
     width: 100%;
@@ -340,9 +336,8 @@ thead th {
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    border-bottom: 1px solid var(--border);
+    letter-spacing: 0.02em;
+    border-bottom: 1px solid var(--border-default, var(--border));
 }
 tbody td {
     padding: 14px 16px;
@@ -433,7 +428,7 @@ tbody tr:hover { background: rgba(0,0,0,0.02); }
     position: fixed;
     top: 0; left: 0; right: 0;
     z-index: 9999;
-    background: linear-gradient(135deg, var(--warning), var(--danger));
+    background: var(--danger-fill, var(--state-danger-fill));
     color: #fff;
     text-align: center;
     padding: calc(10px + var(--safe-top, 0px)) 16px 10px;
@@ -504,7 +499,7 @@ tbody tr:hover { background: rgba(0,0,0,0.02); }
 .auth-td-user { padding: 6px 8px; color: var(--text-secondary); font-size: var(--text-sm, 0.8667rem); }
 .auth-td-badge { padding: 6px 8px; }
 .auth-td-actions { padding: 6px 8px; text-align: center; white-space: nowrap; }
-.auth-badge-superadmin { background: #7c3aed; color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
+.auth-badge-superadmin { background: var(--surgery-nsth, #7C4CD5); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
 .auth-badge-admin { background: var(--primary-fill); color: var(--on-primary); padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
 .auth-badge-user { background: var(--slate-600, #535A6E); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: var(--text-xxs, 0.8rem); }
 .auth-badge-disabled { background: var(--danger); color: #fff; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; }

@@ -313,9 +313,9 @@
     margin-bottom: 6px;
 }
 
-/* ── Card header: dark gradient (16h report) ── */
+/* ── Card header: solid clinical slate (16h report) ── */
 .rpt-card-header {
-    background: linear-gradient(135deg,#0f172a 0%,#1e293b 50%,#334155 100%);
+    background: #0F172A;
     padding: 18px 22px;
     color: #fff;
     position: relative;
@@ -329,9 +329,8 @@
 
 .rpt-card-dept {
     font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 2.5px;
-    color: #94a3b8;
+    letter-spacing: 0.03em;
+    color: #CBD5E1;
     margin-bottom: 6px;
     font-weight: 500;
 }
@@ -342,6 +341,9 @@
     margin: 0;
     letter-spacing: 0.5px;
     color: #fff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .rpt-card-date {
@@ -351,9 +353,9 @@
     font-weight: 500;
 }
 
-/* ── Card 7h header: blue gradient ── */
+/* ── Card 7h header: solid clinical navy ── */
 .rpt-card-header-7h {
-    background: var(--gradient-primary);
+    background: var(--primary-fill, #1D2357);
     padding: 18px 22px;
     color: #fff;
     position: relative;
@@ -361,9 +363,8 @@
 
 .rpt-card-dept-7h {
     font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 2.5px;
-    color: var(--accent-light, #7dd3fc);
+    letter-spacing: 0.03em;
+    color: rgba(255, 255, 255, 0.85);
     margin-bottom: 6px;
     font-weight: 500;
 }
@@ -827,11 +828,11 @@
         gap: 8px;
         padding: 10px 12px;
         min-height: 58px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        border-radius: 12px;
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #reports-page > .page-header > div:first-child {
@@ -1193,15 +1194,15 @@
 
     /* Dark Mode #0C1022 Zero-Teal */
     [data-theme="dark"] #reports-page > .page-header.rpt-header-row {
-        background: linear-gradient(135deg, #0C1022 0%, #131A35 60%, #1878B4 100%);
-        border: 1px solid rgba(178, 193, 253, 0.16);
+        background: var(--primary-fill, #5867C0);
+        border: 1px solid var(--border-default, #242E4F);
     }
     [data-theme="dark"] .rpt-date-step-btn,
     [data-theme="dark"] .rpt-history-card,
     [data-theme="dark"] .rpt-sheet-btn {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.16);
-        color: #E2E8F0;
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
     [data-theme="dark"] .rpt-hc-total {
         background: rgba(56, 189, 248, 0.18);

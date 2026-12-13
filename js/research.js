@@ -1,13 +1,17 @@
 // ===== RESEARCH / SHCM PAGE =====
 const SHCM_STATUSES = {
-    done: { label: 'Đã trình', color: '#16a34a', bg: '#dcfce7', icon: '✅' },
-    pending: { label: 'Chưa trình', color: '#ea580c', bg: '#fff7ed', icon: '⏳' },
-    registered: { label: 'Mới đăng ký', color: '#7c3aed', bg: '#f3e8ff', icon: '📝' }
+    done: { label: 'Đã trình', color: '#16a34a', bg: '#dcfce7', icon: '✅', svgIcon: 'check-circle' },
+    pending: { label: 'Chưa trình', color: '#ea580c', bg: '#fff7ed', icon: '⏳', svgIcon: 'clock' },
+    registered: { label: 'Mới đăng ký', color: '#7c3aed', bg: '#f3e8ff', icon: '📝', svgIcon: 'file-text' }
 };
 
 const ResearchPage = {
     searchQuery: '',
     statusFilter: 'all',
+
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
 
     _canEdit() {
         const s = Auth.getSession();
@@ -79,7 +83,7 @@ const ResearchPage = {
             </div>
             <div class="rsch-header-actions">
                 <button class="btn btn-secondary" id="shcm-export-btn" onclick="ResearchPage.exportImage()" aria-label="Xuất hình ảnh lịch sinh hoạt chuyên môn">
-                    📸 Xuất hình
+                    ${this._ico('camera', 15)} Xuất hình
                 </button>
                 ${canEdit ? `<button class="btn btn-primary" onclick="ResearchPage.openForm()" aria-label="Thêm bài sinh hoạt chuyên môn mới">
                     ${Utils.plusIcon()} Thêm bài SHCM
@@ -88,7 +92,7 @@ const ResearchPage = {
             <div class="rsch-mobile-hdr-tools">
                 ${canEdit
                     ? `<button type="button" class="rsch-mobile-primary-btn" onclick="ResearchPage.openForm()" aria-label="Thêm bài sinh hoạt chuyên môn mới">＋ Thêm</button>`
-                    : `<button type="button" class="rsch-mobile-primary-btn" onclick="ResearchPage.exportImage()" aria-label="Xuất hình lịch sinh hoạt chuyên môn">📸 Xuất</button>`}
+                    : `<button type="button" class="rsch-mobile-primary-btn" onclick="ResearchPage.exportImage()" aria-label="Xuất hình lịch sinh hoạt chuyên môn">${this._ico('camera', 14)} Xuất</button>`}
                 <button type="button" class="rsch-mobile-more-btn" id="rsch-mobile-more-btn" onclick="ResearchPage.openMobileToolsSheet()" aria-label="Tiện ích sinh hoạt chuyên môn" title="Tiện ích">⋮</button>
             </div>
         </div>
@@ -146,9 +150,9 @@ const ResearchPage = {
         <div class="rsch-controls-bar">
             <div class="rsch-filter-pills">
                 <button class="rsch-pill-btn ${this.statusFilter==='all'?'active':''}" onclick="ResearchPage.setFilter('all')">Tất cả (${allItems.length})</button>
-                <button class="rsch-pill-btn rsch-pill-done ${this.statusFilter==='done'?'active':''}" onclick="ResearchPage.setFilter('done')">✅ Đã trình (${doneCount})</button>
-                <button class="rsch-pill-btn rsch-pill-pending ${this.statusFilter==='pending'?'active':''}" onclick="ResearchPage.setFilter('pending')">⏳ Chưa trình (${pendingCount})</button>
-                <button class="rsch-pill-btn rsch-pill-reg ${this.statusFilter==='registered'?'active':''}" onclick="ResearchPage.setFilter('registered')">📝 Mới đăng ký (${regCount})</button>
+                <button class="rsch-pill-btn rsch-pill-done ${this.statusFilter==='done'?'active':''}" onclick="ResearchPage.setFilter('done')">${this._ico('check-circle', 14)} Đã trình (${doneCount})</button>
+                <button class="rsch-pill-btn rsch-pill-pending ${this.statusFilter==='pending'?'active':''}" onclick="ResearchPage.setFilter('pending')">${this._ico('clock', 14)} Chưa trình (${pendingCount})</button>
+                <button class="rsch-pill-btn rsch-pill-reg ${this.statusFilter==='registered'?'active':''}" onclick="ResearchPage.setFilter('registered')">${this._ico('file-text', 14)} Mới đăng ký (${regCount})</button>
             </div>
             <div class="rsch-search-box">
                 <span class="rsch-search-icon">🔍</span>
@@ -160,7 +164,7 @@ const ResearchPage = {
         <!-- Dual-View: Desktop Table (>=768px) & Mobile Cards (<768px) -->
         <div class="card rsch-table-card">
             <div class="rsch-table-header">
-                <h3>📋 Lịch Sinh hoạt Chuyên môn tại Khoa</h3>
+                <h3>${this._ico('clipboard', 16)} Lịch Sinh hoạt Chuyên môn tại Khoa</h3>
                 <span class="rsch-count-badge">${filteredItems.length} bài</span>
             </div>
 
@@ -208,8 +212,8 @@ const ResearchPage = {
                                         ${(isDone && !isSuperAdmin) ? `
                                             <span class="rsch-locked-pill" title="Bài đã trình đã khoá — Chỉ Super Admin mới được sửa/xoá">🔒 Đã khoá</span>
                                         ` : `
-                                            <button class="btn-icon" onclick="ResearchPage.openForm(${item.id})" title="${isDone ? 'Sửa (Super Admin)' : 'Sửa'}" aria-label="Sửa bài SHCM ${(item.title || '').replace(/"/g, '&quot;')}"><span class="pencil-flip">✏️</span></button>
-                                            <button class="btn-icon" onclick="ResearchPage.deleteItem(${item.id})" title="${isDone ? 'Xoá (Super Admin)' : 'Xoá'}" aria-label="Xoá bài SHCM ${(item.title || '').replace(/"/g, '&quot;')}">🗑️</button>
+                                            <button class="btn-icon" onclick="ResearchPage.openForm(${item.id})" title="${isDone ? 'Sửa (Super Admin)' : 'Sửa'}" aria-label="Sửa bài SHCM ${(item.title || '').replace(/"/g, '&quot;')}">${this._ico('edit', 14)}</button>
+                                            <button class="btn-icon" onclick="ResearchPage.deleteItem(${item.id})" title="${isDone ? 'Xoá (Super Admin)' : 'Xoá'}" aria-label="Xoá bài SHCM ${(item.title || '').replace(/"/g, '&quot;')}">${this._ico('trash', 14)}</button>
                                         `}
                                     </td>` : ''}
                                 </tr>`;
@@ -646,8 +650,8 @@ const ResearchPage = {
                         <div class="rsch-file-meta">${f.size} · ${f.uploaded || ''}</div>
                     </div>
                     <div class="rsch-file-actions">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="ResearchPage.downloadFile('${f.name.replace(/'/g, "\\'")}')" aria-label="Tải tài liệu ${f.name.replace(/"/g, '&quot;')}">⬇️ Tải</button>
-                        ${canEdit ? `<button class="btn btn-danger btn-sm" onclick="ResearchPage.deleteFile('${f.name.replace(/'/g, "\\'")}')" aria-label="Xoá tài liệu ${f.name.replace(/"/g, '&quot;')}">🗑️</button>` : ''}
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="ResearchPage.downloadFile('${f.name.replace(/'/g, "\\'")}')" aria-label="Tải tài liệu ${f.name.replace(/"/g, '&quot;')}">${this._ico('download', 14)} Tải</button>
+                        ${canEdit ? `<button class="btn btn-danger btn-sm" onclick="ResearchPage.deleteFile('${f.name.replace(/'/g, "\\'")}')" aria-label="Xoá tài liệu ${f.name.replace(/"/g, '&quot;')}">${this._ico('trash', 14)}</button>` : ''}
                     </div>
                 </div>
             `).join('');
@@ -871,7 +875,7 @@ const ResearchPage = {
             console.error('SHCM export error:', err);
             Toast.error('Lỗi xuất hình: ' + err.message);
         } finally {
-            if (btn) { btn.disabled = false; btn.textContent = '📸 Xuất hình'; }
+            if (btn) { btn.disabled = false; btn.innerHTML = `${this._ico('camera', 15)} Xuất hình`; }
         }
     },
 
@@ -899,11 +903,11 @@ const ResearchPage = {
         Modal.open('Tiện ích SHCM', `
             <div class="rsch-sheet-actions">
                 <button type="button" class="rsch-sheet-btn" onclick="Modal.close();ResearchPage.exportImage()">
-                    <span>📸 Xuất hình lịch SHCM</span><span>PNG</span>
+                    <span>${this._ico('camera', 15)} Xuất hình lịch SHCM</span><span>PNG</span>
                 </button>
                 ${canEdit ? `
                 <button type="button" class="rsch-sheet-btn" onclick="Modal.close();ResearchPage.openMobileSettingsSheet()">
-                    <span>⚙️ Giờ mặc định & Thời lượng</span><span>Cài đặt</span>
+                    <span>${this._ico('settings', 15)} Giờ mặc định & Thời lượng</span><span>Cài đặt</span>
                 </button>` : ''}
             </div>
         `);
@@ -924,7 +928,7 @@ const ResearchPage = {
                 </div>
                 <div class="modal-footer rsch-msettings-footer">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
-                    <button type="button" class="btn btn-primary" onclick="ResearchPage.saveMobileSettings()">💾 Lưu cài đặt</button>
+                    <button type="button" class="btn btn-primary" onclick="ResearchPage.saveMobileSettings()">${this._ico('save', 15)} Lưu cài đặt</button>
                 </div>
             </div>
         `);
@@ -963,16 +967,16 @@ const ResearchPage = {
                 <div class="rsch-sheet-status-grid">
                     ${Object.entries(SHCM_STATUSES).map(([key, st]) => `
                         <button type="button" class="rsch-sheet-btn ${item.status === key ? 'is-active' : ''}" data-rsch-quick-status="${key}" onclick="ResearchPage.setQuickStatus(${item.id}, '${key}')">
-                            <span>${st.icon} ${st.label}</span>
+                            <span>${this._ico(st.svgIcon || 'check-circle', 15)} ${st.label}</span>
                             <span>${item.status === key ? 'Hiện tại' : 'Chọn'}</span>
                         </button>
                     `).join('')}
                 </div>
                 <button type="button" class="rsch-sheet-btn" onclick="Modal.close();ResearchPage.openForm(${item.id})">
-                    <span>✏️ Sửa chi tiết bài SHCM</span><span>Mở form</span>
+                    <span>${this._ico('edit', 15)} Sửa chi tiết bài SHCM</span><span>Mở form</span>
                 </button>
                 <button type="button" class="rsch-sheet-btn is-danger" onclick="Modal.close();ResearchPage.deleteItem(${item.id})">
-                    <span>🗑️ Xoá bài SHCM</span><span>Xoá</span>
+                    <span>${this._ico('trash', 15)} Xoá bài SHCM</span><span>Xoá</span>
                 </button>
             </div>
         `);

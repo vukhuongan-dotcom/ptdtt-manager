@@ -58,10 +58,9 @@
     font-size: var(--text-xxs, 0.8rem);
     font-weight: 600;
     color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.6px;
-    border-bottom: 2px solid var(--border);
-    background: var(--surface-variant, var(--bg-hover));
+    letter-spacing: 0.02em;
+    border-bottom: 1px solid var(--border-default, var(--border));
+    background: var(--surface-3, var(--bg-hover));
     position: sticky;
     top: 0;
     z-index: 1;
@@ -174,8 +173,7 @@
     font-size: var(--text-xxs, 0.8rem);
     color: var(--text-muted);
     margin-top: 3px;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
+    letter-spacing: 0.02em;
 }
 
 /* ── Divider ── */
@@ -311,10 +309,9 @@
 
 /* ── Skeleton Loading (WCAG & Perceived Performance) ── */
 .skeleton {
-    background: linear-gradient(90deg, var(--bg-tertiary) 25%, var(--bg-hover) 50%, var(--bg-tertiary) 75%);
-    background-size: 200% 100%;
-    animation: skeletonLoading 1.5s ease-in-out infinite;
-    border-radius: var(--border-radius-sm, 6px);
+    background: var(--surface-3, var(--bg-tertiary));
+    animation: uiSkeletonPulse 1.4s ease-in-out infinite;
+    border-radius: var(--border-radius-sm, 8px);
     display: inline-block;
 }
 .skeleton-text { height: 1em; width: 100%; margin-bottom: 6px; }
@@ -322,15 +319,188 @@
 .skeleton-card {
     height: 110px;
     width: 100%;
-    border-radius: var(--border-radius, 10px);
+    border-radius: var(--border-radius, 12px);
 }
 .skeleton-avatar {
     width: 36px;
     height: 36px;
     border-radius: 50%;
 }
-@keyframes skeletonLoading {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
+@keyframes uiSkeletonPulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.52; }
+}
+
+/* ── Swiss Clinical Icons, Segmented Controls, Callout Bars & Async States (FEAT-321) ── */
+.ptdtt-ico {
+    display: inline-block;
+    flex-shrink: 0;
+    vertical-align: middle;
+}
+
+.segmented-control {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 3px;
+    background: var(--surface-3, #F1F5F9);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-radius: var(--border-radius-sm, 8px);
+}
+.segmented-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text-secondary, #475569);
+    font-family: inherit;
+    font-size: var(--text-sm, 0.8667rem);
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.segmented-btn:hover {
+    color: var(--text-primary);
+}
+.segmented-btn.active {
+    background: var(--surface-1, #FFFFFF);
+    color: var(--text-heading, #1D2357);
+    border-color: var(--border-default, #E2E8F0);
+    font-weight: 600;
+    box-shadow: var(--shadow-card);
+}
+[data-theme="dark"] .segmented-control {
+    background: var(--surface-3, #1A223D);
+    border-color: var(--border-default, #242E4F);
+}
+[data-theme="dark"] .segmented-btn.active {
+    background: #1F2947;
+    color: #FFFFFF;
+    border-color: var(--border-strong, #3B4975);
+}
+
+.callout-bar {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 14px;
+    border: none;
+    border-left: 3px solid var(--callout-accent, var(--accent));
+    border-radius: 0 8px 8px 0;
+    background: var(--callout-bg, var(--primary-soft));
+    color: var(--callout-text, var(--text-primary));
+    font-size: var(--text-sm, 0.8667rem);
+    line-height: 1.45;
+}
+.callout-bar--info {
+    border-left-color: var(--state-info, #006095);
+    background: var(--state-info-bg, #F0F8FF);
+    color: var(--text-primary);
+}
+.callout-bar--success {
+    border-left-color: var(--state-success, #316A20);
+    background: var(--state-success-bg, #F0FAED);
+    color: var(--text-primary);
+}
+.callout-bar--warning {
+    border-left-color: var(--state-warning-fill, #BF7900);
+    background: var(--state-warning-bg, #FFF5EA);
+    color: var(--text-primary);
+}
+.callout-bar--danger {
+    border-left-color: var(--state-danger, #CB242D);
+    background: var(--state-danger-bg, #FFF4F3);
+    color: var(--text-primary);
+}
+
+.ui-skeleton {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 100%;
+    padding: 12px 0;
+}
+.ui-skeleton-row {
+    width: 100%;
+    border-radius: var(--border-radius-sm, 8px);
+    background: var(--surface-3, #F1F5F9);
+    border: 1px solid var(--border-subtle, #EDF2F7);
+    animation: uiSkeletonPulse 1.4s ease-in-out infinite;
+}
+
+.ui-empty-state,
+.ui-error-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 36px 20px;
+    border-radius: var(--border-radius, 12px);
+    background: var(--surface-1, #FFFFFF);
+    border: 1px dashed var(--border-strong, #CBD5E1);
+    color: var(--text-secondary);
+    gap: 8px;
+}
+.ui-error-state {
+    border-style: solid;
+    border-color: var(--border-default, #E2E8F0);
+    border-left: 3px solid var(--state-danger, #CB242D);
+}
+.ui-empty-icon,
+.ui-error-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--surface-3, #F1F5F9);
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+.ui-error-icon {
+    background: var(--state-danger-bg, #FFF4F3);
+    color: var(--state-danger, #CB242D);
+}
+.ui-empty-title,
+.ui-error-title {
+    font-family: var(--font-display);
+    font-size: var(--text-base, 0.9333rem);
+    font-weight: 700;
+    color: var(--text-heading);
+}
+.ui-empty-hint,
+.ui-error-detail {
+    font-size: var(--text-sm, 0.8667rem);
+    color: var(--text-muted);
+    max-width: 460px;
+    line-height: 1.5;
+}
+.ui-empty-action,
+.ui-error-actions {
+    margin-top: 8px;
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+}
+.ui-error-retry-btn {
+    min-height: 44px;
+    min-width: 44px;
+    padding: 10px 18px;
+}
+
+@media (max-width: 768px) {
+    .segmented-btn {
+        min-height: 44px;
+        padding: 8px 12px;
+    }
 }
 

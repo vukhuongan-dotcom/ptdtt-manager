@@ -43,11 +43,11 @@ const ReportsPage = {
         let mobilePrimaryBtn = '';
         if (this.activeTab === 'report16h') {
             mobilePrimaryBtn = todayRep16
-                ? `<button type="button" class="rpt-mobile-primary-btn" onclick="ReportsPage.exportReportImage()" aria-label="Xuất hình báo cáo 16h">📸 Xuất</button>`
+                ? `<button type="button" class="rpt-mobile-primary-btn" onclick="ReportsPage.exportReportImage()" aria-label="Xuất hình báo cáo 16h">${this._ico('camera', 14)} Xuất</button>`
                 : `<button type="button" class="rpt-mobile-primary-btn" onclick="ReportsPage.openReport16hForm('${this.selectedDate}')" aria-label="Tạo báo cáo 16h">＋ Tạo</button>`;
         } else if (this.activeTab === 'report7h') {
             mobilePrimaryBtn = todayRep7
-                ? `<button type="button" class="rpt-mobile-primary-btn" onclick="ReportsPage.exportReport7hImage()" aria-label="Xuất hình báo cáo 7h">📸 Xuất</button>`
+                ? `<button type="button" class="rpt-mobile-primary-btn" onclick="ReportsPage.exportReport7hImage()" aria-label="Xuất hình báo cáo 7h">${this._ico('camera', 14)} Xuất</button>`
                 : `<button type="button" class="rpt-mobile-primary-btn" onclick="ReportsPage.openReport7hForm('${this.selectedDate}')" aria-label="Tạo báo cáo 7h">＋ Tạo</button>`;
         }
 
@@ -58,7 +58,7 @@ const ReportsPage = {
                 <h1 class="page-title">Báo cáo</h1>
                 <p class="page-subtitle">Báo cáo tình hình khoa hàng ngày</p>
             </div>
-            <button onclick="ReportsPage.showGuide()" class="rpt-guide-btn">📖 Hướng dẫn</button>
+            <button onclick="ReportsPage.showGuide()" class="rpt-guide-btn">${this._ico('book-open', 14)} Hướng dẫn</button>
             <div class="rpt-mobile-hdr-tools">
                 ${mobilePrimaryBtn}
                 <button type="button" class="rpt-mobile-more-btn" id="rpt-mobile-more-btn" onclick="ReportsPage.openMobileToolsSheet()" aria-label="Tiện ích Báo cáo" title="Tiện ích">⋮</button>
@@ -67,20 +67,24 @@ const ReportsPage = {
 
         <div class="staff-subtabs">
             <button class="staff-subtab ${this.activeTab === 'report16h' ? 'active' : ''}" data-rpt-tab="report16h" onclick="ReportsPage.switchTab('report16h')">
-                🩺 Báo cáo 16h <span class="staff-subtab-count">BS trực khoa</span>
+                ${this._ico('stethoscope', 15)} Báo cáo 16h <span class="staff-subtab-count">BS trực khoa</span>
             </button>
             <button class="staff-subtab ${this.activeTab === 'report7h' ? 'active' : ''}" data-rpt-tab="report7h" onclick="ReportsPage.switchTab('report7h')">
-                👩‍⚕️ Báo cáo 7h <span class="staff-subtab-count">ĐD trực BV</span>
+                ${this._ico('user', 15)} Báo cáo 7h <span class="staff-subtab-count">ĐD trực BV</span>
             </button>
             ${isAdmin ? `
             <button class="staff-subtab ${this.activeTab === 'stats' ? 'active' : ''}" data-rpt-tab="stats" onclick="ReportsPage.switchTab('stats')">
-                📊 Thống kê <span class="staff-subtab-count">Biểu đồ</span>
+                ${this._ico('bar-chart', 15)} Thống kê <span class="staff-subtab-count">Biểu đồ</span>
             </button>` : ''}
         </div>
 
         ${this.activeTab === 'report16h' ? this.renderReport16h() : this.activeTab === 'report7h' ? this.renderReport7h() : this.renderStats()}
         </div>
         `;
+    },
+
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
     },
 
     switchTab(tab) {
@@ -121,7 +125,7 @@ const ReportsPage = {
             </div>
             <div class="rpt-export-btns">
                 ${todayReport ? `<button class="btn btn-sm rpt-export-orange" onclick="ReportsPage.exportReportImage()">
-                    📸 Xuất hình trực khoa
+                    ${this._ico('camera', 15)} Xuất hình trực khoa
                 </button>` : ''}
                 ${!todayReport ? `<button class="btn btn-primary" onclick="ReportsPage.openReport16hForm('${this.selectedDate}')">
                     ${Utils.plusIcon()} Tạo báo cáo
@@ -134,11 +138,11 @@ const ReportsPage = {
             latestReport,
             emptyLabel: 'Chưa có báo cáo cho ngày',
             emptyHint: 'Bấm "Tạo báo cáo" để bắt đầu',
-            icon: '📝'
+            icon: this._ico('file-text', 28)
         }))}
 
         <div class="rpt-history-section">
-            <h3 class="rpt-history-heading">📋 Lịch sử báo cáo 16h (${reports.length})</h3>
+            <h3 class="rpt-history-heading">${this._ico('clipboard', 16)} Lịch sử báo cáo 16h (${reports.length})</h3>
             ${this.renderReportHistory(reports)}
         </div>
         `;
@@ -146,13 +150,13 @@ const ReportsPage = {
 
     renderWeekendNotice() {
         return `
-        <div class="card rpt-empty-card" style="background:linear-gradient(135deg,#fefce8,#fef9c3);border:1px solid #fde68a">
-            <div class="rpt-weekend-icon">🏖️</div>
+        <div class="card rpt-empty-card" style="background:var(--state-warning-bg, #FFF5EA);border:1px solid var(--border-default, #E2E8F0)">
+            <div class="rpt-weekend-icon">${this._ico('calendar', 28)}</div>
             <p style="font-size:1rem;font-weight:700;color:#92400e;margin-bottom:6px">${this.getDayOfWeek(this.selectedDate)} — Không trực khoa thường quy</p>
             <p style="font-size:0.85rem;color:#a16207;margin-bottom:12px">Thứ bảy và Chủ nhật thường quy không có báo cáo trực khoa 16h</p>
             <div>
                 <button class="btn btn-primary btn-sm" onclick="ReportsPage.openReport16hForm('${this.selectedDate}')">
-                    📝 Tạo báo cáo ngày làm bù / trực đặc biệt
+                    ${this._ico('file-text', 15)} Tạo báo cáo ngày làm bù / trực đặc biệt
                 </button>
             </div>
         </div>`;
@@ -183,12 +187,12 @@ const ReportsPage = {
             <div class="rpt-card-header">
                 <div class="rpt-card-header-inner">
                     <div>
-                        <div class="rpt-card-dept">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG — BỆNH VIỆN BÌNH DÂN</div>
-                        <h2 class="rpt-card-title">🩺 BÁO CÁO TRỰC KHOA LÚC 16G</h2>
+                        <div class="rpt-card-dept">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</div>
+                        <h2 class="rpt-card-title">${this._ico('stethoscope', 18)} BÁO CÁO TRỰC KHOA LÚC 16G</h2>
                         <div class="rpt-card-date">${this.getDayOfWeek(r.date)} — Ngày ${this.formatDateVN(r.date)}</div>
                     </div>
                     <div class="report-no-export">
-                        ${canEdit ? `<button class="btn btn-sm rpt-edit-btn" onclick="ReportsPage.openReport16hForm('${r.date}')"><span class="pencil-flip">✏️</span> Sửa</button>` : ''}
+                        ${canEdit ? `<button class="btn btn-sm rpt-edit-btn" onclick="ReportsPage.openReport16hForm('${r.date}')">${this._ico('edit', 14)} Sửa</button>` : ''}
                     </div>
                 </div>
             </div>
@@ -336,7 +340,7 @@ const ReportsPage = {
             <td style="text-align:center;color:#f59e0b">${r.discharges || '0'}</td>
             <td class="rpt-td-center">${r.surgeryTotal || '0'}</td>
             <td class="rpt-td-secondary">${r.reporterName || '—'}</td>
-            <td><button class="btn-icon" onclick="event.stopPropagation();ReportsPage.viewDate('${r.date}')" title="Xem">👁</button></td>
+            <td><button class="btn-icon" onclick="event.stopPropagation();ReportsPage.viewDate('${r.date}')" title="Xem" aria-label="Xem báo cáo">${this._ico('eye', 15)}</button></td>
         </tr>`).join('');
     },
 
@@ -349,7 +353,7 @@ const ReportsPage = {
             <td style="text-align:center;color:#7c3aed">${r.fromICU || '—'}</td>
             <td style="text-align:center;color:#22c55e">${r.fromGiaiAp || '—'}</td>
             <td class="rpt-td-secondary">${r.reporterName || '—'}</td>
-            <td><button class="btn-icon" onclick="event.stopPropagation();ReportsPage.viewDate('${r.date}', 'report7h')" title="Xem">👁</button></td>
+            <td><button class="btn-icon" onclick="event.stopPropagation();ReportsPage.viewDate('${r.date}', 'report7h')" title="Xem" aria-label="Xem báo cáo 7h">${this._ico('eye', 15)}</button></td>
         </tr>`).join('');
     },
 
@@ -424,7 +428,7 @@ const ReportsPage = {
 
         html += `<div class="rpt-archive-section">
             <button class="btn btn-secondary btn-sm rpt-archive-btn" onclick="ReportsPage.toggleArchive('${type}')">
-                ${showArchive ? '📁 Ẩn lưu trữ' : `📂 Xem lưu trữ (${archive.length} báo cáo cũ)`}
+                ${showArchive ? `${this._ico('folder', 14)} Ẩn lưu trữ` : `${this._ico('folder', 14)} Xem lưu trữ (${archive.length} báo cáo cũ)`}
             </button>
             ${showArchive ? this._renderHistoryTable(tableHead, rowRenderer(archive), 'margin-top:8px;opacity:0.88') : ''}
             ${(showArchive && typeof cardRenderer === 'function') ? cardRenderer(archive) : ''}
@@ -525,18 +529,18 @@ const ReportsPage = {
             const isSelf = session?.name && d.name === session.name;
             const isSelected = d.name === defaultReporter;
             return `<button type="button" onclick="document.querySelector('#r16h-reporter').value='${d.name}';document.querySelectorAll('.r16h-chip').forEach(c=>{c.style.background='';c.style.color='';c.style.borderColor='';c.classList.remove('active')});this.style.background='var(--primary,#0f172a)';this.style.color='#fff';this.style.borderColor='var(--primary,#0f172a)'"
-                class="r16h-chip report-chip ${isSelf ? 'is-self' : ''} ${isSelected ? 'active' : ''}" style="padding:6px 6px;border-radius:6px;border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border,#cbd5e1)'};background:${isSelected ? 'var(--primary)' : 'var(--bg-tertiary,#f1f5f9)'};color:${isSelected ? '#fff' : 'var(--text-secondary,#334155)'};font-size:0.8rem;cursor:pointer;transition:all .15s;text-align:center">${isSelf ? '★ ' : ''}${d.name}</button>`;
+                class="r16h-chip report-chip ${isSelf ? 'is-self' : ''} ${isSelected ? 'active' : ''}" style="padding:6px 6px;border-radius:6px;border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border,#cbd5e1)'};background:${isSelected ? 'var(--primary)' : 'var(--bg-tertiary,#f1f5f9)'};color:${isSelected ? '#fff' : 'var(--text-secondary,#334155)'};font-size:0.8rem;cursor:pointer;transition:background .15s,color .15s,border-color .15s;text-align:center">${isSelf ? `${this._ico('check', 11)} ` : ''}${d.name}</button>`;
         }).join('');
 
-        Modal.open(`🩺 Báo cáo 16h — ${this.getDayOfWeek(date)}, ${this.formatDateVN(date)}`, `
+        Modal.open(`Báo cáo 16h — ${this.getDayOfWeek(date)}, ${this.formatDateVN(date)}`, `
             <form class="rpt-mobile-form" onsubmit="ReportsPage.saveReport16h(event, '${date}')">
                 ${prefillBanner16}
 
                 <!-- Row 1: Tổng BN + Mổ chưa về -->
                 <div class="rpt-form-2col">
-                    <div class="rpt-hero-total-box" style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#0f172a,#1e3a5f);border-radius:10px">
+                    <div class="rpt-hero-total-box" style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#1D2357;border-radius:10px">
                         <div style="flex:1;color:#fff">
-                            <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:1.2px;color:#cbd5e1;font-weight:700">TỔNG BN</div>
+                            <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.04em;color:#cbd5e1;font-weight:700">TỔNG BN</div>
                         </div>
                         <input type="number" class="rpt-stepper-input-lg" inputmode="numeric" pattern="[0-9]*" name="totalPatients" value="${defaultPatients}" required min="0"
                             style="width:72px;text-align:center;font-size:1.5rem;font-weight:800;border:none;border-radius:8px;padding:4px;background:rgba(255,255,255,0.14);color:#fff">
@@ -600,7 +604,7 @@ const ReportsPage = {
 
                 <div class="modal-footer rpt-modal-footer-sticky" style="padding-top:6px;border-top:1px solid var(--border)">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
-                    <button type="submit" class="btn btn-primary">💾 Lưu báo cáo</button>
+                    <button type="submit" class="btn btn-primary">${this._ico('save', 15)} Lưu báo cáo</button>
                 </div>
             </form>
         `);
@@ -947,7 +951,7 @@ const ReportsPage = {
             </div>
             <div class="rpt-export-btns">
                 ${todayReport ? `<button class="btn btn-sm rpt-export-orange" onclick="ReportsPage.exportReport7hImage()">
-                    📸 Xuất hình báo cáo 7h
+                    ${this._ico('camera', 15)} Xuất hình báo cáo 7h
                 </button>` : ''}
                 ${!todayReport ? `<button class="btn btn-primary" onclick="ReportsPage.openReport7hForm()">
                     ${Utils.plusIcon()} Tạo báo cáo 7h
@@ -960,11 +964,11 @@ const ReportsPage = {
             latestReport,
             emptyLabel: 'Chưa có báo cáo 7h cho ngày',
             emptyHint: 'Bấm "Tạo báo cáo 7h" để bắt đầu',
-            icon: '📋'
+            icon: this._ico('clipboard', 28)
         })}
 
         <div class="rpt-history-section">
-            <h3 class="rpt-history-heading">📋 Lịch sử báo cáo 7h (${reports.length})</h3>
+            <h3 class="rpt-history-heading">${this._ico('clipboard', 16)} Lịch sử báo cáo 7h (${reports.length})</h3>
             ${this.renderReport7hHistory(reports)}
         </div>
         `;
@@ -977,15 +981,15 @@ const ReportsPage = {
         return `
         <div id="report7h-export-area">
         <div class="card rpt-report-card">
-            <div style="background:linear-gradient(135deg,#1D2357 0%,#1878B4 100%);padding:18px 22px;color:#fff;position:relative">
+            <div class="rpt-card-header-7h">
                 <div class="rpt-card-inner-header">
                     <div>
-                        <div style="font-size:0.72rem;text-transform:uppercase;letter-spacing:2.5px;color:rgba(255,255,255,0.85);margin-bottom:6px;font-weight:500">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG — BỆNH VIỆN BÌNH DÂN</div>
-                        <h2 style="font-size:1.25rem;font-weight:800;margin:0;letter-spacing:0.5px;color:#fff">👩‍⚕️ BÁO CÁO TÌNH HÌNH KHOA LÚC 7G SÁNG</h2>
-                        <div style="font-size:0.9rem;margin-top:5px;color:rgba(255,255,255,0.9);font-weight:500">${this.getDayOfWeek(r.date)} — Ngày ${this.formatDateVN(r.date)}</div>
+                        <div class="rpt-card-dept-7h">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</div>
+                        <h2 class="rpt-card-title">${this._ico('user', 18)} BÁO CÁO TÌNH HÌNH KHOA LÚC 7G SÁNG</h2>
+                        <div class="rpt-card-date-7h">${this.getDayOfWeek(r.date)} — Ngày ${this.formatDateVN(r.date)}</div>
                     </div>
                     <div class="report-no-export">
-                        ${canEdit ? `<button class="btn btn-sm rpt-edit-btn" onclick="ReportsPage.openReport7hForm('${r.date}')"><span class="pencil-flip">✏️</span> Sửa</button>` : ''}
+                        ${canEdit ? `<button class="btn btn-sm rpt-edit-btn" onclick="ReportsPage.openReport7hForm('${r.date}')">${this._ico('edit', 14)} Sửa</button>` : ''}
                     </div>
                 </div>
             </div>
@@ -1091,7 +1095,7 @@ const ReportsPage = {
             <div class="rpt-prefill-banner" id="rpt-7h-prefill-banner">
                 <span>✨ Đã điền sẵn số liệu từ báo cáo <strong>${this.formatDateShort(prev7.date)}</strong> (tên BN để trống để tránh nhầm ca)</span>
                 <div class="rpt-prefill-actions">
-                    ${hasPrevDetails ? `<button type="button" class="rpt-prefill-action-btn" id="rpt-7h-copy-details-btn" onclick="ReportsPage._copyPrev7hDetails()">📋 Chép chi tiết hôm trước</button>` : ''}
+                    ${hasPrevDetails ? `<button type="button" class="rpt-prefill-action-btn" id="rpt-7h-copy-details-btn" onclick="ReportsPage._copyPrev7hDetails()">${this._ico('copy', 13)} Chép chi tiết hôm trước</button>` : ''}
                     <button type="button" class="rpt-prefill-action-btn" id="rpt-7h-reset-btn" onclick="ReportsPage._resetReport7hFormToZero()">↺ Đặt về 0</button>
                 </div>
             </div>` : '';
@@ -1112,17 +1116,17 @@ const ReportsPage = {
             const isSelf = session?.name && n.name === session.name;
             const isSelected = n.name === defaultReporter;
             return `<button type="button" onclick="document.querySelector('#r7h-reporter').value='${n.name}';document.querySelectorAll('.r7h-chip').forEach(c=>{c.style.background='';c.style.color='';c.style.borderColor='';c.classList.remove('active')});this.style.background='#1878B4';this.style.color='#fff';this.style.borderColor='#1878B4'"
-                class="r7h-chip report-chip ${isSelf ? 'is-self' : ''} ${isSelected ? 'active' : ''}" style="padding:6px 6px;border-radius:6px;border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border)'};background:${isSelected ? 'var(--primary)' : 'var(--bg-tertiary)'};color:${isSelected ? '#fff' : 'var(--text-primary)'};font-size:0.8rem;cursor:pointer;transition:all .15s;text-align:center">${isSelf ? '★ ' : ''}${n.name}</button>`;
+                class="r7h-chip report-chip ${isSelf ? 'is-self' : ''} ${isSelected ? 'active' : ''}" style="padding:6px 6px;border-radius:6px;border:1px solid ${isSelected ? 'var(--primary)' : 'var(--border)'};background:${isSelected ? 'var(--primary)' : 'var(--bg-tertiary)'};color:${isSelected ? '#fff' : 'var(--text-primary)'};font-size:0.8rem;cursor:pointer;transition:background .15s,color .15s,border-color .15s;text-align:center">${isSelf ? `${this._ico('check', 11)} ` : ''}${n.name}</button>`;
         }).join('') : '';
 
-        Modal.open(`👩‍⚕️ Báo cáo 7h — ${this.getDayOfWeek(date)}, ${this.formatDateVN(date)}`, `
+        Modal.open(`Báo cáo 7h — ${this.getDayOfWeek(date)}, ${this.formatDateVN(date)}`, `
             <form class="rpt-mobile-form" onsubmit="ReportsPage.saveReport7h(event, '${date}')">
                 ${prefillBanner7}
 
                 <!-- Row 1: Tổng BN -->
-                <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:linear-gradient(135deg,#1D2357,#1878B4);border-radius:10px;margin-bottom:10px">
+                <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#1D2357;border-radius:10px;margin-bottom:10px">
                     <div style="flex:1;color:#fff">
-                        <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:1.2px;color:rgba(255,255,255,0.9);font-weight:700">TỔNG SỐ BỆNH NHÂN</div>
+                        <div style="font-size:0.85rem;text-transform:uppercase;letter-spacing:0.04em;color:rgba(255,255,255,0.9);font-weight:700">TỔNG SỐ BỆNH NHÂN</div>
                         <div style="font-size:0.85rem;color:rgba(255,255,255,0.92);margin-top:2px">${this.getDayOfWeek(date)} — ${this.formatDateVN(date)}</div>
                     </div>
                     <input type="number" class="rpt-stepper-input-lg" inputmode="numeric" pattern="[0-9]*" name="totalPatients" value="${defaultPatients}" required min="0"
@@ -1182,7 +1186,7 @@ const ReportsPage = {
 
                 <div class="modal-footer rpt-modal-footer-sticky" style="padding-top:8px;border-top:1px solid var(--border)">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
-                    <button type="submit" class="btn btn-primary">💾 Lưu báo cáo</button>
+                    <button type="submit" class="btn btn-primary">${this._ico('save', 15)} Lưu báo cáo</button>
                 </div>
             </form>
         `);
@@ -1455,38 +1459,38 @@ const ReportsPage = {
         Modal.open('Tiện ích Báo cáo', `
             <div class="rpt-sheet-actions">
                 <button type="button" class="rpt-sheet-btn ${is16 ? 'is-active' : ''}" onclick="Modal.close();ReportsPage.switchTab('report16h')">
-                    <span>🩺 Báo cáo 16h (BS trực khoa)</span>
+                    <span>${this._ico('stethoscope', 15)} Báo cáo 16h (BS trực khoa)</span>
                     <span>${is16 ? 'Đang mở' : 'Chuyển'}</span>
                 </button>
                 <button type="button" class="rpt-sheet-btn ${is7 ? 'is-active' : ''}" onclick="Modal.close();ReportsPage.switchTab('report7h')">
-                    <span>👩‍⚕️ Báo cáo 7h (ĐD trực BV)</span>
+                    <span>${this._ico('user', 15)} Báo cáo 7h (ĐD trực BV)</span>
                     <span>${is7 ? 'Đang mở' : 'Chuyển'}</span>
                 </button>
                 ${isAdmin ? `
                 <button type="button" class="rpt-sheet-btn ${this.activeTab === 'stats' ? 'is-active' : ''}" onclick="Modal.close();ReportsPage.switchTab('stats')">
-                    <span>📊 Biểu đồ thống kê khoa</span>
+                    <span>${this._ico('bar-chart', 15)} Biểu đồ thống kê khoa</span>
                     <span>${this.activeTab === 'stats' ? 'Đang mở' : 'Chuyển'}</span>
                 </button>` : ''}
                 ${is16 ? `
                 <button type="button" class="rpt-sheet-btn" onclick="Modal.close();ReportsPage.openReport16hForm('${this.selectedDate}')">
-                    <span>${has16 ? '✏️ Sửa báo cáo 16h hôm nay' : '＋ Tạo báo cáo 16h hôm nay'}</span>
+                    <span>${has16 ? `${this._ico('edit', 15)} Sửa báo cáo 16h hôm nay` : `${this._ico('plus', 15)} Tạo báo cáo 16h hôm nay`}</span>
                     <span>${this.formatDateShort(this.selectedDate)}</span>
                 </button>
                 ${has16 ? `<button type="button" class="rpt-sheet-btn" onclick="Modal.close();ReportsPage.exportReportImage()">
-                    <span>📸 Xuất hình trực khoa 16h</span>
+                    <span>${this._ico('camera', 15)} Xuất hình trực khoa 16h</span>
                     <span>JPEG</span>
                 </button>` : ''}` : ''}
                 ${is7 ? `
                 <button type="button" class="rpt-sheet-btn" onclick="Modal.close();ReportsPage.openReport7hForm('${this.selectedDate}')">
-                    <span>${has7 ? '✏️ Sửa báo cáo 7h hôm nay' : '＋ Tạo báo cáo 7h hôm nay'}</span>
+                    <span>${has7 ? `${this._ico('edit', 15)} Sửa báo cáo 7h hôm nay` : `${this._ico('plus', 15)} Tạo báo cáo 7h hôm nay`}</span>
                     <span>${this.formatDateShort(this.selectedDate)}</span>
                 </button>
                 ${has7 ? `<button type="button" class="rpt-sheet-btn" onclick="Modal.close();ReportsPage.exportReport7hImage()">
-                    <span>📸 Xuất hình báo cáo 7h</span>
+                    <span>${this._ico('camera', 15)} Xuất hình báo cáo 7h</span>
                     <span>JPEG</span>
                 </button>` : ''}` : ''}
                 <button type="button" class="rpt-sheet-btn" onclick="Modal.close();ReportsPage.showGuide()">
-                    <span>📖 Hướng dẫn ghi nhận báo cáo</span>
+                    <span>${this._ico('book-open', 15)} Hướng dẫn ghi nhận báo cáo</span>
                     <span>Xem</span>
                 </button>
             </div>
@@ -1578,7 +1582,7 @@ const ReportsPage = {
             <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">2. Báo cáo trực khoa lúc 16g (Bác sĩ)</h2>
             <p>Vào tab <strong>"BS trực khoa"</strong> → Nhấn <strong>"+ Tạo báo cáo 16h"</strong></p>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 1: Tổng BN & Mổ chưa về</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 1: Tổng BN & Mổ chưa về</h3>
             <div class="rpt-guide-box-white">
                 <strong>TỔNG BN</strong> (nền xanh đậm): Tổng BN trong khoa · <strong>MỔ CHƯA VỀ</strong> (nền vàng): BN đã mổ chưa về khoa
             </div>
@@ -1586,14 +1590,14 @@ const ReportsPage = {
                 💡 <strong>MẸO:</strong> Nếu hệ thống EMR có dữ liệu, số BN sẽ được <strong>tự động điền</strong> sẵn.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 2: Nhập viện – Xuất viện – BN nặng</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 2: Nhập viện – Xuất viện – BN nặng</h3>
             <div class="rpt-guide-box-white">
                 Gồm <strong>3 ô stepper</strong> (nút [−] [+]):<br>
                 🏥 <strong>Nhập viện</strong> · 📤 <strong>Xuất viện</strong> · ⚠️ <strong>BN nặng</strong><br>
                 <em>Nhấn [+] tăng 1, [−] giảm 1, hoặc nhập số trực tiếp.</em>
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 3: Bệnh mổ ngày mai</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 3: Bệnh mổ ngày mai</h3>
             <div class="rpt-guide-box-white">
                 <strong>4 stepper</strong> cho ca mổ dự kiến ngày hôm sau:
                 <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin:6px 0">
@@ -1611,7 +1615,7 @@ const ReportsPage = {
                 ℹ️ Nếu hôm nay là <strong>Thứ Sáu</strong>, form hiển thị thêm bệnh mổ <strong>Thứ Hai</strong> tuần sau (cũng 4 stepper).
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 4: Chọn BS trực khoa</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 4: Chọn BS trực khoa</h3>
             <div class="rpt-guide-box-white">
                 Danh sách BS dạng <strong>chips</strong>. Nhấn vào tên → chip chuyển <strong>màu đen</strong> (đã chọn).
             </div>
@@ -1619,7 +1623,7 @@ const ReportsPage = {
                 ⚠️ Danh sách chỉ gồm BS trực khoa. Trưởng/Phó khoa <strong>không nằm</strong> trong danh sách.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 5: Ghi chú & Lưu</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 5: Ghi chú & Lưu</h3>
             <div class="rpt-guide-box-white">
                 • <strong>Ghi chú:</strong> Thu gọn mặc định, nhấn "📝 Ghi chú thêm" để mở.<br>
                 • <strong>Lưu:</strong> Nhấn <strong>"💾 Lưu báo cáo"</strong>. Giờ lưu = thời điểm nhấn nút.
@@ -1628,12 +1632,12 @@ const ReportsPage = {
             <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">3. Báo cáo 7g sáng (Điều dưỡng)</h2>
             <p>Vào tab <strong>"ĐD trực BV"</strong> → Nhấn <strong>"+ Tạo báo cáo 7h"</strong></p>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 1: Tổng số bệnh nhân</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 1: Tổng số bệnh nhân</h3>
             <div class="rpt-guide-box-white">
-                Ô lớn nền <strong>xanh dương gradient</strong> hiển thị ngày tháng. Nhập tổng BN vào ô bên phải.
+                Ô lớn nền <strong>xanh Navy</strong> hiển thị ngày tháng. Nhập tổng BN vào ô bên phải.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 2: Nguồn BN nhận (HSCC – Hồi tỉnh – ICU – Giải áp)</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 2: Nguồn BN nhận (HSCC – Hồi tỉnh – ICU – Giải áp)</h3>
             <div class="rpt-guide-box-white">
                 <strong>4 stepper</strong> nằm ngang:
                 <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin:6px 0">
@@ -1649,7 +1653,7 @@ const ReportsPage = {
                 💡 <strong>Auto-expand:</strong> Khi số > 0, ô chi tiết <strong>tự hiện</strong> bên dưới để nhập tên BN/phòng. Khi = 0, tự ẩn.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">🔹 Khu vực 3–4: Chọn ĐD & Ghi chú</h3>
+            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 3–4: Chọn ĐD & Ghi chú</h3>
             <div class="rpt-guide-box-white">
                 • <strong>Chọn ĐD:</strong> Nhấn tên mình trong danh sách chips → chuyển <strong>màu xanh</strong>.<br>
                 • <strong>Ghi chú:</strong> Thu gọn mặc định, nhấn để mở nhập tình huống đêm trực.<br>

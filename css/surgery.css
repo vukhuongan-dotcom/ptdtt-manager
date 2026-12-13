@@ -100,10 +100,12 @@
 .surgery-day-count {
     font-size: 0.8rem;
     padding: 2px 8px;
-    border-radius: 10px;
-    background: var(--bg-tertiary);
+    border-radius: 9999px;
+    background: var(--surface-3, var(--bg-tertiary));
     color: var(--text-muted);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .surgery-day-body {
@@ -259,17 +261,21 @@
     font-size: 0.8rem;
     color: var(--text-muted);
     flex-shrink: 0;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 /* Detail section (hidden in compact) */
 .surgery-card-detail {
     max-height: 0;
     overflow: hidden;
+    visibility: hidden;
     transition: max-height 0.25s ease, padding 0.25s ease;
     padding: 0 8px;
 }
 .surgery-card.surgery-expanded .surgery-card-detail {
     max-height: 1200px;
+    visibility: visible;
     padding: 0 8px 8px;
     border-top: 1px solid var(--border);
 }
@@ -608,8 +614,12 @@
 .surgery-filters-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-wrap: wrap;
+    padding: 4px 6px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default, var(--border));
+    background: var(--surface-3, var(--bg-tertiary));
 }
 .surgery-filter-group {
     display: flex;
@@ -617,6 +627,9 @@
     gap: 6px;
 }
 .surgery-filter-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     font-size: 0.8rem;
     font-weight: 600;
     color: var(--text-secondary);
@@ -625,12 +638,12 @@
 .surgery-filter-select {
     font-size: 0.82rem;
     padding: 6px 10px;
-    height: 38px;
+    height: 36px;
     min-width: 140px;
-    border-radius: var(--border-radius);
-    background: var(--surface-1);
+    border-radius: 8px;
+    background: var(--surface-1, #FFFFFF);
     color: var(--text-primary);
-    border: 1px solid var(--border-default);
+    border: 1px solid var(--border-default, var(--border));
 }
 
 /* ===== MOBILE DAY PICKER BAR ===== */
@@ -640,32 +653,35 @@
 }
 .surgery-mobile-view-toggle {
     display: flex;
-    background: var(--bg-tertiary);
+    background: var(--surface-3, var(--bg-tertiary));
+    border: 1px solid var(--border-default, var(--border));
     border-radius: 8px;
     padding: 4px;
-    gap: 6px;
+    gap: 4px;
     margin-bottom: 8px;
 }
 .surg-view-btn {
     flex: 1;
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
     padding: 10px 12px;
     min-height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
+    gap: 6px;
     font-size: 0.82rem;
     font-weight: 600;
     color: var(--text-secondary);
     border-radius: 6px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), border-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), box-shadow var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1));
 }
 .surg-view-btn.active {
-    background: var(--surface-card);
-    color: var(--primary);
-    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    background: var(--surface-1, var(--surface-card));
+    color: var(--text-heading, var(--primary));
+    border-color: var(--border-default, var(--border));
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 .surgery-day-pills-row {
     display: flex;
@@ -680,15 +696,18 @@
     min-width: 48px;
     padding: 8px 4px;
     border-radius: 8px;
-    border: 1px solid var(--border-default);
-    background: var(--surface-card);
+    border: 1px solid var(--border-default, var(--border));
+    background: var(--surface-1, var(--surface-card));
+    color: var(--text-primary, #1E293B);
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 2px;
     cursor: pointer;
-    transition: all 0.15s ease;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    transition: background-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), border-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), box-shadow var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1));
     min-height: 48px;
 }
 .surgery-day-pill.active {
@@ -719,8 +738,14 @@
     margin-top: 2px;
 }
 .surg-pill-badge.has-cases {
-    background: var(--primary-fill);
-    color: var(--on-primary);
+    background: #E0E7FF;
+    color: #1E3A8A;
+    border: 1px solid #C7D2FE;
+}
+[data-theme="dark"] .surg-pill-badge.has-cases {
+    background: #273469;
+    color: #FFFFFF;
+    border-color: #4F63B8;
 }
 
 /* ===== MOBILE DAY FOCUS VIEW ===== */
@@ -880,7 +905,7 @@
     overflow-y: auto;
     display: flex;
     flex-direction: column;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    box-shadow: var(--shadow-float, 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06));
     animation: dupDialogFade 0.2s ease-out;
 }
 @keyframes dupDialogFade {
@@ -1145,10 +1170,10 @@
         padding: 4px 10px;
         min-height: 46px;
         border-radius: 12px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 4px 14px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #surgery-page .surgery-sticky-header > .page-header > div:first-child {
@@ -1347,17 +1372,22 @@
     .surg-qfilter-pill {
         min-height: 44px;
         padding: 8px 14px;
-        border-radius: 999px;
-        border: 1px solid var(--border);
-        background: var(--bg-secondary);
+        border-radius: 9999px;
+        border: 1px solid var(--border-default, var(--border));
+        background: var(--surface-1, var(--bg-secondary));
         color: var(--text-secondary);
         font-size: 0.8rem;
         font-weight: 600;
         font-family: inherit;
         white-space: nowrap;
         flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
         cursor: pointer;
         touch-action: manipulation;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
     }
 
     .surg-qfilter-pill.active {
@@ -1465,8 +1495,8 @@
 
     /* Dark Mode #0C1022 Zero-Teal */
     [data-theme="dark"] #surgery-page .surgery-sticky-header > .page-header {
-        background: linear-gradient(135deg, #0C1022 0%, #131A35 60%, #1878B4 100%);
-        border: 1px solid rgba(178, 193, 253, 0.16);
+        background: var(--surface-1, #13192E);
+        border: 1px solid var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] .surg-mobile-full-card,
@@ -1502,9 +1532,10 @@
 }
 
 .surg-section-card {
-    background: var(--bg-secondary, #f8fafc);
-    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.1));
+    background: var(--surface-1, #FFFFFF);
+    border: 1px solid var(--border-default, #E2E8F0);
     border-radius: 12px;
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     padding: 14px 16px;
     min-width: 0;
     max-width: 100%;
@@ -1576,7 +1607,11 @@
 .surg-seg-group {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-3, #F1F5F9);
     width: 100%;
     max-width: 100%;
 }
@@ -1585,10 +1620,10 @@
 .surg-approach-btn {
     min-height: 40px;
     padding: 7px 6px;
-    border-radius: 10px;
-    border: 1.5px solid var(--border-default, rgba(15, 23, 42, 0.14));
-    background: var(--bg-primary, #ffffff);
-    color: var(--text-primary, #0f172a);
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary, #535A6E);
     font-family: inherit;
     font-size: 0.82rem;
     font-weight: 700;
@@ -1599,7 +1634,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     touch-action: manipulation;
-    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.08s ease;
+    transition: background-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), border-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), transform 100ms var(--ease-clinical, cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .surg-seg-btn:hover:not(:disabled),
@@ -1741,7 +1776,7 @@
     background: var(--bg-primary, #ffffff);
     border: 1px solid var(--border-default, rgba(15, 23, 42, 0.18));
     border-radius: 10px;
-    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+    box-shadow: var(--shadow-float, 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06));
     max-height: 220px;
     overflow-y: auto;
     padding: 4px;
@@ -1812,12 +1847,13 @@
     color: #1D2357;
 }
 
-/* Smart Doctor Chip Picker */
+/* Smart Doctor Chip Picker — flat internal divider inside Card 4 (no card-in-card) */
 .surg-doc-picker {
-    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.12));
-    border-radius: 10px;
-    background: var(--bg-primary, #ffffff);
-    padding: 8px 10px;
+    border: none;
+    border-top: 1px solid var(--border-subtle, #EDF2F7);
+    border-radius: 0;
+    background: transparent;
+    padding: 8px 0 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1877,17 +1913,21 @@
 .surg-doc-tabs {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 8px;
+    border: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-3, #F1F5F9);
     flex-shrink: 0;
 }
 
 .surg-doc-tab {
-    min-height: 30px;
+    min-height: 28px;
     padding: 4px 10px;
-    border-radius: 999px;
-    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.14));
-    background: var(--bg-secondary, #f8fafc);
-    color: var(--text-secondary, #475569);
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary, #535A6E);
     font-family: inherit;
     font-size: 0.8rem;
     font-weight: 700;
@@ -1896,9 +1936,10 @@
 }
 
 .surg-doc-tab.active {
-    background: #1E3A8A;
-    border-color: #1E3A8A;
-    color: #FFFFFF;
+    background: var(--surface-1, #FFFFFF);
+    border-color: var(--border-default, #E2E8F0);
+    color: var(--text-heading, #1D2357);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .surg-doc-search {
@@ -2107,7 +2148,7 @@
 @media (min-width: 769px) {
     #modal.surg-modal-wide {
         max-width: 960px;
-        width: min(960px, calc(100vw - 48px));
+        width: min(960px, calc(100% - 48px));
     }
 
     .surg-row-patient-3col,
@@ -2184,45 +2225,65 @@
 /* Dark Mode (#0C1022 Zero-Teal) */
 [data-theme="dark"] .surg-section-card,
 [data-theme="dark"] .surg-optional-details {
-    background: #131A35;
-    border-color: rgba(178, 193, 253, 0.16);
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
 }
 
 [data-theme="dark"] .surg-assist-group {
-    border-top-color: rgba(178, 193, 253, 0.16);
+    border-top-color: var(--border-subtle, #1B2340);
 }
 
 [data-theme="dark"] .surg-card-title,
 [data-theme="dark"] .surg-optional-summary {
-    color: #F1F5F9;
+    color: var(--text-heading, #FFFFFF);
 }
 
-[data-theme="dark"] .surg-doc-picker,
+[data-theme="dark"] .surg-doc-picker {
+    background: transparent;
+    border-top-color: var(--border-subtle, #1B2340);
+}
+
 [data-theme="dark"] .surg-ac-list {
-    background: #0C1022;
-    border-color: rgba(178, 193, 253, 0.18);
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
+}
+
+[data-theme="dark"] .surg-seg-group,
+[data-theme="dark"] .surg-doc-tabs {
+    background: var(--surface-3, #1A223D);
+    border-color: var(--border-default, #242E4F);
 }
 
 [data-theme="dark"] .surg-seg-btn:not(.active),
 [data-theme="dark"] .surg-approach-btn:not(.active),
+[data-theme="dark"] .surg-doc-tab:not(.active) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-secondary, #C3C9DA);
+}
+
 [data-theme="dark"] .surg-day-chip:not(.active),
 [data-theme="dark"] .surg-dur-chip:not(.active),
 [data-theme="dark"] .surg-doc-chip:not(.active),
-[data-theme="dark"] .surg-doc-tab:not(.active),
 [data-theme="dark"] .surg-assist-toggle-btn,
 [data-theme="dark"] .surg-doc-search {
-    background: #161E36;
-    border-color: rgba(178, 193, 253, 0.18);
-    color: #E2E8F0;
+    background: var(--surface-2, #0C1022);
+    border-color: var(--border-default, #242E4F);
+    color: var(--text-primary, #EEF1FB);
+}
+
+[data-theme="dark"] .surg-doc-tab.active {
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-strong, #3B4975);
+    color: var(--text-heading, #FFFFFF);
 }
 
 [data-theme="dark"] .surg-seg-btn.active,
 [data-theme="dark"] .surg-day-chip.active,
 [data-theme="dark"] .surg-dur-chip.active,
-[data-theme="dark"] .surg-doc-chip.active,
-[data-theme="dark"] .surg-doc-tab.active {
-    background: #3B82F6;
-    border-color: #3B82F6;
+[data-theme="dark"] .surg-doc-chip.active {
+    background: var(--primary-fill, #5867C0);
+    border-color: var(--primary-fill, #5867C0);
     color: #FFFFFF;
 }
 
@@ -2293,7 +2354,7 @@
     border: 1px solid var(--border-default, rgba(15, 23, 42, 0.14));
     border-radius: 14px;
     padding: 16px 18px;
-    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+    box-shadow: var(--shadow-float, 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06));
     box-sizing: border-box;
     overflow: hidden;
 }
@@ -2389,12 +2450,15 @@
 }
 
 .surg-dvkt-class-badge {
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
     font-size: 0.8rem;
     font-weight: 800;
     padding: 2px 8px;
-    border-radius: 999px;
-    background: rgba(29, 35, 87, 0.12);
-    color: #1D2357;
+    border-radius: 9999px;
+    background: var(--primary-soft, rgba(29, 35, 87, 0.12));
+    color: var(--text-heading, #1D2357);
     white-space: nowrap;
 }
 
@@ -2730,9 +2794,11 @@
 }
 .surg-robot-slot-card {
     padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid rgba(3, 105, 161, 0.24);
-    background: rgba(14, 165, 233, 0.05);
+    border: none;
+    border-top: 1px solid var(--border-subtle, #EDF2F7);
+    border-left: 3px solid var(--accent, #1878B4);
+    border-radius: 0 8px 8px 0;
+    background: var(--surface-3, #F1F5F9);
 }
 .surg-robot-slot-head {
     display: flex;
@@ -2856,8 +2922,9 @@
     border-color: rgba(251, 191, 36, 0.36);
 }
 [data-theme="dark"] .surg-robot-slot-card {
-    background: rgba(56, 189, 248, 0.08);
-    border-color: rgba(56, 189, 248, 0.26);
+    background: var(--surface-3, #1A223D);
+    border-top-color: var(--border-subtle, #1B2340);
+    border-left-color: var(--accent, #96CBF5);
 }
 [data-theme="dark"] .surg-robot-dq-note {
     color: #FDE68A;
@@ -2902,14 +2969,21 @@
     }
 }
 
-/* FEAT-298: Robot 2-Layer DVKT + Clinical Method Split & 2-Week Contextual Notice */
-.surg-rbt-update-notice {
+/* FEAT-298: Robot 2-Layer DVKT + Clinical Method Split & 2-Week Contextual Notice — Callout Bar (Zero Card-in-Card) */
+#surg-std-notice-host,
+#surg-rbt-notice-host {
     margin: 8px 0 12px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid #93C5FD;
-    background: #EFF6FF;
-    color: #0F172A;
+}
+.surg-rbt-update-notice {
+    margin: 0;
+    padding: 10px 14px;
+    border: none;
+    border-top: 1px solid var(--border-subtle, #EDF2F7);
+    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
+    border-left: 3px solid var(--accent, #1878B4);
+    border-radius: 0 8px 8px 0;
+    background: var(--primary-soft, #F4F6FF);
+    color: var(--text-primary, #262D40);
     font-size: 0.85rem;
     line-height: 1.45;
 }
@@ -2923,9 +2997,22 @@
     gap: 8px;
 }
 .surg-rbt-update-notice-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     font-size: 0.88rem;
-    color: #1E3A8A;
+    color: var(--text-heading, #1D2357);
     line-height: 1.35;
+}
+.surg-rbt-update-notice code,
+.surg-rbt-dvkt-hint code,
+.surg-std-dvkt-box code,
+.dvkt-code {
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 0.84rem;
+    font-weight: 700;
 }
 .surg-rbt-notice-x {
     min-width: 44px;
@@ -2976,11 +3063,13 @@
 }
 
 .surg-rbt-dvkt-box {
-    margin-top: 10px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border-default, rgba(15, 23, 42, 0.14));
-    background: var(--bg-secondary, #f8fafc);
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: none;
+    border-top: 1px solid var(--border-default, #E2E8F0);
+    border-left: 3px solid var(--primary-fill, #1D2357);
+    border-radius: 0 8px 8px 0;
+    background: var(--surface-2, #F7F9FC);
 }
 .surg-rbt-dvkt-head {
     display: flex;
@@ -3008,46 +3097,52 @@
     font-weight: 600;
 }
 .surg-rbt-dvkt-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 3px 9px;
-    border-radius: 999px;
+    display: inline-block;
+    vertical-align: middle;
+    line-height: 1.4;
+    padding: 3px 10px;
+    border-radius: 9999px;
     font-size: 0.8rem;
     font-weight: 700;
     white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 .surg-rbt-dvkt-pill.is-linked {
-    background: #DCFCE7;
-    color: #166534;
+    background: var(--state-success-bg, #DEF4E1);
+    color: var(--state-success, #005423);
     border: 1px solid #86EFAC;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
 }
 .surg-rbt-dvkt-pill.is-pending {
-    background: #FEF3C7;
-    color: #92400E;
+    background: var(--state-warning-bg, #FFF5EA);
+    color: var(--state-warning, #7E4F00);
     border: 1px solid #FCD34D;
 }
 
 [data-theme="dark"] .surg-rbt-update-notice {
-    border-color: rgba(96, 165, 250, 0.45);
-    background: #14223B;
-    color: #E2E8F0;
+    border-top-color: var(--border-subtle, #1B2340);
+    border-bottom-color: var(--border-subtle, #1B2340);
+    border-left-color: var(--accent, #96CBF5);
+    background: var(--surface-3, #1A223D);
+    color: var(--text-primary, #EEF1FB);
 }
 [data-theme="dark"] .surg-rbt-update-notice-title,
 [data-theme="dark"] .surg-rbt-notice-x {
-    color: #93C5FD;
+    color: var(--text-heading, #FFFFFF);
 }
 [data-theme="dark"] .surg-rbt-update-notice-list {
-    color: #E2E8F0;
+    color: var(--text-secondary, #C3C9DA);
 }
 [data-theme="dark"] .surg-rbt-notice-dismiss-btn {
-    border-color: #60A5FA;
-    background: #1E3A8A;
+    border-color: var(--border-strong, #3B4975);
+    background: var(--primary-fill, #5867C0);
     color: #FFFFFF;
 }
 [data-theme="dark"] .surg-rbt-dvkt-box {
-    background: #141C33;
-    border-color: rgba(148, 163, 184, 0.28);
+    background: var(--surface-2, #0C1022);
+    border-top-color: var(--border-default, #242E4F);
+    border-left-color: var(--primary-fill, #5867C0);
 }
 [data-theme="dark"] .surg-rbt-dvkt-hint .is-ok {
     color: #86EFAC;
@@ -3067,10 +3162,24 @@
 }
 
 /* FEAT-320: Open & Laparoscopic 2-Layer DVKT Box, Quick Detail Chips & Outside Catalog Escape Hatch */
+#surg-std-dvkt-box,
 .surg-std-dvkt-box {
     box-sizing: border-box;
     max-width: 100%;
     position: relative;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border: none;
+    border-top: 1px solid var(--border-default, #E2E8F0);
+    border-left: 3px solid var(--primary-fill, #1D2357);
+    border-radius: 0 8px 8px 0;
+    background: var(--surface-2, #F7F9FC);
+}
+[data-theme="dark"] #surg-std-dvkt-box,
+[data-theme="dark"] .surg-std-dvkt-box {
+    background: var(--surface-2, #0C1022);
+    border-top-color: var(--border-default, #242E4F);
+    border-left-color: var(--primary-fill, #5867C0);
 }
 .surg-std-dvkt-search-row {
     display: flex;
@@ -3140,6 +3249,11 @@
 .surg-std-dvkt-opt:hover,
 .surg-std-dvkt-opt.is-selected {
     background: #EFF6FF;
+}
+.surg-std-dvkt-opt .surg-rbt-dvkt-pill {
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 .surg-std-dvkt-opt-name {
     flex: 1 1 auto;

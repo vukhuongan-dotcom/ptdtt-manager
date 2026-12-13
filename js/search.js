@@ -105,7 +105,7 @@ const GlobalSearch = {
         staff.forEach(s => {
             if (this.normalize(s.name).includes(nq) || this.normalize(s.role).includes(nq) || this.normalize(s.title).includes(nq)) {
                 results.push({
-                    type: 'staff', icon: '👤', iconBg: 'var(--primary-a10)',
+                    type: 'staff', icon: Utils.icon('user', 16), iconBg: 'var(--primary-a10)',
                     name: s.name,
                     detail: `${s.title} — ${s.role}`,
                     badge: s.cơHữu ? 'Cơ hữu' : 'Biên chế',
@@ -120,10 +120,10 @@ const GlobalSearch = {
         extDocs.forEach(d => {
             if (this.normalize(d.name).includes(nq) || this.normalize(d.position || '').includes(nq)) {
                 results.push({
-                    type: 'staff', icon: '🩺', iconBg: '#8b5cf620',
+                    type: 'staff', icon: Utils.icon('stethoscope', 16), iconBg: 'var(--primary-a10)',
                     name: d.name,
                     detail: `${d.title} — ${d.position || d.department || ''}`,
-                    badge: 'BS ngoài', badgeBg: '#8b5cf620', badgeColor: '#7c3aed',
+                    badge: 'BS ngoài', badgeBg: 'var(--primary-a10)', badgeColor: 'var(--primary)',
                     action: () => { StaffPage.activeTab = 'external'; App.navigate('staff'); }
                 });
             }
@@ -137,7 +137,7 @@ const GlobalSearch = {
                 const dateObj = new Date(s.date);
                 const dateStr = `${String(dateObj.getDate()).padStart(2,'0')}/${String(dateObj.getMonth()+1).padStart(2,'0')}/${dateObj.getFullYear()}`;
                 results.push({
-                    type: 'surgery', icon: '🔬', iconBg: '#3b82f620',
+                    type: 'surgery', icon: Utils.icon('activity', 16), iconBg: 'var(--state-info-bg, #F0F8FF)',
                     name: Utils.normalizePatientName(s.patientName || ''),
                     detail: `${dateStr} — ${s.diagnosis || s.method || ''}`,
                     badge: typeInfo.label, badgeBg: typeInfo.color + '20', badgeColor: typeInfo.color,
@@ -151,7 +151,7 @@ const GlobalSearch = {
         shcm.forEach(s => {
             if (this.normalize(s.title || '').includes(nq) || this.normalize(s.doctorName || '').includes(nq)) {
                 results.push({
-                    type: 'research', icon: '🔬', iconBg: 'var(--primary-a10)',
+                    type: 'research', icon: Utils.icon('flask', 16), iconBg: 'var(--primary-a10)',
                     name: s.title,
                     detail: `${s.doctorName || 'BS'} · ${s.presentDate || 'Chưa định ngày'}`,
                     badge: s.status === 'done' ? 'Đã trình' : 'SHCM', badgeBg: 'var(--primary-a10)', badgeColor: 'var(--primary)',
@@ -165,10 +165,10 @@ const GlobalSearch = {
         plans.forEach(p => {
             if (this.normalize(p.title || '').includes(nq) || this.normalize(p.note || '').includes(nq)) {
                 results.push({
-                    type: 'plan', icon: '📅', iconBg: '#f59e0b20',
+                    type: 'plan', icon: Utils.icon('calendar', 16), iconBg: 'var(--state-warning-bg, #FFF5EA)',
                     name: p.title,
                     detail: `${p.date || ''} ${p.time || ''} · ${p.location || ''} ${p.note ? '— ' + p.note : ''}`,
-                    badge: 'Kế hoạch', badgeBg: '#f59e0b20', badgeColor: '#d97706',
+                    badge: 'Kế hoạch', badgeBg: 'var(--state-warning-bg, #FFF5EA)', badgeColor: 'var(--state-warning, #7E4F00)',
                     action: () => { App.navigate('plans'); }
                 });
             }
@@ -195,7 +195,7 @@ const GlobalSearch = {
                 if (hay.includes(nq)) {
                     results.push({
                         type: 'nckh',
-                        icon: '🎓',
+                        icon: Utils.icon('award', 16),
                         iconBg: 'var(--primary-a10)',
                         name: item.title,
                         detail: `${item.decisionNumber ? item.decisionNumber + ' · ' : ''}Năm ${item.year || ''}${item.principalInvestigator ? ' · ' + item.principalInvestigator : ''}`,
@@ -213,18 +213,18 @@ const GlobalSearch = {
 
         // Navigation items
         const navItems = [
-            { name: 'Tổng quan', detail: 'Dashboard', icon: '📊', page: 'dashboard' },
-            { name: 'Nhân sự', detail: 'Quản lý nhân viên', icon: '👥', page: 'staff' },
-            { name: 'Theo dõi nhân viên', detail: 'Staff tracking', icon: '📋', page: 'staff-tracking' },
-            { name: 'Phòng bệnh', detail: 'Sơ đồ phòng', icon: '🏠', page: 'rooms' },
-            { name: 'Kế hoạch', detail: 'Lịch kế hoạch', icon: '📅', page: 'plans' },
-            { name: 'Phân công tuần', detail: 'Lịch phân công', icon: '📆', page: 'schedule' },
-            { name: 'Lịch mổ tuần', detail: 'Surgery schedule', icon: '🔪', page: 'surgery' },
-            ...(isBcnAdmin ? [{ name: 'Thống kê PT', detail: 'Surgery stats', icon: '📈', page: 'surgery-stats' }] : []),
-            { name: 'Sinh hoạt chuyên môn', detail: 'Lịch SHCM & bài báo cáo', icon: '🔬', page: 'research' },
-            { name: 'Hội nghị', detail: 'Hội nghị y khoa', icon: '👥', page: 'conferences' },
-            ...(isBcnAdmin ? [{ name: 'Nghiên cứu KH', detail: 'Nghiên cứu khoa học & Sáng kiến cải tiến (NCKH)', icon: '🎓', page: 'nckh' }] : []),
-            { name: 'Báo cáo', detail: 'Báo cáo khoa', icon: '📄', page: 'reports' },
+            { name: 'Tổng quan', detail: 'Dashboard', icon: Utils.icon('bar-chart', 16), page: 'dashboard' },
+            { name: 'Nhân sự', detail: 'Quản lý nhân viên', icon: Utils.icon('users', 16), page: 'staff' },
+            { name: 'Theo dõi nhân viên', detail: 'Staff tracking', icon: Utils.icon('clipboard', 16), page: 'staff-tracking' },
+            { name: 'Phòng bệnh', detail: 'Sơ đồ phòng', icon: Utils.icon('building', 16), page: 'rooms' },
+            { name: 'Kế hoạch', detail: 'Lịch kế hoạch', icon: Utils.icon('calendar', 16), page: 'plans' },
+            { name: 'Phân công tuần', detail: 'Lịch phân công', icon: Utils.icon('calendar', 16), page: 'schedule' },
+            { name: 'Lịch mổ tuần', detail: 'Surgery schedule', icon: Utils.icon('activity', 16), page: 'surgery' },
+            ...(isBcnAdmin ? [{ name: 'Thống kê PT', detail: 'Surgery stats', icon: Utils.icon('trending-up', 16), page: 'surgery-stats' }] : []),
+            { name: 'Sinh hoạt chuyên môn', detail: 'Lịch SHCM & bài báo cáo', icon: Utils.icon('flask', 16), page: 'research' },
+            { name: 'Hội nghị', detail: 'Hội nghị y khoa', icon: Utils.icon('users', 16), page: 'conferences' },
+            ...(isBcnAdmin ? [{ name: 'Nghiên cứu KH', detail: 'Nghiên cứu khoa học & Sáng kiến cải tiến (NCKH)', icon: Utils.icon('award', 16), page: 'nckh' }] : []),
+            { name: 'Báo cáo', detail: 'Báo cáo khoa', icon: Utils.icon('file-text', 16), page: 'reports' },
         ];
         navItems.forEach(n => {
             if (this.normalize(n.name).includes(nq) || this.normalize(n.detail).includes(nq)) {
@@ -270,7 +270,7 @@ const GlobalSearch = {
                 const highlightedName = this._highlight(r.name, query);
                 html += `
                     <div class="search-result-item ${r.idx === this.focusedIndex ? 'focused' : ''}" 
-                         data-idx="${r.idx}" onclick="GlobalSearch._selectIndex(${r.idx})">
+                         role="button" tabindex="0" data-idx="${r.idx}" onclick="GlobalSearch._selectIndex(${r.idx})">
                         <div class="search-result-icon" style="background:${r.iconBg}">${r.icon}</div>
                         <div class="search-result-info">
                             <div class="search-result-name">${highlightedName}</div>

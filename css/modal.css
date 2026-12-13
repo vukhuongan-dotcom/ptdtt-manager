@@ -31,9 +31,9 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* U3: shadow-xl cho modal nổi bật hơn */
-    box-shadow: var(--shadow-xl);
-    animation: slideUp 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    /* U3: shadow-float cho modal nổi bật hơn (blur <= 20px) */
+    box-shadow: var(--shadow-float);
+    animation: slideUp 180ms var(--ease-clinical);
 }
 /* U3: Size variants */
 .modal.modal-sm { max-width: 480px; }
@@ -65,7 +65,7 @@
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: clip;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
     padding: 20px 24px;

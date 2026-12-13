@@ -62,13 +62,13 @@
     max-height: 500px;
     background: var(--bg-primary);
     border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.18), 0 4px 12px rgba(0,0,0,0.08);
+    border-radius: var(--border-radius, 12px);
+    box-shadow: var(--shadow-float);
     z-index: 10000;
     overflow: hidden;
     opacity: 0;
     transform: translateY(-8px) scale(0.97);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    transition: opacity var(--transition-normal), transform var(--transition-normal);
 }
 .notif-panel.show {
     opacity: 1;
@@ -280,25 +280,25 @@
 
 .notif-drawer {
     width: 440px;
-    max-width: 100vw;
+    max-width: 100%;
     height: 100%;
     background: var(--surface-1, #FFFFFF);
     color: var(--text-primary, #262D40);
-    border-left: 1px solid var(--border-default, #D8DCE7);
-    box-shadow: -8px 0 32px rgba(17, 21, 66, 0.18);
+    border-left: 1px solid var(--border-default, #E2E8F0);
+    box-shadow: var(--shadow-float);
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
     transform: translateX(24px);
-    transition: transform 0.22s ease;
+    transition: transform var(--transition-normal);
 }
 .notif-drawer-backdrop.show .notif-drawer {
     transform: translateX(0);
 }
 [data-theme="dark"] .notif-drawer {
-    background: #0C1022;
-    border-color: rgba(143, 160, 241, 0.22);
-    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.55);
+    background: var(--surface-2, #0C1022);
+    border-color: var(--border-default, #242E4F);
+    box-shadow: var(--shadow-float);
 }
 
 .notif-drawer-handle {
@@ -516,7 +516,7 @@
 .notif-drawer-body {
     flex: 1 1 auto;
     overflow-y: auto;
-    overflow-x: hidden;
+    overflow-x: clip;
     padding-bottom: 16px;
 }
 

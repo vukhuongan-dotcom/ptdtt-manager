@@ -307,6 +307,10 @@ const ConferencesPage = {
         { match: 'Nguyễn Thị Ngọc Thùy',  rank: 2, badge: 'Điều dưỡng trưởng' }
     ],
 
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
+
     // ── Unique presenters, sorted: leadership first ──
     _uniquePresenters(presentations) {
         return [...new Set(presentations.map(p => p.presenter))];
@@ -449,8 +453,8 @@ const ConferencesPage = {
                         <span class="cp-pres-title">${p.title}</span>
                         <span class="cp-pres-who">— ${p.presenter}</span>
                         ${canEdit ? `<div class="cp-pres-actions cp-pres-desktop-actions">
-                            <button class="btn-icon-sm" onclick="ConferencesPage.openPresentationForm(${item.id}, ${actualIdx})" title="Sửa bài báo cáo" aria-label="Sửa bài báo cáo ${(p.title || '').replace(/"/g, '&quot;')}"><span class="pencil-flip">✏️</span></button>
-                            <button class="btn-icon-sm" onclick="ConferencesPage.deletePresentation(${item.id}, ${actualIdx})" title="Xoá bài báo cáo" aria-label="Xoá bài báo cáo ${(p.title || '').replace(/"/g, '&quot;')}">🗑️</button>
+                            <button class="btn-icon-sm" onclick="ConferencesPage.openPresentationForm(${item.id}, ${actualIdx})" title="Sửa bài báo cáo" aria-label="Sửa bài báo cáo ${(p.title || '').replace(/"/g, '&quot;')}">${this._ico('edit', 14)}</button>
+                            <button class="btn-icon-sm" onclick="ConferencesPage.deletePresentation(${item.id}, ${actualIdx})" title="Xoá bài báo cáo" aria-label="Xoá bài báo cáo ${(p.title || '').replace(/"/g, '&quot;')}">${this._ico('trash', 14)}</button>
                         </div>
                         <button type="button" class="cp-pres-mobile-more" data-conf-pres-more="${item.id}-${actualIdx}" onclick="ConferencesPage.openMobilePresSheet(${item.id}, ${actualIdx})" aria-label="Thao tác bài báo cáo ${(p.title || '').replace(/"/g, '&quot;')}">⋮</button>` : ''}
                     </div>`;
@@ -502,7 +506,7 @@ const ConferencesPage = {
                 </div>
 
                 <button type="button" class="cp-mobile-pres-toggle" data-conf-toggle="${item.id}" aria-expanded="${isMobileExpanded ? 'true' : 'false'}" onclick="ConferencesPage.toggleConfPapersMobile(${item.id})">
-                    <span>📄 ${pres.length > 0 ? (isMobileExpanded ? `Thu gọn ${pres.length} bài báo cáo` : `Xem ${pres.length} bài báo cáo`) : 'Chưa có bài báo cáo'}</span>
+                    <span style="display:inline-flex;align-items:center;gap:6px">${this._ico('file-text', 15)} ${pres.length > 0 ? (isMobileExpanded ? `Thu gọn ${pres.length} bài báo cáo` : `Xem ${pres.length} bài báo cáo`) : 'Chưa có bài báo cáo'}</span>
                     <span>${isMobileExpanded ? '▴' : '▾'}</span>
                 </button>
                 <div class="cp-pres-list ${isMobileExpanded ? 'is-mobile-expanded' : 'is-mobile-collapsed'}">${presPreview}</div>
@@ -510,17 +514,17 @@ const ConferencesPage = {
                 <div class="cp-card-footer">
                     <div class="cp-footer-desktop">
                         <div class="cp-footer-left">
-                            ${item.website ? `<a href="${item.website}" target="_blank" rel="noopener" class="cp-link">🔗 ${item.website.replace(/^https?:\/\//,'')}</a>` : ''}
-                            ${canExport && pres.length > 0 ? `<button class="btn btn-secondary btn-sm" onclick="ConferencesPage.exportImage(${item.id})" title="Xuất ảnh lịch báo cáo" aria-label="Xuất ảnh lịch báo cáo hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">📷 Xuất ảnh</button>` : ''}
+                            ${item.website ? `<a href="${item.website}" target="_blank" rel="noopener" class="cp-link">${this._ico('external-link', 13)} ${item.website.replace(/^https?:\/\//,'')}</a>` : ''}
+                            ${canExport && pres.length > 0 ? `<button class="btn btn-secondary btn-sm" onclick="ConferencesPage.exportImage(${item.id})" title="Xuất ảnh lịch báo cáo" aria-label="Xuất ảnh lịch báo cáo hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">${this._ico('camera', 14)} Xuất ảnh</button>` : ''}
                         </div>
                         ${canEdit ? `<div class="cp-footer-actions">
-                            <button class="btn btn-primary btn-sm" onclick="ConferencesPage.openPresentationForm(${item.id})" aria-label="Thêm bài báo cáo mới cho hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">➕ Bài báo cáo</button>
-                            <button class="btn btn-secondary btn-sm" onclick="ConferencesPage.openForm(${item.id})" aria-label="Sửa thông tin hội nghị ${(item.name || '').replace(/"/g, '&quot;')}"><span class="pencil-flip">✏️</span> Sửa</button>
-                            <button class="btn btn-danger btn-sm" onclick="ConferencesPage.deleteItem(${item.id})" aria-label="Xoá hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">🗑️</button>
+                            <button class="btn btn-primary btn-sm" onclick="ConferencesPage.openPresentationForm(${item.id})" aria-label="Thêm bài báo cáo mới cho hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">${this._ico('plus', 14)} Bài báo cáo</button>
+                            <button class="btn btn-secondary btn-sm" onclick="ConferencesPage.openForm(${item.id})" aria-label="Sửa thông tin hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">${this._ico('edit', 14)} Sửa</button>
+                            <button class="btn btn-danger btn-sm" onclick="ConferencesPage.deleteItem(${item.id})" aria-label="Xoá hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">${this._ico('trash', 14)}</button>
                         </div>` : ''}
                     </div>
                     <div class="cp-footer-mobile">
-                        ${canEdit ? `<button type="button" class="btn btn-primary btn-sm cp-mobile-add-pres-btn" onclick="ConferencesPage.openPresentationForm(${item.id})" aria-label="Thêm bài báo cáo mới cho hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">➕ Bài</button>` : ''}
+                        ${canEdit ? `<button type="button" class="btn btn-primary btn-sm cp-mobile-add-pres-btn" onclick="ConferencesPage.openPresentationForm(${item.id})" aria-label="Thêm bài báo cáo mới cho hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">${this._ico('plus', 14)} Bài</button>` : ''}
                         <button type="button" class="cp-card-more-btn" data-conf-more="${item.id}" onclick="ConferencesPage.openMobileConfSheet(${item.id})" aria-label="Tiện ích hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">⋮</button>
                     </div>
                 </div>
@@ -1004,25 +1008,25 @@ const ConferencesPage = {
             </div>
             <div class="conf-sheet-actions">
                 <button type="button" class="conf-sheet-btn" onclick="Modal.close();ConferencesPage.openPresenterModal(${item.id})">
-                    <span>🎤 Danh sách báo cáo viên</span><span>Xem</span>
+                    <span>${this._ico('users', 15)} Danh sách báo cáo viên</span><span>Xem</span>
                 </button>
                 ${item.website ? `
                 <a href="${Utils.escapeHtml(item.website)}" target="_blank" rel="noopener" class="conf-sheet-btn">
-                    <span>🔗 Trang web hội nghị</span><span>Mở link</span>
+                    <span>${this._ico('external-link', 15)} Trang web hội nghị</span><span>Mở link</span>
                 </a>` : ''}
                 ${canExport && pres.length > 0 ? `
                 <button type="button" class="conf-sheet-btn" onclick="Modal.close();ConferencesPage.exportImage(${item.id})">
-                    <span>📷 Xuất ảnh lịch báo cáo</span><span>PNG 2K</span>
+                    <span>${this._ico('camera', 15)} Xuất ảnh lịch báo cáo</span><span>PNG 2K</span>
                 </button>` : ''}
                 ${canEdit ? `
                 <button type="button" class="conf-sheet-btn" onclick="Modal.close();ConferencesPage.openPresentationForm(${item.id})">
-                    <span>➕ Thêm bài báo cáo</span><span>Mới</span>
+                    <span>${this._ico('plus', 15)} Thêm bài báo cáo</span><span>Mới</span>
                 </button>
                 <button type="button" class="conf-sheet-btn" onclick="Modal.close();ConferencesPage.openForm(${item.id})">
-                    <span>✏️ Sửa thông tin hội nghị</span><span>Chỉnh sửa</span>
+                    <span>${this._ico('edit', 15)} Sửa thông tin hội nghị</span><span>Chỉnh sửa</span>
                 </button>
                 <button type="button" class="conf-sheet-btn is-danger" onclick="Modal.close();ConferencesPage.deleteItem(${item.id})">
-                    <span>🗑️ Xoá hội nghị</span><span>Xoá</span>
+                    <span>${this._ico('trash', 15)} Xoá hội nghị</span><span>Xoá</span>
                 </button>` : ''}
             </div>
         `);
@@ -1042,10 +1046,10 @@ const ConferencesPage = {
             <div class="conf-sheet-actions">
                 ${canEdit ? `
                 <button type="button" class="conf-sheet-btn" onclick="Modal.close();ConferencesPage.openPresentationForm(${confId}, ${presIndex})">
-                    <span>✏️ Sửa bài báo cáo</span><span>Chỉnh sửa</span>
+                    <span>${this._ico('edit', 15)} Sửa bài báo cáo</span><span>Chỉnh sửa</span>
                 </button>
                 <button type="button" class="conf-sheet-btn is-danger" onclick="Modal.close();ConferencesPage.deletePresentation(${confId}, ${presIndex})">
-                    <span>🗑️ Xoá bài báo cáo</span><span>Xoá</span>
+                    <span>${this._ico('trash', 15)} Xoá bài báo cáo</span><span>Xoá</span>
                 </button>` : ''}
             </div>
         `);

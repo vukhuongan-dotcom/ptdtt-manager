@@ -16,16 +16,19 @@ const DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 const DAY_LABELS = ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'];
 const CLINIC_POSITION_KEYS = new Set(['pkB023', 'pkB020', 'pkK001']);
 const SCHEDULE_NOTE_TYPES = [
-    { key: 'leave', label: 'Nghỉ phép', shortLabel: 'Nghỉ phép', icon: '🏖️', defaultAbsence: true },
-    { key: 'school', label: 'Về trường / Dạy / Thi', shortLabel: 'Về trường', icon: '🎓', defaultAbsence: true },
-    { key: 'business', label: 'Công tác / Hội nghị', shortLabel: 'Công tác', icon: '✈️', defaultAbsence: true },
-    { key: 'khth', label: 'Phòng KHTH', shortLabel: 'KHTH', icon: '🏢', defaultAbsence: true },
-    { key: 'busy', label: 'Bận việc riêng', shortLabel: 'Bận', icon: '⏰', defaultAbsence: true },
-    { key: 'swap', label: 'Đổi trực / Trực thay', shortLabel: 'Đổi trực', icon: '🔄', defaultAbsence: false },
-    { key: 'other', label: 'Ghi chú khác', shortLabel: 'Ghi chú', icon: '📌', defaultAbsence: false },
+    { key: 'leave', label: 'Nghỉ phép', shortLabel: 'Nghỉ phép', icon: '🏖️', svgIcon: 'calendar', defaultAbsence: true },
+    { key: 'school', label: 'Về trường / Dạy / Thi', shortLabel: 'Về trường', icon: '🎓', svgIcon: 'book-open', defaultAbsence: true },
+    { key: 'business', label: 'Công tác / Hội nghị', shortLabel: 'Công tác', icon: '✈️', svgIcon: 'external-link', defaultAbsence: true },
+    { key: 'khth', label: 'Phòng KHTH', shortLabel: 'KHTH', icon: '🏢', svgIcon: 'building', defaultAbsence: true },
+    { key: 'busy', label: 'Bận việc riêng', shortLabel: 'Bận', icon: '⏰', svgIcon: 'clock', defaultAbsence: true },
+    { key: 'swap', label: 'Đổi trực / Trực thay', shortLabel: 'Đổi trực', icon: '🔄', svgIcon: 'refresh', defaultAbsence: false },
+    { key: 'other', label: 'Ghi chú khác', shortLabel: 'Ghi chú', icon: '📌', svgIcon: 'file-text', defaultAbsence: false },
 ];
 
 const SchedulePage = {
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
     weekOffset: 0,
     _selectedMobileDayIdx: null,
     _mobileViewMode: 'day', // 'day' | 'table'
@@ -921,8 +924,8 @@ const SchedulePage = {
             </div>
             <div class="sched-mobile-hdr-tools">
                 ${isAdmin ? `
-                <button type="button" class="sched-mobile-hdr-btn" id="mobile-undo-schedule-btn" onclick="SchedulePage.undo()" aria-label="Hoàn tác thao tác chỉnh sửa" ${undoCount > 0 ? '' : 'disabled'}>↩️${undoCount > 0 ? ` <span>${undoCount}</span>` : ''}</button>
-                <button type="button" class="sched-mobile-hdr-btn is-save ${isDirty ? 'is-dirty' : ''}" id="mobile-save-schedule-btn" onclick="SchedulePage.saveSchedule()" aria-label="Lưu lịch phân công tuần">💾 Lưu${isDirty ? '<span class="sched-dirty-dot" aria-hidden="true"></span>' : ''}</button>
+                <button type="button" class="sched-mobile-hdr-btn" id="mobile-undo-schedule-btn" onclick="SchedulePage.undo()" aria-label="Hoàn tác thao tác chỉnh sửa" ${undoCount > 0 ? '' : 'disabled'}>${this._ico('refresh', 15)}${undoCount > 0 ? ` <span>${undoCount}</span>` : ''}</button>
+                <button type="button" class="sched-mobile-hdr-btn is-save ${isDirty ? 'is-dirty' : ''}" id="mobile-save-schedule-btn" onclick="SchedulePage.saveSchedule()" aria-label="Lưu lịch phân công tuần">${this._ico('save', 14)} Lưu${isDirty ? '<span class="sched-dirty-dot" aria-hidden="true"></span>' : ''}</button>
                 ` : ''}
                 <button type="button" class="sched-mobile-more-btn" id="sched-mobile-more-btn" onclick="SchedulePage.openMobileToolsSheet()" aria-label="Tiện ích lịch phân công" title="Tiện ích">⋮</button>
             </div>
@@ -940,20 +943,20 @@ const SchedulePage = {
                 </div>
                 <div class="schedule-secondary-actions">
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.exportRobotImage()" id="export-robot-btn" aria-label="Xuất lịch mổ robot">
-                        🤖 Robot
+                        ${this._ico('bot', 15)} Robot
                     </button>
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.exportPDF()" id="export-pdf-btn" aria-label="Xuất lịch phân công tuần">
-                        📄 Xuất tuần
+                        ${this._ico('file-text', 15)} Xuất tuần
                     </button>
                     <button type="button" class="btn btn-secondary btn-sm" id="sched-tutorial-btn" onclick="if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})" title="Xem hướng dẫn lập Lịch phân công tuần (6 bước)" aria-label="Xem hướng dẫn lập Lịch phân công tuần">
-                        ❓ Hướng dẫn
+                        ${this._ico('help-circle', 15)} Hướng dẫn
                     </button>
                     ${isAdmin ? `
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.copyFromPrevWeek()" aria-label="Sao chép phân công từ tuần trước">
-                        📋 Sao chép
+                        ${this._ico('copy', 15)} Sao chép
                     </button>
                     <button class="btn btn-danger btn-sm" onclick="SchedulePage.clearSchedule()" aria-label="Xoá phân công tuần này">
-                        🗑️ Xoá
+                        ${this._ico('trash', 15)} Xoá
                     </button>` : ''}
                 </div>
             </div>
@@ -993,13 +996,13 @@ const SchedulePage = {
         <div class="schedule-mobile-day-picker">
             <div class="schedule-mobile-view-toggle">
                 <button type="button" class="sched-view-btn ${this._mobileViewMode === 'day' && !this._myOnlyFilter ? 'active' : ''}" onclick="SchedulePage.setMobileViewMode('day')">
-                    📱 Theo ngày
+                    ${this._ico('calendar', 14)} Theo ngày
                 </button>
                 <button type="button" class="sched-view-btn ${this._myOnlyFilter ? 'active' : ''}" data-sched-my-filter="1" onclick="SchedulePage.toggleMyScheduleFilter()">
-                    👤 Lịch của tôi
+                    ${this._ico('user', 14)} Lịch của tôi
                 </button>
                 <button type="button" class="sched-view-btn ${this._mobileViewMode === 'table' && !this._myOnlyFilter ? 'active' : ''}" onclick="SchedulePage.setMobileViewMode('table')">
-                    📊 Bảng tuần
+                    ${this._ico('bar-chart', 14)} Bảng tuần
                 </button>
             </div>
             <div class="schedule-day-pills-row">
@@ -1142,7 +1145,7 @@ const SchedulePage = {
                     ${totalViols > 0 ? `<span class="sched-notes-strip-badge is-warn">⚠ ${totalViols} xung đột</span>` : ''}
                 </div>
                 <div class="sched-notes-strip-actions">
-                    ${!isLegacyWeek && (items.length > 0 || freeText) ? `<button type="button" class="btn btn-secondary btn-sm sched-copy-notes-btn" id="sched-copy-notes-btn" onclick="SchedulePage.copyCompiledNotes()" title="Chép văn bản ghi chú" aria-label="Chép văn bản ghi chú">📋 Chép</button>` : ''}
+                    ${!isLegacyWeek && (items.length > 0 || freeText) ? `<button type="button" class="btn btn-secondary btn-sm sched-copy-notes-btn" id="sched-copy-notes-btn" onclick="SchedulePage.copyCompiledNotes()" title="Chép văn bản ghi chú" aria-label="Chép văn bản ghi chú">${this._ico('copy', 14)} Chép</button>` : ''}
                     ${isAdmin ? `<button type="button" id="sched-add-note-top-btn" class="btn btn-primary btn-sm sched-add-note-btn" onclick="SchedulePage.openNoteItemModal()">+ Thêm ghi chú</button>` : ''}
                     <button type="button" class="btn btn-secondary btn-sm sched-strip-toggle-btn" onclick="SchedulePage.toggleNotesStrip()" aria-expanded="${!collapsed}">${collapsed ? '▾ Mở' : '▴ Thu gọn'}</button>
                 </div>
@@ -1162,9 +1165,9 @@ const SchedulePage = {
                             : (isLegacyWeek ? `onclick="document.getElementById('schedule-notes-section')?.scrollIntoView({behavior:'smooth'})"` : '');
                         const readonlyClass = !isAdmin && !isLegacyWeek ? ' is-readonly' : '';
                         return `<button type="button" class="sched-note-chip is-${meta.key}${vCount > 0 ? ' has-violation' : ''}${readonlyClass}" data-note-id="${this._escapeNoteHtml(it.id)}" ${clickAttr} title="${this._escapeNoteHtml(who + ' — ' + meta.label + ' (' + when + ')' + (detailText ? ': ' + detailText : ''))}">
-                            <span class="sched-note-chip-icon">${meta.icon}</span>
+                            <span class="sched-note-chip-icon">${this._ico(meta.svgIcon || 'file-text', 13)}</span>
                             <span class="sched-note-chip-text"><strong>${this._escapeNoteHtml(who)}</strong> · ${meta.shortLabel}${when ? ` (${when})` : ''}${detailText ? `<span class="sched-note-chip-detail">: ${this._escapeNoteHtml(detailText)}</span>` : ''}</span>
-                            ${vCount > 0 ? `<span class="sched-chip-viol-badge">⚠ ${vCount}</span>` : ''}
+                            ${vCount > 0 ? `<span class="sched-chip-viol-badge">${this._ico('alert-triangle', 12)} ${vCount}</span>` : ''}
                         </button>`;
                     }).join('')}
                 </div>` : ''}
@@ -1180,9 +1183,9 @@ const SchedulePage = {
         return `
         <div class="schedule-notes card schedule-notes--mt" id="schedule-notes-section">
             <div class="sched-notes-header">
-                <h3 class="schedule-notes-heading">📝 Ghi chú & Lịch vắng tuần này</h3>
+                <h3 class="schedule-notes-heading">${this._ico('file-text', 16)} Ghi chú &amp; Lịch vắng tuần này</h3>
                 <div class="sched-notes-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" id="sched-copy-notes-btn" onclick="SchedulePage.copyCompiledNotes()">📋 Chép văn bản</button>
+                    <button type="button" class="btn btn-secondary btn-sm" id="sched-copy-notes-btn" onclick="SchedulePage.copyCompiledNotes()">${this._ico('copy', 14)} Chép văn bản</button>
                     ${isAdmin ? `<button type="button" class="btn btn-primary btn-sm" id="sched-add-note-btn" onclick="SchedulePage.openNoteItemModal()">+ Thêm thẻ ghi chú</button>` : ''}
                 </div>
             </div>
@@ -1207,8 +1210,8 @@ const SchedulePage = {
                         </div>
                         ${isAdmin ? `
                         <div class="sched-note-card-actions">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="SchedulePage.openNoteItemModal('${this._escapeNoteHtml(it.id)}')" aria-label="Sửa ghi chú">✏️ Sửa</button>
-                            <button type="button" class="btn btn-danger btn-sm" onclick="SchedulePage.deleteNoteItem('${this._escapeNoteHtml(it.id)}')" aria-label="Xoá ghi chú">🗑️ Xoá</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="SchedulePage.openNoteItemModal('${this._escapeNoteHtml(it.id)}')" aria-label="Sửa ghi chú">${this._ico('edit', 14)} Sửa</button>
+                            <button type="button" class="btn btn-danger btn-sm" onclick="SchedulePage.deleteNoteItem('${this._escapeNoteHtml(it.id)}')" aria-label="Xoá ghi chú">${this._ico('trash', 14)} Xoá</button>
                         </div>` : ''}
                     </div>`;
                 }).join('')}
@@ -1325,7 +1328,7 @@ const SchedulePage = {
                 <div class="sched-nm-type-grid">
                     ${SCHEDULE_NOTE_TYPES.map(t => `
                         <button type="button" class="sched-nm-pill ${d.type === t.key ? 'is-active' : ''}" data-note-type="${t.key}" onclick="SchedulePage._selectNoteModalType('${t.key}')">
-                            <span>${t.icon}</span> <span>${t.label}</span>
+                            <span>${this._ico(t.svgIcon || 'file-text', 14)}</span> <span>${t.label}</span>
                         </button>
                     `).join('')}
                 </div>
@@ -1392,10 +1395,10 @@ const SchedulePage = {
             </label>
 
             <div class="modal-footer sched-nm-footer">
-                ${d.editId ? `<button type="button" class="btn btn-danger btn-sm" id="sched-nm-delete-btn" onclick="SchedulePage.deleteNoteItemFromModal('${this._escapeNoteHtml(d.editId)}')">🗑️ Xoá thẻ</button>` : '<span></span>'}
+                ${d.editId ? `<button type="button" class="btn btn-danger btn-sm" id="sched-nm-delete-btn" onclick="SchedulePage.deleteNoteItemFromModal('${this._escapeNoteHtml(d.editId)}')">${this._ico('trash', 14)} Xoá thẻ</button>` : '<span></span>'}
                 <div class="sched-nm-footer-right">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
-                    <button type="button" class="btn btn-primary" id="sched-nm-save-btn" onclick="SchedulePage.saveNoteItemModal()">💾 Lưu thẻ</button>
+                    <button type="button" class="btn btn-primary" id="sched-nm-save-btn" onclick="SchedulePage.saveNoteItemModal()">${this._ico('save', 14)} Lưu thẻ</button>
                 </div>
             </div>
         </div>`;
@@ -1761,7 +1764,7 @@ const SchedulePage = {
         const mobileSave = document.getElementById('mobile-save-schedule-btn');
         if (mobileSave) {
             mobileSave.classList.toggle('is-dirty', isDirty);
-            mobileSave.innerHTML = `💾 Lưu${isDirty ? '<span class="sched-dirty-dot" aria-hidden="true"></span>' : ''}`;
+            mobileSave.innerHTML = `${this._ico('save', 14)} Lưu${isDirty ? '<span class="sched-dirty-dot" aria-hidden="true"></span>' : ''}`;
         }
     },
 
@@ -1773,24 +1776,24 @@ const SchedulePage = {
         Modal.open('Tiện ích Lịch Phân Công', `
             <div class="sched-sheet-actions">
                 <button type="button" id="sched-mobile-menu-tutorial-btn" class="sched-sheet-btn" onclick="Modal.close();if(typeof ScheduleTutorial!=='undefined')ScheduleTutorial.start({force:true})">
-                    <span>❓ Hướng dẫn phân công tuần</span>
+                    <span>${this._ico('help-circle', 15)} Hướng dẫn phân công tuần</span>
                     <span>6 bước</span>
                 </button>
                 <button type="button" class="sched-sheet-btn" onclick="Modal.close();SchedulePage.exportPDF()">
-                    <span>📄 Xuất ảnh Lịch phân công tuần</span>
+                    <span>${this._ico('file-text', 15)} Xuất ảnh Lịch phân công tuần</span>
                     <span>PNG</span>
                 </button>
                 <button type="button" class="sched-sheet-btn" onclick="Modal.close();SchedulePage.exportRobotImage()">
-                    <span>🤖 Xuất ảnh Lịch phụ mổ Robot</span>
+                    <span>${this._ico('bot', 15)} Xuất ảnh Lịch phụ mổ Robot</span>
                     <span>PNG</span>
                 </button>
                 ${isAdmin ? `
                 <button type="button" class="sched-sheet-btn" onclick="Modal.close();SchedulePage.copyFromPrevWeek()">
-                    <span>📋 Sao chép lịch từ tuần trước</span>
+                    <span>${this._ico('copy', 15)} Sao chép lịch từ tuần trước</span>
                     <span>Tuần trước</span>
                 </button>
                 <button type="button" class="sched-sheet-btn is-danger" onclick="Modal.close();SchedulePage.clearSchedule()">
-                    <span>🗑️ Xoá các vị trí linh hoạt tuần này</span>
+                    <span>${this._ico('trash', 15)} Xoá các vị trí linh hoạt tuần này</span>
                     <span>Xoá</span>
                 </button>` : ''}
             </div>
@@ -2366,7 +2369,7 @@ const SchedulePage = {
             this._robotConsultCache = { ts: Date.now(), needCount, schedCount, total: needCount + schedCount };
             const el = document.getElementById('sched-robot-consult-chip');
             if (el) {
-                el.textContent = `🩺 Tư vấn Robot: ${needCount + schedCount} ca`;
+                el.innerHTML = `${this._ico('stethoscope', 14)} Tư vấn Robot: ${needCount + schedCount} ca`;
                 el.hidden = false;
             }
         }).catch(() => {}).finally(() => {
@@ -2459,7 +2462,7 @@ const SchedulePage = {
 
         const badgeClass = displayedEntries.length ? 'robot-badge-active' : 'badge-subtle';
         const consultChipHtml = !resolved.isLegacy
-            ? `<button type="button" id="sched-robot-consult-chip" class="btn btn-secondary btn-sm sched-robot-consult-chip" onclick="App.navigate('robot-schedule')" ${this._robotConsultCache ? '' : 'hidden'}>🩺 Tư vấn Robot: ${this._robotConsultCache ? this._robotConsultCache.total : 0} ca</button>`
+            ? `<button type="button" id="sched-robot-consult-chip" class="btn btn-secondary btn-sm sched-robot-consult-chip" onclick="App.navigate('robot-schedule')" ${this._robotConsultCache ? '' : 'hidden'}>${this._ico('stethoscope', 14)} Tư vấn Robot: ${this._robotConsultCache ? this._robotConsultCache.total : 0} ca</button>`
             : '';
 
         const fmtSysCaBadge = (entry) => {
@@ -2676,7 +2679,7 @@ const SchedulePage = {
         <div class="card robot-surgery-card robot-surgery-card--mt ${robotCardCls}">
             <div class="flex justify-between items-center robot-card-header mb-12 flex-wrap gap-8">
                 <div class="flex items-center gap-8 flex-wrap">
-                    <h3 class="robot-card-title">🤖 ${resolved.isLegacy ? 'Lịch phụ mổ Robot' : 'Lịch mổ Robot &amp; Ê-kíp phụ'}</h3>
+                    <h3 class="robot-card-title">${this._ico('bot', 16)} ${resolved.isLegacy ? 'Lịch phụ mổ Robot' : 'Lịch mổ Robot &amp; Ê-kíp phụ'}</h3>
                     <span class="badge robot-card-header-badge ${badgeClass}">${countBadgeText}</span>
                     ${consultChipHtml}
                 </div>
@@ -2791,7 +2794,7 @@ const SchedulePage = {
                 </div>
                 <div class="modal-footer flex justify-end gap-8">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                    <button type="submit" class="btn btn-primary" id="robot-assist-save-btn">💾 Lưu Phụ 1–3</button>
+                    <button type="submit" class="btn btn-primary" id="robot-assist-save-btn">${this._ico('save', 15)} Lưu Phụ 1–3</button>
                 </div>
             </form>`;
         Modal.open('🤖 Phân công BS Phụ mổ Robot', html);
@@ -2938,7 +2941,7 @@ const SchedulePage = {
                 <div class="modal-footer flex justify-end gap-8">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
                     <button type="submit" class="btn btn-primary">
-                        💾 ${isEdit ? 'Cập nhật ca mổ Robot' : 'Lưu ca mổ Robot'}
+                        ${this._ico('save', 15)} ${isEdit ? 'Cập nhật ca mổ Robot' : 'Lưu ca mổ Robot'}
                     </button>
                 </div>
             </form>
@@ -3380,7 +3383,7 @@ const SchedulePage = {
                 robotHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#fff;font-family:Arial,Helvetica,sans-serif}</style></head><body>
                 <div id="capture" style="padding:28px;width:800px;background:#fff">
                     <div style="text-align:center;margin-bottom:18px">
-                        <h2 style="font-size:20px;color:#1e293b">🤖 LỊCH PHỤ MỔ ROBOT</h2>
+                        <h2 style="font-size:20px;color:#1e293b">LỊCH PHỤ MỔ ROBOT</h2>
                         <p style="margin:6px 0 0;font-size:14px;color:#64748b">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
                         <p style="margin:3px 0 0;font-size:14px;color:#334155;font-weight:600">${escH(dateRange)}</p>
                     </div>
@@ -3427,7 +3430,7 @@ const SchedulePage = {
                 <div id="capture" style="padding:28px;width:1160px;background:#ffffff">
                     <div style="background:linear-gradient(135deg,#0C1022 0%,#1D2357 100%);color:#ffffff;padding:18px 22px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
                         <div>
-                            <h2 style="font-size:20px;font-weight:800;letter-spacing:0.3px">🤖 LỊCH MỔ ROBOT &amp; Ê-KÍP PHẪU THUẬT</h2>
+                            <h2 style="font-size:20px;font-weight:800;letter-spacing:0.3px">LỊCH MỔ ROBOT &amp; Ê-KÍP PHẪU THUẬT</h2>
                             <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
                         </div>
                         <div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700">

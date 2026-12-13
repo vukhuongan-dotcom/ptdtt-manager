@@ -1510,7 +1510,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
 
 
 # ────────────────────────────── Static files ──────────────────────────────
-ALLOWLIST_ROOT_FILES = {'index.html', 'manifest.json', 'sw.js', 'favicon.ico'}
+ALLOWLIST_ROOT_FILES = {'index.html', 'manifest.json', 'sw.js', 'favicon.ico', 'huong_dan_bao_cao.html'}
 ALLOWLIST_STATIC_DIRS = {'css', 'js', 'img', 'fonts', 'sounds'}
 ALLOWLIST_STATIC_EXTS = {'.css', '.js', '.png', '.jpg', '.jpeg', '.webp', '.svg', '.ico', '.woff', '.woff2', '.ttf', '.wav'}
 

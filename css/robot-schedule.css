@@ -8,7 +8,7 @@
 .rbt-page {
     width: 100%;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -21,10 +21,10 @@
     flex-wrap: wrap;
     gap: 12px;
     padding: 18px 20px;
-    border-radius: 14px;
-    background: linear-gradient(135deg, #1D2357 0%, #263174 58%, #1878B4 100%);
+    border-radius: 12px;
+    background: var(--primary-fill, #1D2357);
     color: #FFFFFF;
-    box-shadow: 0 8px 24px rgba(29, 35, 87, 0.18);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .rbt-header__title-wrap {
@@ -139,15 +139,15 @@
     color: var(--text-muted);
 }
 
-/* Subtabs */
+/* Subtabs — Swiss Clinical Segmented Control */
 .rbt-subtabs-wrap {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 4px;
     flex-wrap: wrap;
-    padding: 6px;
-    border-radius: 12px;
-    background: var(--bg-secondary);
+    padding: 4px;
+    border-radius: 10px;
+    background: var(--surface-3, var(--bg-tertiary));
     border: 1px solid var(--border-default);
     max-width: 100%;
 }
@@ -158,26 +158,26 @@
     gap: 6px;
     padding: 8px 14px;
     min-height: 40px;
-    border-radius: 9px;
+    border-radius: 8px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-secondary);
     font-weight: 600;
     font-size: 0.87rem;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), border-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), box-shadow var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1));
     white-space: nowrap;
 }
 
 .rbt-subtab:hover {
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
+    color: var(--text-heading);
 }
 
 .rbt-subtab.is-active {
-    background: #1D2357;
-    color: #FFFFFF;
-    border-color: #1D2357;
+    background: var(--surface-1, #FFFFFF);
+    color: var(--text-heading, #1D2357);
+    border-color: var(--border-default);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .rbt-subtab-badge {
@@ -187,16 +187,18 @@
     min-width: 20px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: 9999px;
     font-size: 0.8rem;
     font-weight: 700;
-    background: rgba(24, 120, 180, 0.16);
-    color: #1878B4;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    background: rgba(24, 120, 180, 0.14);
+    color: var(--state-info, #006095);
 }
 
 .rbt-subtab.is-active .rbt-subtab-badge {
-    background: rgba(255, 255, 255, 0.22);
-    color: #FFFFFF;
+    background: var(--primary-fill, #1D2357);
+    color: var(--on-primary, #FFFFFF);
 }
 
 /* Week navigation & filter toolbar */
@@ -324,8 +326,10 @@
 .rbt-case-code {
     font-size: 0.8rem;
     font-weight: 700;
-    color: #1878B4;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--state-info, #006095);
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .rbt-case-name {
@@ -705,8 +709,8 @@
    DARK MODE (#0C1022 / #141A30) — High-Contrast Clinical Surfaces
    ===================================================================== */
 [data-theme="dark"] .rbt-header {
-    background: linear-gradient(135deg, #0C1022 0%, #1D2357 62%, #134E7A 100%);
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: var(--surface-1, #13192E);
+    border: 1px solid var(--border-default, #242E4F);
 }
 
 [data-theme="dark"] .rbt-day-col.is-today .rbt-day-head {
@@ -1400,7 +1404,7 @@
         background: #FFFFFF;
         color: #1D2357;
         border: 1px solid rgba(255, 255, 255, 0.92);
-        box-shadow: 0 2px 8px rgba(12, 16, 34, 0.22);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
         font-size: 1.35rem;
         font-weight: 800;
         line-height: 1;
@@ -2103,7 +2107,11 @@
 
 .rbt-seg-group {
     display: grid;
-    gap: 6px;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 10px;
+    border: 1px solid var(--border-default);
+    background: var(--surface-3, var(--bg-tertiary));
 }
 
 .rbt-seg-group--2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -2117,17 +2125,17 @@
     gap: 6px;
     min-height: 40px;
     padding: 6px 10px;
-    border-radius: 10px;
-    border: 1.5px solid var(--border-default, #CBD5E1);
-    background: var(--bg-secondary, #F8FAFC);
-    color: var(--text-primary, #0F172A);
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text-secondary, #535A6E);
     font-size: 0.84rem;
     font-weight: 600;
     font-family: inherit;
     text-align: center;
     cursor: pointer;
     touch-action: manipulation;
-    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    transition: background-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), border-color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1)), color var(--transition-fast, 140ms cubic-bezier(0.22, 1, 0.36, 1));
 }
 
 .rbt-seg-group--stack .rbt-seg-btn {
@@ -2137,13 +2145,14 @@
 }
 
 .rbt-seg-btn:hover {
-    border-color: #1878B4;
+    color: var(--text-heading, #1D2357);
 }
 
 .rbt-seg-btn.is-selected {
-    background: #1D2357;
-    color: #FFFFFF;
-    border-color: #1D2357;
+    background: var(--surface-1, #FFFFFF);
+    color: var(--text-heading, #1D2357);
+    border-color: var(--border-default);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .rbt-adm-wrap {
@@ -2531,7 +2540,24 @@
     border-color: rgba(148, 163, 184, 0.24);
 }
 
-[data-theme="dark"] .rbt-seg-btn,
+[data-theme="dark"] .rbt-subtabs-wrap,
+[data-theme="dark"] .rbt-seg-group {
+    background: var(--surface-3, #1A223D);
+    border-color: var(--border-default, #242E4F);
+}
+
+[data-theme="dark"] .rbt-subtab.is-active {
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-strong, #3B4975);
+    color: var(--text-heading, #FFFFFF);
+}
+
+[data-theme="dark"] .rbt-seg-btn:not(.is-selected) {
+    background: transparent;
+    border-color: transparent;
+    color: var(--text-secondary, #C3C9DA);
+}
+
 [data-theme="dark"] .rbt-room-chip,
 [data-theme="dark"] .rbt-doc-chip,
 [data-theme="dark"] .rbt-quick-chip,
@@ -2541,7 +2567,12 @@
     color: #E2E8F0;
 }
 
-[data-theme="dark"] .rbt-seg-btn.is-selected,
+[data-theme="dark"] .rbt-seg-btn.is-selected {
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-strong, #3B4975);
+    color: var(--text-heading, #FFFFFF);
+}
+
 [data-theme="dark"] .rbt-room-chip.is-selected,
 [data-theme="dark"] .rbt-doc-chip.is-selected,
 [data-theme="dark"] .rbt-quick-chip.is-selected {

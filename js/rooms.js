@@ -114,6 +114,10 @@ const RoomsPage = {
         return { status: 'active', fromDate: null, toDate: null };
     },
 
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
+
     _getStatusInfo(statusKey) {
         const fallback = {
             active: { label: 'Có mặt', icon: '🟢', abbr: '' },
@@ -153,7 +157,7 @@ const RoomsPage = {
         const btn = document.getElementById('rooms-mobile-search-toggle');
         if (btn) {
             btn.classList.toggle('is-active', this.mobileSearchOpen || !!this.searchQuery);
-            btn.textContent = this.mobileSearchOpen ? '✕' : '🔍';
+            btn.innerHTML = this.mobileSearchOpen ? this._ico('x', 18) : this._ico('search', 18);
         }
         if (this.mobileSearchOpen) {
             setTimeout(() => {
@@ -274,7 +278,7 @@ const RoomsPage = {
         if (totalRenderedRooms === 0) {
             return `
             <div class="rm-empty-state card">
-                <div>🔍 Không tìm thấy phòng bệnh hoặc bác sĩ phù hợp với bộ lọc hiện tại.</div>
+                <div>${this._ico('search', 16)} Không tìm thấy phòng bệnh hoặc bác sĩ phù hợp với bộ lọc hiện tại.</div>
                 <button type="button" class="btn btn-secondary btn-sm" onclick="RoomsPage.selectedPod='all';RoomsPage.clearSearch();RoomsPage.setPodFilter('all')">Hiện tất cả 11 phòng</button>
             </div>`;
         }
@@ -312,7 +316,7 @@ const RoomsPage = {
                         </div>
                     </div>
                 </div>
-                ${digits ? `<a class="rm-call-btn" href="tel:${digits}" aria-label="Gọi ${this._esc(fullName)}">📞 Gọi</a>` : ''}
+                ${digits ? `<a class="rm-call-btn" href="tel:${digits}" aria-label="Gọi ${this._esc(fullName)}">${this._ico('phone', 14)} Gọi</a>` : ''}
             </div>`;
         }).join('');
 
@@ -338,14 +342,12 @@ const RoomsPage = {
         const lastUpdate = (typeof EMR !== 'undefined') ? EMR.getTimeSinceUpdate() : '';
         const isAdmin = App.isAdmin();
         const isDesktop = (typeof window !== 'undefined') ? window.innerWidth >= 769 : true;
-        const podEmoji = { 1: '🔴', 2: '🟡', 3: '🟢' };
-
         const podPillsHtml = `
             <button type="button" class="rm-pod-pill ${this.selectedPod === 'all' ? 'is-active' : ''}" data-pod="all" aria-pressed="${this.selectedPod === 'all' ? 'true' : 'false'}" onclick="RoomsPage.setPodFilter('all')">Tất cả (${ROOM_DATA.length})</button>
             ${POD_CONFIG.map(pod => {
                 const cnt = ROOM_DATA.filter(r => r.pod === pod.id).length;
                 const active = String(this.selectedPod) === String(pod.id);
-                return `<button type="button" class="rm-pod-pill rm-pod-pill-${pod.classSuffix} ${active ? 'is-active' : ''}" data-pod="${pod.id}" aria-pressed="${active ? 'true' : 'false'}" onclick="RoomsPage.setPodFilter(${pod.id})">${podEmoji[pod.id] || ''} ${pod.title} · ${cnt}</button>`;
+                return `<button type="button" class="rm-pod-pill rm-pod-pill-${pod.classSuffix} ${active ? 'is-active' : ''}" data-pod="${pod.id}" aria-pressed="${active ? 'true' : 'false'}" onclick="RoomsPage.setPodFilter(${pod.id})"><span class="rm-pod-dot" style="background:${pod.color}" aria-hidden="true"></span> ${pod.title} · ${cnt}</button>`;
             }).join('')}
         `;
 
@@ -353,14 +355,14 @@ const RoomsPage = {
         <div id="rooms-page-container" class="rm-page">
             <div class="page-header">
                 <div class="rm-header-title-wrap">
-                    <h1 class="page-title"><span class="rm-title-mobile">🏥 Phòng bệnh</span><span class="rm-title-desktop">Sơ đồ phòng bệnh (Mô hình 3 POD)</span></h1>
+                    <h1 class="page-title"><span class="rm-title-mobile">${this._ico('building', 17)} Phòng bệnh</span><span class="rm-title-desktop">Sơ đồ phòng bệnh (Mô hình 3 POD)</span></h1>
                     <p class="page-subtitle">Khoa Phẫu thuật Đại trực tràng — Tầng 7, Tòa B</p>
                 </div>
                 <div class="rm-header-actions">
-                    <button type="button" id="rooms-mobile-search-toggle" class="rm-mobile-icon-btn ${this.mobileSearchOpen || this.searchQuery ? 'is-active' : ''}" onclick="RoomsPage.toggleMobileSearch()" aria-label="Tìm phòng hoặc bác sĩ" title="Tìm phòng hoặc bác sĩ">${this.mobileSearchOpen ? '✕' : '🔍'}</button>
+                    <button type="button" id="rooms-mobile-search-toggle" class="rm-mobile-icon-btn ${this.mobileSearchOpen || this.searchQuery ? 'is-active' : ''}" onclick="RoomsPage.toggleMobileSearch()" aria-label="Tìm phòng hoặc bác sĩ" title="Tìm phòng hoặc bác sĩ">${this.mobileSearchOpen ? this._ico('x', 18) : this._ico('search', 18)}</button>
                     ${isAdmin ? `
                         <button type="button" class="btn btn-outline rm-export-btn" onclick="RoomsPage.exportImage()" title="Xuất hình ảnh sơ đồ phòng bệnh (Chỉ Admin)">
-                            📷 <span class="rm-export-label">Xuất hình sơ đồ</span>
+                            ${this._ico('camera', 15)} <span class="rm-export-label">Xuất hình sơ đồ</span>
                         </button>
                     ` : ''}
                     ${(SHOW_PATIENT_COUNT && totalPatients !== null) ? `<div class="rm-patient-total-pill">
@@ -372,7 +374,7 @@ const RoomsPage = {
             </div>
 
             <div id="rooms-rotation-cycle-banner" class="rm-cycle-banner" role="status" aria-label="Kỳ luân chuyển phòng bệnh hiện tại">
-                <span class="rm-cycle-icon" aria-hidden="true">🔄</span>
+                <span class="rm-cycle-icon" aria-hidden="true">${this._ico('refresh', 15)}</span>
                 <span class="rm-cycle-text"><strong>${this._esc(ROOM_ROTATION_CYCLE.label)}:</strong> ${this._esc(ROOM_ROTATION_CYCLE.startDate)} – ${this._esc(ROOM_ROTATION_CYCLE.endDate)}</span>
             </div>
 
@@ -389,12 +391,12 @@ const RoomsPage = {
             </div>
 
             <details id="rm-legend-details" class="card rooms-legend rm-legend-details" style="margin-top:20px" ${isDesktop ? 'open' : ''}>
-                <summary class="rm-legend-summary">📋 Chú thích &amp; Mô hình 3 POD</summary>
+                <summary class="rm-legend-summary"><span style="display:inline-flex;align-items:center;gap:6px">${this._ico('clipboard', 15)} Chú thích &amp; Mô hình 3 POD</span></summary>
                 <div class="rm-legend-body">
                     <div class="rooms-legend-items">
-                        <span class="rooms-legend-item"><span class="room-legend-dot" style="background:#ef4444"></span> 🔴 <strong>POD 1 (Đỏ):</strong> P718, P707</span>
-                        <span class="rooms-legend-item"><span class="room-legend-dot" style="background:#f59e0b"></span> 🟡 <strong>POD 2 (Vàng):</strong> P705, P706, P711, P712, P712A, P719</span>
-                        <span class="rooms-legend-item"><span class="room-legend-dot" style="background:#10b981"></span> 🟢 <strong>POD 3 (Xanh lá):</strong> P708, P709, P710</span>
+                        <span class="rooms-legend-item"><span class="room-legend-dot" style="background:#ef4444"></span> <strong>POD 1 (Đỏ):</strong> P718, P707</span>
+                        <span class="rooms-legend-item"><span class="room-legend-dot" style="background:#f59e0b"></span> <strong>POD 2 (Vàng):</strong> P705, P706, P711, P712, P712A, P719</span>
+                        <span class="rooms-legend-item"><span class="room-legend-dot" style="background:#10b981"></span> <strong>POD 3 (Xanh lá):</strong> P708, P709, P710</span>
                     </div>
                     <div class="rooms-legend-items" style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px">
                         <span class="rooms-legend-item"><span class="room-legend-dot room-role-bs"></span> BS điều trị (chính)</span>

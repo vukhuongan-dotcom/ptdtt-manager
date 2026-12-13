@@ -40,15 +40,18 @@
     margin-bottom: 16px;
 }
 .cal-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     padding: 6px 12px;
-    border-radius: 20px;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    border-radius: 9999px;
+    border: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-1, #FFFFFF);
     color: var(--text-secondary);
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
     font-family: inherit;
 }
 .cal-filter-pill:hover {
@@ -99,10 +102,10 @@
     min-width: 44px;
     padding: 6px 4px;
     border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    border: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-1, #FFFFFF);
     cursor: pointer;
-    transition: all 0.15s;
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
     flex-shrink: 0;
 }
 .cal-mini-day-cell:hover {
@@ -171,8 +174,9 @@
     border: 1px solid var(--border);
 }
 .cal-agenda-group-header.today-header {
-    background: linear-gradient(135deg, var(--primary-a10), rgba(34,197,94,0.08));
-    border-color: var(--primary);
+    background: var(--primary-soft, #F4F6FF);
+    border-color: var(--border-default, #E2E8F0);
+    border-left: 3px solid var(--primary-fill, #1D2357);
 }
 .cal-agenda-date-badge {
     display: flex;
@@ -754,11 +758,11 @@
         gap: 8px;
         padding: 8px 12px;
         min-height: 58px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        border-radius: 12px;
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #plans-page > .page-header > div:first-child {
@@ -892,7 +896,7 @@
     }
 
     .pln-view-tab.is-active {
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         border-color: transparent;
     }
@@ -1031,7 +1035,7 @@
     }
 
     .pln-mini-cal-cell.is-selected {
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         border-color: transparent;
     }
@@ -1090,15 +1094,16 @@
     }
 
     [data-theme="dark"] #plans-page > .page-header {
-        background: linear-gradient(135deg, #0C1022 0%, #1D2357 60%, #1878B4 100%);
+        background: var(--primary-fill, #5867C0);
+        border: 1px solid var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] #plans-page .pln-mini-cal-cell {
-        background: #141B2D;
+        background: var(--surface-1, #13192E);
     }
 
     [data-theme="dark"] #plans-page .pln-mini-cal-cell.is-selected {
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        background: var(--primary-fill, #5867C0);
         color: #FFFFFF;
     }
 
@@ -1111,8 +1116,8 @@
     [data-theme="dark"] #plans-page .pln-card-more-btn,
     [data-theme="dark"] .pln-sheet-btn,
     [data-theme="dark"] .pln-sheet-meta {
-        background: #141B2D;
-        border-color: rgba(148, 163, 184, 0.18);
-        color: #F1F5F9;
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
 }

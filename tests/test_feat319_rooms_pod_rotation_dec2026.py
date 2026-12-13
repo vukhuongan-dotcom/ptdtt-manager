@@ -257,13 +257,19 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
                             localStorage.setItem('ptdtt_lastActivity', String(Date.now()));
                             localStorage.setItem('ptdtt_theme', theme);
                             localStorage.setItem('ptdtt_onboarding_v3_done', '1');
+                            localStorage.setItem('ptdtt_disable_tutorials', '1');
                         }""",
                         [tok, json.dumps(user), theme],
                     )
                     page.goto(self.base_url + "/", wait_until="networkidle", timeout=15000)
                     page.wait_for_selector("#dashboard-page", state="visible", timeout=8000)
 
-                    page.click("#nav-rooms")
+                    if is_mobile:
+                        page.click("#nav-mobile-more")
+                        page.wait_for_selector('#modal-overlay.active .mobile-more-nav-item[data-more-page="rooms"]', state="visible", timeout=5000)
+                        page.click('#modal-overlay.active .mobile-more-nav-item[data-more-page="rooms"]')
+                    else:
+                        page.click("#nav-rooms")
                     page.wait_for_selector("#rooms-page-container", state="visible", timeout=8000)
                     page.wait_for_selector("#rooms-rotation-cycle-banner", state="visible", timeout=5000)
 

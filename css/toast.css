@@ -18,13 +18,14 @@
     min-width: 320px;
     max-width: 420px;
     background: var(--bg-secondary);
+    border: 1px solid var(--border-default, var(--border));
     border-radius: var(--border-radius-sm);
-    box-shadow: 0 8px 32px rgba(0,0,0,0.12), 0 2px 8px rgba(0,0,0,0.08);
+    box-shadow: var(--shadow-float);
     border-left: 4px solid var(--primary);
     pointer-events: auto;
     transform: translateX(120%);
     opacity: 0;
-    transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease;
+    transition: transform var(--transition-normal), opacity var(--transition-normal);
 }
 
 .toast.show {
@@ -109,19 +110,19 @@
 
 /* Toast types */
 .toast--success { border-left-color: var(--success); }
-.toast--success .toast-icon { background: #ecfdf5; color: var(--success); }
+.toast--success .toast-icon { background: var(--state-success-bg, #F0FAED); color: var(--success); }
 .toast--success .toast-progress-bar { background: var(--success); }
 
 .toast--error { border-left-color: var(--danger); }
-.toast--error .toast-icon { background: #fef2f2; color: var(--danger); }
+.toast--error .toast-icon { background: var(--state-danger-bg, #FFF4F3); color: var(--danger); }
 .toast--error .toast-progress-bar { background: var(--danger); }
 
 .toast--warning { border-left-color: var(--warning); }
-.toast--warning .toast-icon { background: #fffbeb; color: var(--warning); }
+.toast--warning .toast-icon { background: var(--state-warning-bg, #FFF5EA); color: var(--warning); }
 .toast--warning .toast-progress-bar { background: var(--warning); }
 
 .toast--info { border-left-color: var(--info); }
-.toast--info .toast-icon { background: #eff6ff; color: var(--info); }
+.toast--info .toast-icon { background: var(--state-info-bg, #F0F8FF); color: var(--info); }
 .toast--info .toast-progress-bar { background: var(--info); }
 
 /* ===== CONFIRM DIALOG ===== */
@@ -144,13 +145,14 @@
 
 .confirm-dialog {
     background: var(--bg-secondary);
+    border: 1px solid var(--border-default, var(--border));
     border-radius: var(--border-radius);
     padding: 28px;
     max-width: 420px;
     width: 90%;
-    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
-    transform: scale(0.9) translateY(20px);
-    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    box-shadow: var(--shadow-float);
+    transform: scale(0.96) translateY(12px);
+    transition: transform var(--transition-normal);
 }
 
 .confirm-overlay.show .confirm-dialog {
@@ -168,9 +170,9 @@
     font-size: 24px;
 }
 
-.confirm-icon--danger { background: #fef2f2; color: var(--danger); }
-.confirm-icon--warning { background: #fffbeb; color: var(--warning); }
-.confirm-icon--info { background: #eff6ff; color: var(--info); }
+.confirm-icon--danger { background: var(--state-danger-bg, #FFF4F3); color: var(--danger); }
+.confirm-icon--warning { background: var(--state-warning-bg, #FFF5EA); color: var(--warning); }
+.confirm-icon--info { background: var(--state-info-bg, #F0F8FF); color: var(--info); }
 
 .confirm-title {
     text-align: center;
@@ -223,7 +225,7 @@
 .confirm-btn-danger:hover {
     background: var(--danger-fill-hover, var(--state-danger-fill-hover));
     border-color: var(--danger-fill-hover, var(--state-danger-fill-hover));
-    box-shadow: 0 4px 12px rgba(200, 30, 30, 0.35);
+    box-shadow: var(--shadow-card);
 }
 
 .confirm-btn-primary {
@@ -234,7 +236,7 @@
 
 .confirm-btn-primary:hover {
     background: var(--primary-light);
-    box-shadow: var(--shadow-glow-primary);
+    box-shadow: none;
 }
 
 /* ===== LOADING STATE ===== */
@@ -267,9 +269,8 @@
 
 /* Skeleton loading */
 .skeleton {
-    background: linear-gradient(90deg, var(--bg-hover) 25%, var(--bg-tertiary) 50%, var(--bg-hover) 75%);
-    background-size: 200% 100%;
-    animation: skeleton-shimmer 1.5s ease-in-out infinite;
+    background: var(--surface-3, var(--bg-tertiary));
+    animation: uiSkeletonPulse 1.4s ease-in-out infinite;
     border-radius: var(--border-radius-sm);
 }
 

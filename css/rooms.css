@@ -29,18 +29,23 @@
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
     margin: 0 0 12px;
-    padding: 8px 14px;
-    border-radius: 10px;
-    background: #EEF2FF;
-    border: 1px solid #C7D2FE;
-    color: #1D2357;
+    padding: 9px 14px;
+    border-radius: 8px;
+    background: var(--primary-soft, #F4F6FF);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-left: 3px solid var(--primary-fill, #1D2357);
+    color: var(--text-heading, #1D2357);
     font-size: 0.85rem;
     line-height: 1.4;
 }
 
 .rm-cycle-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--primary, #1D2357);
     flex-shrink: 0;
 }
 
@@ -87,11 +92,14 @@
 }
 
 .rm-pod-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     min-height: 38px;
     padding: 6px 14px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    border-radius: 9999px;
+    border: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-1, #FFFFFF);
     color: var(--text-primary);
     font-family: inherit;
     font-size: 0.84rem;
@@ -99,7 +107,18 @@
     cursor: pointer;
     white-space: nowrap;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
+}
+
+.rm-pod-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 9999px;
+    flex-shrink: 0;
+}
+
+.rm-pod-pill.is-active .rm-pod-dot {
+    background: #FFFFFF !important;
 }
 
 .rm-pod-pill:hover {
@@ -107,10 +126,10 @@
 }
 
 .rm-pod-pill.is-active {
-    background: #1D2357;
+    background: var(--primary-fill, #1D2357);
     color: #FFFFFF;
-    border-color: #1D2357;
-    box-shadow: 0 2px 8px rgba(29, 35, 87, 0.18);
+    border-color: var(--primary-fill, #1D2357);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .rm-pod-pill-pod1.is-active { background: #dc2626; border-color: #dc2626; }
@@ -336,15 +355,17 @@
 }
 
 .room-card {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: var(--border-radius);
+    background: var(--surface-1, #FFFFFF);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-radius: 12px;
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     overflow: hidden;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: transform var(--transition-fast, 140ms ease), box-shadow var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease);
 }
 .room-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0,0,0,0.06);
+    transform: translateY(-1px);
+    border-color: var(--border-strong, #CBD5E1);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .room-card-header {
@@ -352,7 +373,7 @@
     justify-content: space-between;
     align-items: center;
     padding: 12px 16px;
-    background: linear-gradient(135deg, var(--primary), var(--accent));
+    background: var(--primary-fill, #1D2357);
     color: white;
 }
 .room-number {
@@ -458,24 +479,24 @@
 
 /* POD Color Styles */
 .room-card-pod1 {
-    border-top: 4px solid #ef4444;
+    border-top: 3px solid #DC2626;
 }
 .room-card-pod1 .room-card-header {
-    background: linear-gradient(135deg, #ef4444, #b91c1c);
+    background: #B91C1C;
 }
 
 .room-card-pod2 {
-    border-top: 4px solid #f59e0b;
+    border-top: 3px solid #D97706;
 }
 .room-card-pod2 .room-card-header {
-    background: linear-gradient(135deg, #f59e0b, #b45309);
+    background: #B45309;
 }
 
 .room-card-pod3 {
-    border-top: 4px solid #10b981;
+    border-top: 3px solid #059669;
 }
 .room-card-pod3 .room-card-header {
-    background: linear-gradient(135deg, #10b981, #047857);
+    background: #047857;
 }
 
 .pod-badge {
@@ -536,10 +557,10 @@
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow-x: clip;
     }
 
-    /* Unified Brand v1: 1-row Navy-Ocean Header */
+    /* Swiss Clinical Mobile Header: solid Navy --primary-fill (<= 80px, BUG-240) */
     #rooms-page-container > .page-header {
         flex-direction: row;
         align-items: center;
@@ -549,9 +570,9 @@
         padding: 10px 12px;
         margin-bottom: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #1D2357 0%, #263174 58%, #1878B4 100%);
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.18);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     .rm-header-title-wrap {
@@ -734,28 +755,29 @@
 
     /* Dark Mode (#0C1022 Zero-Teal) */
     [data-theme="dark"] .rm-cycle-banner {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.24);
-        color: #E2E8F0;
+        background: var(--surface-3, #1A223D);
+        border-color: var(--border-default, #242E4F);
+        border-left-color: var(--primary, #B2C1FD);
+        color: var(--text-primary, #EEF1FB);
     }
     [data-theme="dark"] .rm-pod-pill {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.18);
-        color: #E2E8F0;
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
     [data-theme="dark"] .rm-pod-pill.is-active {
-        background: #1878B4;
-        border-color: #1878B4;
+        background: var(--primary-fill, #5867C0);
+        border-color: var(--primary-fill, #5867C0);
         color: #FFFFFF;
     }
     [data-theme="dark"] #rooms-page-container .room-card {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.16);
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
     }
     [data-theme="dark"] .rm-detail-banner,
     [data-theme="dark"] .rm-detail-doc-row {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.16);
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
     }
     [data-theme="dark"] .rm-call-btn {
         background: rgba(84, 168, 60, 0.22);
@@ -766,19 +788,19 @@
 
 /* Desktop Dark Mode Tokens */
 [data-theme="dark"] .rm-pod-pill {
-    background: var(--bg-secondary);
-    border-color: var(--border);
-    color: var(--text-primary);
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
+    color: var(--text-primary, #EEF1FB);
 }
 [data-theme="dark"] .rm-pod-pill.is-active {
-    background: #1878B4;
-    border-color: #1878B4;
+    background: var(--primary-fill, #5867C0);
+    border-color: var(--primary-fill, #5867C0);
     color: #FFFFFF;
 }
 [data-theme="dark"] .rm-detail-doc-row,
 [data-theme="dark"] .rm-detail-banner {
-    background: #131A35;
-    border-color: rgba(178, 193, 253, 0.16);
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
 }
 [data-theme="dark"] .rm-call-btn {
     background: rgba(84, 168, 60, 0.22);
@@ -790,7 +812,8 @@
     color: #86efac;
 }
 [data-theme="dark"] .rm-cycle-banner {
-    background: #131A35;
-    border-color: rgba(178, 193, 253, 0.24);
-    color: #E2E8F0;
+    background: var(--surface-3, #1A223D);
+    border-color: var(--border-default, #242E4F);
+    border-left-color: var(--primary, #B2C1FD);
+    color: var(--text-primary, #EEF1FB);
 }

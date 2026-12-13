@@ -16,23 +16,23 @@ const Onboarding = {
     currentStep: 0,
     steps: [
         {
-            icon: '👋',
+            iconName: 'handshake',
             title: 'Làm Quen Hệ Thống Khoa PT Đại Trực Tràng',
             desc: 'Giao diện được sắp xếp theo tác nghiệp hằng ngày tại khoa: Tổng quan ca bệnh trong ngày, Lịch mổ tuần, Điều phối Robot và Phân công trực.',
             target: '.sidebar-logo',
             position: 'right'
         },
         {
-            icon: '🔪',
+            iconName: 'activity',
             title: 'Lịch Mổ Tuần, Buồng Bệnh & Phân Công',
             desc: 'Mở Lịch mổ tuần để cập nhật ca phẫu thuật trong 7 ngày, theo dõi Báo cáo 7h/16h và đối chiếu lịch trực khoa hằng tuần.',
             target: '[data-page="surgery"]',
             position: 'right'
         },
         {
-            icon: '🔍',
+            iconName: 'search',
             title: 'Tìm Kiếm Nhanh & Mở Lại Hướng Dẫn',
-            desc: 'Dùng nút Tìm kiếm để tra nhanh nhân sự, ca mổ, lịch sinh hoạt chuyên môn; bất kỳ lúc nào cần xem lại hướng dẫn, hãy bấm nút ❓.',
+            desc: 'Dùng nút Tìm kiếm để tra nhanh nhân sự, ca mổ, lịch sinh hoạt chuyên môn; bất kỳ lúc nào cần xem lại hướng dẫn, hãy bấm nút Trợ giúp (?).',
             target: '.sidebar-search-btn',
             position: 'right'
         }
@@ -45,7 +45,7 @@ const Onboarding = {
         const isDoctor = !isNurse && (session?.isAdmin || role.includes('bác sĩ') || role.includes('phó trưởng') || role.includes('trưởng khoa'));
         const roleStep = isDoctor
             ? {
-                icon: '🔪',
+                iconName: 'activity',
                 title: 'Tác Nghiệp Phẫu Thuật & Phân Công Hằng Ngày',
                 desc: 'Theo dõi Lịch mổ tuần, Điều phối Robot, Duyệt mổ khoa và Báo cáo buồng bệnh 7h/16h; hệ thống cảnh báo khi bác sĩ trùng lịch trực.',
                 target: '[data-page="surgery"]',
@@ -53,14 +53,14 @@ const Onboarding = {
             }
             : (isNurse
                 ? {
-                    icon: '📋',
+                    iconName: 'clipboard',
                     title: 'Điểm Danh, Phòng Bệnh & Trực Điều Dưỡng',
                     desc: 'Cập nhật Theo dõi nhân sự hằng ngày, Báo cáo 7h/16h, Sơ đồ phòng bệnh và khối Trực điều dưỡng trong Phân công tuần.',
                     target: '[data-page="reports"]',
                     position: 'right'
                 }
                 : {
-                    icon: '📊',
+                    iconName: 'bar-chart',
                     title: 'Theo Dõi Lịch Mổ & Công Tác Khoa',
                     desc: 'Xem Tổng quan hằng ngày, Lịch mổ tuần, Lịch sinh hoạt chuyên môn và in giấy giới thiệu bệnh nhân khi cần.',
                     target: '[data-page="dashboard"]',
@@ -68,7 +68,7 @@ const Onboarding = {
                 });
         return [
             {
-                icon: '👋',
+                iconName: 'handshake',
                 title: 'Tổng Quan Khoa PT Đại Trực Tràng',
                 desc: 'Màn hình Tổng quan hiển thị quân số đi làm, bệnh nhân nội trú, số ca mổ hôm nay và lịch trực khoa hiện hành.',
                 target: '.sidebar-logo',
@@ -76,9 +76,9 @@ const Onboarding = {
             },
             roleStep,
             {
-                icon: '🔍',
+                iconName: 'search',
                 title: 'Tìm Kiếm Nhanh & Nút Xem Lại Hướng Dẫn',
-                desc: 'Chạm nút Tìm kiếm để tra nhanh nhân sự, ca mổ và kế hoạch tháng; chạm nút ❓ bất kỳ lúc nào để mở lại hướng dẫn.',
+                desc: 'Chạm nút Tìm kiếm để tra nhanh nhân sự, ca mổ và kế hoạch tháng; chạm nút Trợ giúp (?) bất kỳ lúc nào để mở lại hướng dẫn.',
                 target: '.sidebar-search-btn',
                 position: 'right'
             }
@@ -115,7 +115,7 @@ const Onboarding = {
             this._render();
         } else {
             this.finish();
-            Toast.success('🎉 Hoàn thành hướng dẫn! Chúc bạn sử dụng hệ thống hiệu quả.');
+            Toast.success('Hoàn thành hướng dẫn! Chúc bạn sử dụng hệ thống hiệu quả.');
         }
     },
 
@@ -156,7 +156,7 @@ const Onboarding = {
         const tooltip = document.createElement('div');
         tooltip.className = 'onboarding-tooltip';
         tooltip.innerHTML = `
-            <div class="onb-step-icon">${step.icon}</div>
+            <div class="onb-step-icon">${Utils.icon(step.iconName || 'help-circle', 22)}</div>
             <div class="onb-step-title">${step.title}</div>
             <div class="onb-step-desc">${step.desc}</div>
             <div class="onb-progress">
@@ -164,11 +164,11 @@ const Onboarding = {
             </div>
             <div class="onb-step-counter">Bước ${this.currentStep + 1} / ${this.steps.length}</div>
             <div class="onb-actions">
-                <button class="onb-btn onb-btn-skip" onclick="Onboarding.finish()">Bỏ qua</button>
+                <button type="button" class="onb-btn onb-btn-skip" onclick="Onboarding.finish()">Bỏ qua</button>
                 <div>
-                    ${this.currentStep > 0 ? '<button class="onb-btn onb-btn-prev" onclick="Onboarding.prev()">← Trước</button>' : ''}
-                    <button class="onb-btn onb-btn-next" onclick="Onboarding.next()">
-                        ${this.currentStep === this.steps.length - 1 ? '✓ Hoàn thành' : 'Tiếp theo →'}
+                    ${this.currentStep > 0 ? `<button type="button" class="onb-btn onb-btn-prev" onclick="Onboarding.prev()">${Utils.icon('arrow-left', 14)} Trước</button>` : ''}
+                    <button type="button" class="onb-btn onb-btn-next" onclick="Onboarding.next()">
+                        ${this.currentStep === this.steps.length - 1 ? `${Utils.icon('check', 14)} Hoàn thành` : `Tiếp theo ${Utils.icon('arrow-right', 14)}`}
                     </button>
                 </div>
             </div>
@@ -308,7 +308,7 @@ const IconGuideNotice = {
             const navEl = document.getElementById(`nav-${item.page}`);
             if (!navEl) return acc;
             const cs = typeof getComputedStyle === 'function' ? getComputedStyle(navEl) : null;
-            if (navEl.style.display === 'none' || (cs && cs.display === 'none')) return acc;
+            if (navEl.style.display === 'none' || (cs && cs.display === 'none' && navEl.getAttribute('data-mobile-pinned') !== '0')) return acc;
             const svg = navEl.querySelector('svg.nav-icon');
             acc.push({ ...item, svgHtml: svg ? svg.outerHTML : '' });
             return acc;
@@ -523,21 +523,21 @@ const SurgeryTutorial = {
     getSteps() {
         return [
             {
-                icon: '📝',
+                iconName: 'file-text',
                 title: 'Nhập Ca Mổ Mới & Chuẩn Hóa Tên Bệnh Nhân',
                 desc: 'Bấm "+ Thêm ca mổ", chọn Ngày mổ, Loại phẫu thuật, Đường mổ và Thời lượng dự kiến. Họ tên bệnh nhân tự chuyển IN HOA đúng tiếng Việt và tự cảnh báo nếu bị trùng ca trong tuần.',
                 targets: ['#surgery-page .surg-header-actions .btn-primary', '#surgery-page .surg-mobile-primary-btn', '#surgery-page .page-header']
             },
             {
-                icon: '🩺',
+                iconName: 'stethoscope',
                 title: 'Chẩn Đoán, Phương Pháp Mổ 2 Lớp BVBD & Ê-kíp',
                 desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; ghi rõ Phương pháp phẫu thuật lâm sàng ở ô trên, hệ thống tự ghép Mã DVKT Bệnh viện Bình Dân ở ô bên dưới (hoặc chọn 1 chạm Ngoài danh mục BVBD) để phân cột mà không mất chi tiết chuyên môn.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {
-                icon: '🤖',
+                iconName: 'bot',
                 title: 'Ca Mổ Robot, Lưu Lịch & Xem Lại Hướng Dẫn',
-                desc: 'Ca Robot từ 11/12 áp dụng 2 máy Hinotori (tối đa 6 ca/ngày) và Da Vinci theo hạn mức dụng cụ; phân công Phụ 1–3 do BS Minh và Ban Chủ nhiệm phụ trách. Hướng dẫn chỉ tự bật lần đầu — bấm nút "❓" bất kỳ lúc nào để mở lại.',
+                desc: 'Ca Robot từ 11/12 áp dụng 2 máy Hinotori (tối đa 6 ca/ngày) và Da Vinci theo hạn mức dụng cụ; phân công Phụ 1–3 do BS Minh và Ban Chủ nhiệm phụ trách. Hướng dẫn chỉ tự bật lần đầu — bấm nút Trợ giúp (?) bất kỳ lúc nào để mở lại.',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];
@@ -588,7 +588,7 @@ const SurgeryTutorial = {
         } else {
             this.dismissPermanently();
             if (typeof Toast !== 'undefined' && Toast.success) {
-                Toast.success('🎉 Đã hoàn thành hướng dẫn nhập Lịch mổ tuần! Bấm "❓ Hướng dẫn" để xem lại bất kỳ lúc nào.');
+                Toast.success('Đã hoàn thành hướng dẫn nhập Lịch mổ tuần! Bấm "Hướng dẫn" để xem lại bất kỳ lúc nào.');
             }
         }
     },
@@ -715,7 +715,7 @@ const SurgeryTutorial = {
                     <button type="button" class="rbt-tut-close-x" id="surg-tut-close-x" aria-label="Đóng hướng dẫn" onclick="SurgeryTutorial.close()">&times;</button>
                 </div>
                 <div class="rbt-tut-heading">
-                    <span class="rbt-tut-icon" aria-hidden="true">${this._esc(step.icon)}</span>
+                    <span class="rbt-tut-icon" aria-hidden="true">${Utils.icon(step.iconName || 'help-circle', 20)}</span>
                     <h3 class="rbt-tut-title" id="surg-tut-title">${this._esc(step.title)}</h3>
                 </div>
                 <p class="rbt-tut-desc">${this._esc(step.desc)}</p>
@@ -727,10 +727,10 @@ const SurgeryTutorial = {
                     </div>
                     <div class="rbt-tut-nav-row">
                         ${this.currentStep > 0
-                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="surg-tut-prev-btn" onclick="SurgeryTutorial.prev()">← Trước</button>`
+                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="surg-tut-prev-btn" onclick="SurgeryTutorial.prev()">${Utils.icon('arrow-left', 14)} Trước</button>`
                             : '<span></span>'}
                         <button type="button" class="rbt-tut-btn rbt-tut-btn--primary" id="surg-tut-next-btn" onclick="SurgeryTutorial.next()">
-                            ${isLast ? '✓ Hoàn tất' : 'Tiếp theo →'}
+                            ${isLast ? `${Utils.icon('check', 14)} Hoàn tất` : `Tiếp theo ${Utils.icon('arrow-right', 14)}`}
                         </button>
                     </div>
                 </div>
@@ -928,21 +928,21 @@ const RobotTutorial = {
 
         return [
             {
-                icon: '🤖',
+                iconName: 'bot',
                 title: 'Quy Trình 5 Bước & Hàng Đợi Việc Của Tôi',
                 desc: `Vai trò của bạn: ${roleSummary}. Dùng thanh Việc của tôi và 4 thẻ chỉ số đầu trang để lọc nhanh hàng đợi chờ tư vấn, đã xếp lịch mổ, xuất viện hẹn mổ và đã phẫu thuật.`,
                 targets: ['#robot-schedule-page .rbt-header', '#rbt-my-work-bar', '#robot-schedule-page .rbt-kpi-grid']
             },
             {
-                icon: '🩺',
+                iconName: 'stethoscope',
                 title: 'Tư Vấn, Chốt Máy Robot & Phụ 1–3',
                 desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; BS tư vấn chốt Hinotori (từ 11/12 chuẩn 2 máy = 6 ca/ngày) / Da Vinci (theo hạn mức) hoặc Nội soi. BS Minh & Ban Chủ nhiệm gán Phụ 1–3 trực tiếp trên lịch.`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {
-                icon: '🖨️',
+                iconName: 'printer',
                 title: 'Theo Dõi Phòng, Hẹn Nhập Lại & In Giấy P.CTXH (A5)',
-                desc: 'BS phòng xem KQ kèm nguồn BN; nếu lịch mổ còn xa có thể cho xuất viện hẹn nhập lại mà vẫn giữ nguyên lịch mổ. Bấm "🖨️ In P.CTXH" (A5) hoặc "📋 Copy lịch TV Zalo"; bấm "❓" bất kỳ lúc nào để xem lại.',
+                desc: 'BS phòng xem KQ kèm nguồn BN; nếu lịch mổ còn xa có thể cho xuất viện hẹn nhập lại mà vẫn giữ nguyên lịch mổ. Bấm "In P.CTXH" (A5) hoặc "Copy lịch TV Zalo"; bấm nút Trợ giúp (?) bất kỳ lúc nào để xem lại.',
                 targets: ['#robot-schedule-page [data-rbt-action="open_print_modal"]', '#robot-schedule-page [data-rbt-action="open_mobile_menu"]', '#robot-schedule-page .rbt-header']
             }
         ];
@@ -993,7 +993,7 @@ const RobotTutorial = {
         } else {
             this.dismissPermanently();
             if (typeof Toast !== 'undefined' && Toast.success) {
-                Toast.success('🎉 Đã hoàn thành hướng dẫn Điều phối Robot! Bấm "❓ Hướng dẫn" để xem lại bất kỳ lúc nào.');
+                Toast.success('Đã hoàn thành hướng dẫn Điều phối Robot! Bấm "Hướng dẫn" để xem lại bất kỳ lúc nào.');
             }
         }
     },
@@ -1120,7 +1120,7 @@ const RobotTutorial = {
                     <button type="button" class="rbt-tut-close-x" id="rbt-tut-close-x" aria-label="Đóng hướng dẫn" onclick="RobotTutorial.close()">&times;</button>
                 </div>
                 <div class="rbt-tut-heading">
-                    <span class="rbt-tut-icon" aria-hidden="true">${this._esc(step.icon)}</span>
+                    <span class="rbt-tut-icon" aria-hidden="true">${Utils.icon(step.iconName || 'help-circle', 20)}</span>
                     <h3 class="rbt-tut-title" id="rbt-tut-title">${this._esc(step.title)}</h3>
                 </div>
                 <p class="rbt-tut-desc">${this._esc(step.desc)}</p>
@@ -1132,10 +1132,10 @@ const RobotTutorial = {
                     </div>
                     <div class="rbt-tut-nav-row">
                         ${this.currentStep > 0
-                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="rbt-tut-prev-btn" onclick="RobotTutorial.prev()">← Trước</button>`
+                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="rbt-tut-prev-btn" onclick="RobotTutorial.prev()">${Utils.icon('arrow-left', 14)} Trước</button>`
                             : '<span></span>'}
                         <button type="button" class="rbt-tut-btn rbt-tut-btn--primary" id="rbt-tut-next-btn" onclick="RobotTutorial.next()">
-                            ${isLast ? '✓ Hoàn tất' : 'Tiếp theo →'}
+                            ${isLast ? `${Utils.icon('check', 14)} Hoàn tất` : `Tiếp theo ${Utils.icon('arrow-right', 14)}`}
                         </button>
                     </div>
                 </div>
@@ -1334,21 +1334,21 @@ const ScheduleTutorial = {
 
         return [
             {
-                icon: '🗓️',
+                iconName: 'calendar',
                 title: 'Lập Bảng Phân Công Tuần Theo Vai Trò',
-                desc: `${roleIntro} Chuyển tuần bằng ◀ / ▶, dùng "📋 Sao chép" tuần trước (vẫn giữ ca Robot chính thức) hoặc "↩️ Hoàn tác" khi cần; lịch điều dưỡng tách biệt an toàn.`,
+                desc: `${roleIntro} Chuyển tuần bằng nút Trước / Sau, dùng "Sao chép" tuần trước (vẫn giữ ca Robot chính thức) hoặc "Hoàn tác" khi cần; lịch điều dưỡng tách biệt an toàn.`,
                 targets: ['#schedule-page .schedule-nav', '#schedule-page .schedule-table-wrap', '#schedule-page .page-header']
             },
             {
-                icon: '🤖',
+                iconName: 'bot',
                 title: 'Bảng Mổ Robot Chính Thức & Đối Chiếu Trực',
-                desc: 'Bảng cuối trang hiện các ca Robot chính thức kèm chip "🩺 Tư vấn Robot" (từ 11/12 Hinotori 6 ca/ngày + Da Vinci theo hạn mức). Trùng Trực khoa khóa lưu; trùng Trực BV ca 2–3 Robot cảnh báo vàng nhưng vẫn cho lưu.',
+                desc: 'Bảng cuối trang hiện các ca Robot chính thức kèm nhãn "Tư vấn Robot" (từ 11/12 Hinotori 6 ca/ngày + Da Vinci theo hạn mức). Trùng Trực khoa khóa lưu; trùng Trực BV ca 2–3 Robot cảnh báo vàng nhưng vẫn cho lưu.',
                 targets: ['#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary', '#schedule-page .page-header']
             },
             {
-                icon: '💾',
+                iconName: 'save',
                 title: 'Phân Công Phụ 1–3, Xuất Ảnh Zalo & Xem Lại Hướng Dẫn',
-                desc: 'Bấm "✏️ Phụ 1–3" để gán ê-kíp trực tiếp, bấm "💾 Lưu lịch" và "🤖 Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm "❓ Hướng dẫn" (hoặc menu "⋮") để mở lại bất kỳ lúc nào.',
+                desc: 'Bấm "Phụ 1–3" để gán ê-kíp trực tiếp, bấm "Lưu lịch" và "Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm nút "Hướng dẫn" (hoặc menu "⋮") để mở lại bất kỳ lúc nào.',
                 targets: ['#sched-tutorial-btn', '#export-robot-btn', '#sched-mobile-more-btn', '#schedule-page .page-header']
             }
         ];
@@ -1399,7 +1399,7 @@ const ScheduleTutorial = {
         } else {
             this.dismissPermanently();
             if (typeof Toast !== 'undefined' && Toast.success) {
-                Toast.success('🎉 Đã hoàn thành hướng dẫn Phân công tuần! Bấm "❓ Hướng dẫn" để xem lại bất kỳ lúc nào.');
+                Toast.success('Đã hoàn thành hướng dẫn Phân công tuần! Bấm "Hướng dẫn" để xem lại bất kỳ lúc nào.');
             }
         }
     },
@@ -1526,7 +1526,7 @@ const ScheduleTutorial = {
                     <button type="button" class="rbt-tut-close-x" id="sched-tut-close-x" aria-label="Đóng hướng dẫn" onclick="ScheduleTutorial.close()">&times;</button>
                 </div>
                 <div class="rbt-tut-heading">
-                    <span class="rbt-tut-icon" aria-hidden="true">${this._esc(step.icon)}</span>
+                    <span class="rbt-tut-icon" aria-hidden="true">${Utils.icon(step.iconName || 'help-circle', 20)}</span>
                     <h3 class="rbt-tut-title" id="sched-tut-title">${this._esc(step.title)}</h3>
                 </div>
                 <p class="rbt-tut-desc">${this._esc(step.desc)}</p>
@@ -1538,10 +1538,10 @@ const ScheduleTutorial = {
                     </div>
                     <div class="rbt-tut-nav-row">
                         ${this.currentStep > 0
-                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="sched-tut-prev-btn" onclick="ScheduleTutorial.prev()">← Trước</button>`
+                            ? `<button type="button" class="rbt-tut-btn rbt-tut-btn--secondary" id="sched-tut-prev-btn" onclick="ScheduleTutorial.prev()">${Utils.icon('arrow-left', 14)} Trước</button>`
                             : '<span></span>'}
                         <button type="button" class="rbt-tut-btn rbt-tut-btn--primary" id="sched-tut-next-btn" onclick="ScheduleTutorial.next()">
-                            ${isLast ? '✓ Hoàn tất' : 'Tiếp theo →'}
+                            ${isLast ? `${Utils.icon('check', 14)} Hoàn tất` : `Tiếp theo ${Utils.icon('arrow-right', 14)}`}
                         </button>
                     </div>
                 </div>

@@ -87,15 +87,18 @@
     align-items: center;
 }
 .rsch-pill-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
     padding: 6px 12px;
-    border-radius: 20px;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    border-radius: 9999px;
+    border: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-1, #FFFFFF);
     color: var(--text-secondary);
     font-size: 0.8rem;
     font-weight: 600;
     cursor: pointer;
-    transition: all 0.15s;
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
     font-family: inherit;
 }
 .rsch-pill-btn:hover {
@@ -142,7 +145,7 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary), var(--accent));
+    background: var(--primary-fill, #1D2357);
     color: white;
     font-size: 0.8rem;
     font-weight: 700;
@@ -336,8 +339,8 @@
     justify-content: space-between;
     align-items: center;
     padding: 14px 18px;
-    border-bottom: 1px solid var(--border);
-    background: linear-gradient(135deg, var(--primary-a10), rgba(34,197,94,0.04));
+    border-bottom: 1px solid var(--border-default, #E2E8F0);
+    background: var(--surface-3, #F1F5F9);
 }
 .rsch-desktop-view {
     display: block;
@@ -550,7 +553,7 @@
         min-width: 0;
         width: 100%;
         max-width: 100%;
-        overflow-x: hidden;
+        overflow-x: clip;
     }
 
     #research-page > * {
@@ -565,11 +568,11 @@
         gap: 8px;
         padding: 10px 12px;
         min-height: 58px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        border-radius: 12px;
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #research-page > .page-header > div:first-child {
@@ -771,16 +774,16 @@
 
     /* Dark Mode #0C1022 Zero-Teal */
     [data-theme="dark"] #research-page > .page-header {
-        background: linear-gradient(135deg, #0C1022 0%, #131A35 60%, #1878B4 100%);
-        border: 1px solid rgba(178, 193, 253, 0.16);
+        background: var(--primary-fill, #5867C0);
+        border: 1px solid var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] .rsch-mobile-next-card,
     [data-theme="dark"] .rsch-card-more-btn,
     [data-theme="dark"] .rsch-sheet-btn {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.16);
-        color: #E2E8F0;
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
 
     [data-theme="dark"] .rsch-mnext-kicker {

@@ -5,6 +5,10 @@ const PlansPage = {
     typeFilter: 'all',
     selectedDate: null,
 
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
+
     setTypeFilter(type) {
         this.typeFilter = type;
         App.renderCurrentPage();
@@ -73,7 +77,7 @@ const PlansPage = {
                 <button class="btn btn-secondary btn-sm pln-today-btn" onclick="PlansPage.today()" aria-label="Xem kế hoạch hôm nay">Hôm nay</button>
             </div>
             <div class="calendar-view-modes">
-                <button class="view-mode-btn ${this.viewMode==='agenda'?'active':''}" onclick="PlansPage.setView('agenda')">📅 Lịch trình</button>
+                <button class="view-mode-btn ${this.viewMode==='agenda'?'active':''}" onclick="PlansPage.setView('agenda')">${this._ico('calendar', 14)} Lịch trình</button>
                 <button class="view-mode-btn ${this.viewMode==='month'?'active':''}" onclick="PlansPage.setView('month')">Tháng</button>
                 <button class="view-mode-btn ${this.viewMode==='week'?'active':''}" onclick="PlansPage.setView('week')">Tuần</button>
                 <button class="view-mode-btn ${this.viewMode==='3day'?'active':''}" onclick="PlansPage.setView('3day')">3 ngày</button>
@@ -81,8 +85,8 @@ const PlansPage = {
         </div>
 
         <div class="pln-mobile-view-switch">
-            <button type="button" class="pln-view-tab ${this.viewMode==='agenda'?'is-active':''}" onclick="PlansPage.setView('agenda')">📅 Lịch trình</button>
-            <button type="button" class="pln-view-tab ${this.viewMode==='month'?'is-active':''}" onclick="PlansPage.setView('month')">🗓️ Lịch tháng</button>
+            <button type="button" class="pln-view-tab ${this.viewMode==='agenda'?'is-active':''}" onclick="PlansPage.setView('agenda')">${this._ico('calendar', 14)} Lịch trình</button>
+            <button type="button" class="pln-view-tab ${this.viewMode==='month'?'is-active':''}" onclick="PlansPage.setView('month')">${this._ico('calendar', 14)} Lịch tháng</button>
         </div>
 
         <!-- Type Filter Pills -->
@@ -91,16 +95,16 @@ const PlansPage = {
                 Tất cả (${allMonthPlans.length})
             </button>
             <button class="cal-filter-pill pill-meeting ${this.typeFilter==='meeting'?'active':''}" onclick="PlansPage.setTypeFilter('meeting')">
-                🔵 Giao ban (${meetingCount})
+                <span class="cal-dot cal-dot-meeting" aria-hidden="true"></span> Giao ban (${meetingCount})
             </button>
             <button class="cal-filter-pill pill-consultation ${this.typeFilter==='consultation'?'active':''}" onclick="PlansPage.setTypeFilter('consultation')">
-                🟣 Hội chẩn (${consultCount})
+                <span class="cal-dot cal-dot-consultation" aria-hidden="true"></span> Hội chẩn (${consultCount})
             </button>
             <button class="cal-filter-pill pill-training ${this.typeFilter==='training'?'active':''}" onclick="PlansPage.setTypeFilter('training')">
-                🟢 Đào tạo / SHCM (${trainCount})
+                <span class="cal-dot cal-dot-training" aria-hidden="true"></span> Đào tạo / SHCM (${trainCount})
             </button>
             <button class="cal-filter-pill pill-conference ${this.typeFilter==='conference'?'active':''}" onclick="PlansPage.setTypeFilter('conference')">
-                🟡 Hội nghị (${confCount})
+                <span class="cal-dot cal-dot-conference" aria-hidden="true"></span> Hội nghị (${confCount})
             </button>
         </div>
 
@@ -219,7 +223,7 @@ const PlansPage = {
                                             <span class="cal-card-type-badge cal-badge-${p.type}">
                                                 ${isSHCM ? '🔬 ' : ''}${typeLabel}
                                             </span>
-                                            ${isSHCM ? `<button type="button" class="pln-shcm-badge" onclick="event.stopPropagation();App.navigate('research')" title="Mở Sinh hoạt chuyên môn">🔄 SHCM</button>` : ''}
+                                            ${isSHCM ? `<button type="button" class="pln-shcm-badge" onclick="event.stopPropagation();App.navigate('research')" title="Mở Sinh hoạt chuyên môn">${this._ico('refresh', 13)} SHCM</button>` : ''}
                                         </div>
                                         <div class="cal-card-title">${Utils.escapeHtml(p.title)}</div>
                                         <div class="cal-card-meta-row">
@@ -230,8 +234,8 @@ const PlansPage = {
                                     </div>
                                     ${isAdmin ? `
                                     <div class="cal-agenda-card-actions pln-desktop-only" onclick="event.stopPropagation()">
-                                        <button class="btn-icon" onclick="PlansPage.viewOrEdit(${p.id})" title="Xem / Sửa"><span class="pencil-flip">✏️</span></button>
-                                        ${!isSHCM ? `<button class="btn-icon" onclick="PlansPage.deletePlan(${p.id})" title="Xoá">🗑️</button>` : ''}
+                                        <button class="btn-icon" onclick="PlansPage.viewOrEdit(${p.id})" title="Xem / Sửa">${this._ico('edit', 14)}</button>
+                                        ${!isSHCM ? `<button class="btn-icon" onclick="PlansPage.deletePlan(${p.id})" title="Xoá">${this._ico('trash', 14)}</button>` : ''}
                                     </div>
                                     ` : ''}
                                     <button type="button" class="pln-card-more-btn" data-plan-more="${p.id}" onclick="event.stopPropagation();PlansPage.openMobilePlanSheet(${p.id})" aria-label="Thao tác kế hoạch ${Utils.escapeHtml(p.title || '')}">⋮</button>
@@ -358,7 +362,7 @@ const PlansPage = {
                         <div class="cal-agenda-card-body">
                             <div class="cal-card-top-row">
                                 <span class="cal-card-type-badge cal-badge-${p.type}">${isSHCM ? '🔬 ' : ''}${typeLabel}</span>
-                                ${isSHCM ? `<button type="button" class="pln-shcm-badge" onclick="event.stopPropagation();App.navigate('research')">🔄 SHCM</button>` : ''}
+                                ${isSHCM ? `<button type="button" class="pln-shcm-badge" onclick="event.stopPropagation();App.navigate('research')">${this._ico('refresh', 13)} SHCM</button>` : ''}
                             </div>
                             <div class="cal-card-title">${Utils.escapeHtml(p.title)}</div>
                             <div class="cal-card-meta-row">
@@ -748,23 +752,23 @@ const PlansPage = {
         Modal.open('Chế độ xem & Tiện ích Lịch', `
             <div class="pln-sheet-actions">
                 <button type="button" class="pln-sheet-btn ${this.viewMode === 'agenda' ? 'is-active' : ''}" onclick="Modal.close();PlansPage.setView('agenda')">
-                    <span>📅 Lịch trình (Agenda)</span><span>${this.viewMode === 'agenda' ? 'Đang chọn' : ''}</span>
+                    <span>${this._ico('calendar', 15)} Lịch trình (Agenda)</span><span>${this.viewMode === 'agenda' ? 'Đang chọn' : ''}</span>
                 </button>
                 <button type="button" class="pln-sheet-btn ${this.viewMode === 'month' ? 'is-active' : ''}" onclick="Modal.close();PlansPage.setView('month')">
-                    <span>🗓️ Lịch tháng (Mini Calendar)</span><span>${this.viewMode === 'month' ? 'Đang chọn' : ''}</span>
+                    <span>${this._ico('calendar', 15)} Lịch tháng (Mini Calendar)</span><span>${this.viewMode === 'month' ? 'Đang chọn' : ''}</span>
                 </button>
                 <button type="button" class="pln-sheet-btn ${this.viewMode === 'week' ? 'is-active' : ''}" onclick="Modal.close();PlansPage.setView('week')">
-                    <span>📆 Lịch theo tuần</span><span>${this.viewMode === 'week' ? 'Đang chọn' : ''}</span>
+                    <span>${this._ico('calendar', 15)} Lịch theo tuần</span><span>${this.viewMode === 'week' ? 'Đang chọn' : ''}</span>
                 </button>
                 <button type="button" class="pln-sheet-btn ${this.viewMode === '3day' ? 'is-active' : ''}" onclick="Modal.close();PlansPage.setView('3day')">
-                    <span>🕒 Lịch 3 ngày tới</span><span>${this.viewMode === '3day' ? 'Đang chọn' : ''}</span>
+                    <span>${this._ico('clock', 15)} Lịch 3 ngày tới</span><span>${this.viewMode === '3day' ? 'Đang chọn' : ''}</span>
                 </button>
                 <button type="button" class="pln-sheet-btn" onclick="Modal.close();PlansPage.today()">
-                    <span>🌟 Chuyển về Hôm nay</span><span>Hôm nay</span>
+                    <span>${this._ico('target', 15)} Chuyển về Hôm nay</span><span>Hôm nay</span>
                 </button>
                 ${isAdmin ? `
                 <button type="button" class="pln-sheet-btn" onclick="Modal.close();PlansPage.openForm()">
-                    <span>➕ Thêm kế hoạch mới</span><span>Tạo mới</span>
+                    <span>${this._ico('plus', 15)} Thêm kế hoạch mới</span><span>Tạo mới</span>
                 </button>` : ''}
             </div>
         `);
@@ -786,17 +790,17 @@ const PlansPage = {
             </div>
             <div class="pln-sheet-actions">
                 <button type="button" class="pln-sheet-btn" onclick="Modal.close();PlansPage.viewOrEdit(${p.id})">
-                    <span>🔍 Xem chi tiết</span><span>Chi tiết</span>
+                    <span>${this._ico('search', 15)} Xem chi tiết</span><span>Chi tiết</span>
                 </button>
                 ${isSHCM ? `
                 <button type="button" class="pln-sheet-btn" onclick="Modal.close();App.navigate('research')">
-                    <span>🔄 Mở tab Sinh hoạt chuyên môn</span><span>SHCM</span>
+                    <span>${this._ico('refresh', 15)} Mở tab Sinh hoạt chuyên môn</span><span>SHCM</span>
                 </button>` : (isAdmin ? `
                 <button type="button" class="pln-sheet-btn" onclick="Modal.close();PlansPage.openForm(${p.id})">
-                    <span>✏️ Sửa kế hoạch</span><span>Chỉnh sửa</span>
+                    <span>${this._ico('edit', 15)} Sửa kế hoạch</span><span>Chỉnh sửa</span>
                 </button>
                 <button type="button" class="pln-sheet-btn is-danger" onclick="Modal.close();PlansPage.deletePlan(${p.id})">
-                    <span>🗑️ Xoá kế hoạch</span><span>Xoá</span>
+                    <span>${this._ico('trash', 15)} Xoá kế hoạch</span><span>Xoá</span>
                 </button>` : '')}
             </div>
         `);

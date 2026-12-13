@@ -54,17 +54,16 @@
     --border: var(--border-default);
     --border-light: var(--border-subtle);
 
-    /* Kính mờ */
-    --glass-bg: rgba(255, 255, 255, 0.88);
-    --glass-border: rgba(29, 35, 87, 0.08);
-    --glass-shadow: 0 1px 3px rgba(17, 21, 66, 0.08), 0 4px 12px rgba(17, 21, 66, 0.04);
+    /* Bề mặt phẳng Swiss Clinical (giữ tên biến tương thích) */
+    --glass-bg: var(--surface-1);
+    --glass-border: var(--border-default);
+    --glass-shadow: var(--shadow-card);
 
-    /* Gradient — nút/chữ dùng navy đặc (giữ tên biến cho tương thích).
-       Gradient xanh dương→xanh lá của logo chỉ để TRANG TRÍ, không đặt chữ lên. */
-    --gradient-primary: linear-gradient(135deg, var(--navy-900), var(--navy-800));
-    --gradient-success: linear-gradient(135deg, var(--leaf-600), var(--leaf-700));
-    --gradient-warning: linear-gradient(135deg, var(--amber-600), var(--red-700));
-    --gradient-accent: linear-gradient(135deg, var(--ocean-700), var(--ocean-800));
+    /* Nền đặc thay thế gradient trang trí (giữ tên biến cho tương thích) */
+    --gradient-primary: var(--primary-fill);
+    --gradient-success: var(--state-success-fill);
+    --gradient-warning: var(--state-warning-fill);
+    --gradient-accent: var(--accent);
 
     /* Kích thước */
     --sidebar-width: 260px;
@@ -76,18 +75,19 @@
     --safe-right: env(safe-area-inset-right, 0px);
     --border-radius: 12px;
     --border-radius-sm: 8px;
-    --border-radius-lg: 16px;
+    --border-radius-lg: 12px;
 
-    /* Chuyển động */
-    --transition-fast: 0.15s ease;
-    --transition-normal: 0.25s ease;
-    --transition-slow: 0.4s cubic-bezier(0.4, 0, 0.2, 1);
-    --transition-expressive: 0.3s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+    /* Chuyển động Swiss Clinical (140ms / 180ms cubic-bezier) */
+    --ease-clinical: cubic-bezier(0.22, 1, 0.36, 1);
+    --transition-fast: 140ms cubic-bezier(0.22, 1, 0.36, 1);
+    --transition-normal: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    --transition-slow: 180ms cubic-bezier(0.22, 1, 0.36, 1);
+    --transition-expressive: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
-    /* Bóng */
-    --shadow-xl: 0 20px 60px rgba(17, 21, 66, 0.15), 0 8px 16px rgba(17, 21, 66, 0.08);
-    --shadow-glow-primary: 0 2px 8px rgba(29, 35, 87, 0.18);
-    --shadow-glow-accent: 0 2px 8px rgba(0, 96, 149, 0.18);
+    /* Bóng (giới hạn blur <= 20px, zero glow) */
+    --shadow-xl: var(--shadow-float);
+    --shadow-glow-primary: none;
+    --shadow-glow-accent: none;
 
     /* Thang chữ (base 15px) — tối thiểu 11px; 10px chỉ cho nhãn IN HOA */
     --text-xxs:  0.8rem;    /* 12px (at 15px root) */
@@ -126,18 +126,18 @@
 /* ===== DARK MODE ===== */
 [data-theme="dark"] {
     --bg-primary:    var(--surface-2);   /* #0C1022 */
-    --bg-secondary:  var(--surface-1);   /* #141A30 */
-    --bg-tertiary:   var(--surface-3);   /* #1D2440 */
-    --bg-hover:      #262F4F;
+    --bg-secondary:  var(--surface-1);   /* #13192E */
+    --bg-tertiary:   var(--surface-3);   /* #1A223D */
+    --bg-hover:      #202A4B;
     --card-bg:       var(--surface-card);
-    --hover-bg:      #262F4F;
+    --hover-bg:      #202A4B;
 
     --border:        var(--border-default);
     --border-light:  var(--border-subtle);
 
-    --glass-bg:     rgba(20, 26, 48, 0.88);
-    --glass-border: rgba(255, 255, 255, 0.08);
-    --glass-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.2);
+    --glass-bg:      var(--surface-1);
+    --glass-border:  var(--border-default);
+    --glass-shadow:  var(--shadow-card);
 
     --text-dark:      #6E7791;   /* chỉ trang trí */
     --text-subtle:    #6E7791;
@@ -168,14 +168,14 @@
     --danger-light:   var(--red-200);
     --info:           var(--state-info);
 
-    --shadow-xl: 0 20px 60px rgba(0, 0, 0, 0.7), 0 8px 16px rgba(0, 0, 0, 0.4);
-    --shadow-glow-primary: 0 2px 10px rgba(88, 103, 192, 0.35);
-    --shadow-glow-accent:  0 2px 10px rgba(150, 203, 245, 0.25);
+    --shadow-xl: var(--shadow-float);
+    --shadow-glow-primary: none;
+    --shadow-glow-accent: none;
 
-    --gradient-primary: linear-gradient(135deg, var(--navy-600), var(--navy-700));
-    --gradient-success: linear-gradient(135deg, var(--leaf-600), var(--leaf-700));
-    --gradient-warning: linear-gradient(135deg, var(--amber-600), var(--red-700));
-    --gradient-accent:  linear-gradient(135deg, var(--ocean-600), var(--ocean-700));
+    --gradient-primary: var(--primary-fill);
+    --gradient-success: var(--state-success-fill);
+    --gradient-warning: var(--state-warning-fill);
+    --gradient-accent:  var(--ocean-600);
 
     --surface:           var(--surface-1);
     --surface-variant:   var(--surface-3);

@@ -27,12 +27,13 @@
     width: 340px;
     max-width: 90vw;
     background: var(--bg-secondary);
-    border-radius: 14px;
+    border: 1px solid var(--border-default, var(--border));
+    border-radius: var(--border-radius, 12px);
     padding: 20px;
     z-index: 10003;
-    box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+    box-shadow: var(--shadow-float);
     pointer-events: auto;
-    animation: onb-fade 0.3s ease;
+    animation: onb-fade 180ms var(--ease-clinical);
 }
 @keyframes onb-fade {
     from { opacity: 0; transform: translateY(8px); }
@@ -112,6 +113,7 @@
 
 @media (max-width: 768px) {
     .onboarding-tooltip { width: 280px; padding: 16px; }
+    .onb-btn { min-height: 44px; min-width: 44px; }
 }
 
 /* ===== ICON GUIDE ANNOUNCEMENT MODAL (FEAT-238) ===== */
@@ -135,15 +137,15 @@
     background: var(--bg-secondary);
     color: var(--text-primary);
     border: 1px solid var(--border);
-    border-radius: 16px;
-    box-shadow: 0 20px 50px rgba(17, 21, 66, 0.28);
+    border-radius: var(--border-radius, 12px);
+    box-shadow: var(--shadow-float);
     display: flex;
     flex-direction: column;
     overflow: hidden;
 }
 
 .ig-header {
-    background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+    background: var(--primary-fill, #1D2357);
     color: #FFFFFF;
     padding: 13px 16px;
     display: flex;
@@ -186,10 +188,10 @@
 }
 
 .ig-close-btn {
-    width: 40px;
-    height: 40px;
-    min-width: 40px;
-    min-height: 40px;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
     border: none;
     border-radius: 10px;
     background: rgba(255, 255, 255, 0.14);
@@ -364,7 +366,8 @@
 }
 
 [data-theme="dark"] .ig-header {
-    background: linear-gradient(135deg, #131A35 0%, #1878B4 100%);
+    background: var(--surface-1, #13192E);
+    border-bottom: 1px solid var(--border-default, #242E4F);
 }
 
 [data-theme="dark"] .ig-item {
@@ -434,16 +437,16 @@
     position: fixed;
     z-index: 10043;
     pointer-events: auto;
-    background: #FFFFFF;
-    color: #0F172A;
-    border: 1px solid #CBD5E1;
-    border-radius: 14px;
+    background: var(--surface-1, #FFFFFF);
+    color: var(--text-primary, #262D40);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-radius: var(--border-radius, 12px);
     padding: 16px;
-    box-shadow: 0 20px 44px rgba(15, 23, 42, 0.28);
+    box-shadow: var(--shadow-float);
     display: flex;
     flex-direction: column;
     gap: 10px;
-    animation: rbt-tut-fade 0.16s ease;
+    animation: rbt-tut-fade 160ms var(--ease-clinical);
 }
 
 .rbt-tut-card-top {
@@ -581,7 +584,7 @@
 }
 
 .rbt-tut-btn--primary {
-    background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+    background: var(--primary-fill, #1D2357);
     color: #FFFFFF;
     margin-left: auto;
 }
@@ -612,9 +615,9 @@
 }
 
 [data-theme="dark"] .rbt-tut-card {
-    background: #0C1022;
-    color: #F1F5F9;
-    border-color: rgba(178, 193, 253, 0.22);
+    background: var(--surface-1, #13192E);
+    color: var(--text-primary, #EEF1FB);
+    border-color: var(--border-default, #242E4F);
 }
 
 [data-theme="dark"] .rbt-tut-badge {

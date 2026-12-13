@@ -521,7 +521,7 @@ class TestFeat226NckhTab(unittest.TestCase):
             name_inputs = page.locator("#nckh-initiative-form .nckh-author-name-input")
             for idx, nm in enumerate(author_names):
                 name_inputs.nth(idx).fill(nm)
-            page.click('#nckh-initiative-form button:has-text("⚡ Chia đều %")')
+            page.click('#nckh-initiative-form button:has-text("Chia đều %")')
             pct_vals = page.evaluate(
                 "() => Array.from(document.querySelectorAll('#nckh-initiative-form .nckh-author-pct-input')).map(i => Number(i.value))"
             )

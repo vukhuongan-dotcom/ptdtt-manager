@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612121412';
+const CACHE_VERSION = '2612131233';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -20,6 +20,7 @@ const VERSIONED_CORE_PATHS = new Set([
     '/js/store.js',
     '/js/auth.js',
     '/js/staff-photos.js',
+    '/js/icons.js',
     '/js/utils.js',
     '/js/telemetry.js',
     '/js/surgery-metrics.js',
@@ -82,7 +83,9 @@ const RUNTIME_UNVERSIONED_PATHS = new Set([
     '/fonts/noto-sans-vietnamese-400-normal.woff2',
     '/fonts/noto-sans-vietnamese-500-normal.woff2',
     '/fonts/noto-sans-vietnamese-600-normal.woff2',
-    '/fonts/noto-sans-vietnamese-700-normal.woff2'
+    '/fonts/noto-sans-vietnamese-700-normal.woff2',
+    '/fonts/jetbrains-mono-400-normal.woff2',
+    '/fonts/jetbrains-mono-700-normal.woff2'
 ]);
 
 const UNVERSIONED_CORE_SET = new Set(UNVERSIONED_CORE_URLS);

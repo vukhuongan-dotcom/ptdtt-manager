@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612121412`
+> 📌 **Current Build Stamp:** `2612131233`
 
 ---
 
@@ -80,6 +80,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-321 (v2612131233): Tái thiết kế toàn hệ thống chuẩn Swiss Clinical Operate & Anti-Slop (2 lớp bề mặt Light/Dark #0C1022, JetBrains Mono woff2, js/icons.js SVG 1.75px, Editorial Login 2 cột & Tổng quan 65%/35%, Mobile 5 tab ghim + khay Khác RBAC, Skeleton/Empty/Error, huong_dan_bao_cao.html HTTP 200) (`[FEAT-321]`, build `v2612131233`).
 - Kiến trúc 2 lớp DVKT & phương pháp PT lâm sàng cho Mổ mở/Nội soi + hướng dẫn 4 điểm chạm (`[FEAT-320]`, commit `90f2093`, build `v2612121412`).
 - Cập nhật luân chuyển Phòng bệnh 3 POD Kỳ 3 (`14/12/2026 – 21/02/2027`, 10 tuần) theo Phương án B1 (`2–2–3`, `7/7` BSNT & BS. HV Tú đổi POD, giữ nguyên BS. HV Phương tại `P712A/P719` + hỗ trợ `P712` và toàn bộ 11 BS chính) kèm dải nhãn kỳ luân chuyển trên giao diện Tab Phòng bệnh & ảnh xuất PNG (`[FEAT-319]`, commit `acea76d`, build `v2612121330`).
 - Bổ sung đồng bộ dữ liệu gia tăng theo collection & row-level `surgeriesDelta` (`GET /api/data/delta`, nhật ký `_surgeryDeltaLog`, `GET /api/data/version?revisions=1` kèm `_REVISIONS_CACHE`, Revision-Gap Guard và Smart Re-render theo tab `PAGE_COLLECTION_DEPS`), giữ nguyên polling nhẹ và `ETag 304` (`[FEAT-318]`, commit `e7693c9`, build `v2612121300`).

@@ -18,6 +18,10 @@ const StaffPage = {
     _columnSchedulesPromise: null,
     _columnModalYear: null,
 
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
+
     _getDefault2026ColumnSchedule() {
         return {
             '2026': {
@@ -420,7 +424,7 @@ const StaffPage = {
                 </button>` : ''}
             </div>
             <div class="stf-mobile-hdr-tools">
-                ${(this.activeTab === 'internal' || this.activeTab === 'external') ? `<button type="button" class="stf-mobile-icon-btn ${searchBarOpen ? 'is-active' : ''}" id="stf-mobile-search-btn" onclick="StaffPage.toggleMobileSearch()" aria-label="Tìm kiếm nhân sự" title="Tìm kiếm">🔍</button>` : ''}
+                ${(this.activeTab === 'internal' || this.activeTab === 'external') ? `<button type="button" class="stf-mobile-icon-btn ${searchBarOpen ? 'is-active' : ''}" id="stf-mobile-search-btn" onclick="StaffPage.toggleMobileSearch()" aria-label="Tìm kiếm nhân sự" title="Tìm kiếm">${this._ico('search', 18)}</button>` : ''}
                 ${(isAdmin && this.activeTab !== 'departed') ? `<button type="button" class="stf-mobile-add-btn" id="stf-mobile-add-btn" onclick="StaffPage.openMobileAddForTab()" aria-label="Thêm nhân sự" title="Thêm mới">＋</button>` : ''}
                 <button type="button" class="stf-mobile-icon-btn" id="stf-mobile-more-btn" onclick="StaffPage.openMobileToolsSheet()" aria-label="Tiện ích và phân mục nhân sự" title="Tiện ích">⋮</button>
             </div>
@@ -434,16 +438,16 @@ const StaffPage = {
 
         <div class="staff-subtabs">
             <button class="staff-subtab ${this.activeTab === 'internal' ? 'active' : ''}" onclick="StaffPage.switchTab('internal')">
-                👥 Nhân viên khoa <span class="staff-subtab-count">${Store.getActiveStaff().length}</span>
+                ${this._ico('users', 15)} Nhân viên khoa <span class="staff-subtab-count">${Store.getActiveStaff().length}</span>
             </button>
             <button class="staff-subtab ${this.activeTab === 'external' ? 'active' : ''}" onclick="StaffPage.switchTab('external')">
-                🩺 BS ngoài khoa <span class="staff-subtab-count">${Store.getAll('externalDoctors').length}</span>
+                ${this._ico('stethoscope', 15)} BS ngoài khoa <span class="staff-subtab-count">${Store.getAll('externalDoctors').length}</span>
             </button>
             <button class="staff-subtab ${this.activeTab === 'departed' ? 'active' : ''}" onclick="StaffPage.switchTab('departed')">
-                📤 Rời khoa <span class="staff-subtab-count">${(Store.getAll('departedStaff') || []).length}</span>
+                ${this._ico('upload', 15)} Rời khoa <span class="staff-subtab-count">${(Store.getAll('departedStaff') || []).length}</span>
             </button>
             <button class="staff-subtab ${this.activeTab === 'teams' ? 'active' : ''}" onclick="StaffPage.switchTab('teams')">
-                🏷️ Các tổ đặc trách <span class="staff-subtab-count">${(Store.getAll('specialTeams') || []).length}</span>
+                ${this._ico('sliders', 15)} Các tổ đặc trách <span class="staff-subtab-count">${(Store.getAll('specialTeams') || []).length}</span>
             </button>
         </div>
 
@@ -545,7 +549,7 @@ const StaffPage = {
                         ${availableYears.map(y => `<option value="${y}" ${y === activeYear ? 'selected' : ''}>${y}</option>`).join('')}
                     </select>
                     <span class="staff-col-notice-pill" title="${Utils.escapeHtml(activeSched.regulationRef || 'Bảng xếp cột phẫu thuật')}">${Utils.escapeHtml(noticeBadgeText)}</span>
-                    ${canEditCols ? `<button type="button" class="btn btn-secondary btn-sm staff-col-config-btn" onclick="StaffPage.openSurgicalColumnsModal('${Utils.escapeHtml(activeYear)}')" title="Cấu hình &amp; tạo năm xếp cột phẫu thuật">📋 Xếp cột</button>` : ''}
+                    ${canEditCols ? `<button type="button" class="btn btn-secondary btn-sm staff-col-config-btn" onclick="StaffPage.openSurgicalColumnsModal('${Utils.escapeHtml(activeYear)}')" title="Cấu hình &amp; tạo năm xếp cột phẫu thuật">${this._ico('clipboard', 14)} Xếp cột</button>` : ''}
                 </div>
                 <div class="search-box">
                     ${Utils.searchIcon()}
@@ -645,7 +649,7 @@ const StaffPage = {
                         ${posNote ? `<div class="stf-dir-subtxt">${Utils.escapeHtml(posNote)}</div>` : ''}
                     </div>
                     <div class="stf-dir-actions">
-                        ${dial ? `<a href="tel:${dial}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi ${Utils.escapeHtml(s.name)}" title="Gọi ${Utils.escapeHtml(s.phone)}">📞</a>` : ''}
+                        ${dial ? `<a href="tel:${dial}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi ${Utils.escapeHtml(s.name)}" title="Gọi ${Utils.escapeHtml(s.phone)}">${this._ico('phone', 16)}</a>` : ''}
                         <span class="stf-dir-chevron" aria-hidden="true">›</span>
                     </div>
                 </div>`;
@@ -740,7 +744,7 @@ const StaffPage = {
                     </div>
                 </div>
                 <div class="stf-dir-actions">
-                    ${dial ? `<a href="tel:${dial}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi ${Utils.escapeHtml(d.name)}" title="Gọi ${Utils.escapeHtml(d.phone)}">📞</a>` : ''}
+                    ${dial ? `<a href="tel:${dial}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi ${Utils.escapeHtml(d.name)}" title="Gọi ${Utils.escapeHtml(d.phone)}">${this._ico('phone', 16)}</a>` : ''}
                     <span class="stf-dir-chevron" aria-hidden="true">›</span>
                 </div>
             </div>`;
@@ -1233,8 +1237,8 @@ const StaffPage = {
                         <td class="td-muted-sm">${s.departedDate || '—'}</td>
                         ${isAdmin ? `<td>
                             <div class="staff-actions" style="gap:4px">
-                                <button class="btn btn-sm btn-restore" onclick="StaffPage.restoreStaff(${idx})" title="Khôi phục">♻️ Khôi phục</button>
-                                <button class="btn btn-sm btn-delete-perm" onclick="StaffPage.deletePermanent(${idx})" title="Xóa vĩnh viễn">🗑️ Xóa</button>
+                                <button class="btn btn-sm btn-restore" onclick="StaffPage.restoreStaff(${idx})" title="Khôi phục">${this._ico('recycle', 14)} Khôi phục</button>
+                                <button class="btn btn-sm btn-delete-perm" onclick="StaffPage.deletePermanent(${idx})" title="Xóa vĩnh viễn">${this._ico('trash', 14)} Xóa</button>
                             </div>
                         </td>` : ''}
                     </tr>`).join('') : `<tr><td colspan="6"><div class="empty-state"><p>Không có nhân sự rời khoa</p></div></td></tr>`}
@@ -1509,7 +1513,7 @@ const StaffPage = {
                     </div>
                 </div>
                 <div class="stf-dir-actions">
-                    ${leadPhone ? `<a href="tel:${leadPhone}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi phụ trách ${Utils.escapeHtml(t.name)}" title="Gọi thành viên đầu tổ">📞</a>` : ''}
+                    ${leadPhone ? `<a href="tel:${leadPhone}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi phụ trách ${Utils.escapeHtml(t.name)}" title="Gọi thành viên đầu tổ">${this._ico('phone', 16)}</a>` : ''}
                     <span class="stf-dir-chevron" aria-hidden="true">›</span>
                 </div>
             </div>`;
@@ -1520,7 +1524,7 @@ const StaffPage = {
             <p class="team-page-desc">Các tổ nhân sự đặc trách theo từng mảng công tác của khoa</p>
             <div style="display:flex;gap:8px;align-items:center">
                 <button class="btn btn-secondary" onclick="StaffPage.exportTeamImage()" title="Xuất hình danh sách các tổ">
-                    📷 Xuất hình
+                    ${this._ico('camera', 15)} Xuất hình
                 </button>
                 ${isAdmin ? `<button class="btn btn-primary" onclick="StaffPage.openTeamForm()">
                     ${Utils.plusIcon()} Thêm tổ
@@ -1982,33 +1986,33 @@ const StaffPage = {
         Modal.open('Danh bạ & Tiện ích Nhân sự', `
             <div class="stf-sheet-actions">
                 <button type="button" class="stf-sheet-btn ${this.activeTab === 'internal' ? 'is-active' : ''}" onclick="Modal.close();StaffPage.switchTab('internal')">
-                    <span>👥 Nhân viên khoa</span><span>${internalCount}</span>
+                    <span>${this._ico('users', 15)} Nhân viên khoa</span><span>${internalCount}</span>
                 </button>
                 <button type="button" class="stf-sheet-btn ${this.activeTab === 'external' ? 'is-active' : ''}" onclick="Modal.close();StaffPage.switchTab('external')">
-                    <span>🩺 BS ngoài khoa</span><span>${externalCount}</span>
+                    <span>${this._ico('stethoscope', 15)} BS ngoài khoa</span><span>${externalCount}</span>
                 </button>
                 <button type="button" class="stf-sheet-btn ${this.activeTab === 'departed' ? 'is-active' : ''}" onclick="Modal.close();StaffPage.switchTab('departed')">
-                    <span>📤 Rời khoa</span><span>${departedCount}</span>
+                    <span>${this._ico('upload', 15)} Rời khoa</span><span>${departedCount}</span>
                 </button>
                 <button type="button" class="stf-sheet-btn ${this.activeTab === 'teams' ? 'is-active' : ''}" onclick="Modal.close();StaffPage.switchTab('teams')">
-                    <span>🏷️ Các tổ đặc trách</span><span>${teamsCount}</span>
+                    <span>${this._ico('sliders', 15)} Các tổ đặc trách</span><span>${teamsCount}</span>
                 </button>
                 ${this.activeTab === 'teams' ? `
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.exportTeamImage()">
-                    <span>📷 Xuất hình các tổ đặc trách</span><span>PNG</span>
+                    <span>${this._ico('camera', 15)} Xuất hình các tổ đặc trách</span><span>PNG</span>
                 </button>` : ''}
                 ${isAdmin ? `
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.exportExcel()">
-                    <span>📊 Xuất danh sách Excel</span><span>.xlsx</span>
+                    <span>${this._ico('bar-chart', 15)} Xuất danh sách Excel</span><span>.xlsx</span>
                 </button>
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openForm()">
-                    <span>➕ Thêm nhân viên khoa</span><span>Mới</span>
+                    <span>${this._ico('plus', 15)} Thêm nhân viên khoa</span><span>Mới</span>
                 </button>
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openExternalForm()">
-                    <span>➕ Thêm BS ngoài khoa</span><span>Mới</span>
+                    <span>${this._ico('plus', 15)} Thêm BS ngoài khoa</span><span>Mới</span>
                 </button>
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openTeamForm()">
-                    <span>➕ Thêm tổ đặc trách</span><span>Mới</span>
+                    <span>${this._ico('plus', 15)} Thêm tổ đặc trách</span><span>Mới</span>
                 </button>` : ''}
             </div>
         `);
@@ -2029,13 +2033,13 @@ const StaffPage = {
                     ${d.note ? `<div class="stf-sheet-subnote">📝 ${Utils.escapeHtml(d.note)}</div>` : ''}
                 </div>
                 <div class="stf-sheet-actions">
-                    ${dial ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>📞 Gọi điện (${Utils.escapeHtml(d.phone)})</span><span>Gọi ngay</span></a>` : ''}
+                    ${dial ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>${this._ico('phone', 15)} Gọi điện (${Utils.escapeHtml(d.phone)})</span><span>Gọi ngay</span></a>` : ''}
                     ${isAdmin ? `
                     <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openExternalForm(${d.id})">
-                        <span>✏️ Sửa thông tin BS ngoài khoa</span><span>Chỉnh sửa</span>
+                        <span>${this._ico('edit', 15)} Sửa thông tin BS ngoài khoa</span><span>Chỉnh sửa</span>
                     </button>
                     <button type="button" class="stf-sheet-btn is-danger" onclick="Modal.close();StaffPage.deleteExternal(${d.id})">
-                        <span>🗑️ Xoá BS ngoài khoa</span><span>Xoá</span>
+                        <span>${this._ico('trash', 15)} Xoá BS ngoài khoa</span><span>Xoá</span>
                     </button>` : ''}
                 </div>
             `);
@@ -2053,10 +2057,10 @@ const StaffPage = {
                 <div class="stf-sheet-actions">
                     ${isAdmin ? `
                     <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.restoreStaff(${idx})">
-                        <span>♻️ Khôi phục vào danh sách khoa</span><span>Khôi phục</span>
+                        <span>${this._ico('recycle', 15)} Khôi phục vào danh sách khoa</span><span>Khôi phục</span>
                     </button>
                     <button type="button" class="stf-sheet-btn is-danger" onclick="Modal.close();StaffPage.deletePermanent(${idx})">
-                        <span>🗑️ Xóa vĩnh viễn</span><span>Xoá</span>
+                        <span>${this._ico('trash', 15)} Xóa vĩnh viễn</span><span>Xoá</span>
                     </button>` : ''}
                 </div>
             `);
@@ -2075,15 +2079,15 @@ const StaffPage = {
                     ${memberRows.map(m => {
                         const dial = this._cleanDialPhone(m.phone);
                         return dial
-                            ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>👤 ${Utils.escapeHtml(m.name)}</span><span>📞 Gọi</span></a>`
-                            : `<div class="stf-sheet-btn is-static"><span>👤 ${Utils.escapeHtml(m.name)}</span><span>${Utils.escapeHtml(m.title || '')}</span></div>`;
+                            ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>${this._ico('user', 15)} ${Utils.escapeHtml(m.name)}</span><span>${this._ico('phone', 14)} Gọi</span></a>`
+                            : `<div class="stf-sheet-btn is-static"><span>${this._ico('user', 15)} ${Utils.escapeHtml(m.name)}</span><span>${Utils.escapeHtml(m.title || '')}</span></div>`;
                     }).join('')}
                     ${isAdmin ? `
                     <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openTeamForm(${t.id})">
-                        <span>✏️ Sửa tổ đặc trách</span><span>Chỉnh sửa</span>
+                        <span>${this._ico('edit', 15)} Sửa tổ đặc trách</span><span>Chỉnh sửa</span>
                     </button>
                     <button type="button" class="stf-sheet-btn is-danger" onclick="Modal.close();StaffPage.deleteTeam(${t.id})">
-                        <span>🗑️ Xoá tổ đặc trách</span><span>Xoá</span>
+                        <span>${this._ico('trash', 15)} Xoá tổ đặc trách</span><span>Xoá</span>
                     </button>` : ''}
                 </div>
             `);
@@ -2102,20 +2106,20 @@ const StaffPage = {
                 <div class="stf-sheet-subnote">${stInfo.icon} ${stInfo.label}${dobText}${eff.note ? ` · ${Utils.escapeHtml(eff.note)}` : ''}</div>
             </div>
             <div class="stf-sheet-actions">
-                ${dial ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>📞 Gọi điện (${Utils.escapeHtml(s.phone)})</span><span>Gọi ngay</span></a>` : ''}
-                ${s.email ? `<a href="mailto:${Utils.escapeHtml(s.email)}" class="stf-sheet-btn"><span>✉️ Gửi Email (${Utils.escapeHtml(s.email)})</span><span>Email</span></a>` : ''}
+                ${dial ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>${this._ico('phone', 15)} Gọi điện (${Utils.escapeHtml(s.phone)})</span><span>Gọi ngay</span></a>` : ''}
+                ${s.email ? `<a href="mailto:${Utils.escapeHtml(s.email)}" class="stf-sheet-btn"><span>${this._ico('file-text', 15)} Gửi Email (${Utils.escapeHtml(s.email)})</span><span>Email</span></a>` : ''}
                 ${isAdmin ? `
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openForm(${s.id})">
-                    <span>✏️ Sửa hồ sơ nhân sự</span><span>Chỉnh sửa</span>
+                    <span>${this._ico('edit', 15)} Sửa hồ sơ nhân sự</span><span>Chỉnh sửa</span>
                 </button>
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openStatusForm(${s.id})">
-                    <span>🩺 Trạng thái nghỉ / công tác</span><span>Cập nhật</span>
+                    <span>${this._ico('stethoscope', 15)} Trạng thái nghỉ / công tác</span><span>Cập nhật</span>
                 </button>
                 <button type="button" class="stf-sheet-btn is-danger" onclick="Modal.close();StaffPage.delete(${s.id})">
-                    <span>📤 Chuyển sang Rời khoa</span><span>Rời khoa</span>
+                    <span>${this._ico('upload', 15)} Chuyển sang Rời khoa</span><span>Rời khoa</span>
                 </button>` : (s.id === myStaffId ? `
                 <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openContactForm(${s.id})">
-                    <span>📱 Cập nhật SĐT & Email</span><span>Sửa liên lạc</span>
+                    <span>${this._ico('phone', 15)} Cập nhật SĐT & Email</span><span>Sửa liên lạc</span>
                 </button>` : '')}
             </div>
         `);

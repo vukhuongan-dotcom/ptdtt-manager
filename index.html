@@ -6,7 +6,7 @@
     <script>
         (function () {
             var SCHEMA_MIGRATION_VER = '2609281105';
-            var SW_BUILD_VER = '2612121412';
+            var SW_BUILD_VER = '2612131233';
             var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
             var ATTEMPT_KEY = 'ptdtt_sw_transition_attempt';
             window.SW_BUILD_VER = SW_BUILD_VER;
@@ -133,7 +133,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
     <!-- P2.1: CSS bundle (26 files → 1 request). Build: bash build-css.sh -->
-    <link rel="stylesheet" href="css/app.bundle.css?v=2612121412">
+    <link rel="stylesheet" href="css/app.bundle.css?v=2612131233">
     <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
     <!-- U0 Dark mode: set theme trước CSS bundle để tránh flash. Tôn trọng OS preference nếu chưa có saved theme -->
     <script>
@@ -239,6 +239,7 @@
                     </svg>
                     <span>Phòng bệnh</span>
                 </a>
+                <div class="sidebar-nav-divider" role="separator" aria-hidden="true"></div>
                 <a role="button" tabindex="0" class="nav-item" data-page="reports" id="nav-reports" aria-label="Báo cáo" title="Báo cáo">
                     <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path class="ni-fill" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" fill="currentColor" stroke="none" />
@@ -284,6 +285,7 @@
                     </svg>
                     <span>Nhân sự</span>
                 </a>
+                <div class="sidebar-nav-divider" role="separator" aria-hidden="true"></div>
                 <a role="button" tabindex="0" class="nav-item" data-page="plans" id="nav-plans" aria-label="Kế hoạch" title="Kế hoạch">
                     <svg class="nav-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path class="ni-fill" d="M3 6.5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2V9.5H3V6.5z" fill="currentColor" stroke="none" />
@@ -347,6 +349,15 @@
                 <a role="button" tabindex="-1" class="nav-item" data-page="patients" id="nav-patients" style="display:none" aria-hidden="true">
                     <span>Bệnh nhân</span>
                 </a>
+                <button type="button" class="nav-more-btn" id="nav-mobile-more" aria-label="Danh mục khác" title="Danh mục khác" onclick="App.openMobileMoreNavSheet()">
+                    <svg class="nav-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                    </svg>
+                    <span>Khác</span>
+                </button>
             </nav>
             <div class="sidebar-footer" id="sidebar-footer">
                 <!-- U2: Dark mode toggle — xuất hiện cả khi chưa login để user có thể chọn theme trước -->
@@ -384,36 +395,37 @@
     <div id="robot-pctxh-print-root" aria-hidden="true"></div>
 
     <!-- Core: defer — execute in order after DOM parsed -->
-    <script defer src="js/data.js?v=2612121412"></script>
-    <script defer src="js/store.js?v=2612121412"></script>
-    <script defer src="js/auth.js?v=2612121412"></script>
-    <script defer src="js/staff-photos.js?v=2612121412"></script>
-    <script defer src="js/utils.js?v=2612121412"></script>
-    <script defer src="js/telemetry.js?v=2612121412"></script>
+    <script defer src="js/data.js?v=2612131233"></script>
+    <script defer src="js/store.js?v=2612131233"></script>
+    <script defer src="js/auth.js?v=2612131233"></script>
+    <script defer src="js/staff-photos.js?v=2612131233"></script>
+    <script defer src="js/icons.js?v=2612131233"></script>
+    <script defer src="js/utils.js?v=2612131233"></script>
+    <script defer src="js/telemetry.js?v=2612131233"></script>
 
     <!-- Core page & clinical modules: defer — lazy tabs loaded on demand via App.ensureModule() -->
     <script>
-        var REQUIRED_VER = '2612121412';
+        var REQUIRED_VER = '2612131233';
         if (typeof window !== 'undefined') window.REQUIRED_VER = REQUIRED_VER;
     </script>
-    <script defer src="js/surgery-metrics.js?v=2612121412"></script>
-    <script defer src="js/dashboard.js?v=2612121412"></script>
-    <script defer src="js/staff.js?v=2612121412"></script>
-    <script defer src="js/schedule.js?v=2612121412"></script>
-    <script defer src="js/surgery.js?v=2612121412"></script>
-    <script defer src="js/robot-schedule.js?v=2612121412"></script>
-    <script defer src="js/surgery-approval.js?v=2612121412"></script>
-    <script defer src="js/emr.js?v=2612121412"></script>
-    <script defer src="js/notifications.js?v=2612121412"></script>
-    <script defer src="js/search.js?v=2612121412"></script>
-    <script defer src="js/onboarding.js?v=2612121412"></script>
+    <script defer src="js/surgery-metrics.js?v=2612131233"></script>
+    <script defer src="js/dashboard.js?v=2612131233"></script>
+    <script defer src="js/staff.js?v=2612131233"></script>
+    <script defer src="js/schedule.js?v=2612131233"></script>
+    <script defer src="js/surgery.js?v=2612131233"></script>
+    <script defer src="js/robot-schedule.js?v=2612131233"></script>
+    <script defer src="js/surgery-approval.js?v=2612131233"></script>
+    <script defer src="js/emr.js?v=2612131233"></script>
+    <script defer src="js/notifications.js?v=2612131233"></script>
+    <script defer src="js/search.js?v=2612131233"></script>
+    <script defer src="js/onboarding.js?v=2612131233"></script>
     <!-- app.js must be last — initializes after all eager modules -->
-    <script defer src="js/app.js?v=2612121412"></script>
+    <script defer src="js/app.js?v=2612131233"></script>
 
     <!-- Offline Banner -->
     <div id="offline-banner"
-        style="display:none;position:fixed;top:0;left:0;right:0;z-index:9998;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;text-align:center;padding:calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;font-size:0.82rem;font-weight:600;font-family:'Noto Sans',system-ui,sans-serif">
-        ⚠️ Đang offline — Dữ liệu có thể chưa cập nhật. Kiểm tra kết nối mạng.
+        style="display:none;position:fixed;top:0;left:0;right:0;z-index:9998;background:#B45309;color:#fff;text-align:center;padding:calc(8px + env(safe-area-inset-top, 0px)) 16px 8px;font-size:0.82rem;font-weight:600;font-family:'Noto Sans',system-ui,sans-serif">
+        Đang offline — Dữ liệu có thể chưa cập nhật. Kiểm tra kết nối mạng.
     </div>
 
     <!-- PWA Service Worker Registration (deferred to idle; controller-verified marker) -->
@@ -435,7 +447,7 @@
                 }
                 var b = document.createElement('div');
                 b.id = 'sw-reload-banner';
-                b.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10050;background:#1D2357;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;font-size:0.85rem;font-family:\'Noto Sans\',system-ui,sans-serif;max-width:calc(100vw - 24px);';
+                b.style.cssText = 'position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:10050;background:#1D2357;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 8px 20px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;font-size:0.85rem;font-family:\'Noto Sans\',system-ui,sans-serif;max-width:calc(100% - 24px);';
                 var span = document.createElement('span');
                 span.textContent = text || 'Đã có phiên bản mới. Vui lòng tải lại trang.';
                 var btn = document.createElement('button');

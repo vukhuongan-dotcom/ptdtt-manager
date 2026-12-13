@@ -616,8 +616,64 @@ const SurgeryApprovalPage = {
         }
     },
 
-    _ico(emoji) {
-        return `<span class="sap-ico" aria-hidden="true">${emoji}</span>`;
+    _ico(emoji, size = 15) {
+        const key = String(emoji || '').trim();
+        if (!key) return '';
+        if (key === '—' || key === '○') {
+            return `<span class="sap-ico" aria-hidden="true">${key}</span>`;
+        }
+        if (key === '☐') {
+            return `<span class="sap-ico" aria-hidden="true"><span style="display:inline-block;width:13px;height:13px;border:1.5px solid currentColor;border-radius:3px;"></span></span>`;
+        }
+        const map = {
+            '🛡️': 'shield',
+            '🎓': 'book-open',
+            '🩺': 'stethoscope',
+            '👀': 'eye',
+            '🔒': 'lock',
+            '📅': 'calendar',
+            '🧪': 'flask',
+            '🏥': 'building',
+            '📋': 'clipboard',
+            '🤝': 'handshake',
+            '👤': 'user',
+            '📊': 'bar-chart',
+            '✅': 'check-circle',
+            '☑️': 'check-circle',
+            '✓': 'check',
+            '🌐': 'external-link',
+            '🎲': 'sparkles',
+            '🧹': 'trash',
+            '⚙️': 'sliders',
+            '⛔': 'alert-triangle',
+            '⚠️': 'alert-triangle',
+            '⚡': 'zap',
+            '🚨': 'alert-triangle',
+            '💊': 'activity',
+            '🩹': 'activity',
+            '🔄': 'refresh',
+            '↩️': 'refresh',
+            '📝': 'file-text',
+            '🎭': 'sparkles',
+            '✨': 'sparkles',
+            '⭐': 'sparkles',
+            '✍️': 'edit',
+            '🔍': 'search',
+            '🎗️': 'activity',
+            '🧬': 'activity',
+            '⏳': 'clock',
+            '🕒': 'clock',
+            '⏸️': 'clock',
+            '⏭️': 'chevron-right',
+            '▶️': 'chevron-right',
+            '🚀': 'check-circle',
+            '🚫': 'x',
+            'ⓘ': 'help-circle',
+            '🔹': 'chevron-right',
+        };
+        const svgName = map[key] || key;
+        const svg = (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(svgName, size) : '');
+        return `<span class="sap-ico" aria-hidden="true">${svg}</span>`;
     },
 
     _splitLeadingEmoji(label) {
@@ -3417,7 +3473,7 @@ const SurgeryApprovalPage = {
                     onclick="SurgeryApprovalPage.jumpToStep(${s.id}, ${st.num})">
                     <span>${Utils.escapeHtml(st.title)}</span>
                     <span class="sap-step-nav-pill ${st.miss === 0 ? 'sap-step-nav-pill--done' : 'sap-step-nav-pill--todo'}">
-                        ${st.miss === 0 ? '✓' : `-${st.miss}`}
+                        ${st.miss === 0 ? this._ico('✓', 12) : `-${st.miss}`}
                     </span>
                 </button>`).join('')}
             </div>
@@ -3455,7 +3511,7 @@ const SurgeryApprovalPage = {
                         <button type="button" class="sap-step-nav-btn ${this._bcnViewMode === 'steps' ? 'is-current' : ''}"
                             onclick="SurgeryApprovalPage.setBcnViewMode(${s.id}, 'steps')">
                             <span>${this._ico('📝')} Hồ sơ chi tiết 3 bước</span>
-                            <span class="sap-step-nav-pill ${missing.length === 0 ? 'sap-step-nav-pill--done' : 'sap-step-nav-pill--todo'}">${missing.length === 0 ? '✓' : `-${missing.length}`}</span>
+                            <span class="sap-step-nav-pill ${missing.length === 0 ? 'sap-step-nav-pill--done' : 'sap-step-nav-pill--todo'}">${missing.length === 0 ? this._ico('✓', 12) : `-${missing.length}`}</span>
                         </button>
                     </div>` : ''}
 
@@ -3465,7 +3521,7 @@ const SurgeryApprovalPage = {
                             onclick="SurgeryApprovalPage.jumpToStep(${s.id}, ${st.num})">
                             <span>${Utils.escapeHtml(st.title)}</span>
                             <span class="sap-step-nav-pill ${st.miss === 0 ? 'sap-step-nav-pill--done' : 'sap-step-nav-pill--todo'}">
-                                ${st.miss === 0 ? '✓ Đủ' : `Còn ${st.miss}`}
+                                ${st.miss === 0 ? `${this._ico('✓', 12)} Đủ` : `Còn ${st.miss}`}
                             </span>
                         </button>`).join('')}
                     </nav>
@@ -3696,14 +3752,14 @@ const SurgeryApprovalPage = {
                     const rDvkt = (typeof SurgeryPage !== 'undefined' && SurgeryPage.resolveRobotDvktForCase) ? SurgeryPage.resolveRobotDvktForCase(s) : null;
                     const effCode = pcObj.confirmedCatalogEntryId || rDvkt?.dvktEntryId || '';
                     return `${noticeHtml}
-                    <div id="sap-robot-2layer-box" style="margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">
+                    <div id="sap-robot-2layer-box" class="sap-std-2layer-box">
                         <div style="font-size:0.86rem;line-height:1.45;">
                             <strong>Kỹ thuật lâm sàng (Lịch mổ — giữ nguyên):</strong> ${Utils.escapeHtml(s.method || 'Chưa ghi phương pháp phẫu thuật')}
                         </div>
                         <div style="font-size:0.84rem;display:flex;align-items:center;flex-wrap:wrap;gap:6px;">
                             <strong>Mã DVKT Robot BVBD:</strong>
                             ${(typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml) ? SurgeryPage._renderRobotCardDvktBadgeHtml(s) : ''}
-                            ${(rDvkt && rDvkt.dvktOfficialName) ? `<span>${Utils.escapeHtml(rDvkt.dvktOfficialName)} (${Utils.escapeHtml(rDvkt.dvktCode || '')})</span>` : ''}
+                            ${(rDvkt && rDvkt.dvktOfficialName) ? `<span>${Utils.escapeHtml(rDvkt.dvktOfficialName)} (<code class="sap-dvkt-code">${Utils.escapeHtml(rDvkt.dvktCode || '')}</code>)</span>` : ''}
                         </div>
                         ${(canEdit && robotProcs.length) ? `
                         <div>
@@ -3714,7 +3770,7 @@ const SurgeryApprovalPage = {
                                     const isSugg = !pcObj.confirmedCatalogEntryId && effCode === rp.id;
                                     return `<button type="button" class="sap-chip ${isSel ? 'sap-chip--selected' : (isSugg ? 'sap-chip--suggested' : '')}"
                                         onclick="SurgeryApprovalPage.selectCatalogEntry(${s.id}, '${rp.id}', '${rp.rankCode}')">
-                                        <span>${Utils.escapeHtml(rp.id)} · ${Utils.escapeHtml(rp.name)} (${Utils.escapeHtml(rp.rankLabel)})</span>
+                                        <span><code class="sap-dvkt-code">${Utils.escapeHtml(rp.id)}</code> · ${Utils.escapeHtml(rp.name)} (${Utils.escapeHtml(rp.rankLabel)})</span>
                                     </button>`;
                                 }).join('')}
                             </div>
@@ -3732,10 +3788,10 @@ const SurgeryApprovalPage = {
                     const badgeHtml = isOutside
                         ? '<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục · BCN duyệt sau</span>'
                         : (eidRaw && stdName)
-                            ? `<span class="surg-rbt-dvkt-pill is-linked">${Utils.escapeHtml(eidRaw)}${stdCls && stdCls !== 'unclassified' ? ` · ${Utils.escapeHtml(stdCls)}` : ''}</span> <span>${Utils.escapeHtml(stdName)}</span>`
+                            ? `<span class="surg-rbt-dvkt-pill is-linked"><code class="sap-dvkt-code">${Utils.escapeHtml(eidRaw)}</code>${stdCls && stdCls !== 'unclassified' ? ` · ${Utils.escapeHtml(stdCls)}` : ''}</span> <span>${Utils.escapeHtml(stdName)}</span>`
                             : '<span class="surg-rbt-dvkt-pill is-pending">Chưa gắn từ Lịch mổ</span>';
                     return `${noticeHtml}
-                    <div id="sap-std-2layer-box" style="margin:8px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border-default);background:var(--bg-subtle,#f8fafc);display:flex;flex-direction:column;gap:8px;">
+                    <div id="sap-std-2layer-box" class="sap-std-2layer-box">
                         <div style="font-size:0.86rem;line-height:1.45;">
                             <strong>Kỹ thuật lâm sàng (Lịch mổ — giữ nguyên):</strong> ${Utils.escapeHtml(s.method || 'Chưa ghi phương pháp phẫu thuật')}
                         </div>
@@ -3746,7 +3802,7 @@ const SurgeryApprovalPage = {
                 })() : ''}
 
                 ${(pcObj.isCustomOutsideCatalog || pcObj.isCustomProcedure) ? `
-                <div class="sap-custom-proc-box" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;background:var(--bg-subtle,#f8fafc);border:1px solid var(--border-default);">
+                <div class="sap-custom-proc-box">
                     <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:13px;">
                         <strong>Kỹ thuật ngoài Danh mục DVKT BVBD (tự động lấy tên từ Lịch mổ)</strong>
                         ${pcObj.verifiedClass
@@ -6707,18 +6763,18 @@ const SurgeryApprovalPage = {
         Modal.open('Tiện ích Duyệt mổ', `
             <div class="sap-sheet-actions">
                 <button type="button" class="sap-sheet-btn" onclick="Modal.close();App.navigate('surgery')">
-                    <span>📅 Sang tab Lịch mổ tuần</span><span>Mở tab</span>
+                    <span>${this._ico('calendar', 15)} Sang tab Lịch mổ tuần</span><span>Mở tab</span>
                 </button>
                 <button type="button" class="sap-sheet-btn" onclick="Modal.close();SurgeryApprovalPage.openMobileScopeModal()">
-                    <span>🏥 Phạm vi duyệt khoa (HD.04.KHTH)</span><span>Xem</span>
+                    <span>${this._ico('building', 15)} Phạm vi duyệt khoa (HD.04.KHTH)</span><span>Xem</span>
                 </button>
                 ${isActorBcn ? `
                 <button type="button" class="sap-sheet-btn ${this._kpiBarOpen ? 'is-active' : ''}" onclick="Modal.close();SurgeryApprovalPage.toggleDualKpiBar()">
-                    <span>📊 ${this._kpiBarOpen ? 'Ẩn thanh KPI BCN' : 'Hiện thanh KPI BCN'}</span><span>${this._kpiBarOpen ? 'Đang bật' : 'Tắt'}</span>
+                    <span>${this._ico('bar-chart', 15)} ${this._kpiBarOpen ? 'Ẩn thanh KPI BCN' : 'Hiện thanh KPI BCN'}</span><span>${this._kpiBarOpen ? 'Đang bật' : 'Tắt'}</span>
                 </button>` : ''}
                 ${isSuperAdmin ? `
                 <button type="button" class="sap-sheet-btn ${this._mobileCanaryExpanded ? 'is-active' : ''}" onclick="Modal.close();SurgeryApprovalPage.toggleMobileCanarySection()">
-                    <span>🧪 ${this._mobileCanaryExpanded ? 'Thu gọn bảng Canary / Giả lập' : 'Mở bảng Canary / Giả lập'}</span><span>SuperAdmin</span>
+                    <span>${this._ico('flask', 15)} ${this._mobileCanaryExpanded ? 'Thu gọn bảng Canary / Giả lập' : 'Mở bảng Canary / Giả lập'}</span><span>SuperAdmin</span>
                 </button>` : ''}
             </div>
         `);

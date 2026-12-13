@@ -83,7 +83,8 @@ const Utils = {
         }
 
         const photoVer = (typeof window !== 'undefined' && window.REQUIRED_VER) ? `?v=${window.REQUIRED_VER}` : '';
-        return `<button type="button" class="avatar avatar-${size} avatar-btn${extraClass}" data-staff-id="${sid}" aria-label="Xem ảnh ${safeName}" onclick="event.stopPropagation();var sp=(typeof StaffPage!=='undefined'?StaffPage:window.StaffPage);if(sp&&sp.showPhotoModal){sp.showPhotoModal(${sid}, this);}" style="${combinedStyle}"><img src="img/staff/${sid}.webp${photoVer}" alt="" width="${px}" height="${px}" loading="lazy" class="staff-avatar-img" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';"><div class="staff-avatar-${size}${isDeparted ? ' departed-avatar' : ''}" style="display:none;background:${color}">${initials}</div></button>`;
+        const loadingAttr = (options.lazy === true) ? 'lazy' : 'eager';
+        return `<button type="button" class="avatar avatar-${size} avatar-btn${extraClass}" data-staff-id="${sid}" aria-label="Xem ảnh ${safeName}" onclick="event.stopPropagation();var sp=(typeof StaffPage!=='undefined'?StaffPage:window.StaffPage);if(sp&&sp.showPhotoModal){sp.showPhotoModal(${sid}, this);}" style="${combinedStyle}"><img src="img/staff/${sid}.webp${photoVer}" alt="" width="${px}" height="${px}" loading="${loadingAttr}" class="staff-avatar-img" onerror="this.style.display='none';var fb=this.nextElementSibling;if(fb){fb.textContent=fb.dataset.initials||'';fb.style.display='flex';}"><div class="staff-avatar-${size}${isDeparted ? ' departed-avatar' : ''}" data-initials="${initials}" style="display:none;background:${color}"></div></button>`;
     },
 
     getStaffRoleRank(s) {
@@ -321,28 +322,65 @@ const Utils = {
         return colors[Math.floor(Math.random() * colors.length)];
     },
 
+    icon(name, size = 16, extraClass = '') {
+        if (typeof PTDTTIcons !== 'undefined' && typeof PTDTTIcons.svg === 'function') {
+            return PTDTTIcons.svg(name, size, extraClass);
+        }
+        return '';
+    },
+
+    renderSkeleton({ rows = 4, height = 44 } = {}) {
+        const count = Math.max(1, Math.min(20, Number(rows) || 4));
+        const h = Math.max(16, Math.min(240, Number(height) || 44));
+        const widths = ['100%', '94%', '98%', '88%'];
+        const items = [];
+        for (let i = 0; i < count; i++) {
+            const w = widths[i % widths.length];
+            items.push(`<div class="ui-skeleton-row" style="height:${h}px;width:${w}"></div>`);
+        }
+        return `<div class="ui-skeleton" role="status" aria-label="Đang tải dữ liệu">${items.join('')}</div>`;
+    },
+
+    renderEmptyState({ icon = 'folder', title = 'Chưa có dữ liệu', hint = '', actionHtml = '' } = {}) {
+        const safeTitle = Utils.escapeHtml(title || '');
+        const safeHint = hint ? `<p class="ui-empty-hint">${Utils.escapeHtml(hint)}</p>` : '';
+        const action = actionHtml ? `<div class="ui-empty-action">${actionHtml}</div>` : '';
+        const ico = Utils.icon(icon || 'folder', 26);
+        return `<div class="ui-empty-state">${ico ? `<div class="ui-empty-icon">${ico}</div>` : ''}<div class="ui-empty-title">${safeTitle}</div>${safeHint}${action}</div>`;
+    },
+
+    renderErrorState({ title = 'Không thể tải dữ liệu', detail = '', retryOnClick = '', retryLabel = 'Thử lại' } = {}) {
+        const safeTitle = Utils.escapeHtml(title || 'Không thể tải dữ liệu');
+        const safeDetail = detail ? `<p class="ui-error-detail">${Utils.escapeHtml(detail)}</p>` : '';
+        const safeRetry = retryOnClick
+            ? `<div class="ui-error-actions"><button type="button" class="btn btn-secondary ui-error-retry-btn" onclick="${String(retryOnClick).replace(/"/g, '&quot;')}">${Utils.icon('refresh', 15)} ${Utils.escapeHtml(retryLabel || 'Thử lại')}</button></div>`
+            : '';
+        const ico = Utils.icon('alert-triangle', 26);
+        return `<div class="ui-error-state" role="alert">${ico ? `<div class="ui-error-icon">${ico}</div>` : ''}<div class="ui-error-title">${safeTitle}</div>${safeDetail}${safeRetry}</div>`;
+    },
+
     searchIcon() {
-        return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
+        return Utils.icon('search', 16) || `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>`;
     },
 
     plusIcon() {
-        return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
+        return Utils.icon('plus', 16) || `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`;
     },
 
     editIcon() {
-        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
+        return Utils.icon('edit', 14) || `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`;
     },
 
     deleteIcon() {
-        return `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
+        return Utils.icon('trash', 14) || `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`;
     },
 
     chevronLeft() {
-        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>`;
+        return Utils.icon('chevron-left', 18) || `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>`;
     },
 
     chevronRight() {
-        return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>`;
+        return Utils.icon('chevron-right', 18) || `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
     },
 
     applyExportWatermark(canvas, options = {}) {
@@ -458,7 +496,7 @@ const FormController = {
                 const msg = err?.message || 'Có lỗi xảy ra. Vui lòng thử lại.';
                 this.showGlobalError(formEl, msg);
                 if (onError) onError(err);
-                Toast.show(`❌ ${msg}`, 'error');
+                Toast.show(msg, 'error');
             } finally {
                 this.setLoading(formEl, false);
             }
@@ -494,7 +532,7 @@ const FormController = {
         const div = document.createElement('div');
         div.className = 'fc-global-error';
         div.role = 'alert';
-        div.innerHTML = `<span>❌ ${msg}</span>`;
+        div.innerHTML = `<span>${Utils.escapeHtml(msg)}</span>`;
         formEl.prepend(div);
     },
 
@@ -628,7 +666,7 @@ const FormAutoSave = {
                         restored = true;
                     }
                 });
-                if (restored) Toast.show('📋 Đã khôi phục bản nháp chưa lưu', 'info');
+                if (restored) Toast.show('Đã khôi phục bản nháp chưa lưu', 'info');
                 const modal = document.getElementById('modal');
                 const modalBody = document.getElementById('modal-body');
                 if (modal) modal.scrollTop = 0;
@@ -1056,11 +1094,14 @@ const Toast = {
         return this._container;
     },
 
-    _icons: {
-        success: '✓',
-        error: '✕',
-        warning: '⚠',
-        info: 'ℹ'
+    _iconHtml(type) {
+        const map = {
+            success: Utils.icon('check', 14) || '✓',
+            error: Utils.icon('x', 14) || '✕',
+            warning: Utils.icon('alert-triangle', 14) || '!',
+            info: Utils.icon('info', 14) || 'i'
+        };
+        return map[type] || map.info;
     },
 
     _titles: {
@@ -1079,12 +1120,12 @@ const Toast = {
         const displayTitle = title || this._titles[type];
 
         toast.innerHTML = `
-            <div class="toast-icon">${this._icons[type]}</div>
+            <div class="toast-icon">${this._iconHtml(type)}</div>
             <div class="toast-body">
                 <div class="toast-title">${displayTitle}</div>
                 <div class="toast-message">${message}</div>
             </div>
-            <button class="toast-close" onclick="this.closest('.toast').remove()">×</button>
+            <button type="button" class="toast-close" aria-label="Đóng thông báo" onclick="this.closest('.toast').remove()">${Utils.icon('x', 14) || '&times;'}</button>
             <div class="toast-progress">
                 <div class="toast-progress-bar" style="animation-duration:${duration}ms"></div>
             </div>
@@ -1120,7 +1161,7 @@ const Toast = {
 
 // ===== CONFIRM DIALOG =====
 const Confirm = {
-    show({ title = 'Xác nhận', message = '', icon = '⚠', type = 'danger', confirmText = 'Xác nhận', cancelText = 'Hủy' } = {}) {
+    show({ title = 'Xác nhận', message = '', icon = '', type = 'danger', confirmText = 'Xác nhận', cancelText = 'Hủy' } = {}) {
         return new Promise((resolve) => {
             // Remove existing overlay if any
             const existing = document.getElementById('confirm-overlay');
@@ -1133,15 +1174,18 @@ const Confirm = {
             const iconClass = type === 'danger' ? 'confirm-icon--danger' :
                               type === 'warning' ? 'confirm-icon--warning' : 'confirm-icon--info';
             const btnClass = type === 'danger' ? 'confirm-btn-danger' : 'confirm-btn-primary';
+            const iconHtml = icon
+                ? (icon === '🗑️' ? (Utils.icon('trash', 24) || '') : (icon === '⚠' || icon === '⚠️' ? (Utils.icon('alert-triangle', 24) || '') : icon))
+                : Utils.icon(type === 'info' ? 'info' : 'alert-triangle', 24);
 
             overlay.innerHTML = `
                 <div class="confirm-dialog">
-                    <div class="confirm-icon ${iconClass}">${icon}</div>
+                    <div class="confirm-icon ${iconClass}">${iconHtml}</div>
                     <div class="confirm-title">${title}</div>
                     <div class="confirm-message">${message}</div>
                     <div class="confirm-actions">
-                        <button class="btn confirm-btn-cancel" id="confirm-cancel">${cancelText}</button>
-                        <button class="btn ${btnClass}" id="confirm-ok">${confirmText}</button>
+                        <button type="button" class="btn confirm-btn-cancel" id="confirm-cancel">${cancelText}</button>
+                        <button type="button" class="btn ${btnClass}" id="confirm-ok">${confirmText}</button>
                     </div>
                 </div>
             `;
@@ -1180,7 +1224,7 @@ const Confirm = {
         return this.show({
             title: 'Xác nhận xóa',
             message: `Bạn có chắc chắn muốn xóa <strong>${itemName}</strong>?<br>Hành động này không thể hoàn tác.`,
-            icon: '🗑️',
+            icon: Utils.icon('trash', 24),
             type: 'danger',
             confirmText: 'Xóa',
             cancelText: 'Giữ lại'

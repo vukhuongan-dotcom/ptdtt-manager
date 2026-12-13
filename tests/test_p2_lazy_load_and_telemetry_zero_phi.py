@@ -319,7 +319,8 @@ class TestP2LazyLoadAndTelemetryZeroPhi(unittest.TestCase):
 
             loaded_paths = {p for p, _ in js_responses}
             total_bytes = sum(sz for _, sz in js_responses)
-            self.assertEqual(len(loaded_paths), 18, f"Expected 18 core scripts, got {len(loaded_paths)}: {sorted(loaded_paths)}")
+            self.assertEqual(len(loaded_paths), 19, f"Expected 19 core scripts, got {len(loaded_paths)}: {sorted(loaded_paths)}")
+            self.assertIn("/js/icons.js", loaded_paths)
             self.assertIn("/js/telemetry.js", loaded_paths)
             self.assertTrue(loaded_paths.isdisjoint(EXCLUDED_INITIAL_PATHS), f"Lazy/dead scripts loaded at boot: {loaded_paths & EXCLUDED_INITIAL_PATHS}")
             skipped_bytes = sum((REPO_ROOT / p.lstrip("/")).stat().st_size for p in EXCLUDED_INITIAL_PATHS)

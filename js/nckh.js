@@ -172,6 +172,10 @@ const NckhPage = {
     _filterYear: 'all',
     _searchQuery: '',
 
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size) : '');
+    },
+
     _canAccess() {
         return typeof App !== 'undefined' && typeof App.isAdmin === 'function' && App.isAdmin();
     },
@@ -408,7 +412,7 @@ const NckhPage = {
                     </div>
                     <div class="page-actions nckh-header-actions">
                         <button type="button" class="btn btn-secondary nckh-desktop-export-btn" onclick="NckhPage.exportImage()" title="Xuất ảnh báo cáo 2K PNG">
-                            📷 Xuất ảnh
+                            ${this._ico('camera', 15)} Xuất ảnh
                         </button>
                         ${this._renderPrimaryAddButton()}
                         <button type="button" class="nckh-mobile-more-btn" id="nckh-mobile-more-btn" onclick="NckhPage.openMobileToolsSheet()" aria-label="Xuất ảnh và tạo nhanh hồ sơ NCKH" title="Tiện ích">⋮</button>
@@ -599,7 +603,7 @@ const NckhPage = {
                 <button type="button" class="nckh-kpi-card nckh-kpi--navy" onclick="NckhPage.setTab('topic_approved')">
                     <div class="nckh-kpi-top">
                         <span class="nckh-kpi-title">Đề tài xét duyệt</span>
-                        <span class="nckh-kpi-icon">📋</span>
+                        <span class="nckh-kpi-icon">${this._ico('clipboard', 18)}</span>
                     </div>
                     <div class="nckh-kpi-value">${topicApproved.length}</div>
                     <div class="nckh-kpi-sub">Đề cương cấp cơ sở đã duyệt</div>
@@ -608,7 +612,7 @@ const NckhPage = {
                 <button type="button" class="nckh-kpi-card nckh-kpi--leaf" onclick="NckhPage.setTab('topic_accepted')">
                     <div class="nckh-kpi-top">
                         <span class="nckh-kpi-title">Đề tài nghiệm thu</span>
-                        <span class="nckh-kpi-icon">✅</span>
+                        <span class="nckh-kpi-icon">${this._ico('check-circle', 18)}</span>
                     </div>
                     <div class="nckh-kpi-value">${topicAccepted.length}</div>
                     <div class="nckh-kpi-sub">${topicApproved.length > 0 ? `Hoàn thành ${Math.min(100, Math.round((topicAccepted.length / topicApproved.length) * 100))}% đề tài duyệt` : 'Đã nghiệm thu đạt yêu cầu'}</div>
@@ -617,7 +621,7 @@ const NckhPage = {
                 <button type="button" class="nckh-kpi-card nckh-kpi--ocean" onclick="NckhPage.setTab('initiative_approved')">
                     <div class="nckh-kpi-top">
                         <span class="nckh-kpi-title">SKCT xét duyệt</span>
-                        <span class="nckh-kpi-icon">💡</span>
+                        <span class="nckh-kpi-icon">${this._ico('lightbulb', 18)}</span>
                     </div>
                     <div class="nckh-kpi-value">${initApproved.length}</div>
                     <div class="nckh-kpi-sub">Sáng kiến cải tiến xét duyệt</div>
@@ -626,7 +630,7 @@ const NckhPage = {
                 <button type="button" class="nckh-kpi-card nckh-kpi--amber" onclick="NckhPage.setTab('initiative_recognized')">
                     <div class="nckh-kpi-top">
                         <span class="nckh-kpi-title">SKCT được công nhận</span>
-                        <span class="nckh-kpi-icon">🏆</span>
+                        <span class="nckh-kpi-icon">${this._ico('award', 18)}</span>
                     </div>
                     <div class="nckh-kpi-value">${initRecognized.length}</div>
                     <div class="nckh-kpi-sub">Công nhận theo QĐ Bệnh viện</div>
@@ -638,7 +642,7 @@ const NckhPage = {
                 <!-- Left: Target Progress & Recent Highlights -->
                 <div class="card nckh-dash-panel">
                     <div class="nckh-panel-head">
-                        <h3 class="nckh-panel-title">🎯 Tiến độ chỉ tiêu kế hoạch năm ${targetYear}</h3>
+                        <h3 class="nckh-panel-title">${this._ico('target', 16)} Tiến độ chỉ tiêu kế hoạch năm ${targetYear}</h3>
                         <span class="nckh-badge nckh-badge--navy">Khoa PTĐTT</span>
                     </div>
 
@@ -704,7 +708,7 @@ const NckhPage = {
                 <!-- Right: Staff Participation Leaderboard -->
                 <div class="card nckh-dash-panel">
                     <div class="nckh-panel-head">
-                        <h3 class="nckh-panel-title">👩‍⚕️ Nhân sự tham gia NCKH & SKCT</h3>
+                        <h3 class="nckh-panel-title">${this._ico('users', 16)} Nhân sự tham gia NCKH & SKCT</h3>
                         <span class="nckh-badge nckh-badge--muted">${staffStats.length} nhân sự</span>
                     </div>
                     ${staffStats.length === 0
@@ -826,14 +830,14 @@ const NckhPage = {
                     <div class="nckh-card-actions">
                         ${(!isAcceptedTab && !isAlreadyAccepted) ? `
                             <button type="button" class="btn btn-secondary btn-sm nckh-promote-btn" onclick="NckhPage.promoteTopicToAccepted(${item.id})">
-                                ⚡ Chuyển nghiệm thu
+                                ${this._ico('zap', 14)} Chuyển nghiệm thu
                             </button>
                         ` : ''}
                         <button type="button" class="btn btn-secondary btn-sm" onclick="NckhPage.openTopicForm('${category}', ${item.id})">
-                            ✏️ Sửa
+                            ${this._ico('edit', 14)} Sửa
                         </button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="NckhPage.deleteItem(${item.id})">
-                            🗑️ Xoá
+                            ${this._ico('trash', 14)} Xoá
                         </button>
                     </div>
                 </article>
@@ -927,7 +931,7 @@ const NckhPage = {
                         <div class="nckh-table-actions">
                             ${(!isRecognizedTab && !isAlreadyRecognized) ? `
                                 <button type="button" class="btn btn-secondary btn-sm nckh-promote-btn" onclick="NckhPage.promoteInitiativeToRecognized(${item.id})" title="Công nhận sáng kiến">
-                                    ⚡ Công nhận
+                                    ${this._ico('zap', 14)} Công nhận
                                 </button>
                             ` : ''}
                             <button type="button" class="btn btn-secondary btn-sm" onclick="NckhPage.openInitiativeForm('${category}', ${item.id})">Sửa</button>
@@ -986,14 +990,14 @@ const NckhPage = {
                     <div class="nckh-card-actions">
                         ${(!isRecognizedTab && !isAlreadyRecognized) ? `
                             <button type="button" class="btn btn-secondary btn-sm nckh-promote-btn" onclick="NckhPage.promoteInitiativeToRecognized(${item.id})">
-                                ⚡ Công nhận sáng kiến
+                                ${this._ico('zap', 14)} Công nhận sáng kiến
                             </button>
                         ` : ''}
                         <button type="button" class="btn btn-secondary btn-sm" onclick="NckhPage.openInitiativeForm('${category}', ${item.id})">
-                            ✏️ Sửa
+                            ${this._ico('edit', 14)} Sửa
                         </button>
                         <button type="button" class="btn btn-danger btn-sm" onclick="NckhPage.deleteItem(${item.id})">
-                            🗑️ Xoá
+                            ${this._ico('trash', 14)} Xoá
                         </button>
                     </div>
                 </article>
@@ -1037,22 +1041,22 @@ const NckhPage = {
         Modal.open('Thêm mới hồ sơ NCKH / Sáng kiến', `
             <div class="nckh-chooser-grid">
                 <button type="button" class="nckh-chooser-btn" onclick="NckhPage.openTopicForm('topic_approved')">
-                    <span class="nckh-chooser-icon">📋</span>
+                    <span class="nckh-chooser-icon">${this._ico('clipboard', 20)}</span>
                     <span class="nckh-chooser-title">Đề tài xét duyệt</span>
                     <span class="nckh-chooser-desc">Nhập quyết định xét duyệt đề cương NCKH mới</span>
                 </button>
                 <button type="button" class="nckh-chooser-btn" onclick="NckhPage.openTopicForm('topic_accepted')">
-                    <span class="nckh-chooser-icon">✅</span>
+                    <span class="nckh-chooser-icon">${this._ico('check-circle', 20)}</span>
                     <span class="nckh-chooser-title">Đề tài nghiệm thu</span>
                     <span class="nckh-chooser-desc">Ghi nhận đề tài đã họp Hội đồng nghiệm thu</span>
                 </button>
                 <button type="button" class="nckh-chooser-btn" onclick="NckhPage.openInitiativeForm('initiative_approved')">
-                    <span class="nckh-chooser-icon">💡</span>
+                    <span class="nckh-chooser-icon">${this._ico('lightbulb', 20)}</span>
                     <span class="nckh-chooser-title">Sáng kiến cải tiến xét duyệt</span>
                     <span class="nckh-chooser-desc">Đăng ký sáng kiến cải tiến kỹ thuật & tỉ lệ %</span>
                 </button>
                 <button type="button" class="nckh-chooser-btn" onclick="NckhPage.openInitiativeForm('initiative_recognized')">
-                    <span class="nckh-chooser-icon">🏆</span>
+                    <span class="nckh-chooser-icon">${this._ico('award', 20)}</span>
                     <span class="nckh-chooser-title">Sáng kiến được công nhận</span>
                     <span class="nckh-chooser-desc">Nhập quyết định công nhận sáng kiến cấp Bệnh viện</span>
                 </button>
@@ -1496,7 +1500,7 @@ const NckhPage = {
                             <span id="nckh-pct-total-badge" class="nckh-pct-total-badge ${initTotal === 100 ? 'is-valid' : 'is-invalid'}">Tổng: ${initTotal}%</span>
                         </div>
                         <div class="nckh-author-head-btns">
-                            <button type="button" class="btn btn-secondary btn-sm" onclick="NckhPage.distributeEqualPercent()">⚡ Chia đều %</button>
+                            <button type="button" class="btn btn-secondary btn-sm" onclick="NckhPage.distributeEqualPercent()">${this._ico('zap', 14)} Chia đều %</button>
                             <button type="button" class="btn btn-secondary btn-sm" onclick="NckhPage.addAuthorRow()">+ Thêm tác giả</button>
                         </div>
                     </div>
@@ -1586,7 +1590,7 @@ const NckhPage = {
 
         const sumPct = Math.round(authors.reduce((s, a) => s + (Number(a.contributionPercent) || 0), 0));
         if (sumPct !== 100) {
-            Toast.error(`Tổng tỉ lệ đóng góp của các tác giả hiện là ${sumPct}%. Vui lòng điều chỉnh để bằng đúng 100% (hoặc bấm "⚡ Chia đều %").`);
+            Toast.error(`Tổng tỉ lệ đóng góp của các tác giả hiện là ${sumPct}%. Vui lòng điều chỉnh để bằng đúng 100% (hoặc bấm "Chia đều %").`);
             return;
         }
 
@@ -1862,19 +1866,19 @@ const NckhPage = {
         Modal.open('Tiện ích & Nhập nhanh NCKH', `
             <div class="nckh-sheet-actions">
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.exportImage()">
-                    <span>📷 Xuất ảnh báo cáo 2K PNG</span><span>PNG 2K</span>
+                    <span>${this._ico('camera', 15)} Xuất ảnh báo cáo 2K PNG</span><span>PNG 2K</span>
                 </button>
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.openTopicForm('topic_approved')">
-                    <span>📋 + Đề tài xét duyệt</span><span>Mới</span>
+                    <span>${this._ico('clipboard', 15)} + Đề tài xét duyệt</span><span>Mới</span>
                 </button>
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.openTopicForm('topic_accepted')">
-                    <span>✅ + Đề tài nghiệm thu</span><span>Mới</span>
+                    <span>${this._ico('check-circle', 15)} + Đề tài nghiệm thu</span><span>Mới</span>
                 </button>
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.openInitiativeForm('initiative_approved')">
-                    <span>💡 + SKCT xét duyệt</span><span>Mới</span>
+                    <span>${this._ico('lightbulb', 15)} + SKCT xét duyệt</span><span>Mới</span>
                 </button>
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.openInitiativeForm('initiative_recognized')">
-                    <span>🏆 + SKCT công nhận</span><span>Mới</span>
+                    <span>${this._ico('award', 15)} + SKCT công nhận</span><span>Mới</span>
                 </button>
             </div>
         `);
@@ -1902,17 +1906,17 @@ const NckhPage = {
             <div class="nckh-sheet-actions">
                 ${canPromoteTopic ? `
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.promoteTopicToAccepted(${item.id})">
-                    <span>⚡ Chuyển nghiệm thu</span><span>Tiến trình</span>
+                    <span>${this._ico('zap', 15)} Chuyển nghiệm thu</span><span>Tiến trình</span>
                 </button>` : ''}
                 ${canPromoteInit ? `
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();NckhPage.promoteInitiativeToRecognized(${item.id})">
-                    <span>⚡ Công nhận sáng kiến</span><span>Tiến trình</span>
+                    <span>${this._ico('zap', 15)} Công nhận sáng kiến</span><span>Tiến trình</span>
                 </button>` : ''}
                 <button type="button" class="nckh-sheet-btn" onclick="Modal.close();${isTopic ? `NckhPage.openTopicForm('${category}', ${item.id})` : `NckhPage.openInitiativeForm('${category}', ${item.id})`}">
-                    <span>✏️ Sửa hồ sơ</span><span>Chỉnh sửa</span>
+                    <span>${this._ico('edit', 15)} Sửa hồ sơ</span><span>Chỉnh sửa</span>
                 </button>
                 <button type="button" class="nckh-sheet-btn is-danger" onclick="Modal.close();NckhPage.deleteItem(${item.id})">
-                    <span>🗑️ Xoá hồ sơ</span><span>Xoá</span>
+                    <span>${this._ico('trash', 15)} Xoá hồ sơ</span><span>Xoá</span>
                 </button>
             </div>
         `);

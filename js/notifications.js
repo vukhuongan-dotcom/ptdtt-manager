@@ -83,7 +83,7 @@ const Notifications = {
             toStaffId: task.assignee,
             message: `${assignerName} giao cho bạn: "${task.title}"`,
             detail: task.desc || '',
-            category: cat.icon + ' ' + cat.label,
+            category: cat.label,
             priority: task.priority,
             deadline: task.deadline,
             createdAt: new Date().toISOString(),
@@ -156,7 +156,7 @@ const Notifications = {
             App.renderCurrentPage();
         }
         if (typeof Toast !== 'undefined') {
-            Toast.show('✅ Đã tiếp nhận công việc.', 'success');
+            Toast.show('Đã tiếp nhận công việc.', 'success');
         }
     },
 
@@ -481,14 +481,14 @@ const Notifications = {
 
     // ===== BELL ICON RENDERING =====
     bellIconSVG() {
-        return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
+        return Utils.icon('bell', 20) || `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`;
     },
 
     renderBellButton(position) {
         const count = this.getUnreadCount();
         const id = position === 'mobile' ? 'notif-bell-mobile' : 'notif-bell-desktop';
         return `
-        <button class="notif-bell-btn" id="${id}" aria-label="Thông báo" title="Thông báo" onclick="Notifications.togglePanel('${position}')">
+        <button type="button" class="notif-bell-btn" id="${id}" aria-label="Thông báo" title="Thông báo" onclick="Notifications.togglePanel('${position}')">
             ${this.bellIconSVG()}
             ${count > 0 ? `<span class="notif-badge">${count > 9 ? '9+' : count}</span>` : ''}
         </button>`;
@@ -534,10 +534,10 @@ const Notifications = {
         panel.className = 'notif-panel';
         panel.innerHTML = `
             <div class="notif-panel-header">
-                <span class="notif-panel-title">🔔 Thông báo</span>
+                <span class="notif-panel-title">${Utils.icon('bell', 15)} Thông báo</span>
                 <div style="display:flex;gap:6px">
-                    ${readCount > 0 ? `<button class="notif-mark-all notif-delete-read" onclick="event.stopPropagation();Notifications.deleteRead()">🗑️ Xoá đã đọc</button>` : ''}
-                    ${this.getUnreadCount() > 0 ? `<button class="notif-mark-all" onclick="event.stopPropagation();Notifications.markAllRead()">Đánh dấu đã đọc</button>` : ''}
+                    ${readCount > 0 ? `<button type="button" class="notif-mark-all notif-delete-read" onclick="event.stopPropagation();Notifications.deleteRead()">${Utils.icon('trash', 14)} Xoá đã đọc</button>` : ''}
+                    ${this.getUnreadCount() > 0 ? `<button type="button" class="notif-mark-all" onclick="event.stopPropagation();Notifications.markAllRead()">Đánh dấu đã đọc</button>` : ''}
                 </div>
             </div>
             <div class="notif-panel-body">
@@ -977,50 +977,50 @@ const Notifications = {
     _iconForPilotItem(n) {
         if (n.module === 'approval') {
             const map = {
-                surgery_approved: '✅',
-                surgery_approved_with_exception: '⚡',
-                surgery_emergency_exception: '⚡',
-                surgery_returned_for_revision: '↩️',
-                surgery_post_approval_hold: '⏸️',
-                surgery_revoked: '🚫',
-                surgery_preapproved: '☑️',
-                surgery_ready_for_attending: '🩺',
-                surgery_submitted: '🚀'
+                surgery_approved: 'check-circle',
+                surgery_approved_with_exception: 'zap',
+                surgery_emergency_exception: 'zap',
+                surgery_returned_for_revision: 'rotate-ccw',
+                surgery_post_approval_hold: 'pause',
+                surgery_revoked: 'ban',
+                surgery_preapproved: 'check',
+                surgery_ready_for_attending: 'stethoscope',
+                surgery_submitted: 'send'
             };
-            return map[n.type] || '📋';
+            return Utils.icon(map[n.type] || 'clipboard', 16);
         }
         if (n.module === 'robot') {
             const rbtMap = {
-                robot_consult_requested: '📥',
-                robot_consult_scheduled: '📅',
-                robot_consult_decided: '🩺',
-                robot_readmit_reminder: '🏠',
-                robot_assistants_reset: '⚠️',
-                robot_assistants_assigned: '🤖'
+                robot_consult_requested: 'inbox',
+                robot_consult_scheduled: 'calendar',
+                robot_consult_decided: 'stethoscope',
+                robot_readmit_reminder: 'building',
+                robot_assistants_reset: 'alert-triangle',
+                robot_assistants_assigned: 'bot'
             };
-            return rbtMap[n.type] || '🤖';
+            return Utils.icon(rbtMap[n.type] || 'bot', 16);
         }
         if (n.module === 'task') {
-            if (n.type === 'task_completed') return '🎉';
-            if (n.type === 'task_accepted') return '✅';
-            return '📋';
+            if (n.type === 'task_completed') return Utils.icon('award', 16);
+            if (n.type === 'task_accepted') return Utils.icon('check-circle', 16);
+            return Utils.icon('clipboard', 16);
         }
         if (n.module === 'schedule') {
-            return n.type === 'reminder_tomorrow_digest' ? '🌙' : '📅';
+            return Utils.icon(n.type === 'reminder_tomorrow_digest' ? 'moon' : 'calendar', 16);
         }
         if (n.module === 'surgery') {
-            if (n.type === 'surgery_case_cancelled') return '❌';
-            if (n.type === 'surgery_case_restored') return '♻️';
-            if (n.type === 'surgery_case_unassigned') return '🔄';
-            return '🔪';
+            if (n.type === 'surgery_case_cancelled') return Utils.icon('x-circle', 16);
+            if (n.type === 'surgery_case_restored') return Utils.icon('recycle', 16);
+            if (n.type === 'surgery_case_unassigned') return Utils.icon('refresh', 16);
+            return Utils.icon('activity', 16);
         }
         if (n.module === 'shcm_plan') {
-            if (String(n.type || '').includes('t60')) return '⏰';
-            if (String(n.type || '').startsWith('shcm_') || String(n.type || '').startsWith('reminder_shcm')) return '🎓';
-            if (String(n.type || '').includes('cancelled')) return '🚫';
-            return '🗓️';
+            if (String(n.type || '').includes('t60')) return Utils.icon('clock', 16);
+            if (String(n.type || '').startsWith('shcm_') || String(n.type || '').startsWith('reminder_shcm')) return Utils.icon('graduation-cap', 16);
+            if (String(n.type || '').includes('cancelled')) return Utils.icon('ban', 16);
+            return Utils.icon('calendar', 16);
         }
-        return '🔔';
+        return Utils.icon('bell', 16);
     },
 
     _groupDateLabel(isoStr) {
@@ -1059,7 +1059,7 @@ const Notifications = {
         const filterChips = [
             ['all', 'Tất cả'],
             ['unread', `Chưa đọc${unread > 0 ? ` (${unread})` : ''}`],
-            ['urgent', '🔴 Khẩn'],
+            ['urgent', `${Utils.icon('alert-triangle', 13)} Khẩn`],
             ['approval', 'Duyệt mổ'],
             ['robot', 'Robot'],
             ['schedule', 'Lịch tuần'],
@@ -1084,19 +1084,19 @@ const Notifications = {
             <div class="notif-drawer-header notif-drawer-header--feed ${hasBulkActions ? 'notif-drawer-header--with-bulk' : ''}">
                 <div class="notif-drawer-header-top">
                     <div class="notif-drawer-title-row">
-                        <span class="notif-drawer-title">🔔 Thông báo</span>
+                        <span class="notif-drawer-title">${Utils.icon('bell', 16)} Thông báo</span>
                         <span class="notif-pilot-pill">Pilot</span>
                         ${unread > 0 ? `<span class="notif-unread-pill">${unread} mới</span>` : ''}
                     </div>
                     <div class="notif-drawer-actions">
-                        <button type="button" class="notif-icon-btn" title="Cài đặt Push & Thiết bị" aria-label="Cài đặt Push" onclick="Notifications._switchPilotView('settings')">⚙️</button>
-                        <button type="button" class="notif-icon-btn" title="Đóng" aria-label="Đóng" onclick="Notifications.closePanel()">✕</button>
+                        <button type="button" class="notif-icon-btn" title="Cài đặt Push & Thiết bị" aria-label="Cài đặt Push" onclick="Notifications._switchPilotView('settings')">${Utils.icon('settings', 16)}</button>
+                        <button type="button" class="notif-icon-btn" title="Đóng" aria-label="Đóng" onclick="Notifications.closePanel()">${Utils.icon('x', 16)}</button>
                     </div>
                 </div>
                 ${hasBulkActions ? `
                 <div class="notif-drawer-bulk-actions">
-                    ${unread > 0 ? `<button type="button" class="notif-text-btn" onclick="Notifications.markAllRead()">✓ Đọc hết</button>` : ''}
-                    ${hasRead ? `<button type="button" class="notif-text-btn notif-text-danger" onclick="Notifications.deleteRead()">🗑️ Xoá đã đọc</button>` : ''}
+                    ${unread > 0 ? `<button type="button" class="notif-text-btn" onclick="Notifications.markAllRead()">${Utils.icon('check', 14)} Đọc hết</button>` : ''}
+                    ${hasRead ? `<button type="button" class="notif-text-btn notif-text-danger" onclick="Notifications.deleteRead()">${Utils.icon('trash', 14)} Xoá đã đọc</button>` : ''}
                 </div>` : ''}
             </div>
             <div class="notif-filter-bar" role="tablist" aria-label="Lọc thông báo">
@@ -1147,7 +1147,7 @@ const Notifications = {
                 <div class="notif-item-msg">${escMsg}</div>
                 <div class="notif-item-footer-row">
                     <span class="notif-item-time">${Utils.escapeHtml(this.timeAgo(n.createdAt))}</span>
-                    ${canAcceptTask ? `<button type="button" class="notif-task-accept-btn" onclick="event.stopPropagation();Notifications.acceptTask(${n.id})">✅ Tiếp nhận</button>` : ''}
+                    ${canAcceptTask ? `<button type="button" class="notif-task-accept-btn" onclick="event.stopPropagation();Notifications.acceptTask(${n.id})">${Utils.icon('check-circle', 14)} Tiếp nhận</button>` : ''}
                 </div>
             </div>
             ${!n.read ? '<div class="notif-item-dot" aria-label="Chưa đọc"></div>' : ''}
@@ -1227,8 +1227,8 @@ const Notifications = {
         return `
             <div class="notif-diag-card" id="notif-push-diag-card">
                 <div class="notif-diag-head">
-                    <span class="notif-settings-heading" style="margin:0;">🩺 Chẩn đoán Web Push (Pilot)</span>
-                    <button type="button" class="notif-text-btn" id="notif-diag-refresh-btn" onclick="Notifications.refreshPushDiagnostics()">🔄 Kiểm tra lại</button>
+                    <span class="notif-settings-heading" style="margin:0;">${Utils.icon('stethoscope', 15)} Chẩn đoán Web Push (Pilot)</span>
+                    <button type="button" class="notif-text-btn" id="notif-diag-refresh-btn" onclick="Notifications.refreshPushDiagnostics()">${Utils.icon('refresh', 14)} Kiểm tra lại</button>
                 </div>
                 <div class="notif-diag-grid">
                     <div class="notif-diag-row"><span>Quyền thông báo</span>${permBadge}</div>
@@ -1239,7 +1239,7 @@ const Notifications = {
                     <div class="notif-diag-row"><span>Gửi thử gần nhất</span><span class="notif-diag-pill ${testCls}">${Utils.escapeHtml(testText)}</span></div>
                     ${swErrHtml}
                 </div>
-                ${swMismatch ? `<div class="notif-diag-actions"><button type="button" class="btn btn-primary notif-action-btn" id="notif-activate-sw-btn" onclick="Notifications.activateWaitingSwNow()">⬆️ Cập nhật Service Worker ngay</button></div>` : ''}
+                ${swMismatch ? `<div class="notif-diag-actions"><button type="button" class="btn btn-primary notif-action-btn" id="notif-activate-sw-btn" onclick="Notifications.activateWaitingSwNow()">${Utils.icon('upload', 14)} Cập nhật Service Worker ngay</button></div>` : ''}
             </div>
         `;
     },
@@ -1262,7 +1262,7 @@ const Notifications = {
         if (needIosInstall) {
             statusGuideHtml = `
                 <div class="notif-ios-guide">
-                    <div class="notif-ios-guide-title">📱 Hướng dẫn bật thông báo trên iPhone / iPad (iOS &ge; 16.4)</div>
+                    <div class="notif-ios-guide-title">${Utils.icon('smartphone', 15)} Hướng dẫn bật thông báo trên iPhone / iPad (iOS &ge; 16.4)</div>
                     <ol class="notif-ios-steps">
                         <li>Chạm biểu tượng <strong>Chia sẻ (□↑)</strong> ở thanh dưới Safari.</li>
                         <li>Chọn <strong>Thêm vào Màn hình chính</strong> (<em>Add to Home Screen</em>).</li>
@@ -1275,17 +1275,17 @@ const Notifications = {
             `;
         } else {
             const permText = info.permission === 'granted'
-                ? '✅ Trình duyệt đã cấp quyền thông báo'
+                ? `${Utils.icon('check-circle', 15)} Trình duyệt đã cấp quyền thông báo`
                 : info.permission === 'denied'
-                    ? '🚫 Trình duyệt đang chặn thông báo — vui lòng mở Cài đặt trình duyệt để cấp lại quyền.'
-                    : '🔔 Thiết bị sẵn sàng bật thông báo dạng App.';
+                    ? `${Utils.icon('ban', 15)} Trình duyệt đang chặn thông báo — vui lòng mở Cài đặt trình duyệt để cấp lại quyền.`
+                    : `${Utils.icon('bell', 15)} Thiết bị sẵn sàng bật thông báo dạng App.`;
             statusGuideHtml = `
                 <div class="notif-push-status-card">
                     <div class="notif-push-status-text">${permText}</div>
                     <div class="notif-push-btn-row">
-                        ${info.permission !== 'denied' ? `<button type="button" class="btn btn-primary notif-action-btn" onclick="Notifications.enablePushOnCurrentDevice()">🔔 Bật thông báo trên máy này</button>` : ''}
-                        <button type="button" class="btn btn-secondary notif-action-btn" id="notif-test-push-btn" onclick="Notifications.sendTestPush()">📲 Gửi thử về máy này</button>
-                        <button type="button" class="btn btn-secondary notif-action-btn" id="notif-test-lockscreen-btn" onclick="Notifications.sendDelayedLockscreenTestPush(5)">🔒 Thử màn hình khóa (5 giây)</button>
+                        ${info.permission !== 'denied' ? `<button type="button" class="btn btn-primary notif-action-btn" onclick="Notifications.enablePushOnCurrentDevice()">${Utils.icon('bell', 15)} Bật thông báo trên máy này</button>` : ''}
+                        <button type="button" class="btn btn-secondary notif-action-btn" id="notif-test-push-btn" onclick="Notifications.sendTestPush()">${Utils.icon('send', 15)} Gửi thử về máy này</button>
+                        <button type="button" class="btn btn-secondary notif-action-btn" id="notif-test-lockscreen-btn" onclick="Notifications.sendDelayedLockscreenTestPush(5)">${Utils.icon('lock', 15)} Thử màn hình khóa (5 giây)</button>
                     </div>
                     ${info.isIOS ? `<p class="notif-ios-note">Mẹo kiểm thử iPhone: Bấm <strong>Thử màn hình khóa (5 giây)</strong> rồi bấm nút nguồn khóa máy ngay — thông báo sẽ hiện trên màn hình khóa.</p>` : ''}
                 </div>
@@ -1295,7 +1295,7 @@ const Notifications = {
         const isAndroid = /android/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
         const iosSettingsGuideHtml = `
             <div class="notif-ios-guide notif-ios-settings-guide" id="notif-ios-settings-guide">
-                <div class="notif-ios-guide-title">🍏 Cài đặt iPhone để hiện Màn hình khóa &amp; có Âm báo</div>
+                <div class="notif-ios-guide-title">${Utils.icon('smartphone', 15)} Cài đặt iPhone để hiện Màn hình khóa &amp; có Âm báo</div>
                 <ol class="notif-ios-steps">
                     <li>Mở <strong>Cài đặt iPhone → Thông báo → PTDTT Manager</strong>.</li>
                     <li>Bật <strong>Cho phép thông báo</strong>, tick đủ <strong>Màn hình khóa</strong>, <strong>Trung tâm thông báo</strong> và <strong>Biểu ngữ</strong> (nên chọn <strong>Kiểu biểu ngữ: Liên tục</strong>).</li>
@@ -1306,7 +1306,7 @@ const Notifications = {
         `;
         const androidSettingsGuideHtml = `
             <div class="notif-ios-guide notif-android-settings-guide" id="notif-android-settings-guide">
-                <div class="notif-ios-guide-title">🤖 Cài đặt Android để nhận thông báo nhanh &amp; không bị ngủ đông</div>
+                <div class="notif-ios-guide-title">${Utils.icon('smartphone', 15)} Cài đặt Android để nhận thông báo nhanh &amp; không bị ngủ đông</div>
                 <ol class="notif-ios-steps">
                     <li>Mở <strong>Cài đặt → Ứng dụng → Chrome</strong> (và <strong>PTDTT Manager</strong> nếu cài dạng App) → <strong>Pin</strong> → chọn <strong>Không hạn chế (Unrestricted)</strong>.</li>
                     <li>Mở mục <strong>Thông báo</strong> của ứng dụng → bật <strong>Cho phép thông báo</strong>, <strong>Biểu ngữ / Màn hình khóa</strong>, <strong>Âm thanh</strong> và <strong>Rung</strong>.</li>
@@ -1319,22 +1319,22 @@ const Notifications = {
             : (iosSettingsGuideHtml + androidSettingsGuideHtml);
 
         const modRows = [
-            ['approval', '📋 Duyệt mổ tại khoa'],
-            ['robot', '🤖 Điều phối Robot & Phụ mổ'],
-            ['schedule', '📅 Lịch phân công tuần'],
-            ['surgery', '🔪 Danh sách ca mổ tuần'],
-            ['shcm_plan', '🎓 SHCM & Kế hoạch tháng'],
-            ['task', '✅ Công việc được giao'],
+            ['approval', `${Utils.icon('clipboard', 14)} Duyệt mổ tại khoa`],
+            ['robot', `${Utils.icon('bot', 14)} Điều phối Robot & Phụ mổ`],
+            ['schedule', `${Utils.icon('calendar', 14)} Lịch phân công tuần`],
+            ['surgery', `${Utils.icon('activity', 14)} Danh sách ca mổ tuần`],
+            ['shcm_plan', `${Utils.icon('graduation-cap', 14)} SHCM & Kế hoạch tháng`],
+            ['task', `${Utils.icon('check-circle', 14)} Công việc được giao`],
         ];
 
         return `
             <div class="notif-drawer-header">
                 <div class="notif-drawer-title-row">
-                    <button type="button" class="notif-icon-btn" title="Quay lại danh sách" aria-label="Quay lại" onclick="Notifications._switchPilotView('feed')">←</button>
-                    <span class="notif-drawer-title">⚙️ Cài đặt Push (${unread})</span>
+                    <button type="button" class="notif-icon-btn" title="Quay lại danh sách" aria-label="Quay lại" onclick="Notifications._switchPilotView('feed')">${Utils.icon('arrow-left', 16)}</button>
+                    <span class="notif-drawer-title">${Utils.icon('settings', 16)} Cài đặt Push (${unread})</span>
                 </div>
                 <div class="notif-drawer-actions">
-                    <button type="button" class="notif-icon-btn" title="Đóng" aria-label="Đóng" onclick="Notifications.closePanel()">✕</button>
+                    <button type="button" class="notif-icon-btn" title="Đóng" aria-label="Đóng" onclick="Notifications.closePanel()">${Utils.icon('x', 16)}</button>
                 </div>
             </div>
             <div class="notif-drawer-body notif-settings-body">
@@ -1350,9 +1350,9 @@ const Notifications = {
                     <div class="notif-toggle-row notif-sound-row">
                         <label style="display:flex;align-items:center;gap:8px;flex:1;cursor:pointer;">
                             <input type="checkbox" id="notif-inapp-sound-toggle" ${soundChecked ? 'checked' : ''} onchange="Notifications.updateInAppSoundPref(this.checked)">
-                            <span>🔊 Âm báo trong app (tin Khẩn / Quan trọng)</span>
+                            <span>${Utils.icon('volume', 14)} Âm báo trong app (tin Khẩn / Quan trọng)</span>
                         </label>
-                        <button type="button" class="notif-text-btn" id="notif-test-sound-btn" onclick="Notifications.playInAppAlertSound('urgent', { force: true })">🔊 Nghe thử</button>
+                        <button type="button" class="notif-text-btn" id="notif-test-sound-btn" onclick="Notifications.playInAppAlertSound('urgent', { force: true })">${Utils.icon('volume', 14)} Nghe thử</button>
                     </div>
                     <label class="notif-toggle-row">
                         <span>Giờ yên tĩnh (${Utils.escapeHtml(prefs.quietStart || '22:00')}–${Utils.escapeHtml(prefs.quietEnd || '06:30')}, chỉ tin Khẩn xuyên giờ)</span>
@@ -1656,16 +1656,16 @@ const Notifications = {
         const isIosInstall = info.isIOS && !info.isStandalone;
         bar.innerHTML = `
             <div class="notif-onboard-text">
-                <strong>🔔 Thử nghiệm Thông báo Điện thoại (Pilot):</strong>
+                <strong>${Utils.icon('bell', 15)} Thử nghiệm Thông báo Điện thoại (Pilot):</strong>
                 ${isIosInstall
                     ? 'Trên iPhone, bấm Chia sẻ (□↑) → Thêm vào Màn hình chính để nhận thông báo như App.'
                     : 'Bật thông báo đẩy để nhận tin duyệt mổ, điều phối Robot & công việc ngay trên máy.'}
             </div>
             <div class="notif-onboard-actions">
                 <button type="button" class="btn btn-primary notif-onboard-btn" onclick="${isIosInstall ? `Notifications._openPilotDrawer();Notifications._switchPilotView('settings')` : `Notifications.enablePushOnCurrentDevice()`}">
-                    ${isIosInstall ? '📱 Xem 3 bước cài' : '🔔 Bật ngay'}
+                    ${isIosInstall ? `${Utils.icon('book-open', 14)} Xem 3 bước cài` : `${Utils.icon('bell', 14)} Bật ngay`}
                 </button>
-                <button type="button" class="notif-onboard-close" aria-label="Ẩn gợi ý 7 ngày" onclick="Notifications.dismissOnboardingBanner()">✕</button>
+                <button type="button" class="notif-onboard-close" aria-label="Ẩn gợi ý 7 ngày" onclick="Notifications.dismissOnboardingBanner()">${Utils.icon('x', 15)}</button>
             </div>
         `;
         host.prepend(bar);
@@ -1682,28 +1682,28 @@ const Notifications = {
         const isAssigned = n.type === 'task_assigned';
         const isApproval = n.sourceType === 'surgery_approval';
         const isRobot = n.sourceType === 'robot_coordination';
-        let icon = isAssigned ? '📋' : n.type === 'task_completed' ? '🎉' : '✅';
+        let icon = Utils.icon(isAssigned ? 'clipboard' : n.type === 'task_completed' ? 'award' : 'check-circle', 16);
         if (isApproval) {
             const map = {
-                surgery_approved: '✅',
-                surgery_approved_with_exception: '⚡',
-                surgery_emergency_exception: '⚡',
-                surgery_returned_for_revision: '↩️',
-                surgery_post_approval_hold: '⏸️',
-                surgery_revoked: '🚫',
-                surgery_preapproved: '☑️',
-                surgery_ready_for_attending: '🩺',
-                surgery_submitted: '🚀'
+                surgery_approved: 'check-circle',
+                surgery_approved_with_exception: 'zap',
+                surgery_emergency_exception: 'zap',
+                surgery_returned_for_revision: 'rotate-ccw',
+                surgery_post_approval_hold: 'pause',
+                surgery_revoked: 'ban',
+                surgery_preapproved: 'check',
+                surgery_ready_for_attending: 'stethoscope',
+                surgery_submitted: 'send'
             };
-            icon = map[n.type] || '📋';
+            icon = Utils.icon(map[n.type] || 'clipboard', 16);
         } else if (isRobot) {
             const rbtMap = {
-                robot_consult_requested: '📥',
-                robot_consult_scheduled: '📅',
-                robot_consult_decided: '🩺',
-                robot_readmit_reminder: '🏠'
+                robot_consult_requested: 'inbox',
+                robot_consult_scheduled: 'calendar',
+                robot_consult_decided: 'stethoscope',
+                robot_readmit_reminder: 'building'
             };
-            icon = rbtMap[n.type] || '🤖';
+            icon = Utils.icon(rbtMap[n.type] || 'bot', 16);
         }
         const unreadClass = n.read ? '' : 'unread';
         const safeMsg = (isApproval || isRobot) ? Utils.escapeHtml(n.message || '') : n.message;
@@ -1746,10 +1746,10 @@ const Notifications = {
             const priorityLabel = task ? Utils.priorityLabel(task.priority) : '';
             const deadlineText = task?.deadline ? Utils.formatDateShort(task.deadline) : '—';
 
-            Modal.open('📋 Công việc mới', `
+            Modal.open('Công việc mới', `
                 <div class="notif-accept-modal">
                     <div class="notif-accept-header">
-                        <span class="notif-accept-badge">${cat ? cat.icon + ' ' + cat.label : ''}</span>
+                        <span class="notif-accept-badge">${cat ? Utils.icon(cat.iconName || 'clipboard', 13) + ' ' + cat.label : ''}</span>
                         <span class="badge ${task ? Utils.priorityBadge(task.priority) : ''}">${priorityLabel}</span>
                     </div>
                     <h3 class="notif-accept-title">${Utils.escapeHtml(task?.title || notif.message || '')}</h3>
@@ -1762,7 +1762,7 @@ const Notifications = {
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" onclick="Notifications.markRead(${notif.id});Modal.close()">Để sau</button>
                         <button type="button" class="btn btn-primary" onclick="Notifications.acceptTask(${notif.id})">
-                            ✅ Tiếp nhận công việc
+                            ${Utils.icon('check-circle', 15)} Tiếp nhận công việc
                         </button>
                     </div>
                 </div>

@@ -8,6 +8,12 @@ const DashboardPage = {
     _myWorkSummary: null,
     _myWorkLoading: false,
 
+    _ico(name, size = 15) {
+        return (typeof PTDTTIcons !== 'undefined' && typeof PTDTTIcons.svg === 'function')
+            ? PTDTTIcons.svg(name, size)
+            : '';
+    },
+
     setMobileTab(tab) {
         const next = (tab === 'analytics') ? 'analytics' : 'today';
         this._mobileTab = next;
@@ -106,17 +112,15 @@ const DashboardPage = {
             </div>
             <div class="flex items-center gap-12 dash-header-right">
                 <div>
-                    <div class="dash-date-label">${new Date().toLocaleDateString('vi-VN', {weekday:'long', day:'2-digit', month:'long', year:'numeric'})}</div>
-                    <div id="live-clock" class="dash-clock"></div>
+                    <div class="dash-date-label tnum">${new Date().toLocaleDateString('vi-VN', {weekday:'long', day:'2-digit', month:'long', year:'numeric'})}</div>
+                    <div id="live-clock" class="dash-clock tnum"></div>
                 </div>
             </div>
         </div>
 
-        ${this.renderBirthdayBanner(todayBirthdays, today)}
-
         <div class="dash-mobile-tabs" role="tablist" aria-label="Phân khu Tổng quan">
-            <button type="button" class="dash-mobile-tab-btn ${!isAnalyticsTab ? 'is-active' : ''}" role="tab" aria-selected="${!isAnalyticsTab ? 'true' : 'false'}" data-dash-tab="today" onclick="DashboardPage.setMobileTab('today')">⚡ Hôm nay</button>
-            <button type="button" class="dash-mobile-tab-btn ${isAnalyticsTab ? 'is-active' : ''}" role="tab" aria-selected="${isAnalyticsTab ? 'true' : 'false'}" data-dash-tab="analytics" onclick="DashboardPage.setMobileTab('analytics')">📈 Phân tích</button>
+            <button type="button" class="dash-mobile-tab-btn ${!isAnalyticsTab ? 'is-active' : ''}" role="tab" aria-selected="${!isAnalyticsTab ? 'true' : 'false'}" data-dash-tab="today" onclick="DashboardPage.setMobileTab('today')">${this._ico('zap', 15)} Hôm nay</button>
+            <button type="button" class="dash-mobile-tab-btn ${isAnalyticsTab ? 'is-active' : ''}" role="tab" aria-selected="${isAnalyticsTab ? 'true' : 'false'}" data-dash-tab="analytics" onclick="DashboardPage.setMobileTab('analytics')">${this._ico('trending-up', 15)} Phân tích</button>
         </div>
 
         <!-- TOP STATS GRID -->
@@ -149,8 +153,8 @@ const DashboardPage = {
                             </svg>
                         </div>
                     </div>
-                    <div class="stat-value">${present}<span class="stat-value-suffix">/${allStaff.length}</span></div>
-                    <div class="stat-change">${absentList.length ? absentList.join(' · ') : '✅ Đủ nhân sự'}</div>
+                    <div class="stat-value tnum">${present}<span class="stat-value-suffix">/${allStaff.length}</span></div>
+                    <div class="stat-change">${absentList.length ? absentList.join(' · ') : `${this._ico('check-circle', 13)} Đủ nhân sự`}</div>
                 </div>`;
             })()}
 
@@ -161,8 +165,8 @@ const DashboardPage = {
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
                     </div>
                 </div>
-                <div class="stat-value">${currentInpatients > 0 ? currentInpatients : '—'}</div>
-                <div class="stat-change">📋 ${latestReport ? latestReport.shortLabel : 'Đang cập nhật'}</div>
+                <div class="stat-value tnum">${currentInpatients > 0 ? currentInpatients : '—'}</div>
+                <div class="stat-change tnum">${this._ico('clipboard', 13)} ${latestReport ? latestReport.shortLabel : 'Đang cập nhật'}</div>
             </div>
 
             <div class="stat-card stat-card-interactive slide-up" style="cursor:pointer" role="button" tabindex="0" data-dash-nav="surgery" onclick="App.navigate('surgery')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();App.navigate('surgery');}" title="Nhấn để xem Lịch mổ tuần">
@@ -176,7 +180,7 @@ const DashboardPage = {
                         </svg>
                     </div>
                 </div>
-                <div class="stat-value">${dailyS.total}</div>
+                <div class="stat-value tnum">${dailyS.total}</div>
                 ${(() => {
                     const shortTypeMap = { chuongtrinh: 'CT', yeucau: 'YC', bankhan: 'BK', robot: 'Robot' };
                     const fullSummary = Object.entries(SURGERY_TYPES).map(([k, t]) => `${t.label}: ${dailyS[k] || 0}`).join(' · ');
@@ -184,7 +188,7 @@ const DashboardPage = {
                         .filter(([k]) => (dailyS[k] || 0) > 0)
                         .map(([k, t]) => `${shortTypeMap[k] || t.label}: ${dailyS[k]}`);
                     const compactSummary = compactParts.length > 0 ? compactParts.join(' · ') : 'Chưa có ca mổ';
-                    return `<div class="stat-change stat-change-surgery" title="${fullSummary}">${compactSummary}</div>`;
+                    return `<div class="stat-change stat-change-surgery tnum" title="${fullSummary}">${compactSummary}</div>`;
                 })()}
             </div>
 
@@ -200,18 +204,20 @@ const DashboardPage = {
                         </svg>
                     </div>
                 </div>
-                <div class="stat-value">${(plans || []).filter(p => p.date && p.date.startsWith(today.slice(0, 7))).length}</div>
-                <div class="stat-change">📅 Lịch SHCM & công tác khoa</div>
+                <div class="stat-value tnum">${(plans || []).filter(p => p.date && p.date.startsWith(today.slice(0, 7))).length}</div>
+                <div class="stat-change">${this._ico('calendar', 13)} Lịch SHCM &amp; công tác khoa</div>
             </div>
         </div>
+
+        ${this.renderBirthdayBanner(todayBirthdays, today)}
 
         ${this.renderMyWorkPanel(surgeries, reports7h, reports16h, today, _now)}
 
         <div class="dash-quick-shortcuts" role="navigation" aria-label="Lối tắt nhanh">
-            <button type="button" class="dash-shortcut-pill" data-dash-shortcut="robot-schedule" onclick="App.navigate('robot-schedule')">🤖 Mổ Robot</button>
-            <button type="button" class="dash-shortcut-pill" data-dash-shortcut="rooms" onclick="App.navigate('rooms')">🏥 Phòng bệnh</button>
-            ${canSeeApproval ? `<button type="button" class="dash-shortcut-pill" data-dash-shortcut="surgery-approval" onclick="App.navigate('surgery-approval')">✅ Duyệt mổ</button>` : ''}
-            <button type="button" class="dash-shortcut-pill" data-dash-shortcut="schedule" onclick="App.navigate('schedule')">📅 Phân công trực</button>
+            <button type="button" class="dash-shortcut-pill" data-dash-shortcut="robot-schedule" onclick="App.navigate('robot-schedule')">${this._ico('bot', 15)} Mổ Robot</button>
+            <button type="button" class="dash-shortcut-pill" data-dash-shortcut="rooms" onclick="App.navigate('rooms')">${this._ico('bed', 15)} Phòng bệnh</button>
+            ${canSeeApproval ? `<button type="button" class="dash-shortcut-pill" data-dash-shortcut="surgery-approval" onclick="App.navigate('surgery-approval')">${this._ico('check-circle', 15)} Duyệt mổ</button>` : ''}
+            <button type="button" class="dash-shortcut-pill" data-dash-shortcut="schedule" onclick="App.navigate('schedule')">${this._ico('calendar', 15)} Phân công trực</button>
         </div>
 
         <!-- HERO ANALYTICS ROW (2/3 + 1/3 Grid) -->
@@ -220,13 +226,13 @@ const DashboardPage = {
             <div class="trend-chart-card">
                 <div class="trend-chart-header">
                     <div>
-                        <div class="trend-chart-title">📈 Xu hướng phẫu thuật ${this._trendMonths || 6} tháng</div>
-                        <div class="trend-chart-subtitle">Cơ cấu loại phẫu thuật & tổng số ca theo tháng</div>
+                        <div class="trend-chart-title">${this._ico('trending-up', 17)} Xu hướng phẫu thuật ${this._trendMonths || 6} tháng</div>
+                        <div class="trend-chart-subtitle">Cơ cấu loại phẫu thuật &amp; tổng số ca theo tháng</div>
                     </div>
                     <div class="trend-filter-pills">
-                        <button class="trend-filter-btn ${this._trendMonths === 6 ? 'active' : ''}" onclick="DashboardPage.setTrendFilter(6)">6 Tháng</button>
-                        <button class="trend-filter-btn ${this._trendMonths === 12 ? 'active' : ''}" onclick="DashboardPage.setTrendFilter(12)">12 Tháng</button>
-                        <button class="trend-filter-btn ${this._trendMonths === 'year' ? 'active' : ''}" onclick="DashboardPage.setTrendFilter('year')">Năm 2026</button>
+                        <button type="button" class="trend-filter-btn ${this._trendMonths === 6 ? 'active' : ''}" onclick="DashboardPage.setTrendFilter(6)">6 Tháng</button>
+                        <button type="button" class="trend-filter-btn ${this._trendMonths === 12 ? 'active' : ''}" onclick="DashboardPage.setTrendFilter(12)">12 Tháng</button>
+                        <button type="button" class="trend-filter-btn ${this._trendMonths === 'year' ? 'active' : ''}" onclick="DashboardPage.setTrendFilter('year')">Năm 2026</button>
                     </div>
                 </div>
 
@@ -234,23 +240,23 @@ const DashboardPage = {
                 <div class="trend-kpi-strip">
                     <div class="trend-kpi-item">
                         <div class="trend-kpi-lbl">Tổng số ca</div>
-                        <div class="trend-kpi-val text-dark">${totalRecentCases.toLocaleString('vi-VN')} <span class="trend-kpi-unit">ca</span></div>
-                        <div class="trend-kpi-sub">${recentMonths.length} tháng qua</div>
+                        <div class="trend-kpi-val text-dark tnum">${totalRecentCases.toLocaleString('vi-VN')} <span class="trend-kpi-unit">ca</span></div>
+                        <div class="trend-kpi-sub tnum">${recentMonths.length} tháng qua</div>
                     </div>
                     <div class="trend-kpi-item">
                         <div class="trend-kpi-lbl">Trung bình / tháng</div>
-                        <div class="trend-kpi-val text-green">${avgMonthly}${avgRef.avgValue !== null ? ' <span class="trend-kpi-unit">ca</span>' : ''}</div>
-                        <div class="trend-kpi-sub">${avgRef.completedCount > 0 ? `TB ${avgRef.completedCount} tháng trước` : 'Chưa đủ tháng hoàn tất'}</div>
+                        <div class="trend-kpi-val text-green tnum">${avgMonthly}${avgRef.avgValue !== null ? ' <span class="trend-kpi-unit">ca</span>' : ''}</div>
+                        <div class="trend-kpi-sub tnum">${avgRef.completedCount > 0 ? `TB ${avgRef.completedCount} tháng trước` : 'Chưa đủ tháng hoàn tất'}</div>
                     </div>
                     <div class="trend-kpi-item">
                         <div class="trend-kpi-lbl">PT Yêu cầu</div>
-                        <div class="trend-kpi-val text-amber">${typeBreakdown.yeucauPct}%</div>
-                        <div class="trend-kpi-sub">${typeBreakdown.yeucau} ca</div>
+                        <div class="trend-kpi-val text-amber tnum">${typeBreakdown.yeucauPct}%</div>
+                        <div class="trend-kpi-sub tnum">${typeBreakdown.yeucau} ca</div>
                     </div>
                     <div class="trend-kpi-item">
                         <div class="trend-kpi-lbl">Xâm lấn tối thiểu (MIS)</div>
-                        <div class="trend-kpi-val text-blue">${misStats.misPct}%</div>
-                        <div class="trend-kpi-sub">Nội soi + Robot (${misStats.misCases} ca)</div>
+                        <div class="trend-kpi-val text-blue tnum">${misStats.misPct}%</div>
+                        <div class="trend-kpi-sub tnum">Nội soi + Robot (${misStats.misCases} ca)</div>
                     </div>
                 </div>
 
@@ -280,7 +286,7 @@ const DashboardPage = {
                     </button>
                     <button type="button" class="trend-legend-item ${this._hiddenSeries['total'] ? 'inactive' : ''}" data-series="total" onclick="DashboardPage.toggleSeries('total')">
                         <div class="trend-legend-dot trend-dot-total"></div>
-                        ● Tổng số ca
+                        Tổng số ca
                     </button>
                     <div class="trend-legend-item trend-legend-ref" title="Đường trung bình các tháng lịch đã hoàn tất">
                         <div class="trend-legend-line-dashed"></div>
@@ -294,8 +300,8 @@ const DashboardPage = {
                 <!-- WIDGET 1: Chỉ số Phẫu thuật Mũi nhọn (MIS Index) -->
                 <div class="widget-card mis-widget">
                     <div class="widget-header-flex">
-                        <h3 class="widget-title mb-0">🤖 Phẫu thuật Mũi nhọn (MIS)</h3>
-                        <span class="mis-score-badge">⭐ Ngoại khoa Hiện đại</span>
+                        <h3 class="widget-title mb-0">${this._ico('bot', 17)} Phẫu thuật Mũi nhọn (MIS)</h3>
+                        <span class="mis-score-badge">${this._ico('award', 13)} Ngoại khoa Hiện đại</span>
                     </div>
 
                     <div class="mis-content-wrap">
@@ -309,7 +315,7 @@ const DashboardPage = {
                                     <path class="mis-circle-robot" stroke-dashoffset="-${misStats.noisoiPct}" stroke-dasharray="${misStats.robotPct}, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831" stroke-width="4.2" stroke-linecap="round" fill="none"/>
                                 </svg>
                                 <div class="mis-donut-center">
-                                    <div class="mis-donut-val">${misStats.misPct}%</div>
+                                    <div class="mis-donut-val tnum">${misStats.misPct}%</div>
                                     <div class="mis-donut-lbl">MIS Rate</div>
                                 </div>
                             </div>
@@ -322,8 +328,8 @@ const DashboardPage = {
                                     <span class="mis-stat-name">Nội soi (Laparoscopy)</span>
                                 </div>
                                 <div class="mis-stat-val-group">
-                                    <span class="mis-stat-badge green">${misStats.noisoi} ca</span>
-                                    <span class="mis-stat-pct green">${misStats.noisoiPct}%</span>
+                                    <span class="mis-stat-badge green tnum">${misStats.noisoi} ca</span>
+                                    <span class="mis-stat-pct green tnum">${misStats.noisoiPct}%</span>
                                 </div>
                             </div>
                             <div class="mis-stat-row mis-row-navy">
@@ -332,70 +338,70 @@ const DashboardPage = {
                                     <span class="mis-stat-name">Phẫu thuật Robot</span>
                                 </div>
                                 <div class="mis-stat-val-group">
-                                    <span class="mis-stat-badge navy">${misStats.robot} ca</span>
-                                    <span class="mis-stat-pct navy">${misStats.robotPct}%</span>
+                                    <span class="mis-stat-badge navy tnum">${misStats.robot} ca</span>
+                                    <span class="mis-stat-pct navy tnum">${misStats.robotPct}%</span>
                                 </div>
                             </div>
                             <div class="mis-stat-row mis-row-rose">
                                 <div class="mis-stat-icon-label">
                                     <span class="mis-dot rose"></span>
-                                    <span class="mis-stat-name">Mổ mở & Tầng sinh môn</span>
+                                    <span class="mis-stat-name">Mổ mở &amp; Tầng sinh môn</span>
                                 </div>
                                 <div class="mis-stat-val-group">
-                                    <span class="mis-stat-badge rose">${misStats.mo} ca</span>
-                                    <span class="mis-stat-pct rose">${misStats.openPct}%</span>
+                                    <span class="mis-stat-badge rose tnum">${misStats.mo} ca</span>
+                                    <span class="mis-stat-pct rose tnum">${misStats.openPct}%</span>
                                 </div>
                             </div>
                         </div>
                     </div>
                     <div class="mis-stat-footer">
-                        <small class="text-muted">💡 Bao gồm phẫu thuật nội soi đại trực tràng, robot và bệnh lý hậu môn sàn chậu.</small>
+                        <small class="text-muted">${this._ico('lightbulb', 13)} Bao gồm phẫu thuật nội soi đại trực tràng, robot và bệnh lý hậu môn sàn chậu.</small>
                     </div>
                 </div>
 
                 <!-- WIDGET 3: Tình hình Buồng bệnh & Lưu chuyển Bệnh nhân -->
                 <div class="widget-card bed-flow-widget">
                     <div class="widget-header-flex">
-                        <h3 class="widget-title mb-0">🛏️ Lưu chuyển Buồng bệnh</h3>
-                        <span class="badge badge-info">${latestReport ? latestReport.shortLabel : 'Hôm nay'}</span>
+                        <h3 class="widget-title mb-0">${this._ico('bed', 17)} Lưu chuyển Buồng bệnh</h3>
+                        <span class="badge badge-info tnum">${latestReport ? latestReport.shortLabel : 'Hôm nay'}</span>
                     </div>
 
                     <div class="bed-flow-grid">
-                        <div class="bed-flow-card bed-flow-cyan">
+                        <div class="bed-flow-tile bed-flow-cyan">
                             <div class="bed-flow-header">
-                                <span class="bed-flow-icon">🏥</span>
+                                <span class="bed-flow-icon" aria-hidden="true">${this._ico('building', 14)}</span>
                                 <span class="bed-flow-lbl">BN Hiện diện</span>
                             </div>
-                            <div class="bed-flow-num">${currentInpatients}</div>
+                            <div class="bed-flow-num tnum">${currentInpatients}</div>
                             <div class="bed-flow-sub">Nội trú tại khoa</div>
                         </div>
-                        <div class="bed-flow-card bed-flow-green">
+                        <div class="bed-flow-tile bed-flow-green">
                             <div class="bed-flow-header">
-                                <span class="bed-flow-icon">📥</span>
+                                <span class="bed-flow-icon" aria-hidden="true">${this._ico('download', 14)}</span>
                                 <span class="bed-flow-lbl">Nhập viện mới</span>
                             </div>
-                            <div class="bed-flow-num">+${newAdmissions}</div>
+                            <div class="bed-flow-num tnum">+${newAdmissions}</div>
                             <div class="bed-flow-sub">Trong 24h</div>
                         </div>
-                        <div class="bed-flow-card bed-flow-amber">
+                        <div class="bed-flow-tile bed-flow-amber">
                             <div class="bed-flow-header">
-                                <span class="bed-flow-icon">📤</span>
+                                <span class="bed-flow-icon" aria-hidden="true">${this._ico('upload', 14)}</span>
                                 <span class="bed-flow-lbl">Xuất viện</span>
                             </div>
-                            <div class="bed-flow-num">-${discharges}</div>
+                            <div class="bed-flow-num tnum">-${discharges}</div>
                             <div class="bed-flow-sub">Hoàn tất điều trị</div>
                         </div>
-                        <div class="bed-flow-card bed-flow-purple">
+                        <div class="bed-flow-tile bed-flow-purple">
                             <div class="bed-flow-header">
-                                <span class="bed-flow-icon">⚡</span>
+                                <span class="bed-flow-icon" aria-hidden="true">${this._ico('zap', 14)}</span>
                                 <span class="bed-flow-lbl">Từ HSCC / Hồi tỉnh</span>
                             </div>
-                            <div class="bed-flow-num">${fromHSCC}</div>
+                            <div class="bed-flow-num tnum">${fromHSCC}</div>
                             <div class="bed-flow-sub">Nhận về phòng</div>
                         </div>
                     </div>
                     <div class="bed-flow-footer">
-                        <small class="text-muted">📋 Dữ liệu đồng bộ từ Sổ giao ban 7h & 16h của Điều dưỡng.</small>
+                        <small class="text-muted">${this._ico('clipboard', 13)} Dữ liệu đồng bộ từ Sổ giao ban 7h &amp; 16h của Điều dưỡng.</small>
                     </div>
                 </div>
             </div>
@@ -404,8 +410,8 @@ const DashboardPage = {
         <!-- BOTTOM OPERATIONAL GRID (2 Balanced Columns) -->
         <div class="duty-grid">
             <div class="widget-card slide-up">
-                <h3 class="widget-title">🏥 Trực khoa hôm nay</h3>
-                ${todayDutyKhoa.length > 0 ? (() => { const _c = [Utils.cssVar('--primary-fill') || '#1D2357', Utils.cssVar('--accent') || '#1878B4', '#8b5cf6', '#f59e0b']; return todayDutyKhoa.map((item, i) => {
+                <h3 class="widget-title">${this._ico('building', 17)} Trực khoa hôm nay</h3>
+                ${todayDutyKhoa.length > 0 ? (() => { const _c = [Utils.cssVar('--primary-fill') || '#1D2357', Utils.cssVar('--accent') || '#1878B4', '#7C4CD5', '#BF7900']; return todayDutyKhoa.map((item, i) => {
                     const eff = StaffPage.getEffectiveStatus(item.staff, today);
                     const statusInfo = STAFF_STATUSES[eff.status] || STAFF_STATUSES.active;
                     return `
@@ -421,7 +427,7 @@ const DashboardPage = {
             </div>
 
             <div class="widget-card slide-up">
-                <h3 class="widget-title">🚑 Trực cấp cứu hôm nay</h3>
+                <h3 class="widget-title">${this._ico('ambulance', 17)} Trực cấp cứu hôm nay</h3>
                 ${todayDutyCapCuu.length > 0 ? (() => { const _c = ['#ef4444','#3b82f6','#14b8a6','#f97316','#a855f7','#10b981']; return todayDutyCapCuu.map((item, i) => {
                     const eff = StaffPage.getEffectiveStatus(item.staff, today);
                     const statusInfo = STAFF_STATUSES[eff.status] || STAFF_STATUSES.active;
@@ -623,59 +629,59 @@ const DashboardPage = {
             const apprTarget = canSeeApproval ? `App.navigate('surgery-approval')` : `App.navigate('surgery')`;
             bodyHtml = `
                 <div class="dash-mw-branch">
-                    <div class="dash-mw-section-lbl" data-mw-branch="surgeon">🩺 Vai trò Bác sĩ chính</div>
+                    <div class="dash-mw-section-lbl" data-mw-branch="surgeon">${this._ico('stethoscope', 14)} Vai trò Bác sĩ chính</div>
                     <div class="dash-mw-grid">
-                        ${card('my-surgeries', '🔪', 'Ca mổ của tôi', `Hôm nay: <strong>${mw.mySurgeriesToday}</strong> · Tuần này: <strong>${mw.mySurgeriesWeek}</strong>`, `<span class="dash-mw-badge is-info">${mw.mySurgeriesToday} hôm nay</span>`, `App.navigate('surgery')`)}
-                        ${card('my-robot', '🤖', 'Tư vấn & lịch mổ Robot', `Chờ/lịch TV: <strong>${mw.robotConsultQueueCount}</strong> · Ca của tôi tuần: <strong>${mw.robotMyScheduledWeekCount}</strong>`, mw.robotConsultQueueCount > 0 ? `<span class="dash-mw-badge is-warn">${mw.robotConsultQueueCount} chờ TV</span>` : `<span class="dash-mw-badge is-neutral">Ổn định</span>`, `App.navigate('robot-schedule')`)}
+                        ${card('my-surgeries', this._ico('activity', 16), 'Ca mổ của tôi', `Hôm nay: <strong>${mw.mySurgeriesToday}</strong> · Tuần này: <strong>${mw.mySurgeriesWeek}</strong>`, `<span class="dash-mw-badge is-info tnum">${mw.mySurgeriesToday} hôm nay</span>`, `App.navigate('surgery')`)}
+                        ${card('my-robot', this._ico('bot', 16), 'Tư vấn &amp; lịch mổ Robot', `Chờ/lịch TV: <strong>${mw.robotConsultQueueCount}</strong> · Ca của tôi tuần: <strong>${mw.robotMyScheduledWeekCount}</strong>`, mw.robotConsultQueueCount > 0 ? `<span class="dash-mw-badge is-warn tnum">${mw.robotConsultQueueCount} chờ TV</span>` : `<span class="dash-mw-badge is-neutral">Ổn định</span>`, `App.navigate('robot-schedule')`)}
                     </div>
                 </div>
                 <div class="dash-mw-branch">
-                    <div class="dash-mw-section-lbl" data-mw-branch="bcn">🏛️ Vai trò Ban Chủ nhiệm</div>
+                    <div class="dash-mw-section-lbl" data-mw-branch="bcn">${this._ico('building', 14)} Vai trò Ban Chủ nhiệm</div>
                     <div class="dash-mw-grid">
-                        ${card('bcn-approvals', '✅', 'Duyệt mổ chờ phê duyệt', mw.pendingApprovalCount > 0 ? `Có <strong>${mw.pendingApprovalCount}</strong> hồ sơ chờ BCN duyệt` : 'Không có hồ sơ tồn đọng chờ duyệt', urgentBadge, apprTarget, (mw.isMondayMorning && mw.pendingApprovalCount > 0) ? 'is-urgent' : '')}
-                        ${card('bcn-reports', '📋', 'Báo cáo 7h/16h & Số liệu', `7h: <strong>${rpt7Txt}</strong> · 16h: <strong>${rpt16Txt}</strong>`, `<span class="dash-mw-badge is-neutral">Thống kê PT →</span>`, `DashboardPage.openReportShortcut('report16h', false)`)}
+                        ${card('bcn-approvals', this._ico('check-circle', 16), 'Duyệt mổ chờ phê duyệt', mw.pendingApprovalCount > 0 ? `Có <strong>${mw.pendingApprovalCount}</strong> hồ sơ chờ BCN duyệt` : 'Không có hồ sơ tồn đọng chờ duyệt', urgentBadge, apprTarget, (mw.isMondayMorning && mw.pendingApprovalCount > 0) ? 'is-urgent' : '')}
+                        ${card('bcn-reports', this._ico('clipboard', 16), 'Báo cáo 7h/16h &amp; Số liệu', `7h: <strong>${rpt7Txt}</strong> · 16h: <strong>${rpt16Txt}</strong>`, `<span class="dash-mw-badge is-neutral">Thống kê PT →</span>`, `DashboardPage.openReportShortcut('report16h', false)`)}
                     </div>
                 </div>`;
         } else if (mw.roleGroup === 'surgeon') {
             roleLabel = 'Bác sĩ chính';
             const thirdCard = sid === 12
-                ? card('robot-assist', '🤝', 'Phân công Phụ 1–3 Robot', 'Mở bảng Robot chính thức trong Phân công tuần', `<span class="dash-mw-badge is-info">BS Minh</span>`, `App.navigate('schedule')`)
-                : card('my-schedule', '📅', 'Phân công trực & lịch tuần', 'Xem lịch Trực khoa, Trực BV & Phòng khám', '', `App.navigate('schedule')`);
+                ? card('robot-assist', this._ico('handshake', 16), 'Phân công Phụ 1–3 Robot', 'Mở bảng Robot chính thức trong Phân công tuần', `<span class="dash-mw-badge is-info">BS Minh</span>`, `App.navigate('schedule')`)
+                : card('my-schedule', this._ico('calendar', 16), 'Phân công trực &amp; lịch tuần', 'Xem lịch Trực khoa, Trực BV &amp; Phòng khám', '', `App.navigate('schedule')`);
             bodyHtml = `
                 <div class="dash-mw-grid">
-                    ${card('my-surgeries', '🔪', 'Ca mổ của tôi', `Hôm nay: <strong>${mw.mySurgeriesToday}</strong> · Tuần này: <strong>${mw.mySurgeriesWeek}</strong>`, `<span class="dash-mw-badge is-info">${mw.mySurgeriesToday} hôm nay</span>`, `App.navigate('surgery')`)}
-                    ${card('my-robot', '🤖', 'Tư vấn & lịch mổ Robot', `Chờ/lịch TV: <strong>${mw.robotConsultQueueCount}</strong> · Ca của tôi tuần: <strong>${mw.robotMyScheduledWeekCount}</strong>`, mw.robotMyConsultCount > 0 ? `<span class="dash-mw-badge is-warn">${mw.robotMyConsultCount} ca TV</span>` : '', `App.navigate('robot-schedule')`)}
+                    ${card('my-surgeries', this._ico('activity', 16), 'Ca mổ của tôi', `Hôm nay: <strong>${mw.mySurgeriesToday}</strong> · Tuần này: <strong>${mw.mySurgeriesWeek}</strong>`, `<span class="dash-mw-badge is-info tnum">${mw.mySurgeriesToday} hôm nay</span>`, `App.navigate('surgery')`)}
+                    ${card('my-robot', this._ico('bot', 16), 'Tư vấn &amp; lịch mổ Robot', `Chờ/lịch TV: <strong>${mw.robotConsultQueueCount}</strong> · Ca của tôi tuần: <strong>${mw.robotMyScheduledWeekCount}</strong>`, mw.robotMyConsultCount > 0 ? `<span class="dash-mw-badge is-warn tnum">${mw.robotMyConsultCount} ca TV</span>` : '', `App.navigate('robot-schedule')`)}
                     ${thirdCard}
                 </div>`;
         } else if (mw.roleGroup === 'trainee') {
             roleLabel = 'Bác sĩ học viên / Nội trú';
             bodyHtml = `
                 <div class="dash-mw-grid">
-                    ${card('trainee-surgery', '➕', 'Nhập ca Lịch mổ tuần', `Hôm nay bạn tham gia <strong>${mw.mySurgeriesToday}</strong> ca · Bấm thêm hoặc cập nhật ca`, `<span class="dash-mw-badge is-info">Lịch mổ</span>`, `App.navigate('surgery')`)}
-                    ${card('trainee-report16', '🩺', 'Báo cáo 16h hôm nay', mw.report16hDoneToday ? 'Đã nộp báo cáo 16h hôm nay — Bấm để xem hoặc sửa' : 'Chưa nộp báo cáo 16h — Bấm để tạo nhanh (tự điền số liệu)', `<span class="dash-mw-badge ${mw.report16hDoneToday ? 'is-ok' : 'is-warn'}">${rpt16Txt}</span>`, `DashboardPage.openReportShortcut('report16h', ${!mw.report16hDoneToday})`, !mw.report16hDoneToday ? 'is-urgent' : '')}
+                    ${card('trainee-surgery', this._ico('plus', 16), 'Nhập ca Lịch mổ tuần', `Hôm nay bạn tham gia <strong>${mw.mySurgeriesToday}</strong> ca · Bấm thêm hoặc cập nhật ca`, `<span class="dash-mw-badge is-info">Lịch mổ</span>`, `App.navigate('surgery')`)}
+                    ${card('trainee-report16', this._ico('stethoscope', 16), 'Báo cáo 16h hôm nay', mw.report16hDoneToday ? 'Đã nộp báo cáo 16h hôm nay — Bấm để xem hoặc sửa' : 'Chưa nộp báo cáo 16h — Bấm để tạo nhanh (tự điền số liệu)', `<span class="dash-mw-badge ${mw.report16hDoneToday ? 'is-ok' : 'is-warn'}">${rpt16Txt}</span>`, `DashboardPage.openReportShortcut('report16h', ${!mw.report16hDoneToday})`, !mw.report16hDoneToday ? 'is-urgent' : '')}
                 </div>`;
         } else if (mw.roleGroup === 'nurse') {
             roleLabel = 'Điều dưỡng / ĐD Trưởng';
             bodyHtml = `
                 <div class="dash-mw-grid">
-                    ${card('nurse-report7', '👩‍⚕️', 'Báo cáo 7h hôm nay', mw.report7hDoneToday ? 'Đã nộp báo cáo 7h sáng nay — Bấm để xem hoặc sửa' : 'Chưa nộp báo cáo 7h — Bấm tạo nhanh (1 cột chữ lớn)', `<span class="dash-mw-badge ${mw.report7hDoneToday ? 'is-ok' : 'is-warn'}">${rpt7Txt}</span>`, `DashboardPage.openReportShortcut('report7h', ${!mw.report7hDoneToday})`, !mw.report7hDoneToday ? 'is-urgent' : '')}
-                    ${card('nurse-rooms', '🏥', 'Phòng bệnh & Trực ĐD', 'Xem sơ đồ 11 phòng (3 POD) & lịch trực Điều dưỡng', `<span class="dash-mw-badge is-neutral">Buồng bệnh</span>`, `App.navigate('rooms')`)}
+                    ${card('nurse-report7', this._ico('user-check', 16), 'Báo cáo 7h hôm nay', mw.report7hDoneToday ? 'Đã nộp báo cáo 7h sáng nay — Bấm để xem hoặc sửa' : 'Chưa nộp báo cáo 7h — Bấm tạo nhanh (1 cột chữ lớn)', `<span class="dash-mw-badge ${mw.report7hDoneToday ? 'is-ok' : 'is-warn'}">${rpt7Txt}</span>`, `DashboardPage.openReportShortcut('report7h', ${!mw.report7hDoneToday})`, !mw.report7hDoneToday ? 'is-urgent' : '')}
+                    ${card('nurse-rooms', this._ico('bed', 16), 'Phòng bệnh &amp; Trực ĐD', 'Xem sơ đồ 11 phòng (3 POD) &amp; lịch trực Điều dưỡng', `<span class="dash-mw-badge is-neutral">Buồng bệnh</span>`, `App.navigate('rooms')`)}
                 </div>`;
         } else {
             roleLabel = session.role || 'Nhân sự khoa';
             bodyHtml = `
                 <div class="dash-mw-grid">
-                    ${card('sup-surgery', '🔪', 'Lịch mổ tuần hôm nay', 'Theo dõi danh sách ca phẫu thuật trong ngày', '', `App.navigate('surgery')`)}
-                    ${card('sup-rooms', '🏥', 'Sơ đồ Phòng bệnh', 'Tra cứu 11 phòng Tầng 7 Tòa B & bác sĩ phụ trách', '', `App.navigate('rooms')`)}
-                    ${card('sup-plans', '📅', 'Kế hoạch tháng', 'Xem lịch sinh hoạt chuyên môn & công tác khoa', '', `App.navigate('plans')`)}
+                    ${card('sup-surgery', this._ico('activity', 16), 'Lịch mổ tuần hôm nay', 'Theo dõi danh sách ca phẫu thuật trong ngày', '', `App.navigate('surgery')`)}
+                    ${card('sup-rooms', this._ico('bed', 16), 'Sơ đồ Phòng bệnh', 'Tra cứu 11 phòng Tầng 7 Tòa B &amp; bác sĩ phụ trách', '', `App.navigate('rooms')`)}
+                    ${card('sup-plans', this._ico('calendar', 16), 'Kế hoạch tháng', 'Xem lịch sinh hoạt chuyên môn &amp; công tác khoa', '', `App.navigate('plans')`)}
                 </div>`;
         }
 
         return `
-        <section id="dash-my-work-panel" class="widget-card dash-my-work-panel slide-up" data-role-group="${mw.roleGroup}" aria-label="Việc của tôi theo vai trò">
+        <section id="dash-my-work-panel" class="dash-my-work-panel slide-up" data-role-group="${mw.roleGroup}" aria-label="Việc của tôi theo vai trò">
             <div class="dash-mw-header">
                 <div class="dash-mw-hdr-left">
-                    <span class="dash-mw-kicker">📌 Việc của tôi</span>
+                    <span class="dash-mw-kicker">${this._ico('target', 16)} Việc của tôi</span>
                     <span class="dash-mw-role-pill">${Utils.escapeHtml(roleLabel)}</span>
                 </div>
                 <span class="dash-mw-hint">Chạm thẻ để mở nhanh</span>
@@ -1049,7 +1055,7 @@ const DashboardPage = {
                     </div>
                 </div>
                 <div class="trend-tooltip-mis-row">
-                    <span>✨ Tỉ lệ MIS (Nội soi + Robot):</span>
+                    <span>${this._ico('sparkles', 13)} Tỉ lệ MIS (Nội soi + Robot):</span>
                     <strong class="text-blue">${m.mis.misPct}%</strong>
                 </div>
                 ${coverageHtml}
@@ -1309,10 +1315,10 @@ const DashboardPage = {
             <div class="birthday-mobile-compact">
                 <span class="birthday-mobile-icon" aria-hidden="true">${cakeIcon}</span>
                 <span class="birthday-mobile-text" title="${shortNames}">${compactLabel} <strong>${shortNames}</strong></span>
-                <button type="button" class="birthday-btn-celebrate birthday-mobile-btn" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bắn pháo hoa chúc mừng">🎉 Chúc mừng</button>
+                <button type="button" class="birthday-btn-celebrate birthday-mobile-btn" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bắn pháo hoa chúc mừng">${this._ico('sparkles', 14)} Chúc mừng</button>
             </div>
             <div class="birthday-banner-inner">
-                <div class="birthday-badge-wrap" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để chúc mừng sinh nhật 🎉">
+                <div class="birthday-badge-wrap" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để chúc mừng sinh nhật">
                     <div class="birthday-cake-icon">${cakeIcon}</div>
                     <div class="birthday-badge-content">
                         <div class="birthday-badge-title">${badgeTitle}</div>
@@ -1320,7 +1326,7 @@ const DashboardPage = {
                     </div>
                 </div>
 
-                <div class="birthday-ticker-container" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để bắn pháo hoa 🎉">
+                <div class="birthday-ticker-container" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bấm để bắn pháo hoa">
                     <div class="birthday-ticker-track">
                         <div class="birthday-ticker-segment">${combinedMessage}</div>
                         <div class="birthday-ticker-segment" aria-hidden="true">${combinedMessage}</div>
@@ -1329,14 +1335,14 @@ const DashboardPage = {
 
                 <div class="birthday-avatars-wrap">
                     ${staff.map(s => `
-                        <div class="birthday-person-pill" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Sinh nhật ${s.name} (${dateStr}) 🎉">
-                            ${Utils.renderAvatar(s, 'sm', { extraClass: 'birthday-avatar-sm', color: s.color || (tier === 'chief' ? '#d97706' : '#ec4899') })}
+                        <div class="birthday-person-pill" role="button" tabindex="0" onclick="DashboardPage.triggerConfetti('${tier}')" title="Sinh nhật ${s.name} (${dateStr})">
+                            ${Utils.renderAvatar(s, 'sm', { extraClass: 'birthday-avatar-sm', color: s.color || (tier === 'chief' ? '#d97706' : '#A90042') })}
                             <span class="birthday-person-name">${s.name} <small style="color:var(--text-muted);font-weight:normal">(${dateStr})</small></span>
                             <span class="birthday-crown">${tier === 'chief' ? '👑✨' : '👑'}</span>
                         </div>
                     `).join('')}
-                    <button class="birthday-btn-celebrate" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bắn pháo hoa chúc mừng">
-                        🎉 Chúc mừng
+                    <button type="button" class="birthday-btn-celebrate" onclick="DashboardPage.triggerConfetti('${tier}')" title="Bắn pháo hoa chúc mừng">
+                        ${this._ico('sparkles', 14)} Chúc mừng
                     </button>
                 </div>
             </div>

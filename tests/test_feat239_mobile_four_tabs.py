@@ -840,8 +840,9 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
                     page.wait_for_timeout(80)
                     self._assert_no_overflow(page, f"{engine}-{vw}x{vh}-{theme}-{tab_name}")
                     if theme == "dark" and vw <= 768:
-                        bg = page.evaluate(f"() => getComputedStyle(document.querySelector('{sel} > .page-header')).backgroundImage")
-                        self.assertIn("12, 16, 34", bg, f"Expected #0C1022 Dark header gradient on {tab_name} ({engine}), got: {bg}")
+                        hdr_style = page.evaluate(f"() => {{ const cs = getComputedStyle(document.querySelector('{sel} > .page-header')); return {{ bg: cs.backgroundColor, bgImg: cs.backgroundImage }}; }}")
+                        self.assertEqual(hdr_style["bgImg"], "none", f"Expected solid header without decorative gradient on {tab_name} ({engine})")
+                        self.assertIn(hdr_style["bg"], ("rgb(12, 16, 34)", "rgb(19, 25, 46)", "rgb(88, 103, 192)"), f"Expected #0C1022/#13192E/#5867C0 Dark header bg on {tab_name} ({engine}), got: {hdr_style}")
                 self.assertEqual(cerr, [], f"Console errors on {engine} {vw}x{vh} {theme}: {cerr}")
                 self.assertEqual(perr, [], f"Page errors on {engine} {vw}x{vh} {theme}: {perr}")
             finally:
@@ -901,18 +902,18 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
                 finally:
                     ctx.close()
 
-        # Desktop Light Mode preserves gradient .page-title
+        # Desktop Light Mode uses solid Swiss Clinical .page-title (no decorative gradient clip)
         ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username="vkan", theme="light")
         try:
             self._navigate_tab(page, "reports", "#reports-page")
             desk = page.evaluate(
                 """() => {
                     const cs = getComputedStyle(document.querySelector('#reports-page > .page-header .page-title'));
-                    return { fill: cs.webkitTextFillColor, bgImg: cs.backgroundImage };
+                    return { color: cs.color, bgImg: cs.backgroundImage };
                 }"""
             )
-            self.assertNotEqual(desk["bgImg"], "none")
-            self.assertEqual(desk["fill"], "rgba(0, 0, 0, 0)")
+            self.assertEqual(desk["bgImg"], "none")
+            self.assertEqual(desk["color"], "rgb(29, 35, 87)")
             self.assertEqual(cerr, [])
             self.assertEqual(perr, [])
         finally:

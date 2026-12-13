@@ -330,6 +330,17 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
         )
         return ctx, page, console_errs, page_errs
 
+    def _nav_to(self, page, nav_id: str, width: int) -> None:
+        if width <= 768 and nav_id in ("#nav-rooms", "#nav-staff-tracking", "#nav-reports", "#nav-staff", "#nav-plans", "#nav-surgery-stats", "#nav-research", "#nav-conferences", "#nav-nckh"):
+            page_name = nav_id.replace("#nav-", "")
+            page.click("#nav-mobile-more")
+            item_sel = f'#modal-overlay.active .mobile-more-nav-item[data-more-page="{page_name}"]'
+            page.wait_for_selector(item_sel, timeout=4000)
+            page.click(item_sel)
+            page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')", timeout=4000)
+            return
+        page.click(nav_id)
+
     def _measure_overflow(self, page):
         return page.evaluate(
             """() => {
@@ -377,7 +388,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                         ("#nav-rooms", "#rooms-page-container"),
                         ("#nav-robot-schedule", "#robot-schedule-page"),
                     ]:
-                        page.click(nav_id)
+                        self._nav_to(page, nav_id, w)
                         page.wait_for_selector(root_sel, timeout=6000)
                         for theme in ("light", "dark"):
                             page.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
@@ -398,7 +409,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
 
                     # Negative Overflow Probe: inject forced 600px element on 360/390 viewport and assert detection
                     if w < 600:
-                        page.click("#nav-rooms")
+                        self._nav_to(page, "#nav-rooms", w)
                         page.wait_for_selector("#rooms-page-container", timeout=4000)
                         page.evaluate("() => { const p = document.createElement('div'); p.id='feat235-neg-probe'; p.style.cssText='width:650px;min-width:650px;height:10px;'; document.getElementById('rooms-page-container').appendChild(p); }")
                         probe_ov = self._measure_overflow(page)
@@ -519,7 +530,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
         """Staff Tracking defaults to 'Theo ngày' on Mobile, preserves grid view + Desktop, Bottom Sheet 5 buttons & 4 range chips work."""
         ctx, page, console_errs, page_errs = self._open_page("webkit", 390, 844, "vkan")
         try:
-            page.click("#nav-staff-tracking")
+            self._nav_to(page, "#nav-staff-tracking", 390)
             page.wait_for_selector("#staff-tracking-page", timeout=5000)
 
             self.assertEqual(page.locator("#staff-tracking-page").get_attribute("data-mobile-view"), "day")
@@ -615,7 +626,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
             with self.subTest(engine=engine, width=w, height=h):
                 ctx, page, console_errs, page_errs = self._open_page(engine, w, h, "vkan")
                 try:
-                    page.click("#nav-rooms")
+                    self._nav_to(page, "#nav-rooms", w)
                     page.wait_for_selector("#rooms-page-container", timeout=5000)
 
                     # All 11 rooms & 4 POD pills rendered
@@ -732,7 +743,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                     ctx.close()
 
     def test_06_mobile_icon_only_nav_14_duotone_icons_order_and_tooltip(self):
-        """FEAT-237: Icon-only Mobile bottom nav, 14 unique Medical Duotone icons, synced clinical-first order, dynamic Mobile header & 350ms long-press tooltip."""
+        """FEAT-237 / FEAT-321: Mobile 5 pinned tabs + #nav-mobile-more sheet (RBAC swap), Desktop 14 Duotone icons order, dynamic Mobile header & 350ms long-press tooltip."""
         expected_order = [
             "nav-dashboard",
             "nav-surgery",
@@ -748,6 +759,13 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
             "nav-research",
             "nav-conferences",
             "nav-nckh",
+        ]
+        expected_mobile_pinned_approval = [
+            "nav-dashboard",
+            "nav-surgery",
+            "nav-robot-schedule",
+            "nav-surgery-approval",
+            "nav-schedule",
         ]
 
         # 1) Mobile viewports: Chromium 360x800 (Android) + WebKit 390x844 Light & Dark #0C1022
@@ -765,42 +783,54 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                         """() => {
                             const items = [...document.querySelectorAll('.sidebar-nav .nav-item')]
                                 .filter(el => el.id !== 'nav-patients' && el.id !== 'nav-tasks');
+                            const pinned = items.filter(el => el.getAttribute('data-mobile-pinned') === '1');
+                            const moreBtn = document.getElementById('nav-mobile-more');
+                            const controls = [...pinned, ...(moreBtn ? [moreBtn] : [])];
                             const ids = items.map(el => el.id);
-                            const spanDisplays = items.map(el => {
+                            const pinnedIds = pinned.map(el => el.id);
+                            const spanDisplays = controls.map(el => {
                                 const sp = el.querySelector('span');
                                 return sp ? getComputedStyle(sp).display : null;
                             });
                             const svgData = items.map(el => {
                                 const svg = el.querySelector('svg');
-                                const r = svg ? svg.getBoundingClientRect() : null;
                                 return {
                                     hasNavIconClass: Boolean(svg && svg.classList.contains('nav-icon')),
                                     hasDuotoneFill: Boolean(svg && svg.querySelector('.ni-fill')),
                                     shape: svg ? svg.innerHTML.replace(/\\s+/g, ' ').trim() : '',
-                                    w: r ? Math.round(r.width) : 0,
-                                    h: r ? Math.round(r.height) : 0,
                                 };
                             });
-                            const rects = items.map(el => {
+                            const controlRects = controls.map(el => {
                                 const r = el.getBoundingClientRect();
-                                return { id: el.id, w: Math.round(r.width), h: Math.round(r.height), right: r.right, left: r.left };
+                                const svg = el.querySelector('svg');
+                                const sr = svg ? svg.getBoundingClientRect() : null;
+                                return {
+                                    id: el.id,
+                                    w: Math.round(r.width),
+                                    h: Math.round(r.height),
+                                    right: r.right,
+                                    left: r.left,
+                                    svgW: sr ? Math.round(sr.width) : 0,
+                                    svgH: sr ? Math.round(sr.height) : 0,
+                                };
                             });
-                            const visibleInFirstScreen = rects.filter(r => r.left >= -1 && r.right <= window.innerWidth + 1).length;
+                            const visibleInFirstScreen = controlRects.filter(r => r.w >= 44 && r.left >= -1 && r.right <= window.innerWidth + 1).length;
                             const activeEl = document.querySelector('.sidebar-nav .nav-item.active');
                             return {
                                 ids,
+                                pinnedIds,
                                 anyHref: items.some(el => el.hasAttribute('href')),
-                                allAriaLabels: items.every(el => Boolean((el.getAttribute('aria-label') || '').trim())),
-                                allTitles: items.every(el => Boolean((el.getAttribute('title') || '').trim())),
+                                allAriaLabels: controls.every(el => Boolean((el.getAttribute('aria-label') || '').trim())),
+                                allTitles: controls.every(el => Boolean((el.getAttribute('title') || '').trim())),
                                 spanDisplays,
                                 svgCount: svgData.length,
                                 uniqueShapes: new Set(svgData.map(s => s.shape)).size,
                                 allHaveNavIconClass: svgData.every(s => s.hasNavIconClass),
                                 allHaveDuotone: svgData.every(s => s.hasDuotoneFill),
-                                minSvgW: Math.min(...svgData.map(s => s.w)),
-                                minSvgH: Math.min(...svgData.map(s => s.h)),
-                                minTouchW: Math.min(...rects.map(r => r.w)),
-                                minTouchH: Math.min(...rects.map(r => r.h)),
+                                minSvgW: Math.min(...controlRects.map(r => r.svgW)),
+                                minSvgH: Math.min(...controlRects.map(r => r.svgH)),
+                                minTouchW: Math.min(...controlRects.map(r => r.w)),
+                                minTouchH: Math.min(...controlRects.map(r => r.h)),
                                 visibleInFirstScreen,
                                 activeBoxShadow: activeEl ? getComputedStyle(activeEl).boxShadow : null,
                                 initialHeaderTitle: document.getElementById('mobile-header-title')?.textContent?.trim(),
@@ -810,6 +840,7 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                         }"""
                     )
                     self.assertEqual(nav_audit["ids"], expected_order)
+                    self.assertEqual(nav_audit["pinnedIds"], expected_mobile_pinned_approval)
                     self.assertFalse(nav_audit["anyHref"], "Nav items must use role=button without href=#")
                     self.assertTrue(nav_audit["allAriaLabels"])
                     self.assertTrue(nav_audit["allTitles"])
@@ -822,26 +853,28 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                     self.assertGreaterEqual(nav_audit["minSvgH"], 22)
                     self.assertGreaterEqual(nav_audit["minTouchW"], 44)
                     self.assertGreaterEqual(nav_audit["minTouchH"], 44)
-                    self.assertGreaterEqual(nav_audit["visibleInFirstScreen"], 7)
+                    self.assertEqual(nav_audit["visibleInFirstScreen"], 6)
                     self.assertEqual(nav_audit["activeBoxShadow"], "none", "Desktop green left-border must NOT bleed onto Mobile")
                     self.assertEqual(nav_audit["initialHeaderTitle"], "Tổng quan")
                     self.assertLessEqual(nav_audit["scrollWidth"], nav_audit["innerWidth"])
 
-                    # Clicking tabs updates #mobile-header-title dynamically
-                    for nav_sel, exp_page, exp_title in (
-                        ("#nav-robot-schedule", "robot-schedule", "Điều phối Robot"),
-                        ("#nav-rooms", "rooms", "Phòng bệnh"),
-                        ("#nav-reports", "reports", "Báo cáo"),
-                    ):
-                        page.click(nav_sel)
-                        page.wait_for_function(f"() => App.currentPage === '{exp_page}'", timeout=4000)
-                        self.assertEqual(page.locator("#mobile-header-title").inner_text().strip(), exp_title)
+                    # Clicking pinned tab & non-pinned tabs via #nav-mobile-more updates #mobile-header-title and .active
+                    page.click("#nav-robot-schedule")
+                    page.wait_for_function("() => App.currentPage === 'robot-schedule'", timeout=4000)
+                    self.assertEqual(page.locator("#mobile-header-title").inner_text().strip(), "Điều phối Robot")
+                    self.assertFalse(page.locator("#nav-mobile-more").evaluate("el => el.classList.contains('active')"))
 
-                    # Long-press (350ms) on #nav-rooms shows clamped #mobile-nav-tooltip & suppresses click navigation
-                    rooms_box = page.locator("#nav-rooms").bounding_box()
-                    cx = rooms_box["x"] + rooms_box["width"] / 2
-                    cy = rooms_box["y"] + rooms_box["height"] / 2
-                    page.locator("#nav-rooms").dispatch_event("pointerdown", {"button": 0, "clientX": cx, "clientY": cy})
+                    for page_name, exp_title in (("rooms", "Phòng bệnh"), ("reports", "Báo cáo")):
+                        self._nav_to(page, f"#nav-{page_name}", w)
+                        page.wait_for_function(f"() => App.currentPage === '{page_name}'", timeout=4000)
+                        self.assertEqual(page.locator("#mobile-header-title").inner_text().strip(), exp_title)
+                        self.assertTrue(page.locator("#nav-mobile-more").evaluate("el => el.classList.contains('active')"))
+
+                    # Long-press (350ms) on pinned #nav-schedule shows clamped #mobile-nav-tooltip & suppresses click navigation
+                    sched_box = page.locator("#nav-schedule").bounding_box()
+                    cx = sched_box["x"] + sched_box["width"] / 2
+                    cy = sched_box["y"] + sched_box["height"] / 2
+                    page.locator("#nav-schedule").dispatch_event("pointerdown", {"button": 0, "clientX": cx, "clientY": cy})
                     page.wait_for_selector("#mobile-nav-tooltip.is-visible", timeout=2000)
                     tip_state = page.evaluate(
                         """() => {
@@ -856,14 +889,28 @@ class TestFeat235MobileCoreTabs(unittest.TestCase):
                             };
                         }"""
                     )
-                    self.assertEqual(tip_state["text"], "Phòng bệnh")
+                    self.assertEqual(tip_state["text"], "Phân công tuần")
                     self.assertGreaterEqual(tip_state["left"], 8 - 1)
                     self.assertLessEqual(tip_state["right"], tip_state["innerWidth"] - 8 + 1)
                     self.assertGreaterEqual(tip_state["top"], 8 - 1)
 
-                    page.locator("#nav-rooms").dispatch_event("pointerup", {"button": 0, "clientX": cx, "clientY": cy})
-                    page.locator("#nav-rooms").dispatch_event("click")
+                    page.locator("#nav-schedule").dispatch_event("pointerup", {"button": 0, "clientX": cx, "clientY": cy})
+                    page.locator("#nav-schedule").dispatch_event("click")
                     self.assertEqual(page.evaluate("() => App.currentPage"), "reports", "Long-press release click must NOT navigate accidentally")
+
+                    # RBAC swap: when approval is disabled/hidden, slot #4 swaps from nav-surgery-approval to nav-reports
+                    swapped_ids = page.evaluate(
+                        """() => {
+                            const orig = SurgeryApprovalPage.isFeatureVisibleForCurrentUser;
+                            SurgeryApprovalPage.isFeatureVisibleForCurrentUser = () => false;
+                            App.updateNavVisibility();
+                            const ids = [...document.querySelectorAll('.sidebar-nav .nav-item[data-mobile-pinned="1"]')].map(el => el.id);
+                            SurgeryApprovalPage.isFeatureVisibleForCurrentUser = orig;
+                            App.updateNavVisibility();
+                            return ids;
+                        }"""
+                    )
+                    self.assertEqual(swapped_ids, ["nav-dashboard", "nav-surgery", "nav-robot-schedule", "nav-reports", "nav-schedule"])
 
                     self.assertEqual(console_errs, [])
                     self.assertEqual(page_errs, [])

@@ -26,6 +26,10 @@ const SurgeryStatsPage = {
     _classifyDetailCache: new Map(),
     _catalogRerenderPending: false,
 
+    _ico(name, size = 15, extraClass = '') {
+        return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size, extraClass) : '');
+    },
+
     _ensureCatalogAndRerender() {
         if (typeof SurgeryPage === 'undefined' || typeof SurgeryPage._ensureProcedureCatalog !== 'function') return;
         if (SurgeryPage._procedureCatalogCache || this._catalogRerenderPending) return;
@@ -1144,7 +1148,7 @@ const SurgeryStatsPage = {
                     Xuất Excel Mô hình bệnh tật
                 </button>
                 <button id="sstats-dm-print-btn" class="export-btn btn-secondary" onclick="window.print()" title="In / Xuất PDF màn hình Mô hình Bệnh tật">
-                    🖨️ In / PDF
+                    ${this._ico('printer', 15)} In / PDF
                 </button>` : ''}
             </div>
             <div class="sstats-mobile-hdr-tools">
@@ -1156,13 +1160,13 @@ const SurgeryStatsPage = {
         <div class="sstats-view-tabs-container">
             <div class="sstats-view-tabs">
                 <button class="sstats-view-tab ${this.activeTab === 'radar' ? 'active' : ''}" onclick="SurgeryStatsPage.setActiveTab('radar')">
-                    <span class="sstats-tab-icon">🎯</span><span class="sstats-tab-label-desktop"> Hồ sơ &amp; So sánh Bác sĩ (Radar 6 Trục)</span><span class="sstats-tab-label-mobile">Radar BS</span>
+                    <span class="sstats-tab-icon">${this._ico('target', 15)}</span><span class="sstats-tab-label-desktop"> Hồ sơ &amp; So sánh Bác sĩ (Radar 6 Trục)</span><span class="sstats-tab-label-mobile">Radar BS</span>
                 </button>
                 <button class="sstats-view-tab ${this.activeTab === 'summary' ? 'active' : ''}" onclick="SurgeryStatsPage.setActiveTab('summary')">
-                    <span class="sstats-tab-icon">📋</span><span class="sstats-tab-label-desktop"> Bảng Tổng Hợp Toàn Khoa</span><span class="sstats-tab-label-mobile">Tổng hợp</span>
+                    <span class="sstats-tab-icon">${this._ico('clipboard', 15)}</span><span class="sstats-tab-label-desktop"> Bảng Tổng Hợp Toàn Khoa</span><span class="sstats-tab-label-mobile">Tổng hợp</span>
                 </button>
                 <button id="sstats-tab-disease-model" class="sstats-view-tab ${this.activeTab === 'disease_model' ? 'active' : ''}" onclick="SurgeryStatsPage.setActiveTab('disease_model')">
-                    <span class="sstats-tab-icon">🏥</span><span class="sstats-tab-label-desktop"> Mô hình bệnh tật</span><span class="sstats-tab-label-mobile">Bệnh tật</span>
+                    <span class="sstats-tab-icon">${this._ico('activity', 15)}</span><span class="sstats-tab-label-desktop"> Mô hình bệnh tật</span><span class="sstats-tab-label-mobile">Bệnh tật</span>
                 </button>
             </div>
         </div>
@@ -1252,7 +1256,7 @@ const SurgeryStatsPage = {
         <div class="card sstats-doctor-selector-card">
             <div class="sstats-selector-header">
                 <div>
-                    <h3 class="sstats-selector-title">👥 Thiết Lập Hồ Sơ & Đối Chuẩn Phẫu Thuật Viên</h3>
+                    <h3 class="sstats-selector-title">${this._ico('users', 16)} Thiết Lập Hồ Sơ &amp; Đối Chuẩn Phẫu Thuật Viên</h3>
                     <p class="sstats-selector-subtitle">Phân loại 6 trục năng lực — Khoa PTĐTT, BV Bình Dân (2026) <i>(Tham khảo Cleveland Clinic DDSI / ASCRS)</i></p>
                 </div>
             </div>
@@ -1275,7 +1279,7 @@ const SurgeryStatsPage = {
                 </div>
 
                 <button type="button" class="btn btn-secondary btn-sm sstats-mobile-compare-toggle ${showCompareMobile ? 'is-open' : ''}" data-sstats-compare-toggle="1" onclick="SurgeryStatsPage.toggleMobileCompare()">
-                    ${showCompareMobile ? '✕ Ẩn BS 2 (so sánh)' : '＋ So sánh với BS 2'}
+                    ${showCompareMobile ? `${this._ico('x', 14)} Ẩn BS 2 (so sánh)` : `${this._ico('plus', 14)} So sánh với BS 2`}
                 </button>
 
                 <div class="sstats-vs-badge ${hasCompare ? '' : 'disabled'} ${showCompareMobile ? '' : 'is-mobile-collapsed'}">${hasCompare ? 'VS' : '—'}</div>
@@ -1465,7 +1469,7 @@ const SurgeryStatsPage = {
             <div class="card sstats-radar-card">
                 <div class="sstats-radar-header">
                     <div>
-                        <h3 class="sstats-radar-title">🎯 Biểu Đồ Radar Cơ Cấu Phẫu Thuật 6 Trục</h3>
+                        <h3 class="sstats-radar-title">${this._ico('target', 16)} Biểu Đồ Radar Cơ Cấu Phẫu Thuật 6 Trục</h3>
                         <p class="sstats-radar-subtitle">
                             ${hasCompare ? 'So sánh trực quan năng lực & khối lượng lâm sàng giữa 2 phẫu thuật viên' : 'Hồ sơ phân bố cơ cấu chuyên môn phẫu thuật viên'}
                         </p>
@@ -1548,7 +1552,7 @@ const SurgeryStatsPage = {
             <!-- CỘT PHẢI: BẢNG MA TRẬN ĐỐI CHUẨN 6 TRỤC -->
             <div class="card sstats-matrix-card">
                 <div class="sstats-matrix-header">
-                    <h3 class="sstats-matrix-title">📊 Bảng Phân Tích Cơ Cấu 6 Trục Lâm Sàng</h3>
+                    <h3 class="sstats-matrix-title">${this._ico('bar-chart', 16)} Bảng Phân Tích Cơ Cấu 6 Trục Lâm Sàng</h3>
                     <span class="sstats-matrix-hint">Nhấn vào trục để lọc nhật ký</span>
                 </div>
 
@@ -1746,7 +1750,7 @@ const SurgeryStatsPage = {
             <div class="card sstats-logbook-card" id="sstats-logbook-section">
                 <div class="sstats-logbook-header">
                     <div>
-                        <h3 class="sstats-logbook-title">📖 Nhật Ký Phẫu Thuật Chi Tiết — ${name1} (${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca` : `${p1.total} ca`})</h3>
+                        <h3 class="sstats-logbook-title">${this._ico('book-open', 16)} Nhật Ký Phẫu Thuật Chi Tiết — ${name1} (${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca` : `${p1.total} ca`})</h3>
                         <p class="sstats-logbook-subtitle">${(p1.doctor.id === 'dept_total' || p1.doctor.id === 'dept_avg') ? `Danh sách toàn bộ ca phẫu thuật của toàn khoa trong khoảng thời gian đã chọn` : `Danh sách ca phẫu thuật của BS mổ chính trong khoảng thời gian đã chọn`}</p>
                     </div>
                 </div>
@@ -1764,11 +1768,11 @@ const SurgeryStatsPage = {
                                    value="${(this.logbookSearch || '').replace(/"/g, '&quot;')}" 
                                    oninput="SurgeryStatsPage.setLogbookSearch(this.value)">
                             ${this.logbookSearch ? `
-                                <button class="sstats-clear-search-btn" onclick="SurgeryStatsPage.setLogbookSearch('')" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm">✕</button>
+                                <button class="sstats-clear-search-btn" onclick="SurgeryStatsPage.setLogbookSearch('')" aria-label="Xóa tìm kiếm" title="Xóa tìm kiếm">${this._ico('x', 13)}</button>
                             ` : ''}
                         </div>
                         <button type="button" class="btn btn-secondary btn-sm sstats-mobile-logbook-filter-btn ${activeFilterCount > 0 ? 'has-filters' : ''}" id="sstats-mobile-logbook-filter-btn" onclick="SurgeryStatsPage.openMobileLogbookFilterSheet(${p1.unclassifiedCount || 0})">
-                            🎛️ Bộ lọc${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                            ${this._ico('sliders', 14)} Bộ lọc${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
                         </button>
                     </div>
                     <div class="sstats-filter-controls">
@@ -1809,7 +1813,7 @@ const SurgeryStatsPage = {
 
                         ${isFiltered ? `
                             <button class="btn btn-secondary btn-sm sstats-reset-filters-btn" onclick="SurgeryStatsPage.resetLogbookFilters()" title="Xóa tất cả bộ lọc">
-                                ✕ Đặt lại (${filteredCases.length})
+                                ${this._ico('x', 13)} Đặt lại (${filteredCases.length})
                             </button>
                         ` : ''}
                     </div>
@@ -1824,7 +1828,7 @@ const SurgeryStatsPage = {
                                 Vui lòng thử từ khóa tìm kiếm khác hoặc thay đổi các tiêu chí lọc.
                             </p>
                             <button class="btn btn-secondary btn-sm" onclick="SurgeryStatsPage.resetLogbookFilters()">
-                                ✕ Xóa tất cả bộ lọc
+                                ${this._ico('x', 13)} Xóa tất cả bộ lọc
                             </button>
                         </div>
                     ` : `
@@ -1892,7 +1896,7 @@ const SurgeryStatsPage = {
                             </span>
                             ${filteredCases.length > 100 ? `
                                 <button class="btn btn-secondary btn-sm sstats-expand-btn" onclick="SurgeryStatsPage.toggleShowAllCases()">
-                                    ${this.showAllLogbookCases ? '🔼 Thu gọn về 100 ca gần nhất' : `📖 Xem toàn bộ ${filteredCases.length} ca`}
+                                    ${this.showAllLogbookCases ? `${this._ico('chevron-down', 14)} Thu gọn về 100 ca gần nhất` : `${this._ico('book-open', 14)} Xem toàn bộ ${filteredCases.length} ca`}
                                 </button>
                             ` : ''}
                         </div>
@@ -2165,7 +2169,7 @@ const SurgeryStatsPage = {
             <div class="card sstats-main-table-card">
                 <div class="sstats-main-table-header">
                     <div>
-                        <h3>🩺 Bảng tổng hợp năng lực phẫu thuật theo Bác sĩ</h3>
+                        <h3>${this._ico('stethoscope', 16)} Bảng tổng hợp năng lực phẫu thuật theo Bác sĩ</h3>
                         <span class="sstats-main-table-hint">Nhấn vào tên BS để xem chi tiết ca mổ chính & phụ mổ</span>
                     </div>
                     <div class="sstats-cohort-filter-bar" role="tablist" aria-label="Lọc nhóm bác sĩ">
@@ -2173,17 +2177,17 @@ const SurgeryStatsPage = {
                             Tất cả có ca (${activeDirectoryCount}) / Danh bạ (${catalogTotal})${departedActive > 0 ? ` (+${departedActive} lịch sử)` : ''}
                         </button>
                         <button class="sstats-cohort-filter-btn ${cohortFilter === 'internal_attending' ? 'active' : ''}" onclick="SurgeryStatsPage.setSummaryCohortFilter('internal_attending')">
-                            🏥 BS Cơ hữu Khoa (${attendingActive}/${attendingTotal})
+                            ${this._ico('building', 14)} BS Cơ hữu Khoa (${attendingActive}/${attendingTotal})
                         </button>
                         <button class="sstats-cohort-filter-btn ${cohortFilter === 'internal_trainee' ? 'active' : ''}" onclick="SurgeryStatsPage.setSummaryCohortFilter('internal_trainee')">
-                            🎓 BS Học viên (${traineeActive}/${traineeTotal})
+                            ${this._ico('user-check', 14)} BS Học viên (${traineeActive}/${traineeTotal})
                         </button>
                         <button class="sstats-cohort-filter-btn ${cohortFilter === 'external' ? 'active' : ''}" onclick="SurgeryStatsPage.setSummaryCohortFilter('external')">
-                            🤝 BS Phối hợp ngoài khoa (${externalActive}/${externalTotal})
+                            ${this._ico('handshake', 14)} BS Phối hợp ngoài khoa (${externalActive}/${externalTotal})
                         </button>
                         ${departedActive > 0 ? `
                         <button class="sstats-cohort-filter-btn ${cohortFilter === 'historical_departed' ? 'active' : ''}" onclick="SurgeryStatsPage.setSummaryCohortFilter('historical_departed')">
-                            🕰️ Đã chuyển/nghỉ (${departedActive})
+                            ${this._ico('clock', 14)} Đã chuyển/nghỉ (${departedActive})
                         </button>
                         ` : ''}
                     </div>
@@ -2502,7 +2506,7 @@ const SurgeryStatsPage = {
             return `
             <div class="sstats-dm-mobile-empty">
                 <div>Không tìm thấy nhóm bệnh phù hợp.</div>
-                ${this.dmSearch ? `<button type="button" class="btn btn-secondary btn-sm sstats-dm-mobile-reset-btn" onclick="SurgeryStatsPage.clearDiseaseMobileSearch()">✕ Xóa tìm kiếm</button>` : ''}
+                ${this.dmSearch ? `<button type="button" class="btn btn-secondary btn-sm sstats-dm-mobile-reset-btn" onclick="SurgeryStatsPage.clearDiseaseMobileSearch()">${this._ico('x', 13)} Xóa tìm kiếm</button>` : ''}
             </div>`;
         }
         return items.map((g, idx) => {
@@ -2783,9 +2787,9 @@ const SurgeryStatsPage = {
                 </div>
                 <div class="sstats-dm-filter-pills" role="group" aria-label="Lọc theo tính chất bệnh">
                     <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'all' ? 'active' : ''}" data-dm-filter="all" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('all')">Tất cả (${summary.totalAll})</button>
-                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'malignant' ? 'active' : ''}" data-dm-filter="malignant" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('malignant')">🔴 Ác tính xác định (${summary.malignantAll})</button>
-                    ${summary.suspectedAll > 0 ? `<button type="button" class="sstats-dm-pill is-suspected-pill ${this.dmMalignancyFilter === 'suspected' ? 'active' : ''}" data-dm-filter="suspected" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('suspected')">⚠️ Nghi ác – chưa GPB (${summary.suspectedAll})</button>` : ''}
-                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'benign' ? 'active' : ''}" data-dm-filter="benign" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('benign')">🟢 Lành tính (${summary.benignAll})</button>
+                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'malignant' ? 'active' : ''}" data-dm-filter="malignant" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('malignant')">${this._ico('alert-triangle', 14)} Ác tính xác định (${summary.malignantAll})</button>
+                    ${summary.suspectedAll > 0 ? `<button type="button" class="sstats-dm-pill is-suspected-pill ${this.dmMalignancyFilter === 'suspected' ? 'active' : ''}" data-dm-filter="suspected" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('suspected')">${this._ico('help-circle', 14)} Nghi ác – chưa GPB (${summary.suspectedAll})</button>` : ''}
+                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'benign' ? 'active' : ''}" data-dm-filter="benign" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('benign')">${this._ico('check-circle', 14)} Lành tính (${summary.benignAll})</button>
                 </div>
             </div>
 
@@ -2928,7 +2932,7 @@ const SurgeryStatsPage = {
                     <div class="sstats-dm-mobile-controls">
                         <div class="sstats-dm-mobile-search-box">
                             <input id="sstats-dm-mobile-search" type="search" class="form-control sstats-dm-mobile-search" placeholder="Tìm mã ICD hoặc tên nhóm bệnh..." value="${Utils.escapeHtml(this.dmSearch)}" oninput="SurgeryStatsPage.onDiseaseMobileSearchInput(this.value)" aria-label="Tìm nhóm bệnh ICD-10">
-                            <button type="button" id="sstats-dm-mobile-search-clear" class="sstats-dm-mobile-search-clear" style="${this.dmSearch ? '' : 'display:none;'}" onclick="SurgeryStatsPage.clearDiseaseMobileSearch()" aria-label="Xóa tìm kiếm">✕</button>
+                            <button type="button" id="sstats-dm-mobile-search-clear" class="sstats-dm-mobile-search-clear" style="${this.dmSearch ? '' : 'display:none;'}" onclick="SurgeryStatsPage.clearDiseaseMobileSearch()" aria-label="Xóa tìm kiếm">${this._ico('x', 13)}</button>
                         </div>
                         <div class="sstats-dm-sort-bar" role="group" aria-label="Sắp xếp nhóm bệnh">
                             <button type="button" class="sstats-dm-sort-chip ${this.dmSort === 'count' ? 'active' : ''}" data-dm-sort="count" aria-pressed="${this.dmSort === 'count' ? 'true' : 'false'}" onclick="SurgeryStatsPage.setDiseaseMobileSort('count')">Số ca ↓</button>
@@ -3350,7 +3354,7 @@ const SurgeryStatsPage = {
         <div id="sstats-column-rank-section" class="card sstats-colrank-card">
             <div class="sstats-main-table-header">
                 <div>
-                    <h3>🏅 Phân hạng Cột Phẫu Thuật (Theo Danh mục DVKT BVBD)</h3>
+                    <h3>${this._ico('award', 18)} Phân hạng Cột Phẫu Thuật (Theo Danh mục DVKT BVBD)</h3>
                     <span class="sstats-main-table-hint">Tổng hợp 100% ca trong kỳ (tự động giải mã ca Robot 2026 qua Runtime Auto-Resolve) — Chạm vào số liệu để đối chiếu ca</span>
                 </div>
             </div>
@@ -5140,31 +5144,31 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
         Modal.open('Tiện ích Thống kê PT', `
             <div class="sstats-sheet-actions">
                 <button type="button" class="sstats-sheet-btn ${this.activeTab === 'radar' ? 'is-active' : ''}" onclick="Modal.close();SurgeryStatsPage.setActiveTab('radar')">
-                    <span>🎯 Hồ sơ & Radar 6 trục</span><span>${this.activeTab === 'radar' ? 'Đang xem' : 'Chuyển'}</span>
+                    <span>${this._ico('target', 15)} Hồ sơ &amp; Radar 6 trục</span><span>${this.activeTab === 'radar' ? 'Đang xem' : 'Chuyển'}</span>
                 </button>
                 <button type="button" class="sstats-sheet-btn ${this.activeTab === 'summary' ? 'is-active' : ''}" onclick="Modal.close();SurgeryStatsPage.setActiveTab('summary')">
-                    <span>📋 Bảng tổng hợp toàn khoa</span><span>${this.activeTab === 'summary' ? 'Đang xem' : 'Chuyển'}</span>
+                    <span>${this._ico('clipboard', 15)} Bảng tổng hợp toàn khoa</span><span>${this.activeTab === 'summary' ? 'Đang xem' : 'Chuyển'}</span>
                 </button>
                 <button type="button" class="sstats-sheet-btn ${this.activeTab === 'disease_model' ? 'is-active' : ''}" onclick="Modal.close();SurgeryStatsPage.setActiveTab('disease_model')">
-                    <span>🏥 Mô hình bệnh tật</span><span>${this.activeTab === 'disease_model' ? 'Đang xem' : 'Chuyển'}</span>
+                    <span>${this._ico('activity', 15)} Mô hình bệnh tật</span><span>${this.activeTab === 'disease_model' ? 'Đang xem' : 'Chuyển'}</span>
                 </button>
                 ${canExportProfile ? `
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportProfileImage()">
-                    <span>🖼️ Xuất hồ sơ bác sĩ (2K PNG)</span><span>Tải về</span>
+                    <span>${this._ico('camera', 15)} Xuất hồ sơ bác sĩ (2K PNG)</span><span>Tải về</span>
                 </button>` : ''}
                 ${this.activeTab === 'disease_model' ? `
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportDiseaseModelExcel()">
-                    <span>📊 Xuất Excel Mô hình bệnh tật</span><span>Tải về</span>
+                    <span>${this._ico('download', 15)} Xuất Excel Mô hình bệnh tật</span><span>Tải về</span>
                 </button>
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();setTimeout(() => window.print(), 180)">
-                    <span>🖨️ In / Xuất PDF Mô hình bệnh tật</span><span>In</span>
+                    <span>${this._ico('printer', 15)} In / Xuất PDF Mô hình bệnh tật</span><span>In</span>
                 </button>` : ''}
                 ${isAdmin ? `
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportAttendingSummaryImage()">
-                    <span>🖼️ Xuất hình báo cáo BS chính (2K PNG)</span><span>Tải về</span>
+                    <span>${this._ico('camera', 15)} Xuất hình báo cáo BS chính (2K PNG)</span><span>Tải về</span>
                 </button>
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportExcel()">
-                    <span>📊 Xuất sổ tổng hợp ca mổ (Excel)</span><span>Tải về</span>
+                    <span>${this._ico('download', 15)} Xuất sổ tổng hợp ca mổ (Excel)</span><span>Tải về</span>
                 </button>` : ''}
             </div>
         `);
@@ -5320,8 +5324,8 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                     </select>
                 </div>
                 <div class="modal-footer sstats-mfilter-footer">
-                    <button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryStatsPage.resetLogbookFilters()">✕ Đặt lại</button>
-                    <button type="button" class="btn btn-primary" onclick="SurgeryStatsPage.applyMobileLogbookFilterSheet()">✓ Áp dụng</button>
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryStatsPage.resetLogbookFilters()">${this._ico('x', 14)} Đặt lại</button>
+                    <button type="button" class="btn btn-primary" onclick="SurgeryStatsPage.applyMobileLogbookFilterSheet()">${this._ico('check', 14)} Áp dụng</button>
                 </div>
             </div>
         `);

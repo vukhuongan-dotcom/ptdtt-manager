@@ -49,16 +49,21 @@
   /* Chữ */
   --font-display: 'Be Vietnam Pro', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   --font-body: 'Noto Sans', 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Chuyển động Swiss Clinical */
+  --ease-clinical: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 /* 2. LỚP NGỮ NGHĨA — LIGHT MODE */
 :root, [data-theme="light"] {
   /* Nền */
   --surface-1: #FFFFFF;
-  --surface-2: #F4F7FD;
-  --surface-3: #E9EDF5;
+  --surface-2: #F7F9FC;
+  --surface-3: #F1F5F9;
   --surface-card: #FFFFFF;
+  --surface-canvas: #F7F9FC;
+  --surface-subtle: #F1F5F9;
   /* Chữ */
   --text-primary: #262D40;
   --text-heading: #1D2357;
@@ -70,17 +75,21 @@
   --brand: #1D2357;
   --brand-fill: #1D2357;
   --brand-hover: #333C83;
-  --brand-soft: #F4F6FF;
+  --brand-soft: rgba(29, 35, 87, 0.08);
   --brand-soft-strong: #E7ECFF;
   --brand-accent: #006095;
   --accent-hover: var(--ocean-800);
   --brand-leaf: #54A83C;
   --brand-lime: #90C03C;
-  --gradient-brand: linear-gradient(135deg, #1878B4 0%, #54A83C 100%);
+  --gradient-brand: #1D2357;
+  /* Callout & Birthday */
+  --callout-bg: #EFF6FF;
+  --callout-accent: #1878B4;
+  --callout-text: #1E3A5F;
   /* Viền & focus */
-  --border-default: #D8DCE7;
-  --border-subtle: #E9EDF5;
-  --border-strong: #848A9B;
+  --border-default: #E2E8F0;
+  --border-subtle: #EDF2F7;
+  --border-strong: #CBD5E1;
   --focus-ring: #1878B4;
   /* Trạng thái */
   --state-success: #316A20;
@@ -128,21 +137,25 @@
   --chart-4: #613B00;
   --chart-5: #EC3E6D;
   --chart-6: #848A9B;
-  --shadow-sm: 0 1px 2px 0 rgba(17, 21, 66, 0.06);
-  --shadow-md: 0 4px 6px -1px rgba(17, 21, 66, 0.08), 0 2px 4px -2px rgba(17, 21, 66, 0.05);
-  --shadow-lg: 0 10px 15px -3px rgba(17, 21, 66, 0.10), 0 4px 6px -4px rgba(17, 21, 66, 0.05);
-  --radius-sm: 6px;
+  --shadow-card: 0 1px 2px rgba(17, 21, 66, 0.05);
+  --shadow-float: 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06);
+  --shadow-sm: var(--shadow-card);
+  --shadow-md: 0 2px 6px -1px rgba(17, 21, 66, 0.08);
+  --shadow-lg: var(--shadow-float);
+  --radius-sm: 8px;
   --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-lg: 12px;
 }
 
-/* 3. LỚP NGỮ NGHĨA — DARK MODE (nền navy đậm, KHÔNG dùng đen tuyền) */
+/* 3. LỚP NGỮ NGHĨA — DARK MODE (nền navy đậm phòng mổ #0C1022) */
 [data-theme="dark"] {
   /* Nền */
-  --surface-1: #141A30;
+  --surface-1: #13192E;
   --surface-2: #0C1022;
-  --surface-3: #1D2440;
-  --surface-card: #141A30;
+  --surface-3: #1A223D;
+  --surface-card: #13192E;
+  --surface-canvas: #0C1022;
+  --surface-subtle: #1A223D;
   /* Chữ */
   --text-primary: #EEF1FB;
   --text-heading: #FFFFFF;
@@ -154,17 +167,21 @@
   --brand: #5867C0;
   --brand-fill: #5867C0;
   --brand-hover: #4551A4;
-  --brand-soft: #1E2547;
+  --brand-soft: rgba(178, 193, 253, 0.12);
   --brand-soft-strong: #28315E;
   --brand-accent: #96CBF5;
   --accent-hover: var(--ocean-400);
   --brand-leaf: #73BC61;
   --brand-lime: #90C03C;
-  --gradient-brand: linear-gradient(135deg, #3492D3 0%, #54A83C 100%);
+  --gradient-brand: #5867C0;
+  /* Callout */
+  --callout-bg: #15213D;
+  --callout-accent: #5FAEE8;
+  --callout-text: #DDEAFF;
   /* Viền & focus */
-  --border-default: #2A3250;
-  --border-subtle: #1D2440;
-  --border-strong: #6C7593;
+  --border-default: #242E4F;
+  --border-subtle: #1B2340;
+  --border-strong: #3B4975;
   --focus-ring: #96CBF5;
   /* Trạng thái */
   --state-success: #A0D593;
@@ -212,7 +229,9 @@
   --chart-4: #BF7900;
   --chart-5: #FF708D;
   --chart-6: #A0A6B5;
-  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-float: 0 10px 20px -4px rgba(0, 0, 0, 0.55), 0 2px 6px -1px rgba(0, 0, 0, 0.35);
+  --shadow-sm: var(--shadow-card);
+  --shadow-md: 0 2px 6px -1px rgba(0, 0, 0, 0.35);
+  --shadow-lg: var(--shadow-float);
 }

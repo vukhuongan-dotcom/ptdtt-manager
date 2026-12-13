@@ -382,13 +382,13 @@
     font-weight: 600;
     cursor: pointer;
     touch-action: manipulation;
-    transition: all 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
 }
 
 .st-range-chip.is-active {
-    background: #1D2357;
+    background: var(--primary-fill, #1D2357);
     color: #FFFFFF;
-    border-color: #1D2357;
+    border-color: var(--primary-fill, #1D2357);
 }
 
 .st-mobile-search-clear[hidden] {
@@ -404,10 +404,10 @@
         width: 100%;
         max-width: 100%;
         min-width: 0;
-        overflow-x: hidden;
+        overflow-x: clip;
     }
 
-    /* Unified Brand v1: 1-row Navy-Ocean Header */
+    /* Swiss Clinical Mobile Header: solid Navy --primary-fill (<= 80px, BUG-240) */
     #staff-tracking-page > .page-header {
         flex-direction: row;
         align-items: center;
@@ -417,9 +417,9 @@
         padding: 10px 12px;
         margin-bottom: 0;
         border-radius: 12px;
-        background: linear-gradient(135deg, #1D2357 0%, #263174 58%, #1878B4 100%);
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.18);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     .st-header-title-wrap {
@@ -958,7 +958,7 @@
     font-family: inherit;
     font-size: 0.8rem;
     font-weight: 600;
-    transition: all var(--transition-fast);
+    transition: background-color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease);
 }
 .st-quick-status-btn .st-status-icon { font-size: 1.25rem; }
 .st-quick-status-btn:hover { border-color: var(--primary); }
@@ -1059,28 +1059,32 @@
 
 /* Mobile & Quick Range Dark Mode (#0C1022 Zero-Teal) */
 [data-theme="dark"] .st-range-chip {
-    background: #131A35;
-    border-color: rgba(178, 193, 253, 0.22);
-    color: #E2E8F0;
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
+    color: var(--text-primary, #EEF1FB);
 }
 [data-theme="dark"] .st-range-chip.is-active {
-    background: #1878B4;
-    border-color: #1878B4;
+    background: var(--primary-fill, #5867C0);
+    border-color: var(--primary-fill, #5867C0);
     color: #FFFFFF;
 }
 @media (max-width: 768px) {
+    [data-theme="dark"] #staff-tracking-page > .page-header {
+        background: var(--primary-fill, #5867C0);
+        border: 1px solid var(--border-default, #242E4F);
+    }
     [data-theme="dark"] .st-mobile-mode-bar,
     [data-theme="dark"] .st-mobile-week-bar,
     [data-theme="dark"] .st-day-pill,
     [data-theme="dark"] .st-mcard,
     [data-theme="dark"] .st-mcard-empty {
-        background: #131A35;
-        border-color: rgba(178, 193, 253, 0.16);
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
     }
     [data-theme="dark"] .st-mobile-mode-btn.is-active,
     [data-theme="dark"] .st-day-pill.is-active {
-        background: #1878B4;
-        border-color: #1878B4;
+        background: var(--primary-fill, #5867C0);
+        border-color: var(--primary-fill, #5867C0);
         color: #FFFFFF;
     }
     [data-theme="dark"] .st-day-pill-badge {

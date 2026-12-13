@@ -37,17 +37,17 @@
     align-items: center;
 }
 
-/* ── 5 Sub-tabs Bar ── */
+/* ── 5 Sub-tabs Segmented Control ── */
 .nckh-subtabs-wrap {
     display: flex;
-    gap: 6px;
+    gap: 4px;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: var(--border-radius);
-    padding: 6px;
+    background: var(--surface-3, #F1F5F9);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-radius: 10px;
+    padding: 4px;
 }
 
 .nckh-subtabs-wrap::-webkit-scrollbar {
@@ -58,9 +58,9 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    padding: 9px 14px;
+    padding: 8px 14px;
     min-height: 44px;
-    border-radius: var(--border-radius-sm);
+    border-radius: 8px;
     border: 1px solid transparent;
     background: transparent;
     color: var(--text-secondary);
@@ -69,18 +69,18 @@
     font-weight: 600;
     white-space: nowrap;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease);
 }
 
 .nckh-subtab:hover {
-    background: var(--bg-hover);
-    color: var(--primary);
+    color: var(--text-heading, #1D2357);
 }
 
 .nckh-subtab.active {
-    background: var(--primary-fill);
-    color: var(--on-primary);
-    box-shadow: var(--shadow-glow-primary);
+    background: var(--surface-1, #FFFFFF);
+    color: var(--text-heading, #1D2357);
+    border-color: var(--border-default, #E2E8F0);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .nckh-subtab-label-short {
@@ -94,16 +94,18 @@
     min-width: 22px;
     height: 20px;
     padding: 0 6px;
-    border-radius: 999px;
+    border-radius: 9999px;
     font-size: 0.8rem;
     font-weight: 700;
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    background: var(--surface-1, #FFFFFF);
+    color: var(--text-secondary);
 }
 
 .nckh-subtab.active .nckh-subtab-badge {
-    background: rgba(255, 255, 255, 0.22);
-    color: #FFFFFF;
+    background: var(--primary-soft, rgba(29, 35, 87, 0.08));
+    color: var(--primary, #1D2357);
 }
 
 /* ── Filter & Search Toolbar ── */
@@ -116,34 +118,39 @@
 }
 
 .nckh-year-pills {
-    display: flex;
-    gap: 6px;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
     flex-wrap: wrap;
+    background: var(--surface-3, #F1F5F9);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-radius: 10px;
+    padding: 3px;
 }
 
 .nckh-year-pill {
-    min-height: 38px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    border: 1px solid var(--border);
-    background: var(--bg-secondary);
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
     color: var(--text-secondary);
     font-family: inherit;
     font-size: 0.82rem;
     font-weight: 600;
     cursor: pointer;
-    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    transition: background-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease);
 }
 
 .nckh-year-pill:hover {
-    border-color: var(--primary);
-    color: var(--primary);
+    color: var(--text-heading, #1D2357);
 }
 
 .nckh-year-pill.active {
-    background: var(--primary-fill);
-    border-color: var(--primary-fill);
-    color: var(--on-primary);
+    background: var(--surface-1, #FFFFFF);
+    border-color: var(--border-default, #E2E8F0);
+    color: var(--text-heading, #1D2357);
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
 }
 
 .nckh-search-box {
@@ -203,9 +210,10 @@
     gap: 12px;
     flex-wrap: wrap;
     padding: 12px 16px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: var(--border-radius);
+    background: var(--surface-1, #FFFFFF);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-radius: 12px;
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     margin-bottom: 16px;
 }
 
@@ -234,20 +242,21 @@
     flex-direction: column;
     align-items: flex-start;
     text-align: left;
-    padding: 18px 20px;
-    border-radius: var(--border-radius);
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-left-width: 4px;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: var(--surface-1, #FFFFFF);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-left-width: 3px;
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     cursor: pointer;
     font-family: inherit;
-    transition: transform 0.15s ease, box-shadow 0.15s ease;
+    transition: transform var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease);
     min-width: 0;
 }
 
 .nckh-kpi-card:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--glass-shadow);
+    transform: translateY(-1px);
+    border-color: var(--border-strong, #CBD5E1);
 }
 
 .nckh-kpi--navy  { border-left-color: var(--primary); }
@@ -268,12 +277,14 @@
     font-size: 0.8rem;
     font-weight: 700;
     color: var(--text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
 }
 
 .nckh-kpi-icon {
-    font-size: 1.2rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-muted);
 }
 
 .nckh-kpi-value {
@@ -282,6 +293,8 @@
     line-height: 1.1;
     color: var(--text-primary);
     margin-bottom: 4px;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .nckh-kpi--navy .nckh-kpi-value  { color: var(--primary); }
@@ -315,6 +328,9 @@
 }
 
 .nckh-panel-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     font-size: 1rem;
     font-weight: 700;
     color: var(--text-primary);
@@ -345,6 +361,8 @@
     align-items: center;
     gap: 8px;
     color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .nckh-progress-track {
@@ -373,8 +391,7 @@
 .nckh-subhead {
     font-size: 0.8rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.02em;
     color: var(--text-muted);
     margin-bottom: 10px;
 }
@@ -385,17 +402,17 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 6px;
 }
 
 .nckh-highlight-list li {
     display: flex;
     align-items: flex-start;
     gap: 10px;
-    padding: 10px 12px;
-    border-radius: var(--border-radius-sm);
-    background: var(--bg-primary);
-    border: 1px solid var(--border-light);
+    padding: 9px 12px;
+    border-radius: 8px;
+    background: var(--surface-3, #F1F5F9);
+    border-left: 3px solid var(--border-strong, #CBD5E1);
 }
 
 .nckh-hl-tag {
@@ -450,14 +467,15 @@
     font-size: 0.8rem;
     font-weight: 700;
     color: var(--text-muted);
-    text-transform: uppercase;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-default, #E2E8F0);
 }
 
 .nckh-staff-table td {
     padding: 9px 10px;
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
     color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .nckh-staff-table td.text-center,
@@ -560,12 +578,13 @@
 }
 
 .nckh-topic-card {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-left: 4px solid var(--primary);
-    border-radius: var(--border-radius);
+    background: var(--surface-1, #FFFFFF);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-left: 3px solid var(--primary);
+    border-radius: 12px;
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     padding: 18px 20px;
-    transition: box-shadow 0.15s ease;
+    transition: border-color var(--transition-fast, 140ms ease);
 }
 
 .nckh-topic-card.is-accepted {
@@ -573,7 +592,7 @@
 }
 
 .nckh-topic-card:hover {
-    box-shadow: var(--glass-shadow);
+    border-color: var(--border-strong, #CBD5E1);
 }
 
 .nckh-topic-card-top {
@@ -654,8 +673,9 @@
     font-size: 0.8rem;
     color: var(--text-muted);
     padding: 8px 12px;
-    border-radius: var(--border-radius-sm);
-    background: var(--bg-primary);
+    border-radius: 8px;
+    background: var(--surface-3, #F1F5F9);
+    border-left: 3px solid var(--border-strong, #CBD5E1);
     margin-bottom: 12px;
 }
 
@@ -692,18 +712,19 @@
     text-align: left;
     font-size: 0.8rem;
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.02em;
     color: var(--text-secondary);
-    background: var(--bg-tertiary);
-    border-bottom: 1px solid var(--border);
+    background: var(--surface-3, #F1F5F9);
+    border-bottom: 1px solid var(--border-default, #E2E8F0);
 }
 
 .nckh-init-table td {
     padding: 13px 14px;
     vertical-align: top;
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
     color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
 }
 
 .nckh-init-table tr:last-child td {
@@ -863,10 +884,11 @@
 }
 
 .nckh-init-mobile-card {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-left: 4px solid #1878B4;
-    border-radius: var(--border-radius);
+    background: var(--surface-1, #FFFFFF);
+    border: 1px solid var(--border-default, #E2E8F0);
+    border-left: 3px solid #1878B4;
+    border-radius: 12px;
+    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     padding: 16px;
 }
 
@@ -877,10 +899,9 @@
 }
 
 .nckh-mobile-authors-box {
-    border: 1px solid var(--border-light);
-    border-radius: var(--border-radius-sm);
-    background: var(--bg-primary);
-    padding: 10px 12px;
+    border-top: 1px solid var(--border-subtle, #EDF2F7);
+    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
+    padding: 8px 2px;
     margin-bottom: 12px;
 }
 
@@ -889,11 +910,10 @@
     justify-content: space-between;
     font-size: 0.8rem;
     font-weight: 700;
-    text-transform: uppercase;
     color: var(--text-muted);
     padding-bottom: 6px;
     margin-bottom: 6px;
-    border-bottom: 1px solid var(--border-light);
+    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
 }
 
 .nckh-mobile-author-row {
@@ -1223,11 +1243,11 @@
         gap: 8px;
         padding: 8px 12px;
         min-height: 58px;
-        border-radius: 14px;
-        background: linear-gradient(135deg, #1D2357 0%, #1878B4 100%);
+        border-radius: 12px;
+        background: var(--primary-fill, #1D2357);
         color: #FFFFFF;
         margin-bottom: 0;
-        box-shadow: 0 6px 18px rgba(29, 35, 87, 0.16);
+        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
     }
 
     #nckh-page > .page-header.nckh-header > div:first-child {
@@ -1426,22 +1446,43 @@
     }
 
     [data-theme="dark"] #nckh-page > .page-header.nckh-header {
-        background: linear-gradient(135deg, #0C1022 0%, #1D2357 60%, #1878B4 100%);
+        background: var(--primary-fill, #5867C0);
+        border: 1px solid var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] #nckh-page .nckh-topic-card,
     [data-theme="dark"] #nckh-page .nckh-init-mobile-card,
     [data-theme="dark"] #nckh-page .nckh-dash-panel,
     [data-theme="dark"] .nckh-rank-card {
-        background: #141B2D;
-        border-color: rgba(148, 163, 184, 0.16);
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
     }
 
     [data-theme="dark"] #nckh-page .nckh-card-more-btn,
     [data-theme="dark"] .nckh-sheet-btn,
     [data-theme="dark"] .nckh-sheet-meta {
-        background: #141B2D;
-        border-color: rgba(148, 163, 184, 0.22);
-        color: #F1F5F9;
+        background: var(--surface-1, #13192E);
+        border-color: var(--border-default, #242E4F);
+        color: var(--text-primary, #EEF1FB);
     }
+}
+
+/* Desktop & Mobile Dark Mode Tokens for NCKH Segmented Controls & Hairlines */
+[data-theme="dark"] .nckh-subtabs-wrap,
+[data-theme="dark"] .nckh-year-pills {
+    background: var(--surface-3, #1A223D);
+    border-color: var(--border-default, #242E4F);
+}
+[data-theme="dark"] .nckh-subtab.active,
+[data-theme="dark"] .nckh-year-pill.active {
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
+    color: #FFFFFF;
+}
+[data-theme="dark"] .nckh-kpi-card,
+[data-theme="dark"] .nckh-topic-card,
+[data-theme="dark"] .nckh-init-mobile-card,
+[data-theme="dark"] .nckh-quick-add-bar {
+    background: var(--surface-1, #13192E);
+    border-color: var(--border-default, #242E4F);
 }
