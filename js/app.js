@@ -555,11 +555,34 @@ const App = {
     },
 
     // Hide nav items based on role & mark 5 mobile pinned tabs + "Khác" active state
+    _shouldPinReportsOnMobile() {
+        const session = (typeof Auth !== 'undefined' && typeof Auth.getSession === 'function')
+            ? Auth.getSession()
+            : null;
+        if (!session) return false;
+        const staffRec = (typeof Store !== 'undefined' && typeof Store.getById === 'function' && session.staffId)
+            ? Store.getById('staff', Number(session.staffId))
+            : null;
+        const roleStr = String(session.role || staffRec?.role || '').trim().toLowerCase();
+        const titleStr = String(session.title || staffRec?.title || '').trim().toLowerCase();
+        return (
+            roleStr.includes('điều dưỡng') ||
+            roleStr.includes('đdt') ||
+            roleStr.includes('nội trú') ||
+            roleStr.includes('bsnt') ||
+            roleStr.includes('học viên') ||
+            roleStr.includes('bshv') ||
+            titleStr.includes('bsnt') ||
+            titleStr.includes('học viên')
+        );
+    },
+
     _getMobilePinnedPages() {
         const showApproval = typeof SurgeryApprovalPage !== 'undefined'
             && typeof SurgeryApprovalPage.isFeatureVisibleForCurrentUser === 'function'
             && SurgeryApprovalPage.isFeatureVisibleForCurrentUser();
-        return showApproval
+        const pinApproval = showApproval && !this._shouldPinReportsOnMobile();
+        return pinApproval
             ? ['dashboard', 'surgery', 'robot-schedule', 'surgery-approval', 'schedule']
             : ['dashboard', 'surgery', 'robot-schedule', 'reports', 'schedule'];
     },

@@ -129,7 +129,7 @@ All semantic pairs and WCAG 2.1 AA thresholds (`>= 4.5:1` for body text, `>= 3.0
     - **Slot 1:** `Tổng quan` (`dashboard`)
     - **Slot 2:** `Lịch mổ tuần` (`surgery`)
     - **Slot 3:** `Điều phối Robot` (`robot-schedule`)
-    - **Slot 4 (RBAC Auto-Swap):** `Duyệt mổ khoa` (`surgery-approval`) when `showApproval === true`; automatically swaps to **`Báo cáo`** (`reports`) when `showApproval === false`
+    - **Slot 4 (Role & RBAC Auto-Swap, `FEAT-323`):** `Duyệt mổ khoa` (`surgery-approval`) for Ban Chủ nhiệm & Bác sĩ chính when `showApproval === true`; automatically pins **`Báo cáo`** (`reports`) for Điều dưỡng, Điều dưỡng trưởng, BSNT và Bác sĩ học viên (moving `Duyệt mổ khoa` into `#nav-mobile-more` when feature-visible) or whenever `showApproval === false`
     - **Slot 5:** `Phân công tuần` (`schedule`)
     - **Slot 6:** `"Khác"` (`#nav-mobile-more`) → opens `App.openMobileMoreNavSheet()` safe-area bottom sheet listing remaining RBAC-permitted modules (`Phòng bệnh`, `Báo cáo` [if unpinned], `Theo dõi NV`, `Nhân sự`, `Kế hoạch`, `Thống kê PT` [Admin], `Sinh hoạt chuyên môn`, `Hội nghị`, `Nghiên cứu KH` [Admin]).
 - **Mobile Page Header (`<= 768px`, `BUG-240`):** Solid Navy `--primary-fill` (`#1D2357`) band (`<= 80px` height, no gradient) with white `#FFFFFF` `.page-title` (`14.68:1` contrast).

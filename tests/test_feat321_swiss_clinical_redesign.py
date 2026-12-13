@@ -104,8 +104,8 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                 st["birthDate"] = f"1985-{today_vn.month:02d}-{today_vn.day:02d}"
 
         cfg = copy.deepcopy(cls.eng.DEFAULT_SURGERY_APPROVAL_CONFIG)
-        # super_admin_only keeps SuperAdmin (vkan) approval-enabled while non-approval nurse sees Báo cáo in mobile slot #4
-        cfg["rolloutAccessMode"] = "super_admin_only"
+        # Mirror production rolloutAccessMode='all_staff' so FEAT-323 role pinning is verified with Duyệt mổ khoa visible
+        cfg["rolloutAccessMode"] = "all_staff"
         cfg["sandboxOnlyMode"] = False
 
         db_payload = {
@@ -227,10 +227,70 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                 "passwordHash": pw_hash,
             },
             "ddtest": {
-                "staffId": 20,
+                "staffId": 24,
                 "name": "Điều dưỡng Kiểm thử",
                 "role": "Điều dưỡng",
                 "title": "CNĐD",
+                "isAdmin": False,
+                "isSuperAdmin": False,
+                "disabled": False,
+                "mustChangePassword": False,
+                "sessionEpoch": 1,
+                "passwordHash": pw_hash,
+            },
+            "bschinh": {
+                "staffId": 4,
+                "name": "Bác sĩ chính Kiểm thử",
+                "role": "Bác sĩ chính",
+                "title": "BSCKII",
+                "isAdmin": False,
+                "isSuperAdmin": False,
+                "disabled": False,
+                "mustChangePassword": False,
+                "sessionEpoch": 1,
+                "passwordHash": pw_hash,
+            },
+            "ddttest": {
+                "staffId": 3,
+                "name": "Điều dưỡng trưởng Kiểm thử",
+                "role": "Điều dưỡng trưởng",
+                "title": "ThS. ĐD",
+                "isAdmin": False,
+                "isSuperAdmin": False,
+                "disabled": False,
+                "mustChangePassword": False,
+                "sessionEpoch": 1,
+                "passwordHash": pw_hash,
+            },
+            "bsnttest": {
+                "staffId": 43,
+                "name": "BSNT Kiểm thử",
+                "role": "Bác sĩ học viên",
+                "title": "BSNT",
+                "isAdmin": False,
+                "isSuperAdmin": False,
+                "disabled": False,
+                "mustChangePassword": False,
+                "sessionEpoch": 1,
+                "passwordHash": pw_hash,
+            },
+            "bsntrole": {
+                "staffId": 44,
+                "name": "Bác sĩ nội trú Kiểm thử",
+                "role": "Bác sĩ nội trú",
+                "title": "BSNT",
+                "isAdmin": False,
+                "isSuperAdmin": False,
+                "disabled": False,
+                "mustChangePassword": False,
+                "sessionEpoch": 1,
+                "passwordHash": pw_hash,
+            },
+            "hvtest": {
+                "staffId": 16,
+                "name": "Học viên Kiểm thử",
+                "role": "Bác sĩ học viên",
+                "title": "BS. Học viên",
                 "isAdmin": False,
                 "isSuperAdmin": False,
                 "disabled": False,
@@ -626,36 +686,75 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                 finally:
                     ctx.close()
 
-            # 2) Non-approval nurse/staff user (ddtest -> slot #4 swaps to Báo cáo!)
-            with self.subTest(user="ddtest", engine=engine, width=w, height=h, theme=theme):
-                ctx, page, console_errs, page_errs = self._open_auth(engine, w, h, theme, "ddtest")
-                try:
-                    info = page.evaluate(
-                        """() => {
-                            const pinned = [...document.querySelectorAll('.sidebar-nav .nav-item[data-mobile-pinned="1"]')];
-                            const more = document.getElementById('nav-mobile-more');
-                            const controls = [...pinned, ...(more ? [more] : [])];
-                            return {
-                                pinnedIds: pinned.map(el => el.id),
-                                minW: Math.min(...controls.map(el => Math.round(el.getBoundingClientRect().width))),
-                                minH: Math.min(...controls.map(el => Math.round(el.getBoundingClientRect().height))),
-                                overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)),
-                            };
-                        }"""
-                    )
-                    self.assertEqual(info["pinnedIds"], ["nav-dashboard", "nav-surgery", "nav-robot-schedule", "nav-reports", "nav-schedule"])
-                    self.assertGreaterEqual(info["minW"], 44)
-                    self.assertGreaterEqual(info["minH"], 44)
-                    self.assertEqual(info["overflowPx"], 0)
+            # 2) Nurse / Chief Nurse / BSNT / Trainee roles -> slot #4 swaps to Báo cáo even under rolloutAccessMode='all_staff'
+            reports_role_cases = [
+                ("ddtest", engine, w, h, theme),
+            ]
+            if engine == "chromium":
+                reports_role_cases.extend([
+                    ("ddttest", engine, w, h, theme),
+                    ("bsnttest", engine, w, h, theme),
+                    ("bsntrole", engine, w, h, theme),
+                    ("hvtest", engine, w, h, theme),
+                ])
+            else:
+                reports_role_cases.append(("bsnttest", engine, w, h, theme))
 
-                    page.click("#nav-reports")
-                    page.wait_for_selector("#reports-page", timeout=5000)
-                    self.assertEqual(page.locator("#mobile-header-title").inner_text().strip(), "Báo cáo")
-                    self.assertFalse(page.locator("#nav-mobile-more").evaluate("el => el.classList.contains('active')"))
-                    self.assertEqual(console_errs, [])
-                    self.assertEqual(page_errs, [])
-                finally:
-                    ctx.close()
+            for username, eng, vw, vh, th in reports_role_cases:
+                with self.subTest(user=username, engine=eng, width=vw, height=vh, theme=th):
+                    ctx, page, console_errs, page_errs = self._open_auth(eng, vw, vh, th, username)
+                    try:
+                        info = page.evaluate(
+                            """() => {
+                                const pinned = [...document.querySelectorAll('.sidebar-nav .nav-item[data-mobile-pinned="1"]')];
+                                const more = document.getElementById('nav-mobile-more');
+                                const controls = [...pinned, ...(more ? [more] : [])];
+                                return {
+                                    pinnedIds: pinned.map(el => el.id),
+                                    minW: Math.min(...controls.map(el => Math.round(el.getBoundingClientRect().width))),
+                                    minH: Math.min(...controls.map(el => Math.round(el.getBoundingClientRect().height))),
+                                    overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)),
+                                };
+                            }"""
+                        )
+                        self.assertEqual(info["pinnedIds"], ["nav-dashboard", "nav-surgery", "nav-robot-schedule", "nav-reports", "nav-schedule"])
+                        self.assertGreaterEqual(info["minW"], 44)
+                        self.assertGreaterEqual(info["minH"], 44)
+                        self.assertEqual(info["overflowPx"], 0)
+
+                        page.click("#nav-mobile-more")
+                        page.wait_for_selector("#modal-overlay.active .mobile-more-nav-item", timeout=4000)
+                        more_items = page.eval_on_selector_all(
+                            "#modal-overlay.active .mobile-more-nav-item",
+                            "els => els.map(el => ({page: el.getAttribute('data-more-page'), h: Math.round(el.getBoundingClientRect().height)}))",
+                        )
+                        approval_more = [it for it in more_items if it["page"] == "surgery-approval"]
+                        self.assertEqual(len(approval_more), 1, f"{username} should still see surgery-approval inside Danh mục khác: {more_items}")
+                        self.assertGreaterEqual(approval_more[0]["h"], 44)
+                        page.click("#modal-overlay .modal-close")
+                        page.wait_for_timeout(150)
+
+                        page.click("#nav-reports")
+                        page.wait_for_selector("#reports-page", timeout=5000)
+                        self.assertEqual(page.locator("#mobile-header-title").inner_text().strip(), "Báo cáo")
+                        self.assertFalse(page.locator("#nav-mobile-more").evaluate("el => el.classList.contains('active')"))
+                        self.assertEqual(console_errs, [])
+                        self.assertEqual(page_errs, [])
+                    finally:
+                        ctx.close()
+
+        # 3) Bác sĩ chính -> keeps Duyệt mổ khoa in slot #4 when rolloutAccessMode='all_staff'
+        with self.subTest(user="bschinh", engine="chromium", width=360, height=800, theme="light"):
+            ctx, page, console_errs, page_errs = self._open_auth("chromium", 360, 800, "light", "bschinh")
+            try:
+                pinned_ids = page.evaluate(
+                    "() => [...document.querySelectorAll('.sidebar-nav .nav-item[data-mobile-pinned=\"1\"]')].map(el => el.id)"
+                )
+                self.assertEqual(pinned_ids, ["nav-dashboard", "nav-surgery", "nav-robot-schedule", "nav-surgery-approval", "nav-schedule"])
+                self.assertEqual(console_errs, [])
+                self.assertEqual(page_errs, [])
+            finally:
+                ctx.close()
 
     def test_05_surgery_stats_table1_tactile_chips_and_cross_tab_zero_overflow(self) -> None:
         """Thống kê PT Bảng 1 tactile 1px drill-down chips & 0px horizontal overflow across tabs (Chromium + WebKit, 360/390/852/1440 Light & Dark)."""
