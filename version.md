@@ -81,7 +81,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- FEAT-324 (v2612131424): Rút gọn phụ đề màn hình Đăng nhập thành 'Hệ thống Điều hành Lâm sàng & Phẫu thuật' hiển thị đúng 1 dòng trên cả Laptop và Mobile (`[FEAT-324]`, build `v2612131424`).
+- FEAT-324 (v2612131424): Rút gọn phụ đề màn hình Đăng nhập thành 'Hệ thống Điều hành Lâm sàng & Phẫu thuật' hiển thị đúng 1 dòng trên cả Laptop và Mobile (`[FEAT-324]`, commit `c463413`, build `v2612131424`).
 - FEAT-323 (v2612131409): Thay tab Duyệt mổ khoa bằng tab Báo cáo trên thanh điều hướng Mobile cho Điều dưỡng, Điều dưỡng trưởng, BSNT và Bác sĩ học viên (`[FEAT-323]`, commit `3329fbb`, build `v2612131409`).
 - FEAT-321 (v2612131233): Tái thiết kế toàn hệ thống chuẩn Swiss Clinical Operate & Anti-Slop (2 lớp bề mặt Light/Dark #0C1022, JetBrains Mono woff2, js/icons.js SVG 1.75px, Editorial Login 2 cột & Tổng quan 65%/35%, Mobile 5 tab ghim + khay Khác RBAC, Skeleton/Empty/Error, huong_dan_bao_cao.html HTTP 200) (`[FEAT-321]`, commit `42d937d`, build `v2612131233`).
 - Kiến trúc 2 lớp DVKT & phương pháp PT lâm sàng cho Mổ mở/Nội soi + hướng dẫn 4 điểm chạm (`[FEAT-320]`, commit `90f2093`, build `v2612121412`).
