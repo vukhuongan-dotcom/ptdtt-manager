@@ -56,7 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- BUG-325 (v2612131637): Sửa lỗi khóa chọn BS Quy phụ mổ Robot Thứ 5 (mã chết lịch trực T5/T6) và lỗi sao chép, hiển thị rỗng, cản click vị trí BS trên Lịch phân công tuần (`[BUG-325]`, build `v2612131637`).
+- BUG-325 (v2612131637): Sửa lỗi khóa chọn BS Quy phụ mổ Robot Thứ 5 (mã chết lịch trực T5/T6) và lỗi sao chép, hiển thị rỗng, cản click vị trí BS trên Lịch phân công tuần (`[BUG-325]`, commit `90f9e1f`, build `v2612131637`).
 - BUG-322 (v2612131332): Khắc phục lỗi đồng hồ #live-clock chữ trắng nền trắng trên Mobile chế độ Sáng và bổ sung kiểm thử tương phản WCAG >= 4.5:1 trên Sáng/Tối #0C1022 (`[BUG-322]`, commit `61877d7`, build `v2612131332`).
 - BUG-316: Fix test_feat295 lệch ngày mổ tiếp theo khi chạy vào Thứ Bảy (_getNextSurgeryDay) (`[BUG-316]`, commit `070c437`, build `v2612120924`).
 - BUG-314 (v2612111652): Sửa lỗi tràn bảng Ma Trận 2 Tầng Mô hình bệnh tật ra ngoài khung thẻ và cân đối cột Mã ICD-10 / Nhóm bệnh lý (`[BUG-314]`, commit `edadb9e`, build `v2612111652`).
