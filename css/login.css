@@ -119,10 +119,12 @@
 
 .login-hero-sub {
     margin: 0;
-    font-size: 0.96rem;
+    font-size: clamp(0.88rem, 1.35vw, 0.96rem);
     font-weight: 500;
-    line-height: 1.45;
+    line-height: 1.4;
     color: #E2E8F0;
+    white-space: nowrap;
+    letter-spacing: -0.01em;
 }
 
 .login-editorial-foot {
@@ -395,7 +397,9 @@
         margin-bottom: 6px;
     }
     .login-hero-sub {
-        font-size: 0.86rem;
+        font-size: clamp(0.75rem, 3.45vw, 0.92rem);
+        white-space: nowrap;
+        letter-spacing: -0.015em;
     }
     .login-editorial-foot {
         display: none;
@@ -421,5 +425,12 @@
     }
     .login-footer {
         margin-top: 14px;
+    }
+}
+
+@media (max-width: 359px) {
+    .login-hero-sub {
+        font-size: clamp(0.66rem, 3.35vw, 0.74rem);
+        letter-spacing: -0.02em;
     }
 }

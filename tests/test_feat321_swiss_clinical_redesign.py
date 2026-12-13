@@ -488,6 +488,8 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
             ("chromium", 360, 800, "light"),
             ("chromium", 390, 844, "dark"),
             ("chromium", 852, 393, "light"),
+            ("chromium", 900, 768, "light"),
+            ("chromium", 1280, 800, "light"),
             ("chromium", 1440, 900, "light"),
             ("chromium", 1440, 900, "dark"),
             ("webkit", 390, 844, "light"),
@@ -507,8 +509,23 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                             const pwToggle = document.getElementById('login-pw-toggle');
                             const themeBtn = document.querySelector('.login-theme-toggle') || document.getElementById('theme-toggle-btn');
                             const remChk = document.getElementById('login-remember');
+                            const sub = document.querySelector('.login-hero-sub');
                             const paneR = pane ? pane.getBoundingClientRect() : null;
                             const cardR = card ? card.getBoundingClientRect() : null;
+                            let subLineCount = 0;
+                            let subScrollW = 0;
+                            let subClientW = 0;
+                            let subRight = 0;
+                            let subText = '';
+                            if (sub) {
+                                subText = sub.textContent.trim();
+                                const range = document.createRange();
+                                range.selectNodeContents(sub);
+                                subLineCount = range.getClientRects().length;
+                                subScrollW = Math.ceil(sub.scrollWidth);
+                                subClientW = Math.ceil(sub.clientWidth);
+                                subRight = Math.round(sub.getBoundingClientRect().right);
+                            }
                             return {
                                 overflowPx: Math.max(0, Math.round(document.documentElement.scrollWidth - window.innerWidth)),
                                 hasShell: Boolean(shell),
@@ -526,6 +543,11 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                                 themeBtnH: themeBtn ? Math.round(themeBtn.getBoundingClientRect().height) : 0,
                                 remW: remChk ? Math.round(remChk.getBoundingClientRect().width) : 0,
                                 remH: remChk ? Math.round(remChk.getBoundingClientRect().height) : 0,
+                                subText,
+                                subLineCount,
+                                subScrollW,
+                                subClientW,
+                                subRight,
                             };
                         }"""
                     )
@@ -539,6 +561,11 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                     self.assertGreaterEqual(res["themeBtnH"], 44)
                     self.assertGreaterEqual(res["remW"], 44)
                     self.assertGreaterEqual(res["remH"], 44)
+                    self.assertEqual(res["subText"], "Hệ thống Điều hành Lâm sàng & Phẫu thuật")
+                    self.assertNotIn("Bệnh viện Bình Dân", res["subText"])
+                    self.assertEqual(res["subLineCount"], 1, f"Login subtitle wrapped on {engine} {w}x{h}: {res}")
+                    self.assertLessEqual(res["subScrollW"], res["subClientW"] + 1, f"Login subtitle clipped on {engine} {w}x{h}: {res}")
+                    self.assertLessEqual(res["subRight"], res["paneRight"], f"Login subtitle exceeds pane on {engine} {w}x{h}: {res}")
                     if w >= 900:
                         self.assertLessEqual(res["paneRight"], res["cardLeft"] + 2, "Desktop >= 900px must display 2-column side-by-side Editorial pane + card")
                     self.assertEqual(console_errs, [])

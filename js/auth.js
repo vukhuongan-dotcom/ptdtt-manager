@@ -887,7 +887,7 @@ const LoginPage = {
                     <div class="login-editorial-body">
                         <h1 class="login-hero-title">Khoa Phẫu thuật Đại trực tràng</h1>
                         <div class="login-editorial-rule" aria-hidden="true"></div>
-                        <p class="login-hero-sub">Bệnh viện Bình Dân · Hệ thống Điều hành Lâm sàng &amp; Phẫu thuật</p>
+                        <p class="login-hero-sub">Hệ thống Điều hành Lâm sàng &amp; Phẫu thuật</p>
                     </div>
                     <div class="login-editorial-foot">
                         <span>PTDTT Manager</span>
