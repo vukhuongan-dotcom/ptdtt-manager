@@ -1371,6 +1371,10 @@
         font-size: 0.9rem;
         font-weight: 700;
         color: #FFFFFF;
+        background: rgba(12, 16, 34, 0.38);
+        border: 1px solid rgba(255, 255, 255, 0.24);
+        border-radius: 6px;
+        padding: 3px 8px;
         margin-top: 0;
         line-height: 1.15;
         flex-shrink: 0;
@@ -1680,6 +1684,11 @@
     }
 
     /* Dark Mode (#0C1022 Zero-Teal) */
+    [data-theme="dark"] #dashboard-page > .page-header {
+        background: #13192E;
+        border: 1px solid #242E4F;
+    }
+
     [data-theme="dark"] #dashboard-page > .dash-mobile-tabs {
         background: #131A35;
         border-color: rgba(178, 193, 253, 0.16);

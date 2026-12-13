@@ -563,6 +563,53 @@ class TestFeat321SwissClinicalRedesign(unittest.TestCase):
                     self.assertGreaterEqual(info["minH"], 44)
                     self.assertEqual(info["overflowPx"], 0)
 
+                    # BUG-322 regression guard: Mobile #live-clock must keep non-white pill bg & >= 4.5:1 contrast in Light & Dark
+                    clock_audit = page.evaluate(
+                        """() => {
+                            const hdr = document.querySelector('#dashboard-page > .page-header');
+                            const clk = document.getElementById('live-clock');
+                            if (!hdr || !clk) return null;
+                            const parseRgb = (s) => {
+                                const m = String(s || '').match(/rgba?\\(\\s*([\\d.]+)\\s*,\\s*([\\d.]+)\\s*,\\s*([\\d.]+)(?:\\s*,\\s*([\\d.]+))?\\s*\\)/i);
+                                return m ? [Number(m[1]), Number(m[2]), Number(m[3]), m[4] !== undefined ? Number(m[4]) : 1] : [0, 0, 0, 1];
+                            };
+                            const blend = (fg, bg) => {
+                                const a = fg[3];
+                                return [
+                                    a * fg[0] + (1 - a) * bg[0],
+                                    a * fg[1] + (1 - a) * bg[1],
+                                    a * fg[2] + (1 - a) * bg[2],
+                                ];
+                            };
+                            const relLuma = ([r, g, b]) => {
+                                const ch = [r, g, b].map((v) => {
+                                    const c = v / 255;
+                                    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+                                });
+                                return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+                            };
+                            const hdrBg = parseRgb(getComputedStyle(hdr).backgroundColor);
+                            const rightBox = document.querySelector('#dashboard-page > .page-header .dash-header-right');
+                            const rightBg = blend(parseRgb(getComputedStyle(rightBox).backgroundColor), hdrBg);
+                            const clkBgRaw = parseRgb(getComputedStyle(clk).backgroundColor);
+                            const clkBgEff = blend(clkBgRaw, rightBg);
+                            const clkFg = parseRgb(getComputedStyle(clk).color);
+                            const l1 = relLuma(clkFg);
+                            const l2 = relLuma(clkBgEff);
+                            const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+                            return {
+                                text: clk.textContent.trim(),
+                                bg: getComputedStyle(clk).backgroundColor,
+                                fg: getComputedStyle(clk).color,
+                                ratio: Number(ratio.toFixed(2)),
+                            };
+                        }"""
+                    )
+                    self.assertIsNotNone(clock_audit)
+                    self.assertRegex(clock_audit["text"], r"^\d{2}:\d{2}:\d{2}$")
+                    self.assertNotEqual(clock_audit["bg"], "rgb(255, 255, 255)")
+                    self.assertGreaterEqual(clock_audit["ratio"], 4.5, f"BUG-322 low #live-clock contrast ({theme}): {clock_audit}")
+
                     page.click("#nav-mobile-more")
                     page.wait_for_selector("#modal-overlay.active .mobile-more-nav-item", timeout=4000)
                     sheet_items = page.eval_on_selector_all(
