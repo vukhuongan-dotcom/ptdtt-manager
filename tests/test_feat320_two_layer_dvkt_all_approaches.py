@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
-"""End-to-end, Backend & SSoT Contract Verification Suite for FEAT-320:
+"""End-to-end, Backend & SSoT Contract Verification Suite for FEAT-320 + FEAT-327:
   1. Static & /api/surgery/procedure-catalog contract (2026.v4, 321 entries: 192 mo, 121 noisoi, 8 robot,
      4 new PT-I supplementary entries, 34 clinicalProcedureTemplates, 16 genericDvktQuickDetails, 0 prices).
   2. Backend POST/PATCH /api/surgeries canonical 2-layer DVKT resolution (anti-forgery SYN-TC-08,
      preserving clinical method verbatim, OUTSIDE_CATALOG escape hatch).
   3. Playwright E2E (Chromium & WebKit, 360x800, 390x844, 1280x800, Light & Dark #0C1022):
-     - Pinned 2-layer guide banner (#surg-std-notice-host .surg-rbt-update-notice) on mo/noisoi
-       (hidden on robot/nsth, fontSize >= 12px, 0 dismiss buttons, 0px horizontal overflow)
-     - Auto-matching MO-137 on "Phẫu thuật cắt trĩ bằng dao siêu âm" (0 extra clicks, Stats PT-II, clean Detail Modal)
-     - Searchable combobox + 1-tap quick detail chips keeping dvktEntryId locked
-     - User manual lock persistence (data-user-locked="1")
+     - Pinned 3-step guide banner (#surg-std-notice-host .surg-rbt-update-notice) on mo/noisoi
+       (hidden on robot/nsth, fontSize >= 12px, 0 dismiss buttons, 0px horizontal overflow, no stale auto-assign wording)
+     - NO auto-assign on mo/noisoi: typing "Phẫu thuật cắt trĩ bằng dao siêu âm" keeps #surg-std-dvkt-id empty and renders <= 5 inline suggestions with MO-137 first
+     - 1-tap selection shows green #surg-std-dvkt-selected-card, hides #surg-std-dvkt-picker & suggestions, keeps MO-137 locked across method chips & edits
+     - "Đổi mã" (#surg-std-dvkt-change-btn) re-opens picker with "Giữ mã cũ" & "Bỏ chọn mã"
      - Save gate dialog (#surgery-dvkt-dialog) preserving method text & OUTSIDE_CATALOG escape hatch
-     - Editing legacy historical case without losing method text
-     - Approval Step 1 (#sap-f-catalog) standard 2-layer notice, #sap-std-2layer-box & 321 count
-     - SurgeryTutorial 3 steps & 0 banned jargon
+     - Editing legacy historical case without auto-assigning & reopening saved case shows selected green card immediately
+     - Approval Step 1 (#sap-f-catalog) synced 3-step notice, #sap-std-2layer-box & 321 count
+     - SurgeryTutorial 3 steps, synced guide wording & 0 banned jargon
 """
 
 from __future__ import annotations
@@ -430,11 +430,12 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                     }""")
                     page.wait_for_selector("#surg-std-dvkt-box", state="visible", timeout=10000)
 
-                    # (a) Pinned notice visible on mo & noisoi, 0 dismiss buttons, font >= 12px, hidden on robot & nsth, 0px overflow
+                    # (a) Pinned 3-step guide visible on mo & noisoi, 0 dismiss buttons, font >= 12px, hidden on robot & nsth, 0px overflow
                     notice_metrics = page.evaluate("""() => {
                         const host = document.getElementById('surg-std-notice-host');
                         const notice = host ? host.querySelector('.surg-rbt-update-notice') : null;
                         const title = notice ? notice.querySelector('.surg-rbt-update-notice-title')?.innerText : '';
+                        const body = notice ? notice.innerText : '';
                         const sw = document.documentElement.scrollWidth;
                         const iw = window.innerWidth;
                         return {
@@ -443,6 +444,7 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                             fontSize: notice ? parseFloat(getComputedStyle(notice).fontSize) : 0,
                             closeBtns: notice ? notice.querySelectorAll('.surg-rbt-notice-x, .surg-rbt-notice-dismiss-btn, button').length : -1,
                             title,
+                            body,
                             overflow: sw > iw + 1,
                             sw, iw
                         };
@@ -452,7 +454,53 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                     self.assertGreaterEqual(notice_metrics["fontSize"], 12.0)
                     self.assertEqual(notice_metrics["closeBtns"], 0)
                     self.assertIn("Tách riêng Phương pháp mổ & Mã DVKT BVBD", notice_metrics["title"])
+                    self.assertIn("Bước 1", notice_metrics["body"])
+                    self.assertIn("Bước 2", notice_metrics["body"])
+                    self.assertIn("Bước 3", notice_metrics["body"])
+                    self.assertIn("không tự gán", notice_metrics["body"])
+                    self.assertNotIn("tự động ghép mã", notice_metrics["body"])
                     self.assertFalse(notice_metrics["overflow"], f"Overflow {notice_metrics}")
+
+                    # Mobile geometry & touch targets check on 360/390 Light & Dark #0C1022
+                    if vw < 768:
+                        page.locator('#modal input[name="method"]').fill("Phẫu thuật cắt trĩ bằng dao siêu âm")
+                        page.wait_for_selector('#surg-std-dvkt-suggestions .surg-std-sugg-btn', state="visible", timeout=5000)
+                        mob_sugg = page.evaluate("""() => {
+                            const btns = Array.from(document.querySelectorAll('#surg-std-dvkt-suggestions .surg-std-sugg-btn'));
+                            const minH = btns.reduce((m, el) => Math.min(m, el.getBoundingClientRect().height), 999);
+                            return {
+                                count: btns.length,
+                                idVal: document.getElementById('surg-std-dvkt-id')?.value || '',
+                                minH,
+                                overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+                            };
+                        }""")
+                        self.assertEqual(mob_sugg["idVal"], "", "Mobile mo must NOT auto-assign dvktEntryId")
+                        self.assertGreaterEqual(mob_sugg["count"], 1)
+                        self.assertLessEqual(mob_sugg["count"], 5)
+                        self.assertGreaterEqual(mob_sugg["minH"], 44.0)
+                        self.assertFalse(mob_sugg["overflow"], f"Mobile suggestions overflow: {mob_sugg}")
+
+                        page.locator('#surg-std-dvkt-suggestions .surg-std-sugg-btn').first.click()
+                        page.wait_for_selector('#surg-std-dvkt-selected-card', state="visible", timeout=5000)
+                        mob_sel = page.evaluate("""() => {
+                            const card = document.getElementById('surg-std-dvkt-selected-card');
+                            const btn = document.getElementById('surg-std-dvkt-change-btn');
+                            const picker = document.getElementById('surg-std-dvkt-picker');
+                            return {
+                                cardText: card ? card.innerText : '',
+                                changeBtnH: btn ? btn.getBoundingClientRect().height : 0,
+                                pickerHidden: picker ? picker.hidden : false,
+                                overflow: document.documentElement.scrollWidth > window.innerWidth + 1,
+                            };
+                        }""")
+                        self.assertTrue(mob_sel["pickerHidden"])
+                        self.assertIn("ĐÃ CHỌN XONG", mob_sel["cardText"])
+                        self.assertGreaterEqual(mob_sel["changeBtnH"], 44.0)
+                        self.assertFalse(mob_sel["overflow"], f"Mobile selected card overflow: {mob_sel}")
+                        page.locator('#surg-std-dvkt-change-btn').click()
+                        page.locator('#surg-std-dvkt-clear-btn').click()
+                        page.locator('#modal input[name="method"]').fill("")
 
                     # Switch to nsth -> notice & std dvkt box hidden; switch to noisoi -> visible; robot -> rbt visible, std hidden
                     page.locator('.surg-approach-btn[data-approach="nsth"]').click()
@@ -466,14 +514,46 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                     self.assertTrue(page.locator('#surg-std-dvkt-host').is_visible())
 
                     if br_name == "chromium" and vw == 1280:
-                        # (b) Auto-match "Phẫu thuật cắt trĩ bằng dao siêu âm" -> MO-137 (PT-II) 0 extra clicks
+                        # (b) FEAT-327: NO auto-assign on "Phẫu thuật cắt trĩ bằng dao siêu âm" -> shows <= 5 inline suggestions with MO-137 first
                         tag = "E2E_AUTO_CAT_TRI"
                         page.locator('#modal input[name="patientName"]').fill(f"NGUYEN VAN {tag}")
                         page.locator('#modal input[name="birthYear"]').fill("1980")
                         page.locator('#modal input[name="method"]').fill("Phẫu thuật cắt trĩ bằng dao siêu âm")
-                        page.wait_for_timeout(120)
-                        self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "MO-137")
-                        self.assertIn("MO-137 · PT-II", page.locator('#surg-std-dvkt-box [data-std-dvkt-badge="1"]').inner_text())
+                        page.wait_for_selector('#surg-std-dvkt-suggestions .surg-std-sugg-btn', state="visible", timeout=5000)
+                        sugg_state = page.evaluate("""() => {
+                            const btns = Array.from(document.querySelectorAll('#surg-std-dvkt-suggestions .surg-std-sugg-btn'));
+                            return {
+                                idVal: document.getElementById('surg-std-dvkt-id')?.value || '',
+                                selHidden: document.getElementById('surg-std-dvkt-selected-card')?.hidden,
+                                pickerHidden: document.getElementById('surg-std-dvkt-picker')?.hidden,
+                                count: btns.length,
+                                ids: btns.map(b => b.getAttribute('data-std-sugg-eid')),
+                                badgeText: document.querySelector('#surg-std-dvkt-box [data-std-dvkt-badge="1"]')?.innerText || '',
+                            };
+                        }""")
+                        self.assertEqual(sugg_state["idVal"], "")
+                        self.assertTrue(sugg_state["selHidden"])
+                        self.assertFalse(sugg_state["pickerHidden"])
+                        self.assertGreaterEqual(sugg_state["count"], 1)
+                        self.assertLessEqual(sugg_state["count"], 5)
+                        self.assertEqual(sugg_state["ids"][0], "MO-137")
+                        self.assertIn("Chưa chọn", sugg_state["badgeText"])
+
+                        # Tap suggestion MO-137 -> shows green selected card & collapses search/suggestions
+                        page.locator('#surg-std-dvkt-suggestions .surg-std-sugg-btn[data-std-sugg-eid="MO-137"]').click()
+                        page.wait_for_selector('#surg-std-dvkt-selected-card', state="visible", timeout=5000)
+                        sel_state = page.evaluate("""() => ({
+                            idVal: document.getElementById('surg-std-dvkt-id')?.value || '',
+                            cardText: document.getElementById('surg-std-dvkt-selected-card')?.innerText || '',
+                            pickerHidden: document.getElementById('surg-std-dvkt-picker')?.hidden,
+                            badgeText: document.querySelector('#surg-std-dvkt-box [data-std-dvkt-badge="1"]')?.innerText || '',
+                        })""")
+                        self.assertEqual(sel_state["idVal"], "MO-137")
+                        self.assertTrue(sel_state["pickerHidden"])
+                        self.assertIn("ĐÃ CHỌN XONG", sel_state["cardText"])
+                        self.assertIn("MO-137", sel_state["cardText"])
+                        self.assertIn("PT-II", sel_state["cardText"])
+                        self.assertIn("✓ Đã chọn · MO-137 · PT-II", sel_state["badgeText"])
 
                         # (c) 1-tap quick detail chip keeps MO-137 locked while updating method text
                         self.assertTrue(page.locator('#surg-clinical-detail-chips').is_visible())
@@ -481,6 +561,7 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         self.assertEqual(page.locator('#modal input[name="method"]').input_value(), "Phẫu thuật cắt trĩ Saint Mark")
                         self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "MO-137")
                         self.assertEqual(page.locator('#surg-std-dvkt-id').get_attribute("data-user-locked"), "1")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_visible())
 
                         # Save without any blocking dialog
                         page.locator('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="1"]').click()
@@ -506,7 +587,7 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         self.assertIn("Mã DVKT BVBD", saved_info["detailHtml"])
                         self.assertNotIn("MO-137 · Phẫu thuật cắt trĩ", saved_info["detailHtml"])
 
-                        # (d) Search combobox (accent-insensitive) & manual lock persists when method edited
+                        # (d) Search combobox (accent-insensitive) -> Selected card -> "Đổi mã" -> "Giữ mã cũ" & "Bỏ chọn mã"
                         page.evaluate("() => { Modal.close(); SurgeryPage.openForm(); }")
                         page.wait_for_selector('#modal form[data-autosave-key^="surgery-"]', state="visible", timeout=5000)
                         page.locator('.surg-approach-btn[data-approach="mo"]').click()
@@ -516,12 +597,25 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         page.wait_for_selector("#surg-std-dvkt-list .surg-std-dvkt-opt", state="visible", timeout=5000)
                         page.locator('#surg-std-dvkt-list .surg-std-dvkt-opt', has_text="MO-145").dispatch_event("mousedown")
                         self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "MO-145")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_visible())
+                        self.assertTrue(page.locator('#surg-std-dvkt-picker').is_hidden())
                         page.locator('#modal input[name="method"]').fill("Cắt mô xơ đường rò đơn giản")
                         page.wait_for_timeout(120)
-                        # Manual lock ensures auto-match does NOT overwrite MO-145 with MO-144
+                        # Chosen MO-145 stays selected when editing method text
                         self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "MO-145")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_visible())
 
-                        # (e) Unmatched custom method -> #surgery-dvkt-dialog -> Outside Catalog escape hatch
+                        # Click "Đổi mã" -> picker opens with "Giữ mã cũ"; clicking "Giữ mã cũ" restores card for MO-145
+                        page.locator('#surg-std-dvkt-change-btn').click()
+                        self.assertTrue(page.locator('#surg-std-dvkt-picker').is_visible())
+                        self.assertTrue(page.locator('#surg-std-dvkt-cancel-change-btn').is_visible())
+                        self.assertTrue(page.locator('#surg-std-dvkt-clear-btn').is_visible())
+                        page.locator('#surg-std-dvkt-cancel-change-btn').click()
+                        self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "MO-145")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_visible())
+
+                        # (e) Unclick to empty ("Bỏ chọn mã") -> #surgery-dvkt-dialog -> Outside Catalog escape hatch
+                        page.locator('#surg-std-dvkt-change-btn').click()
                         page.locator('#surg-std-dvkt-clear-btn').click()
                         self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "")
                         page.locator('#modal input[name="patientName"]').fill("NGUYEN VAN NGOAI DANH MUC UI")
@@ -530,30 +624,45 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         page.locator('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="1"]').click()
                         page.locator('#surg-submit-primary-btn').click()
                         page.wait_for_selector("#surgery-dvkt-dialog", state="visible", timeout=5000)
-                        self.assertIn("giữ nguyên 100%", page.locator("#surgery-dvkt-dialog").inner_text())
+                        dlg_txt = page.locator("#surgery-dvkt-dialog").inner_text()
+                        self.assertIn("giữ nguyên 100%", dlg_txt)
+                        self.assertIn("không tự gán mã DVKT", dlg_txt)
+                        self.assertLessEqual(page.locator('#surg-dvkt-list .surg-dvkt-item').count(), 5)
                         page.locator('#surg-dvkt-keep-custom-btn').click()
                         page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')", timeout=8000)
 
-                        # (f) Edit legacy case preserves custom method text and lets user attach DVKT
+                        # (f) Edit legacy case: preserves custom method text, does NOT auto-assign, and reopening after save shows green card
                         page.evaluate(f"() => {{ SurgeryPage.openForm({self.legacy_case_id}); }}")
                         page.wait_for_selector("#surg-std-dvkt-box", state="visible", timeout=5000)
                         self.assertEqual(page.locator('#modal input[name="method"]').input_value(), "Cắt trĩ phương pháp riêng lịch sử")
+                        self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_hidden())
                         page.locator('#surg-std-dvkt-input').focus()
                         page.locator('#surg-std-dvkt-input').fill("MO-137")
                         page.wait_for_selector('#surg-std-dvkt-list .surg-std-dvkt-opt[data-std-eid="MO-137"]', state="visible", timeout=5000)
                         page.locator('#surg-std-dvkt-list .surg-std-dvkt-opt[data-std-eid="MO-137"]').dispatch_event("mousedown")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_visible())
                         page.locator('#surg-submit-primary-btn').click()
                         page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')", timeout=8000)
                         leg_after = page.evaluate(f"""() => {{
                             const s = Store.getAll('surgeries').find(x => x.id === {self.legacy_case_id});
-                            return {{ method: s?.method, dvktEntryId: s?.dvktEntryId, procedureClass: s?.procedureClass }};
+                            SurgeryPage.openForm({self.legacy_case_id});
+                            return {{
+                                method: s?.method,
+                                dvktEntryId: s?.dvktEntryId,
+                                procedureClass: s?.procedureClass,
+                                reopenCardVisible: !document.getElementById('surg-std-dvkt-selected-card')?.hidden,
+                                reopenPickerHidden: document.getElementById('surg-std-dvkt-picker')?.hidden,
+                            }};
                         }}""")
                         self.assertEqual(leg_after["method"], "Cắt trĩ phương pháp riêng lịch sử")
                         self.assertEqual(leg_after["dvktEntryId"], "MO-137")
                         self.assertEqual(leg_after["procedureClass"], "PT-II")
+                        self.assertTrue(leg_after["reopenCardVisible"])
+                        self.assertTrue(leg_after["reopenPickerHidden"])
 
-                        # Stats verification on lazy-loaded SurgeryStatsPage (PT-II for auto-matched + Chưa xếp loại for OUTSIDE_CATALOG)
-                        page.evaluate("() => App.navigate('surgery-stats')")
+                        # Stats verification on lazy-loaded SurgeryStatsPage (PT-II for chosen MO-137 + Chưa xếp loại for OUTSIDE_CATALOG)
+                        page.evaluate("() => { Modal.close(); App.navigate('surgery-stats'); }")
                         page.wait_for_function("() => typeof SurgeryStatsPage !== 'undefined'", timeout=10000)
                         stats_check = page.evaluate(f"""() => {{
                             const sAuto = Store.getAll('surgeries').find(x => (x.patientName || '').includes('{tag}'));
@@ -570,7 +679,7 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         self.assertEqual(stats_check["outEntryId"], "OUTSIDE_CATALOG")
                         self.assertEqual(stats_check["outRank"], "Chưa xếp loại")
 
-                        # (g) Duyệt mổ Step 1 shows pinned 2-layer notice, #sap-std-2layer-box & '321 kỹ thuật'
+                        # (g) Duyệt mổ Step 1 shows synced 3-step notice (no stale auto-assign wording), #sap-std-2layer-box & '321 kỹ thuật'
                         page.evaluate(f"""async () => {{
                             Modal.close();
                             await App.navigate('surgery-approval');
@@ -580,15 +689,22 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         page.wait_for_selector("#sap-std-2layer-box", state="visible", timeout=10000)
                         sap_txt = page.locator("#sap-f-catalog").inner_text()
                         self.assertIn("321 kỹ thuật", sap_txt)
+                        self.assertIn("không tự gán", sap_txt)
+                        self.assertNotIn("tự động ghép mã", sap_txt)
                         self.assertEqual(page.locator("#sap-f-catalog .surg-rbt-update-notice").count(), 1)
                         self.assertEqual(page.locator("#sap-f-catalog .surg-rbt-notice-x, #sap-f-catalog .surg-rbt-notice-dismiss-btn").count(), 0)
 
-                        # (h) Verify SurgeryTutorial keeps 3 steps & 0 banned jargon
+                        # (h) Verify SurgeryTutorial keeps 3 steps, synced guide wording & 0 banned jargon
                         tut_info = page.evaluate("""() => ({
                             len: SurgeryTutorial.getSteps().length,
+                            step2Title: SurgeryTutorial.getSteps()[1]?.title || '',
+                            step2Desc: SurgeryTutorial.getSteps()[1]?.desc || '',
                             dump: JSON.stringify(SurgeryTutorial.getSteps())
                         })""")
                         self.assertEqual(tut_info["len"], 3)
+                        self.assertIn("5 mã DVKT BVBD gợi ý", tut_info["step2Desc"])
+                        self.assertIn("Thẻ xanh Đã chọn", tut_info["step2Desc"])
+                        self.assertNotIn("tự ghép Mã DVKT", tut_info["step2Desc"])
                         self.assertIsNone(re.search(r"(Ctrl/Cmd\+Enter|Server ACK|kiểm tra trùng 2 tầng|liên thông 2 chiều|Zero-Local-PHI|\bslot\b)", tut_info["dump"], re.I))
 
                     self.assertEqual(cerr, [], f"Console errors: {cerr}")

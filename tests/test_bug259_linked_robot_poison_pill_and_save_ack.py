@@ -552,6 +552,9 @@ class TestBug259LinkedRobotPoisonPillAndSaveAck(unittest.TestCase):
                 page.click('.surg-approach-btn[data-approach="mo"]')
                 page.fill('#modal input[name="diagnosis"]', 'Hồi tràng ra da / K trực tràng')
                 page.fill('#modal input[name="method"]', 'Cắt đoạn ruột non, lập lại lưu thông')
+                page.wait_for_selector('#surg-std-dvkt-suggestions .surg-std-sugg-btn', state='visible', timeout=5000)
+                page.locator('#surg-std-dvkt-suggestions .surg-std-sugg-btn').first.click()
+                page.wait_for_selector('#surg-std-dvkt-selected-card', state='visible', timeout=5000)
                 page.evaluate("""() => {
                     const sel = document.querySelector('#modal form select[name="mainSurgeon"]');
                     if (sel) { sel.value = '4'; sel.dispatchEvent(new Event('change', { bubbles: true })); }

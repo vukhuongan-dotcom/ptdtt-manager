@@ -530,8 +530,8 @@ const SurgeryTutorial = {
             },
             {
                 iconName: 'stethoscope',
-                title: 'Chẩn Đoán, Phương Pháp Mổ 2 Lớp BVBD & Ê-kíp',
-                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; ghi rõ Phương pháp phẫu thuật lâm sàng ở ô trên, hệ thống tự ghép Mã DVKT Bệnh viện Bình Dân ở ô bên dưới (hoặc chọn 1 chạm Ngoài danh mục BVBD) để phân cột mà không mất chi tiết chuyên môn.',
+                title: 'Chẩn Đoán, Phương Pháp Mổ & Chọn Mã DVKT 2 Lớp BVBD',
+                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; ghi rõ Phương pháp phẫu thuật lâm sàng ở ô trên, sau đó chạm chọn 1 trong 5 mã DVKT BVBD gợi ý ngay bên dưới (hoặc tìm không dấu / bấm Ngoài danh mục BVBD). Khi hiện Thẻ xanh Đã chọn là hoàn tất phân cột mà vẫn giữ nguyên chi tiết kỹ thuật.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {

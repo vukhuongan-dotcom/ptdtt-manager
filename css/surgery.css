@@ -3161,7 +3161,7 @@
     border-color: rgba(252, 211, 77, 0.45);
 }
 
-/* FEAT-320: Open & Laparoscopic 2-Layer DVKT Box, Quick Detail Chips & Outside Catalog Escape Hatch */
+/* FEAT-320 + FEAT-327: Open & Laparoscopic 2-Layer DVKT Box, Top-5 Inline Suggestions, Selected Confirmation Card & Outside Catalog */
 #surg-std-dvkt-box,
 .surg-std-dvkt-box {
     box-sizing: border-box;
@@ -3174,6 +3174,13 @@
     border-left: 3px solid var(--primary-fill, #1D2357);
     border-radius: 0 8px 8px 0;
     background: var(--surface-2, #F7F9FC);
+    transition: border-left-color 0.16s ease, background-color 0.16s ease;
+}
+#surg-std-dvkt-box.is-selected {
+    border-left-color: #15803D;
+}
+#surg-std-dvkt-box.is-outside {
+    border-left-color: #D97706;
 }
 [data-theme="dark"] #surg-std-dvkt-box,
 [data-theme="dark"] .surg-std-dvkt-box {
@@ -3181,6 +3188,197 @@
     border-top-color: var(--border-default, #242E4F);
     border-left-color: var(--primary-fill, #5867C0);
 }
+[data-theme="dark"] #surg-std-dvkt-box.is-selected {
+    border-left-color: #22C55E;
+}
+[data-theme="dark"] #surg-std-dvkt-box.is-outside {
+    border-left-color: #F59E0B;
+}
+
+#surg-std-dvkt-selected-card[hidden],
+#surg-std-dvkt-picker[hidden],
+#surg-std-dvkt-suggestions[hidden],
+#surg-std-dvkt-cancel-change-btn[hidden],
+#surg-std-dvkt-clear-btn[hidden] {
+    display: none !important;
+}
+
+.surg-std-selected-card {
+    margin-top: 8px;
+    padding: 12px 14px;
+    border-radius: 8px;
+    border: 1px solid #86EFAC;
+    background: #F0FDF4;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+.surg-std-selected-card.is-outside {
+    border-color: #FCD34D;
+    background: #FFFBEB;
+}
+.surg-std-sel-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.surg-std-sel-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: #15803D;
+}
+.surg-std-selected-card.is-outside .surg-std-sel-status {
+    color: #92400E;
+}
+.surg-std-sel-name {
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1.4;
+    color: #0F172A;
+    word-break: break-word;
+}
+.surg-std-selected-card.is-outside .surg-std-sel-name {
+    color: #451A03;
+    font-weight: 600;
+    font-size: 0.86rem;
+}
+.surg-std-sel-meta {
+    margin-top: 2px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.surg-std-dvkt-change-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    border: 1px solid #15803D;
+    background: #FFFFFF;
+    color: #14532D;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.surg-std-dvkt-change-btn:hover {
+    background: #DCFCE7;
+}
+.surg-std-selected-card.is-outside .surg-std-dvkt-change-btn {
+    border-color: #B45309;
+    color: #92400E;
+}
+.surg-std-selected-card.is-outside .surg-std-dvkt-change-btn:hover {
+    background: #FEF3C7;
+}
+
+.surg-std-dvkt-picker {
+    margin-top: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.surg-std-dvkt-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.surg-std-sugg-guide {
+    padding: 9px 11px;
+    border-radius: 8px;
+    border: 1px dashed #94A3B8;
+    background: #FFFFFF;
+    color: #334155;
+    font-size: 0.83rem;
+    line-height: 1.4;
+}
+.surg-std-sugg-title {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #1E293B;
+}
+.surg-std-sugg-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.surg-std-sugg-btn {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #0F172A;
+    font-family: inherit;
+    font-size: 0.85rem;
+    text-align: left;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+.surg-std-sugg-btn:hover,
+.surg-std-sugg-btn:focus-visible {
+    border-color: #1D4ED8;
+    background: #EFF6FF;
+    outline: none;
+}
+.surg-std-sugg-btn.is-selected {
+    border-color: #15803D;
+    background: #F0FDF4;
+}
+.surg-std-sugg-rank {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background: #E2E8F0;
+    color: #1E293B;
+    font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.surg-std-sugg-name {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.38;
+    font-weight: 600;
+    word-break: break-word;
+}
+.surg-std-sugg-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.surg-std-sugg-pick {
+    font-size: 0.8125rem;
+    font-weight: 700;
+    color: #1D4ED8;
+}
+.surg-std-sugg-btn.is-selected .surg-std-sugg-pick {
+    color: #15803D;
+}
+
 .surg-std-dvkt-search-row {
     display: flex;
     align-items: center;
@@ -3194,26 +3392,8 @@
     min-height: 44px;
     font-size: 0.88rem;
 }
-.surg-std-dvkt-clear-btn {
-    min-width: 44px;
-    min-height: 44px;
-    border-radius: 8px;
-    border: 1px solid rgba(15, 23, 42, 0.18);
-    background: #FFFFFF;
-    color: #334155;
-    font-size: 1.15rem;
-    font-weight: 700;
-    cursor: pointer;
-    flex-shrink: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-}
-.surg-std-dvkt-clear-btn[hidden] {
-    display: none !important;
-}
 .surg-std-dvkt-list {
-    margin-top: 6px;
+    margin-top: 2px;
     max-height: 220px;
     overflow-y: auto;
     border: 1px solid rgba(15, 23, 42, 0.16);
@@ -3250,7 +3430,9 @@
 .surg-std-dvkt-opt.is-selected {
     background: #EFF6FF;
 }
-.surg-std-dvkt-opt .surg-rbt-dvkt-pill {
+.surg-std-dvkt-opt .surg-rbt-dvkt-pill,
+.surg-std-sugg-meta .surg-rbt-dvkt-pill,
+.surg-std-sel-meta .surg-rbt-dvkt-pill {
     font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
@@ -3269,7 +3451,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 8px;
 }
 .surg-std-dvkt-outside-btn {
     min-height: 44px;
@@ -3290,6 +3471,35 @@
     background: #FEF3C7;
     border-color: #B45309;
     box-shadow: 0 0 0 2px rgba(217, 119, 6, 0.25);
+}
+.surg-std-dvkt-cancel-btn,
+.surg-std-dvkt-clear-btn {
+    min-height: 44px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #CBD5E1;
+    background: #FFFFFF;
+    color: #1E293B;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+}
+.surg-std-dvkt-cancel-btn:hover {
+    background: #EFF6FF;
+    border-color: #2563EB;
+    color: #1E40AF;
+}
+.surg-std-dvkt-clear-btn {
+    border-color: #FCA5A5;
+    color: #B91C1C;
+}
+.surg-std-dvkt-clear-btn:hover {
+    background: #FEF2F2;
 }
 .surg-std-detail-chips {
     margin-top: 8px;
@@ -3328,10 +3538,99 @@
     background: #DBEAFE;
 }
 
+@media (max-width: 600px) {
+    .surg-std-selected-card {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .surg-std-dvkt-change-btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .surg-std-sugg-btn {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+    .surg-std-sugg-meta {
+        width: 100%;
+        padding-left: 34px;
+        justify-content: space-between;
+    }
+}
+
+[data-theme="dark"] .surg-std-selected-card {
+    background: rgba(22, 163, 74, 0.16);
+    border-color: rgba(74, 222, 128, 0.45);
+}
+[data-theme="dark"] .surg-std-selected-card.is-outside {
+    background: rgba(217, 119, 6, 0.18);
+    border-color: rgba(251, 191, 36, 0.48);
+}
+[data-theme="dark"] .surg-std-sel-status {
+    color: #86EFAC;
+}
+[data-theme="dark"] .surg-std-selected-card.is-outside .surg-std-sel-status {
+    color: #FDE68A;
+}
+[data-theme="dark"] .surg-std-sel-name {
+    color: #F8FAFC;
+}
+[data-theme="dark"] .surg-std-selected-card.is-outside .surg-std-sel-name {
+    color: #FEF3C7;
+}
+[data-theme="dark"] .surg-std-dvkt-change-btn {
+    background: #0F172A;
+    border-color: #4ADE80;
+    color: #86EFAC;
+}
+[data-theme="dark"] .surg-std-dvkt-change-btn:hover {
+    background: rgba(22, 163, 74, 0.25);
+}
+[data-theme="dark"] .surg-std-selected-card.is-outside .surg-std-dvkt-change-btn {
+    border-color: #FBBF24;
+    color: #FDE68A;
+}
+[data-theme="dark"] .surg-std-sugg-guide {
+    background: #121833;
+    border-color: rgba(148, 163, 184, 0.35);
+    color: #CBD5E1;
+}
+[data-theme="dark"] .surg-std-sugg-title {
+    color: #E2E8F0;
+}
+[data-theme="dark"] .surg-std-sugg-btn {
+    background: #121833;
+    border-color: rgba(148, 163, 184, 0.32);
+    color: #F1F5F9;
+}
+[data-theme="dark"] .surg-std-sugg-btn:hover,
+[data-theme="dark"] .surg-std-sugg-btn:focus-visible {
+    background: #1B254B;
+    border-color: #60A5FA;
+}
+[data-theme="dark"] .surg-std-sugg-btn.is-selected {
+    background: rgba(22, 163, 74, 0.2);
+    border-color: #4ADE80;
+}
+[data-theme="dark"] .surg-std-sugg-rank {
+    background: #1E293B;
+    color: #E2E8F0;
+}
+[data-theme="dark"] .surg-std-sugg-pick {
+    color: #93C5FD;
+}
+[data-theme="dark"] .surg-std-sugg-btn.is-selected .surg-std-sugg-pick {
+    color: #86EFAC;
+}
+[data-theme="dark"] .surg-std-dvkt-cancel-btn,
 [data-theme="dark"] .surg-std-dvkt-clear-btn {
-    background: #0C1022;
+    background: #0F172A;
     border-color: rgba(148, 163, 184, 0.35);
     color: #E2E8F0;
+}
+[data-theme="dark"] .surg-std-dvkt-clear-btn {
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #FCA5A5;
 }
 [data-theme="dark"] .surg-std-dvkt-list {
     background: #0C1022;

@@ -402,13 +402,13 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     const targetDate = SurgeryPage.dateStr(SurgeryPage.getWeekDates()[2]);
                     SurgeryPage.openForm(null, targetDate);
 
-                    // Select Col III surgeon (id=10, BS. Trần Minh Đức) + PT-ĐB procedure + noisoi
+                    // Select Col III surgeon (id=10, BS. Trần Minh Đức) + PT-ĐB procedure + noisoi via top-5 suggestion
                     document.querySelector('.surg-approach-btn[data-approach="noisoi"]').click();
                     document.querySelector('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="10"]').click();
                     const methodInp = document.querySelector('#modal input[name="method"]');
                     methodInp.value = 'Cắt thực quản nội soi ngực và bụng';
-                    methodInp.dataset.matchedClass = 'PT-ĐB';
-                    SurgeryPage._updateColumnHint();
+                    methodInp.dispatchEvent(new Event('input', { bubbles: true }));
+                    document.querySelector('#surg-std-dvkt-suggestions .surg-std-sugg-btn')?.click();
                     const warnClass = document.getElementById('surg-column-hint').className;
                     const warnText = document.getElementById('surg-column-hint').textContent;
 
@@ -489,7 +489,10 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     document.querySelector('.surg-approach-btn[data-approach="mo"]').click();
                     document.querySelector('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="2"]').click();
                     document.querySelector('#modal input[name="diagnosis"]').value = 'Trĩ hỗn hợp độ III';
-                    document.querySelector('#modal input[name="method"]').value = 'Phẫu thuật cắt 1 búi trĩ';
+                    const mInp = document.querySelector('#modal input[name="method"]');
+                    mInp.value = 'Phẫu thuật cắt 1 búi trĩ';
+                    mInp.dispatchEvent(new Event('input', { bubbles: true }));
+                    document.querySelector('#surg-std-dvkt-suggestions .surg-std-sugg-btn')?.click();
 
                     document.getElementById('surg-submit-add-next-btn').click();
                     return targetDate;
@@ -512,6 +515,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                         nextMainSurgeon: document.querySelector('#modal select[name="mainSurgeon"]').value,
                         nextDiagnosis: document.querySelector('#modal input[name="diagnosis"]').value,
                         nextMethod: document.querySelector('#modal input[name="method"]').value,
+                        nextDvktId: document.getElementById('surg-std-dvkt-id')?.value || '',
                     };
                 }""",
                 target_date,
@@ -523,6 +527,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             self.assertEqual(res["nextMainSurgeon"], "")
             self.assertEqual(res["nextDiagnosis"], "")
             self.assertEqual(res["nextMethod"], "")
+            self.assertEqual(res["nextDvktId"], "")
         finally:
             ctx.close()
 
@@ -674,8 +679,8 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
-    def test_12_feat249_skip_dvkt_dialog_for_nsth_empty_and_exact(self):
-        """TC-249-04: NSTH approach, empty method, and exact BVBD DVKT method save directly without #surgery-dvkt-dialog."""
+    def test_12_feat249_skip_dvkt_dialog_for_nsth_and_empty_prompt_top5_for_unselected_noisoi(self):
+        """TC-249-04 + FEAT-327: NSTH and empty method save directly; unselected noisoi prompts top-5 #surgery-dvkt-dialog with exact match at #1."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
         try:
             res = page.evaluate(
@@ -707,24 +712,47 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     const emptySaved = await waitSaved('EMPTY DIRECT');
                     const emptyOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
 
-                    // Case C: Exact DVKT
+                    // Case C: FEAT-327 disables silent auto-assign for noisoi; clicking Save opens top-5 dialog with exact match #1
                     SurgeryPage.openForm(null, d);
                     document.querySelector('#modal input[name="patientName"]').value = 'Ca Exact Direct';
                     document.querySelector('.surg-approach-btn[data-approach="noisoi"]').click();
                     document.querySelector('#modal input[name="method"]').value = 'Cắt thực quản nội soi ngực và bụng';
+                    const preSaveDvktId = document.getElementById('surg-std-dvkt-id')?.value || '';
                     document.getElementById('surg-submit-primary-btn').click();
-                    const exactSaved = await waitSaved('EXACT DIRECT');
+                    await new Promise(r => setTimeout(r, 40));
                     const exactOpenedDlg = Boolean(document.getElementById('surgery-dvkt-dialog'));
+                    const dlgItems = Array.from(document.querySelectorAll('#surg-dvkt-list .surg-dvkt-item .surg-dvkt-item-name')).map(el => el.textContent.trim());
+                    if (exactOpenedDlg) {
+                        document.querySelector('#surg-dvkt-list .surg-dvkt-item')?.click();
+                    }
+                    const exactSaved = await waitSaved('EXACT DIRECT');
+                    const savedRec = Store.getAll('surgeries').find(x => (x.patientName || '').toUpperCase().includes('EXACT DIRECT'));
 
-                    return { nsthOpenedDlg, nsthSaved, emptyOpenedDlg, emptySaved, exactOpenedDlg, exactSaved };
+                    return {
+                        nsthOpenedDlg,
+                        nsthSaved,
+                        emptyOpenedDlg,
+                        emptySaved,
+                        preSaveDvktId,
+                        exactOpenedDlg,
+                        dlgCount: dlgItems.length,
+                        firstDlgItem: dlgItems[0] || '',
+                        exactSaved,
+                        savedDvktId: savedRec ? (savedRec.dvktEntryId || '') : '',
+                    };
                 }"""
             )
             self.assertFalse(res["nsthOpenedDlg"])
             self.assertTrue(res["nsthSaved"])
             self.assertFalse(res["emptyOpenedDlg"])
             self.assertTrue(res["emptySaved"])
-            self.assertFalse(res["exactOpenedDlg"])
+            self.assertEqual(res["preSaveDvktId"], "")
+            self.assertTrue(res["exactOpenedDlg"])
+            self.assertGreaterEqual(res["dlgCount"], 1)
+            self.assertLessEqual(res["dlgCount"], 5)
+            self.assertEqual(res["firstDlgItem"], "Cắt thực quản nội soi ngực và bụng")
             self.assertTrue(res["exactSaved"])
+            self.assertTrue(bool(res["savedDvktId"]))
         finally:
             ctx.close()
 
