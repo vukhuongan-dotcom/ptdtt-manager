@@ -1,0 +1,139 @@
+{"ts": "2026-12-16T06:08:11.857573", "user": "pbtkiet", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T06:10:54.102191", "user": "pbtkiet", "action": "collection.put.reports7h", "ip": "127.0.0.1", "details": {"count": 253, "nextId": 1, "revision": 92, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T06:26:52.725633", "user": "pbtkiet", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T06:53:55.125588", "user": "pbtkiet", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1796368451672, "date": "2026-12-17", "approachType": "mo", "surgeryType": "yeucau"}}
+{"ts": "2026-12-16T06:54:19.707995", "user": "pbtkiet", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451672, "date": "2026-12-17", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T07:03:23.378321", "user": "vkan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T07:05:16.312818", "user": "pbtkiet", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451672, "date": "2026-12-17", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T07:27:53.892791", "user": "vkan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T07:33:23.712872", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T07:42:26.421130", "user": "dctu", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T07:45:43.667201", "user": "dctu", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1796368451673, "date": "2026-12-17", "approachType": "nsth", "surgeryType": "chuongtrinh"}}
+{"ts": "2026-12-16T08:08:47.356645", "user": "ndluan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:24:20.318153", "user": "vkan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:25:36.110576", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T08:35:56.625301", "user": "ndluan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:37:43.682080", "user": "hbsang", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:41:52.251683", "user": "hbsang", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1796368451674, "date": "2026-12-16", "approachType": "mo", "surgeryType": "bankhan"}}
+{"ts": "2026-12-16T08:44:45.635826", "user": "hbsang", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1796368451675, "date": "2026-12-16", "approachType": "mo", "surgeryType": "bankhan"}}
+{"ts": "2026-12-16T08:46:03.817969", "user": "nmnphuong", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "wrong_password", "ip": "113.161.37.144", "remaining": 4}}
+{"ts": "2026-12-16T08:46:09.547951", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T08:47:41.177978", "user": "nmnphuong", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1796368451676, "date": "2026-12-17", "approachType": "mo", "surgeryType": "yeucau"}}
+{"ts": "2026-12-16T08:52:16.292956", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:56:18.798195", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:56:58.942967", "user": "btmtrinh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T08:59:18.986387", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T09:10:37.913854", "user": "vkan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T09:14:37.896021", "user": "lvhoan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T09:38:21.000958", "user": "ptctien", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T09:41:06.272977", "user": "ndtphu", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T09:49:52.867764", "user": "lvhoan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T10:06:49.876258", "user": "ptctien", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T10:16:38.604089", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T10:18:25.313799", "user": "nmnphuong", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1796368451677, "date": "2026-12-21", "approachType": "mo", "surgeryType": "chuongtrinh"}}
+{"ts": "2026-12-16T10:18:47.788562", "user": "nmnphuong", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451677, "date": "2026-12-21", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T10:20:44.564015", "user": "vcnguyen", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T10:20:47.547383", "user": "dctu", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T10:26:20.972227", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T10:26:21.674413", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:28:19.053237", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:28:21.359150", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:28:31.409503", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:28:41.355866", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:28:51.394166", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:29:01.370891", "user": "nmnphuong", "action": "collection.put.rejected.surgeries", "ip": "127.0.0.1", "details": {"status": 409, "error": "Dữ liệu trên máy chủ đã thay đổi (baseRevision cũ) và thiếu baseItems để hợp nhất tự động.", "errorCode": "DATA_CONFLICT"}}
+{"ts": "2026-12-16T10:29:12.565535", "user": "nmnphuong", "action": "collection.put.surgeries", "ip": "127.0.0.1", "details": {"count": 3150, "nextId": 1797391748787, "revision": 974, "added": 1, "removed": 0, "changed": 169, "diff": {"added": [{"id": 1797391748786, "label": "NGUYỄN HOÀNG VUI — 1963 — 2026-12-17", "record": {"patientName": "NGUYỄN HOÀNG VUI", "birthYear": 1963, "admissionId": "26082061", "surgeryType": "yeucau", "approachType": "noisoi", "robotSystem": "", "robotCaseSlot": "", "date": "2026-12-17", "duration": 60, "mainSurgeon": 1, "assistSurgeon1": 8, "diagnosis": "Sỏi túi mật đau", "method": "Phẫu thuật nội soi cắt túi mật", "dvktEntryId": "PTNS-SUP-01", "dvktCode": "", "dvktOfficialName": "Phẫu thuật nội soi cắt túi mật", "procedureClass": "PT-I", "notes": "", "isFirstCase": false, "id": 1797391748786, "createdBy": {"username": "nmnphuong", "name": "Nguyễn Minh Nguyên Phương", "at": "2026-12-16T03:29:08.781Z"}, "updatedBy": "nmnphuong", "episodeId": "f409e24d-adb5-404c-9797-f2093b1cd351", "priorEpisodeId": null, "assistSurgeon2": null, "assistSurgeon3": null}}], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T10:49:58.287639", "user": "nmnphuong", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1797391748787, "date": "2026-12-17", "approachType": "mo", "surgeryType": "yeucau"}}
+{"ts": "2026-12-16T11:00:18.621172", "user": "nmnphuong", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1797391748788, "date": "2026-12-17", "approachType": "mo", "surgeryType": "yeucau"}}
+{"ts": "2026-12-16T11:10:05.123628", "user": "vcnguyen", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T11:14:23.894008", "user": "tnduc", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T11:25:45.718770", "user": "ntnthuy", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T11:29:48.128247", "user": "lvhoan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T11:32:13.577737", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T11:40:53.298218", "user": "thmduc", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T12:10:28.477903", "user": "pvphu", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T12:22:04.427140", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T12:24:39.433844", "user": "nmnphuong", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "wrong_password", "ip": "113.161.37.144", "remaining": 4}}
+{"ts": "2026-12-16T12:24:44.067823", "user": "nmnphuong", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "wrong_password", "ip": "113.161.37.144", "remaining": 3}}
+{"ts": "2026-12-16T12:24:49.850721", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T12:34:18.248061", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T12:36:48.197215", "user": "nmnphuong", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1797391748789, "date": "2026-12-18", "approachType": "mo", "surgeryType": "chuongtrinh"}}
+{"ts": "2026-12-16T12:37:01.566959", "user": "nmnphuong", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1797391748789, "date": "2026-12-18", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T13:08:01.403300", "user": "pbtkiet", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T13:12:10.332652", "user": "vcnguyen", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T13:12:40.227625", "user": "ghtquy", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T13:13:20.965673", "user": "vcnguyen", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451676, "date": "2026-12-17", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T13:14:19.332579", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T13:31:45.154660", "user": "lvhoan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T13:44:34.330352", "user": "pvphu", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T13:49:15.600076", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T14:17:23.610053", "user": "hbsang", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T14:29:39.303912", "user": "mnphuong", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "not_found", "ip": "115.78.236.147", "remaining": 4}}
+{"ts": "2026-12-16T14:29:44.601593", "user": "mnphuong", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "not_found", "ip": "115.78.236.147", "remaining": 3}}
+{"ts": "2026-12-16T14:29:49.660411", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T14:31:04.610357", "user": "nmnphuong", "action": "surgery.create", "ip": "127.0.0.1", "details": {"id": 1797391748790, "date": "2026-12-18", "approachType": "noisoi", "surgeryType": "chuongtrinh"}}
+{"ts": "2026-12-16T14:34:02.596528", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T14:34:06.020200", "user": "nnmkhoi", "action": "auth.logout", "ip": "127.0.0.1", "details": null}
+{"ts": "2026-12-16T14:34:11.400916", "user": "nmnphuong", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "wrong_password", "ip": "113.161.37.144", "remaining": 4}}
+{"ts": "2026-12-16T14:34:22.567697", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T14:36:31.286415", "user": "pttminh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T14:42:38.724980", "user": "vkan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T14:44:46.580586", "user": "vkan", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451672, "date": "2026-12-17", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T14:45:03.133403", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T14:45:34.004297", "user": "nmnphuong", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796192296506, "date": "2026-12-17", "approachType": "robot", "robotCaseId": "RB-2026-0018"}}
+{"ts": "2026-12-16T15:00:40.670104", "user": "dctu", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:01:57.016713", "user": "dctu", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1797391748788, "date": "2026-12-17", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T15:04:43.621892", "user": "ntnthuy", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:05:30.405544", "user": "dtbchau", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:08:08.351501", "user": "ttdanh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:10:15.027641", "user": "ntnthuy", "action": "collection.put.schedules", "ip": "127.0.0.1", "details": {"count": 41, "nextId": 42, "revision": 138, "added": 0, "removed": 0, "changed": 1, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:10:53.377489", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 1, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:10:53.811865", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 154, "nextId": 1, "revision": 59, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:10:57.151861", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:10:57.647995", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 155, "nextId": 1, "revision": 60, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:00.774005", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:01.288134", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 156, "nextId": 1, "revision": 61, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:04.725394", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:05.362507", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 157, "nextId": 1, "revision": 62, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:07.843167", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:08.491008", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 158, "nextId": 1, "revision": 63, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:41.115197", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:41.568968", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 159, "nextId": 1, "revision": 64, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:58.643976", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:11:59.060622", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 160, "nextId": 1, "revision": 65, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:12:10.620778", "user": "ntnthuy", "action": "collection.put.staff", "ip": "127.0.0.1", "details": {"count": 38, "nextId": 53, "revision": 13, "added": 0, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:12:11.151119", "user": "ntnthuy", "action": "collection.put.staffStatuses", "ip": "127.0.0.1", "details": {"count": 161, "nextId": 1, "revision": 66, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T15:17:07.794227", "user": "vcnguyen", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T15:17:09.821492", "user": "pttminh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:21:41.070173", "user": "hbsang", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:25:09.510027", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:28:01.113317", "user": "vkan", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451675, "date": "2026-12-16", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T15:29:17.591696", "user": "vkan", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451674, "date": "2026-12-16", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T15:38:41.951461", "user": "ndluan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:40:48.271769", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:42:56.624036", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:44:57.001316", "user": "nnmkhoi", "action": "auth.logout", "ip": "127.0.0.1", "details": null}
+{"ts": "2026-12-16T15:45:03.351332", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:55:28.692582", "user": "hbsang", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T15:55:49.080732", "user": "lmthanh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T16:00:05.924099", "user": "vnatuan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T16:15:20.549306", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T16:15:50.045876", "user": "vkan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T16:16:26.375443", "user": "vkan", "action": "surgery.patch", "ip": "127.0.0.1", "details": {"id": 1796368451674, "date": "2026-12-16", "approachType": "mo", "robotCaseId": null}}
+{"ts": "2026-12-16T16:25:31.548602", "user": "ptctien", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T18:02:32.900251", "user": "lmthanh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T18:04:51.674401", "user": "lmthanh", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T18:26:29.329076", "user": "thmduc", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T18:48:16.864226", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:04:59.560275", "user": "dtbchau", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:07:34.694529", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:09:15.283222", "user": "nmkhoi", "action": "auth.login.fail", "ip": "127.0.0.1", "details": {"reason": "not_found", "ip": "117.5.143.66", "remaining": 4}}
+{"ts": "2026-12-16T19:09:24.926325", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:09:50.973646", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:11:18.648001", "user": "nnmkhoi", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:25:34.556647", "user": "nmnphuong", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 2}}
+{"ts": "2026-12-16T19:25:44.284016", "user": "pbtkiet", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T19:26:39.374204", "user": "nmnphuong", "action": "collection.put.reports16h", "ip": "127.0.0.1", "details": {"count": 180, "nextId": 1, "revision": 74, "added": 1, "removed": 0, "changed": 0, "diff": {"added": [], "removed": [], "changed": []}}}
+{"ts": "2026-12-16T19:33:58.242014", "user": "hbsang", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T20:41:01.480620", "user": "lvhoan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
+{"ts": "2026-12-16T21:21:01.605242", "user": "lvhoan", "action": "auth.login.success", "ip": "127.0.0.1", "details": {"mustChangePassword": false, "sessionEpoch": 1}}
