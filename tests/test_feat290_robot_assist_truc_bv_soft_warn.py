@@ -394,8 +394,8 @@ class TestFeat290RobotAssistTrucBvSoftWarn(unittest.TestCase):
             page.click('#surg-submit-primary-btn')
             page.wait_for_selector('#modal-overlay:not(.active)', state='attached', timeout=8000)
 
-            # Card on Lịch mổ tuần must render .surg-robot-trucbv-badge
-            self.assertGreaterEqual(page.locator('.surgery-week-grid .surg-robot-trucbv-badge').count(), 1)
+            # FEAT-329: Soft warnings (Trực BV, Đợt mới / duplicateOverride) MUST NOT appear on Lịch mổ tuần cards!
+            self.assertEqual(page.locator('.surgery-week-grid .surg-robot-trucbv-badge').count(), 0)
 
             # Now edit synced linked_sid in /surgery, expand Phụ 1 picker, assign Phụ 1 = 10 on Ca 2 and save -> propagates to all 3 tabs
             page.evaluate(f"SurgeryPage.openForm({linked_sid})")
@@ -407,10 +407,21 @@ class TestFeat290RobotAssistTrucBvSoftWarn(unittest.TestCase):
             self.assertNotEqual(page.eval_on_selector('#surg-robot-trucbv-warn', "el => getComputedStyle(el).display"), "none")
             page.click('#surg-submit-primary-btn')
             page.wait_for_selector('#modal-overlay:not(.active)', state='attached', timeout=8000)
+            self.assertEqual(page.locator('.surgery-week-grid .surg-robot-trucbv-badge').count(), 0)
 
-            # Detail modal must show warning row
+            # Detail modal MUST still show Trực BV warning row + duplicateOverride ('Đợt mới') cleanly without leaking badges to weekly card
+            page.evaluate(f"""() => {{
+                const item = Store.getById('surgeries', {linked_sid});
+                if (item) {{
+                    item.duplicateOverride = {{ resolution: 'new_episode_same_patient', type: 'new_episode_same_patient', confirmedBy: 'BS Test' }};
+                }}
+                App.renderCurrentPage();
+            }}""")
+            self.assertEqual(page.locator('.surgery-week-grid .badge-duplicate-patient').count(), 0)
+            self.assertEqual(page.locator('.surgery-week-grid .badge-different-patient').count(), 0)
             page.evaluate(f"SurgeryPage.viewDetail({linked_sid})")
-            page.wait_for_selector('.surgery-detail-row--warn', timeout=5000)
+            page.wait_for_selector('.surgery-detail-row--warn .surg-robot-trucbv-badge', timeout=5000)
+            self.assertIn("Đợt mới", page.locator('#modal .badge-duplicate-patient').inner_text())
             page.click('#modal button:has-text("Đóng")')
             page.wait_for_selector('#modal-overlay:not(.active)', state='attached', timeout=5000)
 
@@ -453,17 +464,26 @@ class TestFeat290RobotAssistTrucBvSoftWarn(unittest.TestCase):
             self.assertEqual(errs, [], f"Desktop console/page errors: {errs}")
             ctx.close()
 
-            # B. Mobile Dark Mode (390x844)
+            # B. Mobile Dark Mode (390x844): weekly card MUST hide Trực BV & Đợt mới badges, Chi tiết ca mổ MUST show them
             ctx_m, page_m, errs_m = _login_ctx(390, 844, dark=True)
             mon_wed = _monday_of(target_wed)
             page_m.evaluate(f"""() => {{
+                const item = Store.getById('surgeries', {linked_sid});
+                if (item) {{
+                    item.duplicateOverride = {{ resolution: 'new_episode_same_patient', type: 'new_episode_same_patient', confirmedBy: 'BS Test' }};
+                }}
                 const p = '{mon_wed}'.split('-').map(Number);
                 SurgeryPage.currentWeekStart = new Date(p[0], p[1] - 1, p[2]);
                 SurgeryPage.currentWeekStart.setHours(0, 0, 0, 0);
                 SurgeryPage._selectedDayStr = '{target_wed}';
                 App.navigate('surgery');
             }}""")
-            page_m.wait_for_selector('.surg-mobile-full-card .surg-robot-trucbv-badge', timeout=8000)
+            page_m.wait_for_selector(f'.surg-mobile-full-card[data-surgery-id="{linked_sid}"]', timeout=8000)
+            self.assertEqual(page_m.locator('.surg-mobile-full-card .surg-robot-trucbv-badge').count(), 0)
+            self.assertEqual(page_m.locator('.surg-mobile-full-card .badge-duplicate-patient').count(), 0)
+            page_m.evaluate(f"SurgeryPage.viewDetail({linked_sid})")
+            page_m.wait_for_selector('.surgery-detail-row--warn .surg-robot-trucbv-badge', timeout=5000)
+            self.assertIn("Đợt mới", page_m.locator('#modal .badge-duplicate-patient').inner_text())
             self.assertEqual(errs_m, [], f"Mobile Dark console/page errors: {errs_m}")
             ctx_m.close()
         finally:

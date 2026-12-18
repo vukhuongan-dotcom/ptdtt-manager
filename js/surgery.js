@@ -589,8 +589,6 @@ const SurgeryPage = {
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
                                         ${robotSysBadge}
                                         ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}
-                                        ${SurgeryPage._renderRobotTrucBvWarningBadge(s)}
-                                        ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                     </div>
                                     ${showCaseApproval ? `<div class="surg-mc-top-right">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 </div>
@@ -631,7 +629,6 @@ const SurgeryPage = {
                 const showCaseApproval = showApproval && SurgeryApprovalPage.isCaseApprovalEnabled(s);
                 const isCardExpanded = Boolean(this._allExpanded || (this._expandedCardIds && this._expandedCardIds.has(String(s.id))));
                 const desktopRobotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
-                const desktopTrucBvBadge = SurgeryPage._renderRobotTrucBvWarningBadge(s);
                 return `
                             <div class="surgery-card ${isCardExpanded ? 'surgery-expanded' : 'surgery-compact'}" data-surgery-id="${s.id}" role="button" tabindex="0" onclick="SurgeryPage.toggleCard(this, event)">
                                 <div class="surgery-card-compact-row">
@@ -640,9 +637,8 @@ const SurgeryPage = {
                                     <span class="surgery-card-compact-name">${Utils.normalizePatientName(s.patientName)}</span>
                                     <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>
                                     ${SurgeryPage._renderOverColumnWarningBadge(s)}
-                                    ${SurgeryPage._renderPatientWeeklyBadge(s, surgeries)}
                                 </div>
-                                ${(desktopRobotSysBadge || desktopTrucBvBadge) ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}${desktopTrucBvBadge ? ` ${desktopTrucBvBadge}` : ''}</div>` : ''}
+                                ${desktopRobotSysBadge ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}</div>` : ''}
                                 ${showCaseApproval ? `<div class="surgery-card-compact-approval">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 <div class="surgery-card-detail">
                                     <div class="surgery-card-meta-row">
@@ -921,10 +917,18 @@ const SurgeryPage = {
                     <div class="surgery-detail-label">Lịch sử dời ca</div>
                     <div class="surgery-detail-value"><span style="color:#b45309;font-weight:600">🔄 Dời từ ngày ${Utils.formatDate(s.rescheduledFrom.fromDate)} sang ngày ${Utils.formatDate(s.rescheduledFrom.toDate)}</span> <span style="font-size:0.8rem;color:var(--text-secondary)">(${s.rescheduledFrom.by || 'BS'})</span></div>
                 </div>` : ''}
-                ${s.duplicateOverride ? `<div class="surgery-detail-row">
+                ${s.duplicateOverride ? (() => {
+                    const ovType = s.duplicateOverride.resolution || s.duplicateOverride.type;
+                    const ovBadge = ovType === 'new_episode_same_patient'
+                        ? '<span class="badge-duplicate-patient">🔄 Đợt mới (Cùng bệnh nhân — tái nhập viện / đóng HMNT)</span>'
+                        : (ovType === 'same_admission_multistage' || ovType === 'same_patient_multicase')
+                            ? '<span class="badge-duplicate-patient">⚡ Cùng bệnh nhân (Mổ nhiều thì)</span>'
+                            : '<span class="badge-different-patient">👥 Khác bệnh nhân (Trùng tên)</span>';
+                    return `<div class="surgery-detail-row">
                     <div class="surgery-detail-label">Ghi nhận trùng</div>
-                    <div class="surgery-detail-value">${s.duplicateOverride.type === 'same_patient_multicase' ? '<span class="badge-duplicate-patient">⚡ Cùng bệnh nhân (Mổ 2 thì)</span>' : '<span class="badge-different-patient">👥 Khác bệnh nhân (Trùng tên)</span>'} <span style="font-size:0.8rem;color:var(--text-secondary)">(Xác nhận bởi ${s.duplicateOverride.confirmedBy || 'BS'})</span></div>
-                </div>` : ''}
+                    <div class="surgery-detail-value">${ovBadge} <span style="font-size:0.8rem;color:var(--text-secondary)">(Xác nhận bởi ${Utils.escapeHtml(s.duplicateOverride.confirmedBy || 'BS')})</span></div>
+                </div>`;
+                })() : ''}
             </div>
             <div class="modal-footer">
                 ${s.robotCaseId ? `
