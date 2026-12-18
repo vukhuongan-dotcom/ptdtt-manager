@@ -38,6 +38,11 @@ const Notifications = {
     _audioUnlockHandler: null,
     _delayedTestTimer: null,
     _delayedTestRemaining: 0,
+    _activeMultiNotif: null,
+    _activeMultiItems: [],
+    _visitedMultiKeys: new Set(),
+    _unreadQueueBarArmed: false,
+    _unreadQueueBarDismissed: false,
 
     // ===== PILOT GATE =====
     isPilotUser() {
@@ -564,6 +569,7 @@ const Notifications = {
     // ===== PILOT DRAWER / BOTTOM SHEET (A3, A4, B1, B2, C8) =====
     _openPilotDrawer(_position) {
         this.closePanel();
+        this._hideUnreadQueueBar();
         this._panelOpen = true;
         this._pilotView = this._pilotView || 'feed';
 
@@ -683,11 +689,18 @@ const Notifications = {
         });
     },
 
+    _alertAudioUrl() {
+        const ver = (typeof window !== 'undefined' && window.SW_BUILD_VER)
+            ? String(window.SW_BUILD_VER)
+            : (typeof CLIENT_BUILD !== 'undefined' ? String(CLIENT_BUILD) : '');
+        return '/sounds/notif-alert.wav' + (ver ? '?v=' + encodeURIComponent(ver) : '');
+    },
+
     _unlockAudioContext() {
         if (this._isAutomatedBrowser()) return;
         try {
             if (typeof Audio !== 'undefined' && !this._alertAudioEl) {
-                this._alertAudioEl = new Audio('/sounds/notif-alert.wav');
+                this._alertAudioEl = new Audio(this._alertAudioUrl());
                 this._alertAudioEl.preload = 'auto';
                 this._alertAudioEl.volume = 0.01;
                 const p = this._alertAudioEl.play();
@@ -760,7 +773,7 @@ const Notifications = {
         try {
             if (typeof Audio !== 'undefined') {
                 if (!this._alertAudioEl) {
-                    this._alertAudioEl = new Audio('/sounds/notif-alert.wav');
+                    this._alertAudioEl = new Audio(this._alertAudioUrl());
                     this._alertAudioEl.preload = 'auto';
                 }
                 this._alertAudioEl.volume = 0.85;
@@ -1139,6 +1152,10 @@ const Notifications = {
         };
         const modLabel = modMap[n.module] || 'Thông báo';
         const canAcceptTask = n.module === 'task' && n.type === 'task_assigned' && !n.read;
+        const multiItems = this._extractNotificationActionItems(n);
+        const multiChipHtml = multiItems.length >= 2
+            ? `<span class="notif-multi-count-chip">${Utils.icon('list', 13)} ${multiItems.length} đầu việc · Xem tất cả</span>`
+            : '';
         const escMsg = Utils.escapeHtml(n.message || n.title || '');
         const escPhi = phiBadge ? `<span class="notif-item-phi-chip">${Utils.escapeHtml(phiBadge)}</span>` : '';
 
@@ -1149,6 +1166,7 @@ const Notifications = {
                 <div class="notif-item-top-meta">
                     <span class="notif-item-cat">${Utils.escapeHtml(modLabel)}</span>
                     ${n.priority === 'urgent' ? '<span class="notif-urgent-tag">Khẩn</span>' : ''}
+                    ${multiChipHtml}
                     ${escPhi}
                 </div>
                 <div class="notif-item-msg">${escMsg}</div>
@@ -1346,6 +1364,14 @@ const Notifications = {
             </div>
             <div class="notif-drawer-body notif-settings-body">
                 ${statusGuideHtml}
+                <div class="notif-ios-guide notif-multi-guide-card" id="notif-multi-guide-card">
+                    <div class="notif-ios-guide-title">${Utils.icon('book-open', 15)} Cách xem nhanh thông báo nhiều đầu việc &amp; âm báo Lyria 4</div>
+                    <ol class="notif-ios-steps">
+                        <li>Thông báo gộp nhiều việc sẽ hiện nhãn <strong>N đầu việc · Xem tất cả</strong>; bấm vào để mở bảng tổng hợp theo từng nhóm và nhảy thẳng tới đúng lịch/ca.</li>
+                        <li>Khi còn thông báo chưa đọc hoặc chưa xem hết danh sách, thanh nổi <strong>Còn N thông báo chưa đọc</strong> ở góc dưới sẽ giúp bạn mở nhanh hộp thư Chưa đọc.</li>
+                        <li>Âm báo trong app đã nâng cấp sang chuông pha lê <strong>Lyria 4 (Mẫu A)</strong> cho tin Khẩn/Quan trọng — bấm <strong>Nghe thử</strong> bên dưới để kiểm tra.</li>
+                    </ol>
+                </div>
                 ${this._renderDiagnosticsCardHtml(info)}
                 ${platformGuidesHtml}
                 <div class="notif-settings-section">
@@ -1728,6 +1754,292 @@ const Notifications = {
         </div>`;
     },
 
+    _extractNotificationActionItems(notif) {
+        if (!notif) return [];
+        let ref = notif.deepLinkRef || {};
+        if (typeof ref === 'string') {
+            try { ref = JSON.parse(ref); } catch (_) { ref = {}; }
+        }
+        if (!ref || typeof ref !== 'object') ref = {};
+
+        if (Array.isArray(ref.items) && ref.items.length >= 2) {
+            const normalized = ref.items
+                .filter(it => it && String(it.label || '').trim())
+                .map(it => ({
+                    group: String(it.group || 'other'),
+                    label: String(it.label || '').trim(),
+                    detail: String(it.detail || '').trim(),
+                    tab: String(it.tab || notif.deepLinkTab || 'schedule'),
+                    ref: (it.ref && typeof it.ref === 'object') ? Object.assign({}, it.ref) : {},
+                }));
+            if (normalized.length >= 2) return normalized;
+        }
+
+        const ntype = String(notif.type || '');
+        if (ntype === 'reminder_tomorrow_digest' || ntype === 'schedule_week_updated') {
+            const msg = String(notif.message || '');
+            const colonIdx = msg.indexOf(':');
+            if (colonIdx !== -1) {
+                const rawBody = msg
+                    .slice(colonIdx + 1)
+                    .replace(/\s*\(\+\d+\s*mục\)\.?$/i, '')
+                    .replace(/\.+$/, '')
+                    .trim();
+                const phrases = rawBody.split(/;\s*/).map(s => s.trim()).filter(Boolean);
+                if (phrases.length >= 2) {
+                    const baseDate = String(ref.date || ref.surgeryDate || ref.presentDate || ref.weekKey || '').trim();
+                    const baseWeekKey = String(ref.weekKey || baseDate || '').trim();
+                    return phrases.map(phrase => {
+                        if (/^Phẫu thuật:/i.test(phrase)) {
+                            return {
+                                group: 'surgery',
+                                label: phrase,
+                                detail: '',
+                                tab: 'surgery',
+                                ref: { date: baseDate, surgeryDate: baseDate },
+                            };
+                        }
+                        if (/^(?:\d{2}:\d{2}\s+)?SHCM\b/i.test(phrase)) {
+                            return {
+                                group: 'shcm',
+                                label: phrase,
+                                detail: '',
+                                tab: 'research',
+                                ref: { presentDate: baseDate },
+                            };
+                        }
+                        if (/^(?:\d{2}:\d{2}\s+)?(Hội chẩn|Giao ban|Họp|Hội nghị|Kế hoạch|Sự kiện):/i.test(phrase)) {
+                            return {
+                                group: 'plan',
+                                label: phrase,
+                                detail: '',
+                                tab: 'plans',
+                                ref: { date: baseDate },
+                            };
+                        }
+                        return {
+                            group: 'schedule',
+                            label: phrase,
+                            detail: '',
+                            tab: 'schedule',
+                            ref: { weekKey: baseWeekKey, date: baseDate },
+                        };
+                    });
+                }
+            }
+        }
+        return [];
+    },
+
+    _openMultiItemNotificationModal(notif, items) {
+        if (typeof Modal === 'undefined' || typeof Modal.open !== 'function') {
+            this._navigateForNotification(notif);
+            return;
+        }
+        if (!this._activeMultiNotif || Number(this._activeMultiNotif.id) !== Number(notif.id)) {
+            this._visitedMultiKeys = new Set();
+        }
+        this._activeMultiNotif = notif;
+        this._activeMultiItems = Array.isArray(items) ? items : [];
+
+        const groupMeta = [
+            { key: 'schedule', title: 'Phân công tuần', icon: 'calendar' },
+            { key: 'surgery', title: 'Lịch mổ', icon: 'activity' },
+            { key: 'plan', title: 'Kế hoạch tháng', icon: 'clipboard' },
+            { key: 'shcm', title: 'Sinh hoạt chuyên môn', icon: 'graduation-cap' },
+            { key: 'other', title: 'Mục khác', icon: 'bell' },
+        ];
+        const buckets = {};
+        groupMeta.forEach(g => { buckets[g.key] = []; });
+        this._activeMultiItems.forEach((it, idx) => {
+            const gKey = buckets[it.group] ? it.group : 'other';
+            buckets[gKey].push({ it, idx });
+        });
+
+        const sectionsHtml = groupMeta
+            .filter(g => buckets[g.key].length > 0)
+            .map(g => `
+                <section class="notif-multi-group" data-multi-group="${g.key}">
+                    <h4 class="notif-multi-group-title">${Utils.icon(g.icon, 15)} <span>${Utils.escapeHtml(g.title)}</span> <span class="notif-multi-group-count">(${buckets[g.key].length})</span></h4>
+                    <div class="notif-multi-group-list">
+                        ${buckets[g.key].map(({ it, idx }) => {
+                            const visitKey = `${notif.id}:${idx}`;
+                            const visited = this._visitedMultiKeys.has(visitKey);
+                            return `
+                            <button type="button" class="notif-multi-item-btn ${visited ? 'is-visited' : ''}" data-multi-idx="${idx}" data-multi-tab="${Utils.escapeHtml(it.tab || '')}" onclick="Notifications._openMultiSubItem(${idx})">
+                                <span class="notif-multi-item-main">
+                                    <span class="notif-multi-item-label">${Utils.escapeHtml(it.label || '')}</span>
+                                    ${it.detail ? `<span class="notif-multi-item-detail">${Utils.escapeHtml(it.detail)}</span>` : ''}
+                                </span>
+                                <span class="notif-multi-item-right">
+                                    ${visited ? `<span class="notif-multi-visited-badge">${Utils.icon('check-circle', 13)} Đã xem</span>` : ''}
+                                    <span class="notif-multi-item-arrow" aria-hidden="true">${Utils.icon('chevron-right', 16)}</span>
+                                </span>
+                            </button>`;
+                        }).join('')}
+                    </div>
+                </section>
+            `).join('');
+
+        const remainingUnread = this.getUnreadCount();
+        const modalTitle = String(notif.title || 'Chi tiết thông báo nhiều đầu việc');
+        const bodyHtml = `
+            <div class="notif-multi-sheet" id="notif-multi-sheet" data-notif-id="${notif.id}">
+                <div class="notif-multi-guide" id="notif-multi-guide">
+                    ${Utils.icon('book-open', 15)}
+                    <span>Bấm vào từng đầu việc bên dưới để đi thẳng tới đúng lịch làm việc, ca mổ hoặc sự kiện — không bỏ sót mục nào.</span>
+                </div>
+                <div class="notif-multi-groups">
+                    ${sectionsHtml}
+                </div>
+                <div class="modal-footer notif-multi-footer">
+                    ${remainingUnread > 0 ? `<button type="button" class="btn btn-secondary notif-multi-unread-btn" id="notif-multi-unread-btn" onclick="if(typeof Modal!=='undefined'&&Modal.close)Modal.close();Notifications.openUnreadInbox()">Xem hộp thư chưa đọc (${remainingUnread})</button>` : ''}
+                    <button type="button" class="btn btn-primary notif-multi-close-btn" onclick="if(typeof Modal!=='undefined'&&Modal.close)Modal.close()">Đóng</button>
+                </div>
+            </div>
+        `;
+        Modal.open(modalTitle, bodyHtml);
+    },
+
+    _navigateToSubItem(item, parentNotif) {
+        if (!item) return;
+        const tab = String(item.tab || parentNotif?.deepLinkTab || 'schedule');
+        const ref = (item.ref && typeof item.ref === 'object') ? item.ref : {};
+        if (typeof App === 'undefined' || typeof App.navigate !== 'function') return;
+
+        if (tab === 'schedule') {
+            Promise.resolve(App.navigate('schedule')).then(() => {
+                if (typeof SchedulePage !== 'undefined' && typeof SchedulePage.jumpToWeekKey === 'function') {
+                    SchedulePage.jumpToWeekKey(ref.weekKey || ref.date || '', ref.date || null);
+                }
+            });
+            return;
+        }
+        if (tab === 'surgery') {
+            Promise.resolve(App.navigate('surgery')).then(() => {
+                const dStr = ref.surgeryDate || ref.date || '';
+                if (typeof SurgeryPage !== 'undefined' && dStr) {
+                    if (typeof SurgeryPage.jumpToDate === 'function') {
+                        SurgeryPage.jumpToDate(dStr);
+                    } else if (typeof SurgeryPage._jumpToDate === 'function') {
+                        SurgeryPage._jumpToDate(dStr);
+                    }
+                }
+            });
+            return;
+        }
+        if (tab === 'plans') {
+            Promise.resolve(App.navigate('plans')).then(() => {
+                const dStr = ref.date || '';
+                if (typeof PlansPage !== 'undefined' && typeof PlansPage.jumpToDate === 'function' && dStr) {
+                    PlansPage.jumpToDate(dStr);
+                }
+            });
+            return;
+        }
+        if (tab === 'research') {
+            Promise.resolve(App.navigate('research'));
+            return;
+        }
+        App.navigate(tab);
+    },
+
+    _openMultiSubItem(idx) {
+        const item = Array.isArray(this._activeMultiItems) ? this._activeMultiItems[idx] : null;
+        if (!item || !this._activeMultiNotif) return;
+        this._visitedMultiKeys.add(`${this._activeMultiNotif.id}:${idx}`);
+        if (typeof Modal !== 'undefined' && typeof Modal.close === 'function') {
+            Modal.close();
+        }
+        this._navigateToSubItem(item, this._activeMultiNotif);
+        this._unreadQueueBarArmed = true;
+        this._unreadQueueBarDismissed = false;
+        this._syncUnreadQueueBar();
+    },
+
+    reopenActiveMultiModal() {
+        if (!this._activeMultiNotif || !Array.isArray(this._activeMultiItems) || this._activeMultiItems.length < 2) return;
+        this._openMultiItemNotificationModal(this._activeMultiNotif, this._activeMultiItems);
+    },
+
+    openUnreadInbox() {
+        this._pilotFilter = 'unread';
+        this._pilotView = 'feed';
+        this._unreadQueueBarDismissed = true;
+        this._hideUnreadQueueBar();
+        this._openPilotDrawer('desktop');
+    },
+
+    dismissUnreadQueueBar() {
+        this._unreadQueueBarDismissed = true;
+        this._hideUnreadQueueBar();
+    },
+
+    _hideUnreadQueueBar() {
+        const existing = typeof document !== 'undefined' ? document.getElementById('notif-unread-queue-bar') : null;
+        if (existing) {
+            existing.hidden = true;
+            existing.remove();
+        }
+    },
+
+    _syncUnreadQueueBar() {
+        if (typeof document === 'undefined' || !document.body) return;
+        if (!this.isPilotUser() || this._panelOpen || !this._unreadQueueBarArmed || this._unreadQueueBarDismissed) {
+            this._hideUnreadQueueBar();
+            return;
+        }
+        const unread = this.getUnreadCount();
+        const totalMulti = Array.isArray(this._activeMultiItems) ? this._activeMultiItems.length : 0;
+        let visitedMulti = 0;
+        if (this._activeMultiNotif && totalMulti >= 2) {
+            const prefix = `${this._activeMultiNotif.id}:`;
+            this._visitedMultiKeys.forEach(k => {
+                if (String(k).startsWith(prefix)) visitedMulti += 1;
+            });
+        }
+        const hasMoreMulti = Boolean(this._activeMultiNotif && totalMulti >= 2 && visitedMulti > 0 && visitedMulti < totalMulti);
+
+        if (!hasMoreMulti && unread <= 0) {
+            this._hideUnreadQueueBar();
+            return;
+        }
+
+        let bar = document.getElementById('notif-unread-queue-bar');
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'notif-unread-queue-bar';
+            bar.className = 'notif-unread-queue-bar';
+            bar.setAttribute('role', 'status');
+            bar.setAttribute('aria-live', 'polite');
+            document.body.appendChild(bar);
+        }
+        bar.hidden = false;
+
+        let summaryText = `Còn ${unread} thông báo chưa đọc`;
+        let actionsHtml = '';
+        if (hasMoreMulti) {
+            summaryText = `Đã xem ${visitedMulti}/${totalMulti} đầu việc${unread > 0 ? ` · Còn ${unread} chưa đọc` : ''}`;
+            actionsHtml += `<button type="button" class="btn btn-secondary notif-queue-btn" id="notif-queue-back-multi-btn" onclick="Notifications.reopenActiveMultiModal()">Xem lại DS</button>`;
+            if (unread > 0) {
+                actionsHtml += `<button type="button" class="btn btn-primary notif-queue-btn" id="notif-queue-open-btn" onclick="Notifications.openUnreadInbox()">Hộp thư (${unread})</button>`;
+            }
+        } else {
+            actionsHtml += `<button type="button" class="btn btn-primary notif-queue-btn" id="notif-queue-open-btn" onclick="Notifications.openUnreadInbox()">Mở hộp thư</button>`;
+        }
+        actionsHtml += `<button type="button" class="notif-queue-close-btn" id="notif-queue-close-btn" aria-label="Ẩn thanh thông báo" title="Ẩn" onclick="Notifications.dismissUnreadQueueBar()">${Utils.icon('x', 15)}</button>`;
+
+        bar.innerHTML = `
+            <div class="notif-queue-bar-info">
+                <span class="notif-queue-bar-icon" aria-hidden="true">${Utils.icon('bell', 15)}</span>
+                <span class="notif-queue-bar-text" id="notif-queue-bar-text">${Utils.escapeHtml(summaryText)}</span>
+            </div>
+            <div class="notif-queue-bar-actions">
+                ${actionsHtml}
+            </div>
+        `;
+    },
+
     _navigateForNotification(notif) {
         if (!notif) return;
         if (notif.module === 'robot' || notif.sourceType === 'robot_coordination') {
@@ -1833,13 +2145,27 @@ const Notifications = {
         if (!notif) return;
 
         this.closePanel();
+        this._unreadQueueBarArmed = true;
+        this._unreadQueueBarDismissed = false;
 
         if (notif.type === 'task_assigned' && !notif.read) {
+            this._activeMultiNotif = null;
+            this._activeMultiItems = [];
             this._navigateForNotification(notif);
+            this._syncUnreadQueueBar();
             return;
         }
-        this.markRead(notifId);
-        this._navigateForNotification(notif);
+        const readPromise = this.markRead(notifId);
+        const multiItems = this._extractNotificationActionItems(notif);
+        if (multiItems.length >= 2) {
+            this._openMultiItemNotificationModal(notif, multiItems);
+        } else {
+            this._activeMultiNotif = null;
+            this._activeMultiItems = [];
+            this._navigateForNotification(notif);
+        }
+        this._syncUnreadQueueBar();
+        Promise.resolve(readPromise).then(() => this._syncUnreadQueueBar());
     },
 
     async consumePendingDeepLink(explicitLink = null) {
@@ -1861,10 +2187,22 @@ const Notifications = {
         const res = await this._apiJson(`/api/notifications/v2/${encodeURIComponent(dl.notifId)}`);
         if (!res || !res.ok || !res.data || !res.data.item) return false;
         const item = res.data.item;
+        this._unreadQueueBarArmed = true;
+        this._unreadQueueBarDismissed = false;
+        let readPromise = null;
         if (item.type !== 'task_assigned' || item.read) {
-            this.markRead(item.id);
+            readPromise = this.markRead(item.id);
         }
-        this._navigateForNotification(item);
+        const multiItems = this._extractNotificationActionItems(item);
+        if (multiItems.length >= 2) {
+            this._openMultiItemNotificationModal(item, multiItems);
+        } else {
+            this._activeMultiNotif = null;
+            this._activeMultiItems = [];
+            this._navigateForNotification(item);
+        }
+        this._syncUnreadQueueBar();
+        Promise.resolve(readPromise).then(() => this._syncUnreadQueueBar());
         return true;
     },
 
@@ -1886,6 +2224,10 @@ const Notifications = {
                 btn.classList.remove('has-notif');
             }
         });
+
+        if (this._unreadQueueBarArmed && !this._unreadQueueBarDismissed && !this._panelOpen) {
+            this._syncUnreadQueueBar();
+        }
 
         if (this.isPilotUser() && this._panelOpen && this._pilotView === 'feed') {
             this._renderPilotDrawerBody();
@@ -2006,7 +2348,13 @@ const Notifications = {
             this._swMessageHandler = null;
         }
         this.closePanel();
+        this._hideUnreadQueueBar();
         document.getElementById('notif-pilot-onboarding')?.remove();
+        this._activeMultiNotif = null;
+        this._activeMultiItems = [];
+        this._visitedMultiKeys = new Set();
+        this._unreadQueueBarArmed = false;
+        this._unreadQueueBarDismissed = false;
         this._pilotHydrated = false;
         this._pilotItems = [];
         this._pilotHasMore = false;

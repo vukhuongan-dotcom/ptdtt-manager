@@ -112,6 +112,9 @@ def build_push_payload(row_dict: dict, *, unread_count: int, notif_rev: int) -> 
             ref = {}
     except Exception:
         ref = {}
+    raw_items = ref.pop("items", None)
+    if isinstance(raw_items, list) and len(raw_items) > 0:
+        ref["itemCount"] = len(raw_items)
     ref["notifId"] = nid
     ref["tab"] = row_dict.get("deep_link_tab") or "dashboard"
     return {

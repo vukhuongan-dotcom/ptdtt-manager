@@ -98,11 +98,19 @@ def _staff_name_map(db: dict) -> dict[int, str]:
     return out
 
 
-def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int], active_doctors: set[int]) -> tuple[dict[int, list[str]], str]:
+def _collect_tomorrow_digest_data(
+    db: dict, tomorrow_d, active_staff: set[int], active_doctors: set[int]
+) -> tuple[dict[int, list[str]], dict[int, list[dict]], str]:
     tomorrow_iso = tomorrow_d.isoformat()
+    tomorrow_ddmm = fmt_vi_ddmm(tomorrow_d)
     day_tok = _INDEX_TO_DAY_TOK.get(tomorrow_d.weekday(), "")
     lines_by_staff: dict[int, list[str]] = {}
+    items_by_staff: dict[int, list[dict]] = {}
     target_week_key = ""
+
+    def _push_item(sid: int, line_text: str, item_obj: dict) -> None:
+        lines_by_staff.setdefault(sid, []).append(line_text)
+        items_by_staff.setdefault(sid, []).append(item_obj)
 
     # 1. Schedules (10 positions + noteItems)
     for w in (db.get("schedules") or []):
@@ -112,7 +120,9 @@ def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int],
         e_d = parse_iso_date(w.get("endDate")) or (s_d + timedelta(days=6) if s_d else None)
         if not s_d or not e_d or not (s_d <= tomorrow_d <= e_d):
             continue
-        target_week_key = str(w.get("weekKey") or s_d.isoformat())
+        w_key = str(w.get("weekKey") or s_d.isoformat())
+        target_week_key = w_key
+        sched_ref = {"weekKey": w_key, "date": tomorrow_iso}
         positions = w.get("positions") or {}
         if isinstance(positions, dict) and day_tok:
             for pos_key, pos_lbl in SCHEDULE_POSITION_LABELS.items():
@@ -127,7 +137,17 @@ def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int],
                     except (TypeError, ValueError):
                         continue
                     if sid in active_staff:
-                        lines_by_staff.setdefault(sid, []).append(pos_lbl)
+                        _push_item(
+                            sid,
+                            pos_lbl,
+                            {
+                                "group": "schedule",
+                                "label": pos_lbl,
+                                "detail": tomorrow_ddmm,
+                                "tab": "schedule",
+                                "ref": dict(sched_ref),
+                            },
+                        )
 
         for ni in (w.get("noteItems") or []):
             if not isinstance(ni, dict):
@@ -136,13 +156,24 @@ def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int],
             if day_tok and ndays and day_tok not in ndays:
                 continue
             nlbl = NOTE_TYPE_LABELS.get(str(ni.get("type") or "other"), "Ghi chú")
+            note_txt = f"Ghi chú: {nlbl}"
             for raw_sid in (ni.get("staffIds") or []):
                 try:
                     sid = int(raw_sid)
                 except (TypeError, ValueError):
                     continue
                 if sid in active_staff:
-                    lines_by_staff.setdefault(sid, []).append(f"Ghi chú: {nlbl}")
+                    _push_item(
+                        sid,
+                        note_txt,
+                        {
+                            "group": "schedule",
+                            "label": note_txt,
+                            "detail": tomorrow_ddmm,
+                            "tab": "schedule",
+                            "ref": dict(sched_ref),
+                        },
+                    )
 
     # 2. Surgeries count per role (0% PHI)
     surg_counts: dict[int, dict[str, int]] = {}
@@ -162,7 +193,18 @@ def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int],
 
     for sid, rcounts in surg_counts.items():
         parts = [f"{k} {v} ca" for k, v in sorted(rcounts.items())]
-        lines_by_staff.setdefault(sid, []).append("Phẫu thuật: " + ", ".join(parts))
+        surg_txt = "Phẫu thuật: " + ", ".join(parts)
+        _push_item(
+            sid,
+            surg_txt,
+            {
+                "group": "surgery",
+                "label": surg_txt,
+                "detail": tomorrow_ddmm,
+                "tab": "surgery",
+                "ref": {"date": tomorrow_iso, "surgeryDate": tomorrow_iso},
+            },
+        )
 
     # 3. Plans (non-SHCM) & SHCM on tomorrow
     for p in (db.get("plans") or []):
@@ -176,14 +218,29 @@ def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int],
         ptype_lbl = PLAN_TYPE_LABELS.get(ptype, "Kế hoạch")
         ptitle = scrub_zero_phi_text(str(p.get("title") or ptype_lbl).strip(), db)[:80]
         tm = str(p.get("time") or "").strip()
-        tm_prefix = f"{tm} " if _parse_hhmm(tm) and tm != "00:00" else ""
-        summary = f"{tm_prefix}{ptype_lbl}: {ptitle}"
+        tm_clean = tm if (_parse_hhmm(tm) and tm != "00:00") else ""
+        tm_prefix = f"{tm_clean} " if tm_clean else ""
+        plan_label = f"{ptype_lbl}: {ptitle}"
+        summary = f"{tm_prefix}{plan_label}"
+        plan_ref: dict = {"date": tomorrow_iso}
+        if is_pos_int(p.get("id")):
+            plan_ref["planId"] = int(p["id"])
         audience = set(active_doctors) if ptype == "consultation" else set(active_staff)
         resp = p.get("responsible")
         if is_pos_int(resp) and int(resp) in active_staff:
             audience.add(int(resp))
         for sid in audience:
-            lines_by_staff.setdefault(sid, []).append(summary)
+            _push_item(
+                sid,
+                summary,
+                {
+                    "group": "plan",
+                    "label": plan_label,
+                    "detail": tm_clean or tomorrow_ddmm,
+                    "tab": "plans",
+                    "ref": dict(plan_ref),
+                },
+            )
 
     for sh in (db.get("shcmSchedule") or []):
         if not isinstance(sh, dict) or sh.get("status") == "completed":
@@ -193,13 +250,34 @@ def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int],
             continue
         tm, _loc = _shcm_time_and_location(db, sh)
         stitle = scrub_zero_phi_text(str(sh.get("title") or "").strip(), db)[:70]
-        txt = f"{tm} SHCM" + (f": {stitle}" if stitle else "")
+        shcm_label = "SHCM" + (f": {stitle}" if stitle else "")
+        txt = f"{tm} {shcm_label}"
+        sh_ref: dict = {"presentDate": tomorrow_iso}
+        if is_pos_int(sh.get("id")):
+            sh_ref["shcmId"] = int(sh["id"])
         targets = set(active_doctors)
         if is_pos_int(sh.get("doctorId")) and int(sh["doctorId"]) in active_staff:
             targets.add(int(sh["doctorId"]))
         for sid in targets:
-            lines_by_staff.setdefault(sid, []).append(txt)
+            _push_item(
+                sid,
+                txt,
+                {
+                    "group": "shcm",
+                    "label": shcm_label,
+                    "detail": tm,
+                    "tab": "research",
+                    "ref": dict(sh_ref),
+                },
+            )
 
+    return lines_by_staff, items_by_staff, target_week_key
+
+
+def _collect_tomorrow_digest_lines(db: dict, tomorrow_d, active_staff: set[int], active_doctors: set[int]) -> tuple[dict[int, list[str]], str]:
+    lines_by_staff, _items_by_staff, target_week_key = _collect_tomorrow_digest_data(
+        db, tomorrow_d, active_staff, active_doctors
+    )
     return lines_by_staff, target_week_key
 
 
@@ -281,16 +359,27 @@ def run_reminders(
     # 1. Window 19:00–19:29 -> Tomorrow coalesced digest
     if ref_dt.hour == 19 and 0 <= ref_dt.minute < 30:
         rkey = f"daily_tomorrow_digest:{tomorrow_iso}"
-        lines_map, wk_key = _collect_tomorrow_digest_lines(db, tomorrow_d, active_staff, active_doctors)
+        lines_map, items_map, wk_key = _collect_tomorrow_digest_data(db, tomorrow_d, active_staff, active_doctors)
         if lines_map and _claim(rkey):
             tm_fmt = fmt_vi_ddmm(tomorrow_d)
             for sid in sorted(lines_map):
                 deduped = list(dict.fromkeys(lines_map[sid]))
+                seen_item_keys: set[tuple[str, str, str]] = set()
+                deduped_items: list[dict] = []
+                for it in items_map.get(sid, []):
+                    ikey = (str(it.get("group") or ""), str(it.get("label") or ""), str(it.get("detail") or ""))
+                    if ikey in seen_item_keys:
+                        continue
+                    seen_item_keys.add(ikey)
+                    deduped_items.append(it)
                 body = f"Lịch ngày mai ({tm_fmt}): " + "; ".join(deduped[:5])
                 if len(deduped) > 5:
                     body += f" (+{len(deduped) - 5} mục)."
                 else:
                     body += "."
+                digest_ref: dict = {"weekKey": wk_key or tomorrow_iso, "date": tomorrow_iso}
+                if deduped_items:
+                    digest_ref["items"] = deduped_items
                 _emit_and_push(
                     to_staff_id=sid,
                     module="schedule",
@@ -298,7 +387,7 @@ def run_reminders(
                     title=f"🌙 Lịch làm việc ngày mai ({tm_fmt})",
                     message=body,
                     tab="schedule",
-                    ref={"weekKey": wk_key or tomorrow_iso, "date": tomorrow_iso},
+                    ref=digest_ref,
                     dedup_key=f"{rkey}:{sid}",
                 )
 

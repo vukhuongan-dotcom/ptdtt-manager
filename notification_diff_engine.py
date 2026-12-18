@@ -343,6 +343,39 @@ def cancel_schedule_flush_timers() -> None:
         _FLUSH_TIMERS.clear()
 
 
+def _build_schedule_buffer_items(week_key: str, deltas: list[dict]) -> list[dict]:
+    deduped: list[tuple[str, int, str]] = []
+    seen_keys: set[tuple[str, str]] = set()
+    for idx, d in enumerate(deltas):
+        if not isinstance(d, dict):
+            continue
+        summary = str(d.get("summary") or "").strip()
+        if not summary:
+            continue
+        dt_iso = str(d.get("date") or "").strip() or week_key
+        key = (dt_iso, summary)
+        if key in seen_keys:
+            continue
+        seen_keys.add(key)
+        deduped.append((dt_iso, idx, summary))
+
+    deduped.sort(key=lambda row: (row[0] or week_key, row[1]))
+    items: list[dict] = []
+    for dt_iso, _idx, summary in deduped:
+        parsed_d = parse_iso_date(dt_iso)
+        detail = fmt_vi_ddmm(parsed_d) if parsed_d else (dt_iso or week_key)
+        items.append(
+            {
+                "group": "schedule",
+                "label": summary,
+                "detail": detail,
+                "tab": "schedule",
+                "ref": {"weekKey": week_key, "date": dt_iso or week_key},
+            }
+        )
+    return items
+
+
 def _format_schedule_buffer_message(week_key: str, deltas: list[dict]) -> tuple[str, str, str]:
     wk_d = parse_iso_date(week_key)
     if wk_d:
@@ -428,6 +461,10 @@ def flush_due_schedule_buffers(
         actor_sid = row.get("actor_staff_id")
         is_urg = bool(row.get("has_urgent"))
         title, msg, earliest = _format_schedule_buffer_message(week_key, deltas)
+        schedule_items = _build_schedule_buffer_items(week_key, deltas)
+        sched_ref: dict = {"weekKey": week_key, "date": earliest}
+        if schedule_items:
+            sched_ref["items"] = schedule_items
         bucket = ref_dt.strftime("%Y%m%d%H%M%S")
         res = _emit_direct_with_push(
             data_dir,
@@ -439,7 +476,7 @@ def flush_due_schedule_buffers(
             title=title,
             message=msg,
             deep_link_tab="schedule",
-            deep_link_ref={"weekKey": week_key, "date": earliest},
+            deep_link_ref=sched_ref,
             dedup_key=f"sched:{week_key}:{sid}:{bucket}",
             now_dt=ref_dt,
             enqueue_push=enqueue_push,

@@ -19,6 +19,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from datetime import timedelta
 from http.server import ThreadingHTTPServer
 
 from cryptography.hazmat.primitives import serialization
@@ -381,10 +382,11 @@ class TestBug299IosPushLockscreenAndMobileBell(unittest.TestCase):
     def test_02_push_test_endpoint_all_4_statuses_and_current_device(self) -> None:
         tok2, _ = self._login_api("vkan")
 
-        # 0. Verify /sounds/notif-alert.wav is served with HTTP 200
+        # 0. Verify /sounds/notif-alert.wav is served with HTTP 200 and uses the new Lyria 4 Sample A asset (>30KB RIFF WAV)
         wav_resp = self.client.get("/sounds/notif-alert.wav")
         self.assertEqual(wav_resp.status_code, 200)
         self.assertTrue(wav_resp.data.startswith(b"RIFF"))
+        self.assertGreater(len(wav_resp.data), 30000)
 
         # Status 1: no_sub
         r_nosub = self.client.post("/api/notifications/push/test", headers=self._hdr(tok2), json={})
@@ -694,6 +696,198 @@ class TestBug299IosPushLockscreenAndMobileBell(unittest.TestCase):
             self.assertFalse(self.client.get("/api/notifications/prefs", headers=self._hdr(tok2)).get_json()["prefs"]["inAppSoundEnabled"])
         finally:
             ctx.close()
+
+    def test_05_feat328_multi_item_modal_unread_queue_bar_and_guide(self) -> None:
+        tok2, login_body = self._login_api("vkan")
+        u = login_body["user"]
+        today_d = self.neng.now_vn_dt().date()
+        tomorrow_d = today_d + timedelta(days=1)
+        week_mon = tomorrow_d - timedelta(days=tomorrow_d.weekday())
+        tm_iso = tomorrow_d.isoformat()
+
+        digest_items = [
+            {"group": "schedule", "label": "Trực khoa", "detail": tomorrow_d.strftime("%d/%m"), "tab": "schedule", "ref": {"weekKey": week_mon.isoformat(), "date": tm_iso}},
+            {"group": "surgery", "label": "Phẫu thuật: Mổ chính 2 ca", "detail": tomorrow_d.strftime("%d/%m"), "tab": "surgery", "ref": {"date": tm_iso, "surgeryDate": tm_iso}},
+            {"group": "plan", "label": "Giao ban: Giao ban đầu ngày", "detail": "08:00", "tab": "plans", "ref": {"planId": 1, "date": tm_iso}},
+            {"group": "shcm", "label": "SHCM: Ca lâm sàng đại trực tràng", "detail": "15:30", "tab": "research", "ref": {"shcmId": 1, "presentDate": tm_iso}},
+        ]
+        n_digest = self.neng.create_direct_notification(
+            str(self.data_dir),
+            to_staff_id=2,
+            module="schedule",
+            notif_type="reminder_tomorrow_digest",
+            priority="important",
+            title=f"🌙 Lịch làm việc ngày mai ({tomorrow_d.strftime('%d/%m')})",
+            message="Lịch ngày mai: Trực khoa; Phẫu thuật: Mổ chính 2 ca; Giao ban; SHCM.",
+            deep_link_tab="schedule",
+            deep_link_ref={"weekKey": week_mon.isoformat(), "date": tm_iso, "items": digest_items},
+            enqueue_push=False,
+        )
+        self.neng.create_direct_notification(
+            str(self.data_dir),
+            to_staff_id=2,
+            module="surgery",
+            notif_type="surgery_case_assigned",
+            priority="urgent",
+            title="Phân công ca mổ mới #1",
+            message="Phân công PTV chính ca 1.",
+            deep_link_tab="surgery",
+            deep_link_ref={"surgeryDate": tm_iso},
+            enqueue_push=False,
+        )
+        self.neng.create_direct_notification(
+            str(self.data_dir),
+            to_staff_id=2,
+            module="shcm_plan",
+            notif_type="plan_created",
+            priority="important",
+            title="Thông báo họp khoa #2",
+            message="Họp giao ban tuần.",
+            deep_link_tab="plans",
+            deep_link_ref={"date": tm_iso},
+            enqueue_push=False,
+        )
+
+        configs = [
+            ("chromium", (390, 844), True, "light"),
+            ("webkit", (390, 844), True, "dark"),
+            ("chromium", (1280, 800), False, "light"),
+        ]
+        for eng_name, (vw, vh), is_mobile, theme in configs:
+            with self.subTest(engine=eng_name, vw=vw, vh=vh, theme=theme):
+                # Mark all notifications unread before each subtest
+                with sqlite3.connect(self.neng.get_sqlite_path(str(self.data_dir))) as conn:
+                    conn.execute("UPDATE notifications SET read_at = NULL WHERE to_staff_id = 2")
+                    conn.commit()
+
+                ctx = self.browsers[eng_name].new_context(
+                    viewport={"width": vw, "height": vh},
+                    is_mobile=is_mobile,
+                    has_touch=is_mobile,
+                    service_workers="block",
+                )
+                ctx.route("**/api/emr*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"available":false,"patients":[]}'))
+                try:
+                    page = ctx.new_page()
+                    page.add_init_script(f"""
+                        localStorage.setItem('ptdtt_jwt', {json.dumps(tok2)});
+                        localStorage.setItem('ptdtt_user', {json.dumps(json.dumps(u))});
+                        localStorage.setItem('ptdtt_lastActivity', String(Date.now()));
+                        localStorage.setItem('ptdtt_theme', {json.dumps(theme)});
+                        localStorage.setItem('ptdtt_onboarding_v3_done', '1');
+                        localStorage.setItem('ptdtt_disable_tutorials', '1');
+                        localStorage.setItem('ptdtt_icon_guide_seen', '1');
+                        window.__audioPlayCalls = [];
+                        window.Audio = function(src) {{
+                            return {{
+                                src,
+                                preload: 'auto',
+                                volume: 1,
+                                currentTime: 0,
+                                play: function() {{
+                                    if (this.volume > 0.05) window.__audioPlayCalls.push({{ src: this.src, vol: this.volume }});
+                                    return Promise.resolve();
+                                }},
+                                pause: function() {{}}
+                            }};
+                        }};
+                    """)
+                    page.goto(self.base_url + "/", wait_until="networkidle", timeout=15000)
+                    page.wait_for_function("() => typeof Notifications !== 'undefined' && Notifications._pilotHydrated === true", timeout=8000)
+
+                    bell_sel = "#notif-bell-mobile" if is_mobile else "#notif-bell-desktop"
+                    page.click(bell_sel)
+                    page.wait_for_selector(f".notif-v2-item[data-notif-id='{n_digest['id']}']", timeout=5000)
+                    chip_txt = page.locator(f".notif-v2-item[data-notif-id='{n_digest['id']}'] .notif-multi-count-chip").inner_text()
+                    self.assertIn("4 đầu việc", chip_txt)
+
+                    # Click multi-item digest -> opens #notif-multi-sheet instead of jumping immediately
+                    page.click(f".notif-v2-item[data-notif-id='{n_digest['id']}']")
+                    page.wait_for_selector("#notif-multi-sheet", state="visible", timeout=5000)
+                    self.assertIn("Bấm vào từng đầu việc bên dưới", page.locator("#notif-multi-guide").inner_text())
+
+                    modal_audit = page.evaluate("""() => {
+                        const btns = Array.from(document.querySelectorAll('#notif-multi-sheet .notif-multi-item-btn'));
+                        const minBtnH = Math.min(...btns.map(b => b.getBoundingClientRect().height));
+                        return {
+                            count: btns.length,
+                            minBtnH,
+                            overflow: document.documentElement.scrollWidth - window.innerWidth,
+                            unreadBtnText: document.getElementById('notif-multi-unread-btn')?.innerText || '',
+                        };
+                    }""")
+                    self.assertEqual(modal_audit["count"], 4, modal_audit)
+                    self.assertGreaterEqual(modal_audit["minBtnH"], 44, modal_audit)
+                    self.assertLessEqual(modal_audit["overflow"], 0, modal_audit)
+                    self.assertIn("2", modal_audit["unreadBtnText"])
+
+                    # Click Surgery item -> jumps cleanly to surgery tab & exact tomorrow date
+                    page.click("#notif-multi-sheet .notif-multi-item-btn[data-multi-tab='surgery']")
+                    page.wait_for_function(
+                        f"() => typeof App !== 'undefined' && App.currentPage === 'surgery' && SurgeryPage._selectedDayStr === '{tm_iso}'",
+                        timeout=6000,
+                    )
+
+                    # Floating unread & resume bar appears with >=44px controls and no mobile bottom-nav overlap
+                    page.wait_for_selector("#notif-unread-queue-bar", state="visible", timeout=5000)
+                    bar_audit = page.evaluate("""() => {
+                        const bar = document.getElementById('notif-unread-queue-bar');
+                        const barRect = bar.getBoundingClientRect();
+                        const btns = Array.from(bar.querySelectorAll('button'));
+                        const minBtnH = Math.min(...btns.map(b => b.getBoundingClientRect().height));
+                        const sb = document.querySelector('.sidebar');
+                        const sbRect = sb ? sb.getBoundingClientRect() : null;
+                        return {
+                            text: document.getElementById('notif-queue-bar-text')?.innerText || '',
+                            minBtnH,
+                            overflow: document.documentElement.scrollWidth - window.innerWidth,
+                            barBottom: barRect.bottom,
+                            sidebarTop: sbRect ? sbRect.top : null,
+                            hasBackBtn: Boolean(document.getElementById('notif-queue-back-multi-btn')),
+                            hasOpenBtn: Boolean(document.getElementById('notif-queue-open-btn')),
+                        };
+                    }""")
+                    self.assertTrue(bar_audit["hasBackBtn"], bar_audit)
+                    self.assertTrue(bar_audit["hasOpenBtn"], bar_audit)
+                    self.assertIn("1/4", bar_audit["text"], bar_audit)
+                    self.assertIn("2", bar_audit["text"], bar_audit)
+                    self.assertGreaterEqual(bar_audit["minBtnH"], 44, bar_audit)
+                    self.assertLessEqual(bar_audit["overflow"], 0, bar_audit)
+                    if is_mobile and bar_audit["sidebarTop"] is not None:
+                        self.assertLessEqual(bar_audit["barBottom"], bar_audit["sidebarTop"] + 1, bar_audit)
+
+                    # Re-open summary sheet -> clicked row shows 'Đã xem'
+                    page.click("#notif-queue-back-multi-btn")
+                    page.wait_for_selector("#notif-multi-sheet", state="visible", timeout=5000)
+                    visited_cnt = page.locator("#notif-multi-sheet .notif-multi-item-btn.is-visited").count()
+                    self.assertEqual(visited_cnt, 1)
+
+                    # Close modal -> click Open Unread Inbox -> opens drawer on 'unread' filter & hides bar
+                    page.click("#notif-multi-sheet .notif-multi-close-btn")
+                    page.wait_for_selector("#notif-unread-queue-bar", state="visible", timeout=4000)
+                    page.click("#notif-queue-open-btn")
+                    page.wait_for_selector("#notif-drawer", state="visible", timeout=5000)
+                    self.assertEqual(page.evaluate("() => Notifications._pilotFilter"), "unread")
+                    self.assertEqual(page.locator("#notif-unread-queue-bar").count(), 0)
+
+                    # Open Settings -> verify guide card + cache-busted Lyria 4 audio URL (?v=)
+                    page.evaluate("() => Notifications._switchPilotView('settings')")
+                    page.wait_for_selector("#notif-multi-guide-card", state="visible", timeout=5000)
+                    guide_txt = page.locator("#notif-multi-guide-card").inner_text()
+                    self.assertIn("Lyria 4", guide_txt)
+                    self.assertIn("đầu việc", guide_txt)
+
+                    audio_src = page.evaluate("""() => {
+                        Object.defineProperty(navigator, 'webdriver', { configurable: true, get: () => false });
+                        window.__audioPlayCalls = [];
+                        Notifications._alertAudioEl = null;
+                        Notifications._lastSoundPlayedAt = 0;
+                        Notifications.playInAppAlertSound('urgent', { force: true });
+                        return (window.__audioPlayCalls[0] && window.__audioPlayCalls[0].src) || '';
+                    }""")
+                    self.assertIn("/sounds/notif-alert.wav?v=", audio_src)
+                finally:
+                    ctx.close()
 
 
 if __name__ == "__main__":

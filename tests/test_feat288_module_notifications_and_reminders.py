@@ -794,6 +794,111 @@ class TestFeat288ModuleNotificationsAndReminders(unittest.TestCase):
             self.assertEqual(audit["chipSmall"], 0, f"Chip <44px in {theme}: {audit}")
             ctx_m.close()
 
+    def test_06_feat328_multi_item_digest_schedule_buffer_and_push_size_guard(self) -> None:
+        tok_6 = self._login_api("vcnguyen")
+        self._subscribe_api(tok_6, "https://push.example/feat328-pilot-6")
+
+        base_d = datetime(2026, 12, 17, 19, 10, tzinfo=self.neng.VN_TZ)
+        tomorrow_d = base_d.date() + timedelta(days=1)  # 2026-12-18 (Friday T6)
+        week_mon = tomorrow_d - timedelta(days=tomorrow_d.weekday())
+
+        db = copy.deepcopy(self.db_template)
+        db["schedules"] = [
+            {
+                "id": 61,
+                "weekKey": week_mon.isoformat(),
+                "startDate": week_mon.isoformat(),
+                "endDate": (week_mon + timedelta(days=6)).isoformat(),
+                "positions": {
+                    "trucKhoa": {"T6_0": 6},
+                    "sieuAm": {"T6_0": 6},
+                    "pkB023": {"T6_0": 6},
+                },
+                "noteItems": [
+                    {"id": "n1", "days": ["T6"], "type": "training", "staffIds": [6]},
+                ],
+            }
+        ]
+        db["surgeries"] = [
+            {
+                "id": 13001,
+                "date": tomorrow_d.isoformat(),
+                "mainSurgeon": 6,
+                "patientName": "BN BẢO MẬT PHI",
+                "birthYear": 1970,
+                "diagnosis": "U đại tràng",
+                "isTestSandboxCase": False,
+            }
+        ]
+        db["plans"] = [
+            {"id": 801, "date": tomorrow_d.isoformat(), "time": "08:00", "type": "meeting", "title": "Giao ban khoa"},
+            {"id": 802, "date": tomorrow_d.isoformat(), "time": "10:30", "type": "consultation", "title": "Hội chẩn chuyên môn"},
+        ]
+        db["shcmSchedule"] = [
+            {"id": 901, "doctorId": 6, "doctorName": "BSCKII. Võ Chí Nguyện", "presentDate": tomorrow_d.isoformat(), "status": "pending", "title": "Báo cáo ca lâm sàng"}
+        ]
+        self.data_file.write_text(json.dumps(db, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        self.captured_pushes.clear()
+        res = self.rem_runner.run_reminders(str(self.data_dir), now_dt=base_d)
+        self.assertTrue(res["ok"])
+
+        with sqlite3.connect(self.neng.get_sqlite_path(str(self.data_dir))) as conn:
+            conn.row_factory = sqlite3.Row
+            row = conn.execute(
+                "SELECT id, message, deep_link_ref FROM notifications WHERE notif_type = 'reminder_tomorrow_digest' AND to_staff_id = 6"
+            ).fetchone()
+        self.assertIsNotNone(row)
+        self.assertIn("(+3 mục)", row["message"])  # 8 items -> 5 in message preview + (+3 mục)
+        ref = json.loads(row["deep_link_ref"])
+        items = ref.get("items") or []
+        self.assertEqual(len(items), 8, f"Expected all 8 digest items persisted, got: {items}")
+        self.assertEqual({it["group"] for it in items}, {"schedule", "surgery", "plan", "shcm"})
+        self.assertNotIn("BẢO MẬT PHI", row["deep_link_ref"])
+
+        digest_pushes = [p for p in self.captured_pushes if p["payload"].get("notifId") == row["id"]]
+        self.assertEqual(len(digest_pushes), 1)
+        push_payload = digest_pushes[0]["payload"]
+        self.assertNotIn("items", push_payload["deepLink"])
+        self.assertEqual(push_payload["deepLink"].get("itemCount"), 8)
+        self.assertLess(len(digest_pushes[0]["payloadStr"].encode("utf-8")), 1024)
+
+        # Verify schedule_diff_buffer persists 100% multi-day deltas in deep_link_ref.items while keeping push < 1024B
+        deltas = [
+            {"date": (week_mon + timedelta(days=i)).isoformat(), "summary": f"Thứ {i + 2}: Phân công mục {i + 1}"}
+            for i in range(5)
+        ]
+        now_iso = datetime(2026, 12, 17, 20, 0, tzinfo=self.neng.VN_TZ).isoformat(timespec="seconds")
+        with sqlite3.connect(self.neng.get_sqlite_path(str(self.data_dir))) as conn:
+            conn.execute(
+                """
+                INSERT INTO schedule_diff_buffer (staff_id, week_key, actor_staff_id, first_seen_at, updated_at, flush_after_ts, has_urgent, deltas_json)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (6, week_mon.isoformat(), 2, now_iso, now_iso, now_iso, 0, json.dumps(deltas, ensure_ascii=False)),
+            )
+            conn.commit()
+        self.captured_pushes.clear()
+        flush_res = self.ndiff.flush_due_schedule_buffers(
+            str(self.data_dir),
+            force_all=True,
+            now_dt=datetime(2026, 12, 17, 20, 5, tzinfo=self.neng.VN_TZ),
+            push_enqueuer=self.npush.dispatch_notification_push_sync,
+        )
+        self.assertEqual(flush_res["count"], 1)
+        with sqlite3.connect(self.neng.get_sqlite_path(str(self.data_dir))) as conn:
+            conn.row_factory = sqlite3.Row
+            srow = conn.execute(
+                "SELECT id, deep_link_ref FROM notifications WHERE notif_type = 'schedule_week_updated' AND to_staff_id = 6 ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+        sref = json.loads(srow["deep_link_ref"])
+        self.assertEqual(len(sref.get("items") or []), 5)
+        sched_pushes = [p for p in self.captured_pushes if p["payload"].get("notifId") == srow["id"]]
+        self.assertEqual(len(sched_pushes), 1)
+        self.assertNotIn("items", sched_pushes[0]["payload"]["deepLink"])
+        self.assertEqual(sched_pushes[0]["payload"]["deepLink"].get("itemCount"), 5)
+        self.assertLess(len(sched_pushes[0]["payloadStr"].encode("utf-8")), 1024)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
