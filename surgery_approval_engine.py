@@ -3658,6 +3658,7 @@ def normalize_robot_dvkt_fields(rec: dict, catalog: dict) -> dict:
         if app == "nsth":
             for fk in ROBOT_DVKT_FIELDS:
                 rec[fk] = ""
+            rec["dvktOutsideReason"] = ""
             return rec
         eid_raw = str(rec.get("dvktEntryId") or "").strip()
         if eid_raw:
@@ -3668,6 +3669,12 @@ def normalize_robot_dvkt_fields(rec: dict, catalog: dict) -> dict:
             )
             for fk in ROBOT_DVKT_FIELDS:
                 rec[fk] = resolved[fk]
+            if resolved.get("dvktEntryId") == "OUTSIDE_CATALOG":
+                rec["dvktOutsideReason"] = str(rec.get("dvktOutsideReason") or "").strip()[:160]
+            else:
+                rec["dvktOutsideReason"] = ""
+        else:
+            rec["dvktOutsideReason"] = ""
         return rec
 
     resolved = resolve_robot_dvkt_from_catalog(
@@ -3678,6 +3685,10 @@ def normalize_robot_dvkt_fields(rec: dict, catalog: dict) -> dict:
     )
     for fk in ROBOT_DVKT_FIELDS:
         rec[fk] = resolved[fk]
+    if resolved.get("dvktEntryId") == "OUTSIDE_CATALOG":
+        rec["dvktOutsideReason"] = str(rec.get("dvktOutsideReason") or "").strip()[:160]
+    else:
+        rec["dvktOutsideReason"] = ""
     return rec
 
 

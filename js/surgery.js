@@ -198,9 +198,13 @@ const SurgeryPage = {
     _openApprovalAfterSave: false,
     _addNextAfterSave: false,
     _pendingDvktConfirmed: false,
+    _pendingGenericDetailConfirmed: false,
+    _pendingDialogOutsideReason: '',
     _dvktDialogMatches: [],
     _dvktDialogContext: null,
     _dvktEscHandler: null,
+    _outsideGuardEscHandler: null,
+    _detailConfirmEscHandler: null,
     _sampleSandboxIdx: 0,
     _allExpanded: false,
     _expandedCardIds: new Set(),
@@ -834,8 +838,9 @@ const SurgeryPage = {
                     }
                     if (!isOut && !offName) return '';
                     const clsClean = (cls && cls !== 'unclassified') ? cls : '';
+                    const outReason = String(s.dvktOutsideReason || '').trim();
                     const dvktVal = isOut
-                        ? '<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục BVBD · BCN duyệt sau</span>'
+                        ? `<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục BVBD · BCN duyệt sau</span>${outReason ? `<div class="surg-outside-reason-note">Lý do: ${Utils.escapeHtml(outReason)}</div>` : ''}`
                         : `${Utils.escapeHtml(offName)}${clsClean ? ` (${Utils.escapeHtml(clsClean)})` : ''}`;
                     return `<div class="surgery-detail-row">
                     <div class="surgery-detail-label">Mã DVKT BVBD</div>
@@ -1191,9 +1196,9 @@ const SurgeryPage = {
                     <strong class="surg-rbt-update-notice-title">${this._ico('sparkles', 15)} Hướng dẫn: Tách riêng Phương pháp mổ &amp; Mã DVKT BVBD (Mổ mở / Nội soi)</strong>
                 </div>
                 <ul class="surg-rbt-update-notice-list">
-                    <li><strong>Bước 1 — Ghi Phương pháp phẫu thuật:</strong> Gõ rõ kỹ thuật lâm sàng cụ thể ở ô trên (VD: Cắt trĩ dao siêu âm, PTNS thoát vị bẹn TAPP, Đóng hồi tràng ra da) để giữ trọn chi tiết chuyên môn.</li>
-                    <li><strong>Bước 2 — Chọn 1 trong 5 mã DVKT gợi ý:</strong> Hệ thống <strong>không tự gán</strong> mà gợi ý <strong>5 mã DVKT phù hợp nhất</strong> ngay bên dưới — chạm 1 lần vào mã đúng để phân cột (<code>PT-ĐB</code>/<code>PT-I</code>/<code>PT-II</code>/<code>PT-III</code>), hoặc tìm không dấu trong ${stdCount} mã, hoặc bấm <strong>“Ngoài danh mục BVBD”</strong> nếu ca đặc biệt.</li>
-                    <li><strong>Bước 3 — Xác nhận đã chọn xong:</strong> Khi khung chuyển sang <strong>Thẻ xác nhận màu xanh (Đã chọn xong)</strong> là hoàn tất; có thể bấm <strong>“Đổi mã”</strong> bất cứ lúc nào hoặc chạm chip chi tiết kỹ thuật 1 chạm bên dưới (nếu có).</li>
+                    <li><strong>Bước 1 — Ghi Phương pháp lâm sàng:</strong> Gõ kỹ thuật cụ thể (VD: Cắt trĩ dao siêu âm, PTNS cắt trước thấp LAR). Với mã DVKT tên chung (trĩ, rò HM, thoát vị bẹn...), hãy chạm chip chi tiết kỹ thuật 1 chạm (hệ thống cũng nhắc mềm lúc Lưu nếu tên còn chung chung).</li>
+                    <li><strong>Bước 2 — Chọn 1 trong 5 mã DVKT gợi ý:</strong> Hệ thống <strong>không tự gán</strong> mà gợi ý 5 mã phù hợp nhất — chạm 1 lần vào mã đúng hoặc tìm không dấu trong ${stdCount} mã. Quy ước chuẩn: <strong>Đóng hồi tràng ra da → <code>MO-074</code></strong> (<code>PT-I</code>); <strong>Mổ mở đóng HMNT đại tràng / Hartmann → <code>MO-SUP-01</code></strong> (<code>PT-I</code>).</li>
+                    <li><strong>Bước 3 — Xác nhận &amp; Ngoài danh mục:</strong> Khi hiện <strong>Thẻ xanh Đã chọn xong</strong> là hoàn tất. Chỉ dùng <strong>“Ngoài danh mục BVBD”</strong> khi thật sự thiếu trong ${stdCount} mã (sẽ mở bước đối chiếu Top 3 và nhập lý do kỹ thuật 1 dòng, không ghi tên BN).</li>
                 </ul>
             </div>`;
     },
@@ -1787,17 +1792,24 @@ const SurgeryPage = {
         const templateBonus = new Map();
         const tpls = this.getClinicalProcedureTemplates(grp);
         const isMal = this._isMalignantClinicalContext(methodText, diagText);
-        const tplQuery = normM || normD;
+        const mQuery = normM || normD;
         for (let i = 0; i < tpls.length; i++) {
             const tpl = tpls[i];
-            const kws = []
-                .concat(Array.isArray(tpl?.methodKeywords) ? tpl.methodKeywords : [])
-                .concat(Array.isArray(tpl?.diagKeywords) ? tpl.diagKeywords : []);
+            const mKws = Array.isArray(tpl?.methodKeywords) ? tpl.methodKeywords : [];
+            const dKws = Array.isArray(tpl?.diagKeywords) ? tpl.diagKeywords : [];
             let bestKwLen = 0;
-            for (let j = 0; j < kws.length; j++) {
-                const kw = this._normSearch(kws[j]);
-                if (kw && tplQuery.includes(kw) && kw.length > bestKwLen) {
+            for (let j = 0; j < mKws.length; j++) {
+                const kw = this._normSearch(mKws[j]);
+                if (kw && mQuery.includes(kw) && kw.length > bestKwLen) {
                     bestKwLen = kw.length;
+                }
+            }
+            if (normD) {
+                for (let j = 0; j < dKws.length; j++) {
+                    const kw = this._normSearch(dKws[j]);
+                    if (kw && normD.includes(kw) && kw.length > bestKwLen) {
+                        bestKwLen = kw.length;
+                    }
                 }
             }
             if (!bestKwLen) continue;
@@ -1918,7 +1930,8 @@ const SurgeryPage = {
             approachType = 'mo',
             selectedEntryId = '',
             methodText = '',
-            diagText = ''
+            diagText = '',
+            outsideReason = ''
         } = opts || {};
         const stdCount = this.getStandardDvktEntries('').length || 313;
         const resolved = this.resolveStandardDvktForForm({
@@ -1928,6 +1941,7 @@ const SurgeryPage = {
             diagnosis: diagText
         });
         const effId = resolved.dvktEntryId || '';
+        const cleanOutsideReason = effId === 'OUTSIDE_CATALOG' ? String(outsideReason || '').trim() : '';
         const stateCls = effId === 'OUTSIDE_CATALOG'
             ? 'is-outside'
             : (effId ? 'is-selected' : 'is-unselected');
@@ -1938,19 +1952,20 @@ const SurgeryPage = {
                     <span class="surg-rbt-dvkt-badge-slot" data-std-dvkt-badge="1"></span>
                 </div>
                 <input type="hidden" id="surg-std-dvkt-id" name="dvktEntryId" value="${Utils.escapeHtml(effId)}" ${effId ? 'data-user-locked="1"' : ''}>
+                <input type="hidden" id="surg-std-dvkt-outside-reason" name="dvktOutsideReason" value="${Utils.escapeHtml(cleanOutsideReason)}">
                 <div id="surg-std-dvkt-selected-card" class="surg-std-selected-card" hidden></div>
                 <div id="surg-clinical-detail-chips" class="surg-std-detail-chips" hidden></div>
                 <div id="surg-std-dvkt-picker" class="surg-std-dvkt-picker" ${effId ? 'hidden' : ''}>
                     <div id="surg-std-dvkt-suggestions" class="surg-std-dvkt-suggestions"></div>
                     <div class="surg-std-dvkt-search-row">
                         <input type="search" id="surg-std-dvkt-input" class="form-input surg-std-dvkt-input" autocomplete="off"
-                            placeholder="Không thấy trong 5 gợi ý? Gõ tìm không dấu trong ${stdCount} DVKT BVBD (VD: cat tri, ro hau mon, TAPP, tui mat)..."
+                            placeholder="Không thấy trong 5 gợi ý? Gõ tìm không dấu trong ${stdCount} DVKT BVBD (VD: cat tri, ro hau mon, TAPP, mo thong da day)..."
                             aria-label="Tìm mã DVKT BVBD cho Mổ mở và Nội soi">
                     </div>
                     <div id="surg-std-dvkt-list" class="surg-std-dvkt-list" role="listbox" hidden></div>
                     <div class="surg-std-dvkt-actions">
-                        <button type="button" id="surg-std-dvkt-outside-btn" class="surg-std-dvkt-outside-btn ${effId === 'OUTSIDE_CATALOG' ? 'is-active' : ''}"
-                            aria-pressed="${effId === 'OUTSIDE_CATALOG' ? 'true' : 'false'}">${this._ico('edit', 14)} Ngoài danh mục BVBD (BCN duyệt sau)</button>
+                        <button type="button" id="surg-std-dvkt-outside-btn" class="surg-std-dvkt-outside-btn surg-std-dvkt-outside-link ${effId === 'OUTSIDE_CATALOG' ? 'is-active' : ''}"
+                            aria-pressed="${effId === 'OUTSIDE_CATALOG' ? 'true' : 'false'}">${this._ico('edit', 14)} Ca đặc biệt không có trong ${stdCount} mã? Ngoài danh mục BVBD</button>
                         <button type="button" id="surg-std-dvkt-cancel-change-btn" class="surg-std-dvkt-cancel-btn" hidden>Giữ mã cũ</button>
                         <button type="button" id="surg-std-dvkt-clear-btn" class="surg-std-dvkt-clear-btn" hidden>Bỏ chọn mã</button>
                     </div>
@@ -2007,6 +2022,7 @@ const SurgeryPage = {
                 const chosenId = String(btn.dataset.stdSuggEid || '').trim();
                 if (!chosenId) return;
                 const idInp = hostEl.querySelector('#surg-std-dvkt-id');
+                const reasonInp = hostEl.querySelector('#surg-std-dvkt-outside-reason');
                 const searchInp = hostEl.querySelector('#surg-std-dvkt-input');
                 const listEl = hostEl.querySelector('#surg-std-dvkt-list');
                 const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
@@ -2015,6 +2031,7 @@ const SurgeryPage = {
                     idInp.value = chosenId;
                     idInp.dataset.userLocked = '1';
                 }
+                if (reasonInp) reasonInp.value = '';
                 delete hostEl.dataset.changeMode;
                 delete hostEl.dataset.prevDvktId;
                 if (searchInp) searchInp.value = '';
@@ -2068,6 +2085,19 @@ const SurgeryPage = {
         chipsEl.hidden = false;
     },
 
+    _syncGenericDetailEmphasis(hostEl, entry, methodText = '') {
+        if (!hostEl) return;
+        const chipsEl = hostEl.querySelector('#surg-clinical-detail-chips');
+        if (!chipsEl || chipsEl.hidden) {
+            chipsEl?.classList.remove('is-needs-detail');
+            return;
+        }
+        const mNorm = this._normSearch(methodText || '');
+        const offNorm = this._normSearch(entry?.officialName || '');
+        const needsDetail = Boolean(entry && mNorm && offNorm && mNorm === offNorm);
+        chipsEl.classList.toggle('is-needs-detail', needsDetail);
+    },
+
     _refreshStandardDvktBadgeAndHint(hostEl, effId = '', methodText = '') {
         if (!hostEl) return;
         const boxEl = hostEl.querySelector('#surg-std-dvkt-box');
@@ -2111,11 +2141,13 @@ const SurgeryPage = {
                     <button type="button" id="surg-std-dvkt-change-btn" class="surg-std-dvkt-change-btn">${this._ico('edit', 14)} Đổi mã</button>`;
                 selCard.hidden = false;
             } else if (showSelectedCard && isOut) {
+                const savedOutReason = String(hostEl.querySelector('#surg-std-dvkt-outside-reason')?.value || '').trim();
                 selCard.classList.add('is-outside');
                 selCard.innerHTML = `
                     <div class="surg-std-sel-main">
                         <div class="surg-std-sel-status">${this._ico('check-circle', 15)} ĐÃ XÁC NHẬN: NGOÀI DANH MỤC BVBD</div>
                         <div class="surg-std-sel-name">Ca ngoài danh mục DVKT BVBD — vẫn lưu bình thường để Ban Chủ nhiệm đối chiếu cột tại Duyệt mổ.</div>
+                        ${savedOutReason ? `<div class="surg-outside-reason-note">Lý do kỹ thuật: ${Utils.escapeHtml(savedOutReason)}</div>` : ''}
                     </div>
                     <button type="button" id="surg-std-dvkt-change-btn" class="surg-std-dvkt-change-btn">${this._ico('edit', 14)} Đổi mã</button>`;
                 selCard.hidden = false;
@@ -2169,7 +2201,7 @@ const SurgeryPage = {
             } else {
                 const hasMeth = Boolean(String(methodText || '').trim());
                 hintSlot.innerHTML = hasMeth
-                    ? `<span class="is-warn">${this._ico('alert-triangle', 14)} Chưa chọn mã DVKT — chạm 1 trong 5 gợi ý phía trên, tìm không dấu hoặc bấm “Ngoài danh mục BVBD”.</span>`
+                    ? `<span class="is-warn">${this._ico('alert-triangle', 14)} Chưa chọn mã DVKT — chạm 1 trong 5 gợi ý phía trên hoặc tìm không dấu trước khi xác nhận Ngoài danh mục.</span>`
                     : '';
             }
         }
@@ -2182,20 +2214,25 @@ const SurgeryPage = {
             this._renderStandardTop5Suggestions(hostEl, curAp, mTxt, dTxt);
         }
         this._renderStandardQuickDetailChips(hostEl, entry ? entry.catalogEntryId : '', !showSelectedCard);
+        this._syncGenericDetailEmphasis(hostEl, entry, methodText);
     },
 
     readStandardDvktPayload(approachType = '', methodText = '', diagText = '') {
-        const empty = { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
+        const empty = { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '', dvktOutsideReason: '' };
         if (approachType !== 'mo' && approachType !== 'noisoi') return empty;
         const idEl = document.getElementById('surg-std-dvkt-id');
+        const reasonEl = document.getElementById('surg-std-dvkt-outside-reason');
         let rawVal = String(idEl ? idEl.value : '').trim();
         if (!rawVal && this._pendingDialogDvktId) {
             rawVal = String(this._pendingDialogDvktId).trim();
         }
+        const pendingReason = String(this._pendingDialogOutsideReason || '').trim();
         this._pendingDialogDvktId = '';
+        this._pendingDialogOutsideReason = '';
         if (!rawVal) return empty;
         if (rawVal.toUpperCase() === 'OUTSIDE_CATALOG') {
-            return { dvktEntryId: 'OUTSIDE_CATALOG', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
+            const rVal = String((reasonEl ? reasonEl.value : '') || pendingReason).trim().slice(0, 160);
+            return { dvktEntryId: 'OUTSIDE_CATALOG', dvktCode: '', dvktOfficialName: '', procedureClass: '', dvktOutsideReason: rVal };
         }
         const res = this.resolveStandardDvktForForm({
             approachType,
@@ -2207,7 +2244,8 @@ const SurgeryPage = {
             dvktEntryId: res.dvktEntryId || '',
             dvktCode: res.dvktCode || '',
             dvktOfficialName: res.dvktOfficialName || '',
-            procedureClass: res.procedureClass || ''
+            procedureClass: res.procedureClass || '',
+            dvktOutsideReason: ''
         };
     },
 
@@ -2251,16 +2289,22 @@ const SurgeryPage = {
             const seedExplicit = curVal || existingRec?.dvktEntryId || existingRec?.clinicalClassification?.procedureClass?.confirmedCatalogEntryId || '';
             const methText = methEl ? String(methEl.value || '').trim() : '';
             const diagText = diagEl ? String(diagEl.value || '').trim() : '';
+            const prevReasonEl = dvktHost.querySelector('#surg-std-dvkt-outside-reason');
+            const seedOutsideReason = prevReasonEl
+                ? String(prevReasonEl.value || '').trim()
+                : String(existingRec?.dvktOutsideReason || '').trim();
 
             dvktHost.dataset.lastApproachGroup = grp;
             dvktHost.innerHTML = this.renderStandardDvktFieldHtml({
                 approachType: grp,
                 selectedEntryId: seedExplicit,
                 methodText: methText,
-                diagText: diagText
+                diagText: diagText,
+                outsideReason: seedOutsideReason
             });
 
             const idInp = dvktHost.querySelector('#surg-std-dvkt-id');
+            const reasonInp = dvktHost.querySelector('#surg-std-dvkt-outside-reason');
             if (idInp && wasLocked && !switchedGroup && curVal) {
                 idInp.dataset.userLocked = '1';
             }
@@ -2296,6 +2340,7 @@ const SurgeryPage = {
                             idInp.value = chosenId;
                             idInp.dataset.userLocked = '1';
                         }
+                        if (reasonInp) reasonInp.value = '';
                         delete dvktHost.dataset.changeMode;
                         delete dvktHost.dataset.prevDvktId;
                         if (searchInp) searchInp.value = '';
@@ -2333,6 +2378,7 @@ const SurgeryPage = {
                 clearBtn.addEventListener('click', () => {
                     idInp.value = '';
                     delete idInp.dataset.userLocked;
+                    if (reasonInp) reasonInp.value = '';
                     delete dvktHost.dataset.changeMode;
                     delete dvktHost.dataset.prevDvktId;
                     if (searchInp) searchInp.value = '';
@@ -2343,14 +2389,13 @@ const SurgeryPage = {
             }
             if (outBtn && idInp) {
                 outBtn.addEventListener('click', () => {
-                    idInp.value = 'OUTSIDE_CATALOG';
-                    idInp.dataset.userLocked = '1';
-                    delete dvktHost.dataset.changeMode;
-                    delete dvktHost.dataset.prevDvktId;
-                    if (searchInp) searchInp.value = '';
-                    if (listEl) listEl.hidden = true;
-                    this._refreshStandardDvktBadgeAndHint(dvktHost, 'OUTSIDE_CATALOG', methEl?.value || '');
-                    this._updateColumnHint();
+                    const curAp = document.getElementById('surgery-approach')?.value || grp;
+                    this._openOutsideCatalogGuardDialog({
+                        source: 'form',
+                        rawMethod: methEl ? String(methEl.value || '').trim() : '',
+                        diagText: diagEl ? String(diagEl.value || '').trim() : '',
+                        approachType: curAp
+                    });
                 });
             }
             this._refreshStandardDvktBadgeAndHint(dvktHost, idInp ? idInp.value : '', methText);
@@ -3630,7 +3675,7 @@ const SurgeryPage = {
             <div class="surg-dvkt-dialog">
                 <div class="surg-dvkt-head">
                     <h4 id="surg-dvkt-title" class="surg-dvkt-title">${this._ico('clipboard', 16)} Chọn 1 trong 5 Mã DVKT BVBD gợi ý để hoàn tất lưu</h4>
-                    <p class="surg-dvkt-desc">Hệ thống không tự gán mã DVKT cho Mổ mở / Nội soi để tránh chọn nhầm. Chạm chọn 1 mã phù hợp nhất bên dưới (tên kỹ thuật lâm sàng bạn đã gõ được giữ nguyên 100%), tìm thêm không dấu hoặc bấm Ngoài danh mục BVBD để BCN rà soát sau.</p>
+                    <p class="surg-dvkt-desc">Hệ thống không tự gán mã DVKT cho Mổ mở / Nội soi để tránh chọn nhầm. Chạm chọn 1 mã phù hợp nhất bên dưới (tên kỹ thuật lâm sàng bạn đã gõ được giữ nguyên 100%) hoặc tìm thêm không dấu trong ${stdCount} mã trước khi dùng Ngoài danh mục BVBD.</p>
                 </div>
                 <div class="surg-dvkt-current">
                     Phương pháp lâm sàng (giữ nguyên): <strong>${Utils.escapeHtml(rawMethod)}</strong>
@@ -3639,7 +3684,7 @@ const SurgeryPage = {
                 <div id="surg-dvkt-list" class="surg-dvkt-list" role="listbox"></div>
                 <div class="surg-dvkt-footer">
                     <button type="button" class="btn btn-secondary" onclick="SurgeryPage._closeDvktConfirmDialog(true)">Quay lại sửa</button>
-                    <button type="button" id="surg-dvkt-keep-custom-btn" class="btn btn-primary" onclick="SurgeryPage._keepCustomMethodAndSave()">Ngoài danh mục BVBD · Giữ nguyên phương án tự nhập</button>
+                    <button type="button" id="surg-dvkt-keep-custom-btn" class="btn btn-ghost surg-dvkt-outside-link" onclick="SurgeryPage._keepCustomMethodAndSave()">Không thấy trong ${stdCount} mã? Ngoài danh mục BVBD (nhập lý do)</button>
                 </div>
             </div>
         `;
@@ -3695,9 +3740,12 @@ const SurgeryPage = {
         if (proc && form) {
             const eid = String(proc.catalogEntryId || '').trim();
             this._pendingDialogDvktId = eid;
+            this._pendingDialogOutsideReason = '';
             const stdIdEl = document.getElementById('surg-std-dvkt-id');
+            const reasonEl = document.getElementById('surg-std-dvkt-outside-reason');
             const stdHostEl = document.getElementById('surg-std-dvkt-host');
             const methodInp = form.querySelector('input[name="method"]');
+            if (reasonEl) reasonEl.value = '';
             if (stdIdEl) {
                 stdIdEl.value = eid;
                 stdIdEl.dataset.userLocked = '1';
@@ -3720,22 +3768,252 @@ const SurgeryPage = {
     },
 
     _keepCustomMethodAndSave() {
+        const ctx = this._dvktDialogContext || {};
         const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
-        this._pendingDialogDvktId = 'OUTSIDE_CATALOG';
-        const stdIdEl = document.getElementById('surg-std-dvkt-id');
-        const stdHostEl = document.getElementById('surg-std-dvkt-host');
-        const methodInp = form ? form.querySelector('input[name="method"]') : null;
-        if (stdIdEl) {
-            stdIdEl.value = 'OUTSIDE_CATALOG';
-            stdIdEl.dataset.userLocked = '1';
-            this._refreshStandardDvktBadgeAndHint(stdHostEl, 'OUTSIDE_CATALOG', methodInp?.value || '');
+        const rawMethod = String(form?.querySelector('input[name="method"]')?.value || ctx.rawMethod || '').trim();
+        const diagText = String(form?.querySelector('input[name="diagnosis"]')?.value || ctx.diagText || '').trim();
+        const approachType = String(document.getElementById('surgery-approach')?.value || ctx.approachType || 'mo').trim();
+        this._openOutsideCatalogGuardDialog({
+            source: 'save_dialog',
+            rawMethod,
+            diagText,
+            approachType
+        });
+    },
+
+    _closeOutsideCatalogGuardDialog() {
+        const el = document.getElementById('surgery-outside-confirm-dialog');
+        if (el) el.remove();
+        if (this._outsideGuardEscHandler) {
+            document.removeEventListener('keydown', this._outsideGuardEscHandler, true);
+            this._outsideGuardEscHandler = null;
         }
-        this._updateColumnHint();
-        this._pendingDvktConfirmed = true;
-        this._closeDvktConfirmDialog(false);
-        if (form) {
-            form.dispatchEvent(new Event('submit', { cancelable: true }));
+    },
+
+    _openOutsideCatalogGuardDialog(opts = {}) {
+        this._closeOutsideCatalogGuardDialog();
+        const {
+            source = 'form',
+            rawMethod = '',
+            diagText = '',
+            approachType = 'mo'
+        } = opts || {};
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const hostEl = document.getElementById('surg-std-dvkt-host');
+        const idEl = document.getElementById('surg-std-dvkt-id');
+        const reasonEl = document.getElementById('surg-std-dvkt-outside-reason');
+        const existingReason = String(reasonEl?.value || this._pendingDialogOutsideReason || '').trim();
+        const isStdGroup = (approachType === 'mo' || approachType === 'noisoi');
+        const top3 = (isStdGroup && (rawMethod || diagText))
+            ? this._suggestTopStandardDvkt(rawMethod, diagText, approachType, 3)
+            : [];
+
+        const overlay = document.createElement('div');
+        overlay.id = 'surgery-outside-confirm-dialog';
+        overlay.className = 'surg-dvkt-overlay surg-outside-guard-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-labelledby', 'surg-outside-guard-title');
+        overlay.innerHTML = `
+            <div class="surg-dvkt-dialog surg-outside-guard-dialog">
+                <div class="surg-dvkt-head">
+                    <h4 id="surg-outside-guard-title" class="surg-dvkt-title">${this._ico('alert-triangle', 16)} Xác nhận ca Ngoài danh mục DVKT BVBD</h4>
+                    <p class="surg-dvkt-desc">Chỉ chọn <strong>Ngoài danh mục</strong> khi thật sự không có mã phù hợp trong 321 DVKT BVBD để tránh sót phân cột Ban Chủ nhiệm.</p>
+                </div>
+                ${top3.length > 0 ? `
+                <div class="surg-outside-top3-box">
+                    <div class="surg-outside-top3-title">Hệ thống tìm thấy ${top3.length} mã DVKT sát nhất — chạm 1 lần để chọn lại thay vì Ngoài danh mục:</div>
+                    <div class="surg-outside-top3-list">
+                        ${top3.map(p => {
+                            const cls = (p.procedureClass && p.procedureClass !== 'unclassified') ? p.procedureClass : 'Chưa PL';
+                            return `<button type="button" class="surg-outside-top3-btn" data-outside-pick-eid="${Utils.escapeHtml(p.catalogEntryId)}">
+                                <span class="surg-outside-top3-name">${Utils.escapeHtml(p.officialName || '')}</span>
+                                <span class="surg-rbt-dvkt-pill is-linked">${Utils.escapeHtml(p.catalogEntryId)} · ${Utils.escapeHtml(cls)} · Chọn mã này</span>
+                            </button>`;
+                        }).join('')}
+                    </div>
+                </div>` : ''}
+                <div class="surg-outside-reason-field">
+                    <label class="surg-outside-reason-label" for="surg-outside-reason-input">
+                        Lý do kỹ thuật ngoài danh mục <strong>(bắt buộc &ge; 5 ký tự — chỉ ghi lý do kỹ thuật, KHÔNG ghi tên BN)</strong>
+                    </label>
+                    <input type="text" id="surg-outside-reason-input" class="form-input surg-outside-reason-input" maxlength="160"
+                        value="${Utils.escapeHtml(existingReason)}"
+                        placeholder="VD: Kỹ thuật phối hợp mới chưa có trong bảng mã BVBD">
+                    <div id="surg-outside-reason-err" class="surg-outside-reason-err" hidden>Vui lòng nhập lý do kỹ thuật tối thiểu 5 ký tự (không ghi tên bệnh nhân).</div>
+                </div>
+                <div class="surg-dvkt-footer">
+                    <button type="button" id="surg-outside-confirm-cancel-btn" class="btn btn-secondary">Quay lại</button>
+                    <button type="button" id="surg-outside-confirm-submit-btn" class="btn btn-primary">Xác nhận Ngoài danh mục</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        const reasonInput = overlay.querySelector('#surg-outside-reason-input');
+        const errEl = overlay.querySelector('#surg-outside-reason-err');
+
+        overlay.querySelectorAll('.surg-outside-top3-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const pickedId = String(btn.dataset.outsidePickEid || '').trim();
+                if (!pickedId) return;
+                if (reasonEl) reasonEl.value = '';
+                this._pendingDialogOutsideReason = '';
+                if (idEl) {
+                    idEl.value = pickedId;
+                    idEl.dataset.userLocked = '1';
+                }
+                if (hostEl) {
+                    delete hostEl.dataset.changeMode;
+                    delete hostEl.dataset.prevDvktId;
+                    this._refreshStandardDvktBadgeAndHint(hostEl, pickedId, form?.querySelector('input[name="method"]')?.value || rawMethod);
+                }
+                this._updateColumnHint();
+                this._closeOutsideCatalogGuardDialog();
+                if (source === 'save_dialog') {
+                    this._pendingDialogDvktId = pickedId;
+                    this._pendingDvktConfirmed = true;
+                    this._closeDvktConfirmDialog(false);
+                    if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+                }
+            });
+        });
+
+        overlay.querySelector('#surg-outside-confirm-cancel-btn')?.addEventListener('click', () => {
+            this._closeOutsideCatalogGuardDialog();
+        });
+
+        overlay.querySelector('#surg-outside-confirm-submit-btn')?.addEventListener('click', () => {
+            const val = String(reasonInput?.value || '').trim();
+            if (val.length < 5) {
+                if (errEl) errEl.hidden = false;
+                reasonInput?.focus();
+                return;
+            }
+            if (errEl) errEl.hidden = true;
+            if (reasonEl) reasonEl.value = val.slice(0, 160);
+            if (idEl) {
+                idEl.value = 'OUTSIDE_CATALOG';
+                idEl.dataset.userLocked = '1';
+            }
+            if (hostEl) {
+                delete hostEl.dataset.changeMode;
+                delete hostEl.dataset.prevDvktId;
+                const searchInp = hostEl.querySelector('#surg-std-dvkt-input');
+                const listEl = hostEl.querySelector('#surg-std-dvkt-list');
+                if (searchInp) searchInp.value = '';
+                if (listEl) listEl.hidden = true;
+                this._refreshStandardDvktBadgeAndHint(hostEl, 'OUTSIDE_CATALOG', form?.querySelector('input[name="method"]')?.value || rawMethod);
+            }
+            this._updateColumnHint();
+            this._closeOutsideCatalogGuardDialog();
+            if (source === 'save_dialog') {
+                this._pendingDialogDvktId = 'OUTSIDE_CATALOG';
+                this._pendingDialogOutsideReason = val.slice(0, 160);
+                this._pendingDvktConfirmed = true;
+                this._closeDvktConfirmDialog(false);
+                if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+            }
+        });
+
+        this._outsideGuardEscHandler = (ev) => {
+            if (ev.key === 'Escape' && document.getElementById('surgery-outside-confirm-dialog')) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._closeOutsideCatalogGuardDialog();
+            }
+        };
+        document.addEventListener('keydown', this._outsideGuardEscHandler, true);
+        setTimeout(() => { reasonInput?.focus(); }, 20);
+    },
+
+    _closeGenericDetailConfirmDialog(refocusMethod = false) {
+        const el = document.getElementById('surgery-detail-confirm-dialog');
+        if (el) el.remove();
+        if (this._detailConfirmEscHandler) {
+            document.removeEventListener('keydown', this._detailConfirmEscHandler, true);
+            this._detailConfirmEscHandler = null;
         }
+        if (refocusMethod) {
+            this._openApprovalAfterSave = false;
+            this._addNextAfterSave = false;
+            setTimeout(() => {
+                document.querySelector('#modal form[data-autosave-key^="surgery-"] input[name="method"]')?.focus();
+            }, 20);
+        }
+    },
+
+    _showGenericDetailConfirmDialog(stdPayload, quickDetails, rawMethod) {
+        this._closeGenericDetailConfirmDialog(false);
+        const form = document.querySelector('#modal form[data-autosave-key^="surgery-"]');
+        const hostEl = document.getElementById('surg-std-dvkt-host');
+        const methInp = form ? form.querySelector('input[name="method"]') : null;
+        const details = Array.isArray(quickDetails) ? quickDetails.filter(Boolean) : [];
+        if (!details.length) return;
+
+        const overlay = document.createElement('div');
+        overlay.id = 'surgery-detail-confirm-dialog';
+        overlay.className = 'surg-dvkt-overlay surg-detail-confirm-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+        overlay.setAttribute('aria-labelledby', 'surg-detail-confirm-title');
+        overlay.innerHTML = `
+            <div class="surg-dvkt-dialog surg-detail-confirm-dialog">
+                <div class="surg-dvkt-head">
+                    <h4 id="surg-detail-confirm-title" class="surg-dvkt-title">${this._ico('sparkles', 16)} Chọn nhanh chi tiết kỹ thuật lâm sàng (giữ nguyên mã ${Utils.escapeHtml(stdPayload.dvktEntryId || '')})</h4>
+                    <p class="surg-dvkt-desc">Ô <strong>Phương pháp phẫu thuật</strong> hiện đang trùng tên DVKT chung (${Utils.escapeHtml(rawMethod)}). Chạm 1 kỹ thuật cụ thể bên dưới để hồ sơ lâm sàng rõ hơn, hoặc bấm <strong>Giữ nguyên tên DVKT &amp; Lưu</strong>.</p>
+                </div>
+                <div class="surg-detail-confirm-list" role="listbox" aria-label="Gợi ý kỹ thuật lâm sàng cụ thể">
+                    ${details.map((txt, idx) => `
+                        <button type="button" class="surg-detail-confirm-opt" role="option" data-detail-idx="${idx}">
+                            <span class="surg-detail-confirm-opt-text">${Utils.escapeHtml(txt)}</span>
+                            <span class="surg-std-sugg-pick">Chọn &amp; Lưu</span>
+                        </button>
+                    `).join('')}
+                </div>
+                <div class="surg-dvkt-footer">
+                    <button type="button" id="surg-detail-confirm-back-btn" class="btn btn-secondary">Quay lại tự gõ</button>
+                    <button type="button" id="surg-detail-confirm-keep-btn" class="btn btn-primary">Giữ nguyên tên DVKT &amp; Lưu</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(overlay);
+
+        overlay.querySelectorAll('.surg-detail-confirm-opt').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.detailIdx);
+                const chosen = details[idx] || '';
+                if (chosen && methInp) {
+                    methInp.value = chosen;
+                    methInp.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+                if (hostEl && stdPayload?.dvktEntryId) {
+                    this._refreshStandardDvktBadgeAndHint(hostEl, stdPayload.dvktEntryId, chosen || rawMethod);
+                }
+                this._pendingGenericDetailConfirmed = true;
+                this._closeGenericDetailConfirmDialog(false);
+                if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+            });
+        });
+
+        overlay.querySelector('#surg-detail-confirm-keep-btn')?.addEventListener('click', () => {
+            this._pendingGenericDetailConfirmed = true;
+            this._closeGenericDetailConfirmDialog(false);
+            if (form) form.dispatchEvent(new Event('submit', { cancelable: true }));
+        });
+
+        overlay.querySelector('#surg-detail-confirm-back-btn')?.addEventListener('click', () => {
+            this._closeGenericDetailConfirmDialog(true);
+        });
+
+        this._detailConfirmEscHandler = (ev) => {
+            if (ev.key === 'Escape' && document.getElementById('surgery-detail-confirm-dialog')) {
+                ev.preventDefault();
+                ev.stopPropagation();
+                this._closeGenericDetailConfirmDialog(true);
+            }
+        };
+        document.addEventListener('keydown', this._detailConfirmEscHandler, true);
     },
 
     _recommendDvktFromDiagnosis(diagnosisStr, activeApproach, limit = 5, dvktFilterId = '') {
@@ -4487,7 +4765,9 @@ const SurgeryPage = {
         this._openApprovalAfterSave = false;
         this._addNextAfterSave = false;
         this._pendingDvktConfirmed = false;
+        this._pendingGenericDetailConfirmed = false;
         this._pendingDialogDvktId = '';
+        this._pendingDialogOutsideReason = '';
         if (typeof SurgeryTutorial !== 'undefined') SurgeryTutorial.close({ silent: true });
         const all = this.getAllSurgeries();
         const s = id ? all.find(x => String(x.id) === String(id)) : null;
@@ -5507,6 +5787,7 @@ const SurgeryPage = {
         };
 
         this._pendingDvktConfirmed = true;
+        this._pendingGenericDetailConfirmed = true;
         this._closeDuplicateConfirmDialog();
 
         // Submit form again with override enabled
@@ -5628,7 +5909,7 @@ const SurgeryPage = {
             const hasCatalog = Array.isArray(this._procedureCatalogCache?.procedures) && this._procedureCatalogCache.procedures.length > 0;
             const stdDvktPayload = (approachType === 'mo' || approachType === 'noisoi')
                 ? this.readStandardDvktPayload(approachType, rawMethod, diagText)
-                : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' };
+                : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '', dvktOutsideReason: '' };
             const needDvktCheck = !this._pendingDvktConfirmed
                 && (approachType === 'mo' || approachType === 'noisoi')
                 && Boolean(rawMethod)
@@ -5640,6 +5921,26 @@ const SurgeryPage = {
                 if (addNextAfter) this._addNextAfterSave = true;
                 restoreBtn();
                 this._showDvktConfirmDialog(rawMethod, approachType, id);
+                return;
+            }
+            const quickDetailsForPicked = (stdDvktPayload.dvktEntryId && stdDvktPayload.dvktEntryId !== 'OUTSIDE_CATALOG')
+                ? this.getGenericDvktQuickDetails(stdDvktPayload.dvktEntryId)
+                : [];
+            const needGenericDetailPrompt = !this._pendingGenericDetailConfirmed
+                && (approachType === 'mo' || approachType === 'noisoi')
+                && hasCatalog
+                && Boolean(stdDvktPayload.dvktEntryId)
+                && stdDvktPayload.dvktEntryId !== 'OUTSIDE_CATALOG'
+                && quickDetailsForPicked.length > 0
+                && Boolean(rawMethod)
+                && Boolean(stdDvktPayload.dvktOfficialName)
+                && this._normSearch(rawMethod) === this._normSearch(stdDvktPayload.dvktOfficialName);
+            this._pendingGenericDetailConfirmed = false;
+            if (needGenericDetailPrompt) {
+                if (openApprovalAfter) this._openApprovalAfterSave = true;
+                if (addNextAfter) this._addNextAfterSave = true;
+                restoreBtn();
+                this._showGenericDetailConfirmDialog(stdDvktPayload, quickDetailsForPicked, rawMethod);
                 return;
             }
             const robotDvktPayload = (approachType === 'robot')
@@ -5728,7 +6029,7 @@ const SurgeryPage = {
                     ? robotDvktPayload
                     : ((approachType === 'mo' || approachType === 'noisoi')
                         ? stdDvktPayload
-                        : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '' })),
+                        : { dvktEntryId: '', dvktCode: '', dvktOfficialName: '', procedureClass: '', dvktOutsideReason: '' })),
                 notes: f.get('notes') || '',
                 isFirstCase: robotCaseSlotVal ? (robotCaseSlotVal === 'Ca 1') : !!f.get('isFirstCase'),
                 ...(isSandboxCase ? { isTestSandboxCase: true } : {})

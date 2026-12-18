@@ -628,7 +628,15 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         self.assertIn("giữ nguyên 100%", dlg_txt)
                         self.assertIn("không tự gán mã DVKT", dlg_txt)
                         self.assertLessEqual(page.locator('#surg-dvkt-list .surg-dvkt-item').count(), 5)
+                        self.assertNotIn("btn-primary", page.locator('#surg-dvkt-keep-custom-btn').get_attribute("class") or "")
                         page.locator('#surg-dvkt-keep-custom-btn').click()
+                        page.wait_for_selector("#surgery-outside-confirm-dialog", state="visible", timeout=5000)
+                        # Reason < 5 chars is blocked by validation error
+                        page.locator('#surg-outside-reason-input').fill("abc")
+                        page.locator('#surg-outside-confirm-submit-btn').click()
+                        self.assertTrue(page.locator('#surg-outside-reason-err').is_visible())
+                        page.locator('#surg-outside-reason-input').fill("Kỹ thuật tạo hình cơ thắt cải tiến ngoài danh mục")
+                        page.locator('#surg-outside-confirm-submit-btn').click()
                         page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')", timeout=8000)
 
                         # (f) Edit legacy case: preserves custom method text, does NOT auto-assign, and reopening after save shows green card
@@ -678,6 +686,11 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         self.assertEqual(stats_check["outMethod"], "Kỹ thuật tạo hình cơ thắt cải tiến XYZ")
                         self.assertEqual(stats_check["outEntryId"], "OUTSIDE_CATALOG")
                         self.assertEqual(stats_check["outRank"], "Chưa xếp loại")
+                        out_reason_saved = page.evaluate("""() => {
+                            const s = Store.getAll('surgeries').find(x => (x.patientName || '').includes('NGOAI DANH MUC UI'));
+                            return s ? s.dvktOutsideReason : '';
+                        }""")
+                        self.assertEqual(out_reason_saved, "Kỹ thuật tạo hình cơ thắt cải tiến ngoài danh mục")
 
                         # (g) Duyệt mổ Step 1 shows synced 3-step notice (no stale auto-assign wording), #sap-std-2layer-box & '321 kỹ thuật'
                         page.evaluate(f"""async () => {{
@@ -690,6 +703,8 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                         sap_txt = page.locator("#sap-f-catalog").inner_text()
                         self.assertIn("321 kỹ thuật", sap_txt)
                         self.assertIn("không tự gán", sap_txt)
+                        self.assertIn("MO-074", sap_txt)
+                        self.assertIn("MO-SUP-01", sap_txt)
                         self.assertNotIn("tự động ghép mã", sap_txt)
                         self.assertEqual(page.locator("#sap-f-catalog .surg-rbt-update-notice").count(), 1)
                         self.assertEqual(page.locator("#sap-f-catalog .surg-rbt-notice-x, #sap-f-catalog .surg-rbt-notice-dismiss-btn").count(), 0)
@@ -702,10 +717,99 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
                             dump: JSON.stringify(SurgeryTutorial.getSteps())
                         })""")
                         self.assertEqual(tut_info["len"], 3)
-                        self.assertIn("5 mã DVKT BVBD gợi ý", tut_info["step2Desc"])
-                        self.assertIn("Thẻ xanh Đã chọn", tut_info["step2Desc"])
+                        self.assertIn("5 mã gợi ý", tut_info["step2Desc"])
+                        self.assertIn("MO-074", tut_info["step2Desc"])
+                        self.assertIn("MO-SUP-01", tut_info["step2Desc"])
                         self.assertNotIn("tự ghép Mã DVKT", tut_info["step2Desc"])
                         self.assertIsNone(re.search(r"(Ctrl/Cmd\+Enter|Server ACK|kiểm tra trùng 2 tầng|liên thông 2 chiều|Zero-Local-PHI|\bslot\b)", tut_info["dump"], re.I))
+
+                        # (i) FEAT-331: Synonyms (MO-003, MO-074, MO-SUP-01), 2-layer Outside Guard Top-3 recovery, and Generic Detail Save Prompt
+                        feat331_sugg = page.evaluate("""() => {
+                            const g = SurgeryPage._suggestTopStandardDvkt('Mổ mở, mở dạ dày nuôi ăn', 'K thực quản', 'mo', 5).map(x => x.catalogEntryId);
+                            const ileo = SurgeryPage._suggestTopStandardDvkt('Đóng hồi tràng ra da', 'Hồi tràng ra da', 'mo', 5).map(x => x.catalogEntryId);
+                            const hmnt = SurgeryPage._suggestTopStandardDvkt('Mổ mở đóng hậu môn nhân tạo đại tràng', '', 'mo', 5).map(x => x.catalogEntryId);
+                            return { g, ileo, hmnt };
+                        }""")
+                        self.assertIn("MO-003", feat331_sugg["g"], feat331_sugg)
+                        self.assertEqual(feat331_sugg["ileo"][0], "MO-074", feat331_sugg)
+                        self.assertEqual(feat331_sugg["hmnt"][0], "MO-SUP-01", feat331_sugg)
+
+                        # Outside-Catalog Top-3 recovery on PTNS cắt trước thấp -> picks PTNS-218 directly
+                        page.evaluate("() => { App.navigate('surgery'); }")
+                        page.wait_for_selector("#surgery-page", state="visible", timeout=6000)
+                        page.evaluate("() => { SurgeryPage.openForm(); }")
+                        page.wait_for_selector('#modal form[data-autosave-key^="surgery-"]', state="visible", timeout=5000)
+                        page.locator('.surg-approach-btn[data-approach="noisoi"]').click()
+                        page.locator('#modal input[name="diagnosis"]').fill("K trực tràng giữa")
+                        page.locator('#modal input[name="method"]').fill("Phẫu thuật nội soi cắt trước thấp")
+                        page.locator('#surg-std-dvkt-outside-btn').click()
+                        page.wait_for_selector("#surgery-outside-confirm-dialog", state="visible", timeout=5000)
+                        guard_layout = page.evaluate("""() => {
+                            const btns = Array.from(document.querySelectorAll('#surgery-outside-confirm-dialog button, #surgery-outside-confirm-dialog input'));
+                            const minH = Math.min(...btns.map(b => b.getBoundingClientRect().height));
+                            return {
+                                top3Ids: Array.from(document.querySelectorAll('#surgery-outside-confirm-dialog .surg-outside-top3-btn')).map(b => b.dataset.outsidePickEid),
+                                minH,
+                                overflow: document.documentElement.scrollWidth - window.innerWidth,
+                            };
+                        }""")
+                        self.assertIn("PTNS-218", guard_layout["top3Ids"], guard_layout)
+                        self.assertGreaterEqual(guard_layout["minH"], 44, guard_layout)
+                        self.assertLessEqual(guard_layout["overflow"], 0, guard_layout)
+                        page.locator('#surgery-outside-confirm-dialog .surg-outside-top3-btn[data-outside-pick-eid="PTNS-218"]').click()
+                        page.wait_for_selector("#surgery-outside-confirm-dialog", state="detached", timeout=5000)
+                        self.assertEqual(page.locator('#surg-std-dvkt-id').input_value(), "PTNS-218")
+                        self.assertTrue(page.locator('#surg-std-dvkt-selected-card').is_visible())
+
+                        # Generic DVKT detail prompt: MO-137 with method == officialName -> opens #surgery-detail-confirm-dialog -> 1-tap LHP saves!
+                        page.locator('.surg-approach-btn[data-approach="mo"]').click()
+                        page.locator('#modal input[name="patientName"]').fill("TRAN VAN CHI TIET LHP")
+                        page.locator('#modal input[name="birthYear"]').fill("1972")
+                        page.locator('#modal input[name="diagnosis"]').fill("Trĩ hỗn hợp độ III")
+                        page.locator('#modal input[name="method"]').fill("Phẫu thuật cắt trĩ kinh điển có sử dụng dụng cụ hỗ trợ")
+                        page.locator('#surg-std-dvkt-input').focus()
+                        page.locator('#surg-std-dvkt-input').fill("MO-137")
+                        page.wait_for_selector('#surg-std-dvkt-list .surg-std-dvkt-opt[data-std-eid="MO-137"]', state="visible", timeout=5000)
+                        page.locator('#surg-std-dvkt-list .surg-std-dvkt-opt[data-std-eid="MO-137"]').dispatch_event("mousedown")
+                        page.locator('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="1"]').click()
+                        page.locator('#surg-submit-primary-btn').click()
+                        page.wait_for_selector("#surgery-detail-confirm-dialog", state="visible", timeout=5000)
+                        detail_audit = page.evaluate("""() => {
+                            const btns = Array.from(document.querySelectorAll('#surgery-detail-confirm-dialog button'));
+                            return {
+                                minH: Math.min(...btns.map(b => b.getBoundingClientRect().height)),
+                                overflow: document.documentElement.scrollWidth - window.innerWidth,
+                            };
+                        }""")
+                        self.assertGreaterEqual(detail_audit["minH"], 44, detail_audit)
+                        self.assertLessEqual(detail_audit["overflow"], 0, detail_audit)
+                        page.locator('#surgery-detail-confirm-dialog .surg-detail-confirm-opt', has_text="Laser (LHP)").click()
+                        page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')", timeout=8000)
+                        lhp_saved = page.evaluate("""() => {
+                            const s = Store.getAll('surgeries').find(x => (x.patientName || '').includes('CHI TIET LHP'));
+                            return s ? { method: s.method, dvktEntryId: s.dvktEntryId } : null;
+                        }""")
+                        self.assertIsNotNone(lhp_saved)
+                        self.assertIn("Laser (LHP)", lhp_saved["method"])
+                        self.assertEqual(lhp_saved["dvktEntryId"], "MO-137")
+
+                        # Soft fallback: 'Giữ nguyên tên DVKT & Lưu' does NOT hard-block when needed
+                        page.evaluate("() => { SurgeryPage.openForm(); }")
+                        page.wait_for_selector('#modal form[data-autosave-key^="surgery-"]', state="visible", timeout=5000)
+                        page.locator('.surg-approach-btn[data-approach="mo"]').click()
+                        page.locator('#modal input[name="patientName"]').fill("TRAN VAN GIU NGUYEN DVKT")
+                        page.locator('#modal input[name="birthYear"]').fill("1973")
+                        page.locator('#modal input[name="diagnosis"]').fill("Trĩ độ III")
+                        page.locator('#modal input[name="method"]').fill("Phẫu thuật cắt trĩ kinh điển có sử dụng dụng cụ hỗ trợ")
+                        page.locator('#surg-std-dvkt-input').focus()
+                        page.locator('#surg-std-dvkt-input').fill("MO-137")
+                        page.wait_for_selector('#surg-std-dvkt-list .surg-std-dvkt-opt[data-std-eid="MO-137"]', state="visible", timeout=5000)
+                        page.locator('#surg-std-dvkt-list .surg-std-dvkt-opt[data-std-eid="MO-137"]').dispatch_event("mousedown")
+                        page.locator('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="1"]').click()
+                        page.locator('#surg-submit-primary-btn').click()
+                        page.wait_for_selector("#surgery-detail-confirm-dialog", state="visible", timeout=5000)
+                        page.locator('#surg-detail-confirm-keep-btn').click()
+                        page.wait_for_function("() => !document.getElementById('modal-overlay')?.classList.contains('active')", timeout=8000)
 
                     self.assertEqual(cerr, [], f"Console errors: {cerr}")
                     self.assertEqual(perr, [], f"Page errors: {perr}")

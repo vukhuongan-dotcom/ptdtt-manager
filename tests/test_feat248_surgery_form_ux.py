@@ -659,6 +659,10 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
             )
             page.wait_for_selector("#surgery-dvkt-dialog", state="visible")
             page.locator("#surg-dvkt-keep-custom-btn").click()
+            page.wait_for_selector("#surgery-outside-confirm-dialog", state="visible", timeout=5000)
+            page.locator("#surg-outside-reason-input").fill("Kỹ thuật tự nhập đặc biệt chưa có trong 321 mã")
+            page.locator("#surg-outside-confirm-submit-btn").click()
+            page.wait_for_selector("#surgery-outside-confirm-dialog", state="detached")
             page.wait_for_selector("#surgery-dvkt-dialog", state="detached")
             page.wait_for_function(
                 "() => !document.getElementById('modal-overlay')?.classList.contains('active')",

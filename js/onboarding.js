@@ -531,7 +531,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'stethoscope',
                 title: 'Chẩn Đoán, Phương Pháp Mổ & Chọn Mã DVKT 2 Lớp BVBD',
-                desc: 'Gõ Chẩn đoán không dấu để chọn nhanh; ghi rõ Phương pháp phẫu thuật lâm sàng ở ô trên, sau đó chạm chọn 1 trong 5 mã DVKT BVBD gợi ý ngay bên dưới (hoặc tìm không dấu / bấm Ngoài danh mục BVBD). Khi hiện Thẻ xanh Đã chọn là hoàn tất phân cột mà vẫn giữ nguyên chi tiết kỹ thuật.',
+                desc: 'Gõ Chẩn đoán không dấu; ghi rõ kỹ thuật lâm sàng ở ô Phương pháp (hoặc chạm chip chi tiết 1 chạm với mã DVKT tên chung), rồi chạm 1 trong 5 mã gợi ý (Đóng hồi tràng ra da → MO-074; Đóng HMNT đại tràng → MO-SUP-01). Nút Ngoài danh mục sẽ kiểm tra Top 3 và yêu cầu lý do 1 dòng.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {

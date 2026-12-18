@@ -3785,8 +3785,9 @@ const SurgeryApprovalPage = {
                     const matchedProc = (!isOutside && eidRaw) ? catalogProcs.find(p => p.id === eidRaw || p.catalogEntryId === eidRaw) : null;
                     const stdName = String(s.dvktOfficialName || matchedProc?.name || matchedProc?.officialName || '').trim();
                     const stdCls = String(s.procedureClass || matchedProc?.rankCode || matchedProc?.procedureClass || '').trim();
+                    const outReason = String(s.dvktOutsideReason || '').trim();
                     const badgeHtml = isOutside
-                        ? '<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục · BCN duyệt sau</span>'
+                        ? `<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục · BCN duyệt sau</span>${outReason ? ` <span class="sap-outside-reason-note">Lý do: ${Utils.escapeHtml(outReason)}</span>` : ''}`
                         : (eidRaw && stdName)
                             ? `<span class="surg-rbt-dvkt-pill is-linked"><code class="sap-dvkt-code">${Utils.escapeHtml(eidRaw)}</code>${stdCls && stdCls !== 'unclassified' ? ` · ${Utils.escapeHtml(stdCls)}` : ''}</span> <span>${Utils.escapeHtml(stdName)}</span>`
                             : '<span class="surg-rbt-dvkt-pill is-pending">Chưa gắn từ Lịch mổ</span>';

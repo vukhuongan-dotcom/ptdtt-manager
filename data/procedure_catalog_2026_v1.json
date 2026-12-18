@@ -5384,26 +5384,39 @@
     },
     {
       "id": "STD-MO-11",
-      "label": "Đóng hồi tràng ra da / đóng mở thông ruột non",
+      "label": "Đóng hồi tràng ra da / cắt đoạn ruột non lập lại lưu thông",
       "approachGroup": "mo",
-      "dvktEntryId": "MO-080",
+      "dvktEntryId": "MO-074",
       "methodKeywords": [
         "dong hoi trang",
         "hoi trang ra da",
-        "dong mo thong ruot non",
-        "dong ileostomy"
+        "dong mo thong hoi trang",
+        "dong ileostomy",
+        "cat doan ruot non lap lai luu thong",
+        "dong mo thong ruot non"
+      ],
+      "diagKeywords": [
+        "hoi trang ra da",
+        "ileostomy"
       ]
     },
     {
       "id": "STD-MO-12",
-      "label": "Mổ mở đóng hậu môn nhân tạo / Hartmann Reversal",
+      "label": "Mổ mở đóng hậu môn nhân tạo đại tràng / Hartmann Reversal",
       "approachGroup": "mo",
       "dvktEntryId": "MO-SUP-01",
       "methodKeywords": [
-        "dong hau mon nhan tao",
-        "dong hmnt",
+        "dong hau mon nhan tao dai trang",
+        "dong hmnt dai trang",
         "dong dai trang ra da",
-        "hartmann reversal mo mo"
+        "hartmann reversal mo mo",
+        "dong hau mon nhan tao",
+        "dong hmnt"
+      ],
+      "diagKeywords": [
+        "hau mon nhan tao dai trang",
+        "hmnt dai trang",
+        "hartmann"
       ]
     },
     {
@@ -5487,6 +5500,26 @@
         "cat cut truc trang",
         "miles",
         "apr"
+      ]
+    },
+    {
+      "id": "STD-MO-20",
+      "label": "Mở thông dạ dày nuôi ăn (mổ mở)",
+      "approachGroup": "mo",
+      "dvktEntryId": "MO-003",
+      "methodKeywords": [
+        "mo da day nuoi an",
+        "mo thong da day",
+        "da day nuoi an",
+        "witzel",
+        "stamm",
+        "gastrostomy"
+      ],
+      "diagKeywords": [
+        "hep thuc quan",
+        "k thuc quan",
+        "nuot nghen",
+        "suy kiet"
       ]
     },
     {
@@ -5665,9 +5698,29 @@
         "cat da day nao hach d2",
         "nao hach d2"
       ]
+    },
+    {
+      "id": "STD-NS-16",
+      "label": "PTNS mở thông dạ dày nuôi ăn",
+      "approachGroup": "noisoi",
+      "dvktEntryId": "PTNS-147",
+      "methodKeywords": [
+        "ptns mo thong da day",
+        "noi soi mo thong da day",
+        "ptns mo da day nuoi an",
+        "noi soi mo da day nuoi an"
+      ],
+      "diagKeywords": [
+        "hep thuc quan",
+        "k thuc quan"
+      ]
     }
   ],
   "genericDvktQuickDetails": {
+    "MO-003": [
+      "Mổ mở mở thông dạ dày nuôi ăn (Witzel / Stamm)",
+      "Mổ mở mở thông dạ dày giải áp"
+    ],
     "MO-137": [
       "Phẫu thuật cắt trĩ bằng dao siêu âm",
       "Phẫu thuật cắt trĩ Saint Mark",
