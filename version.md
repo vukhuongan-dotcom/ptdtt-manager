@@ -82,7 +82,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Ẩn cảnh báo mềm (Trực BV và Đợt mới / ghi nhận trùng) khỏi thẻ Lịch mổ tuần, chỉ hiển thị trong Chi tiết ca mổ (`[FEAT-329]`).
+- Ẩn cảnh báo mềm (Trực BV và Đợt mới / ghi nhận trùng) khỏi thẻ Lịch mổ tuần, chỉ hiển thị trong Chi tiết ca mổ (`[FEAT-329]`, commit `01b9ad4`).
 - Nâng cấp thông báo nhiều đầu việc (modal tổng hợp + thanh hàng đợi chưa đọc), cài âm báo Lyria 4 (Mẫu A) và đồng bộ hướng dẫn người dùng (`[FEAT-328]`, commit `94da64d`).
 - FEAT-327 (v2612161507): Tắt 100% tự gán mã DVKT Mổ mở/Nội soi (giữ nguyên Robot), gợi ý Top 5 mã DVKT trực tiếp & hộp thoại lúc Lưu, Thẻ xác nhận Đã chọn màu xanh/hổ phách (thu gọn ô tìm kiếm + Đổi mã/Giữ mã cũ) và đồng bộ 5 điểm chạm hướng dẫn thao tác 3 bước (`[FEAT-327]`, commit `f47b66e`, build `v2612161507`).
 - FEAT-326 (v2612131934): Bỏ qua âm báo thông báo in-app và mở khóa AudioContext khi trình duyệt chạy tự động (`navigator.webdriver === true`) trong `js/notifications.js` (`[FEAT-326]`, commit `b323f47`, build `v2612131934`).
