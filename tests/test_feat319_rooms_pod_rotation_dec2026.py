@@ -42,12 +42,12 @@ def _find_free_port() -> int:
 EXPECTED_ROTATION = {
     "718": (1, [(2, "chính"), (12, "chính"), (47, "NT")]),
     "707": (1, [(9, "chính"), (50, "HV")]),
-    "705": (2, [(8, "chính"), (48, "NT")]),
+    "705": (2, [(8, "chính")]),
     "706": (2, [(8, "chính"), (43, "NT")]),
     "711": (2, [(10, "chính")]),
-    "712": (2, [(10, "chính"), (16, "HV")]),
-    "712A": (2, [(6, "chính"), (16, "HV")]),
-    "719": (2, [(6, "chính"), (16, "HV")]),
+    "712": (2, [(10, "chính"), (48, "NT")]),
+    "712A": (2, [(6, "chính"), (48, "NT")]),
+    "719": (2, [(6, "chính"), (48, "NT")]),
     "708": (3, [(4, "chính"), (44, "NT")]),
     "709": (3, [(11, "chính"), (45, "NT")]),
     "710": (3, [(7, "chính"), (46, "NT")]),
@@ -224,11 +224,11 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
         expected_card_names = {
             "718": "Hoàng Bá Sang",
             "707": "Đặng Cẩm Tú",
-            "705": "Lê Minh Thành",
+            "705": "Giao Hữu Trường Quy",
             "706": "Nguyễn Đức Thiên Phú",
-            "712": "Nguyễn Minh Nguyên Phương",
-            "712A": "Nguyễn Minh Nguyên Phương",
-            "719": "Nguyễn Minh Nguyên Phương",
+            "712": "Lê Minh Thành",
+            "712A": "Lê Minh Thành",
+            "719": "Lê Minh Thành",
             "708": "Phùng Bùi Tuấn Kiệt",
             "709": "Nguyễn Đức Luân",
             "710": "Nguyễn Ngọc Minh Khôi",
@@ -286,6 +286,7 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
                     self.assertEqual(room_snapshot["cycle"]["startDate"], "14/12/2026")
                     self.assertEqual(room_snapshot["cycle"]["endDate"], "21/02/2027")
                     self.assertIn("14/12/2026 – 21/02/2027", room_snapshot["bannerText"])
+                    self.assertIn("21/12/2026", room_snapshot["bannerText"])
                     self.assertIn("10 tuần", room_snapshot["bannerText"])
                     self.assertGreaterEqual(room_snapshot["bannerFontPx"], 12.0, room_snapshot)
                     self.assertLessEqual(room_snapshot["overflowPx"], 0, room_snapshot)
@@ -300,10 +301,17 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
                         actual_docs = [(int(d["id"]), d["role"]) for d in rec["doctors"]]
                         self.assertEqual(actual_docs, exp_docs, f"Room {rm} doctors mismatch")
 
-                    # Verify DOM card texts match B1 assignments
+                    # Verify DOM card texts match PA-1 POD 2 adjusted assignments
                     for rm, exp_name in expected_card_names.items():
                         card_text = page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text()
                         self.assertIn(exp_name, card_text, f"Room {rm} missing {exp_name}: {card_text}")
+                    p705_txt = page.locator('#rooms-page-container .room-card[data-room="705"]').inner_text()
+                    self.assertNotIn("Lê Minh Thành", p705_txt)
+                    for rm in ("705", "712", "712A", "719"):
+                        self.assertNotIn(
+                            "Nguyễn Minh Nguyên Phương",
+                            page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text(),
+                        )
 
                     # Open modal detail on P707 -> verify Đặng Cẩm Tú + BS Minh Đức
                     page.click('#rooms-page-container .room-card[data-room="707"]')
@@ -313,9 +321,10 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
                     self.assertIn("Trịnh Hoàng Minh Đức", modal_txt)
                     page.evaluate("() => Modal.close(true)")
 
-                    # Verify _buildExportHtml contains cycle string & all 11 rooms
-                    export_html = page.evaluate("() => RoomsPage._buildExportHtml('14/12/2026')")
+                    # Verify _buildExportHtml contains cycle string, 21/12 POD 2 note & all 11 rooms
+                    export_html = page.evaluate("() => RoomsPage._buildExportHtml('21/12/2026')")
                     self.assertIn("14/12/2026 – 21/02/2027", export_html)
+                    self.assertIn("21/12/2026", export_html)
                     self.assertIn("10 tuần", export_html)
                     for rm in EXPECTED_ROTATION:
                         self.assertIn(f'class="room-number">B{rm}<', export_html)

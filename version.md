@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612181420`
+> 📌 **Current Build Stamp:** `2612181432`
 
 ---
 
@@ -82,6 +82,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Cập nhật điều chỉnh phân công phòng bệnh POD 2 Kỳ 3 (21/12/2026 – 21/02/2027): BS Quy tự giữ P705 + hỗ trợ P706, BSNT Thành thay BS Phương tại P712A/P719 và hỗ trợ 2g P712 (`[FEAT-330]`).
 - Ẩn cảnh báo mềm (Trực BV và Đợt mới / ghi nhận trùng) khỏi thẻ Lịch mổ tuần, chỉ hiển thị trong Chi tiết ca mổ (`[FEAT-329]`, commit `01b9ad4`).
 - Nâng cấp thông báo nhiều đầu việc (modal tổng hợp + thanh hàng đợi chưa đọc), cài âm báo Lyria 4 (Mẫu A) và đồng bộ hướng dẫn người dùng (`[FEAT-328]`, commit `94da64d`).
 - FEAT-327 (v2612161507): Tắt 100% tự gán mã DVKT Mổ mở/Nội soi (giữ nguyên Robot), gợi ý Top 5 mã DVKT trực tiếp & hộp thoại lúc Lưu, Thẻ xác nhận Đã chọn màu xanh/hổ phách (thu gọn ô tìm kiếm + Đổi mã/Giữ mã cũ) và đồng bộ 5 điểm chạm hướng dẫn thao tác 3 bước (`[FEAT-327]`, commit `f47b66e`, build `v2612161507`).
