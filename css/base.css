@@ -221,6 +221,30 @@ h1, h2, h3, h4 { font-weight: 600; color: var(--text-primary); }
     border-color: var(--primary);
     box-shadow: 0 0 0 3px var(--primary-a10);
 }
+/* Chống Chrome/Safari tô nền sáng #E8F0FE khi autofill ở Dark Mode (BUG-333) */
+.form-input:-webkit-autofill,
+.form-input:-webkit-autofill:hover,
+.form-input:-webkit-autofill:active,
+.form-input:autofill,
+.form-input:autofill:hover,
+.login-form input:-webkit-autofill,
+.login-form input:autofill {
+    -webkit-box-shadow: 0 0 0 1000px var(--bg-primary) inset;
+    box-shadow: 0 0 0 1000px var(--bg-primary) inset;
+    -webkit-text-fill-color: var(--text-primary);
+    caret-color: var(--text-primary);
+    transition: background-color 99999s ease-in-out 0s;
+}
+.form-input:-webkit-autofill:focus,
+.form-input:autofill:focus,
+.login-form input:-webkit-autofill:focus,
+.login-form input:autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--bg-primary) inset, 0 0 0 3px var(--primary-a10);
+    box-shadow: 0 0 0 1000px var(--bg-primary) inset, 0 0 0 3px var(--primary-a10);
+    -webkit-text-fill-color: var(--text-primary);
+    caret-color: var(--text-primary);
+    border-color: var(--primary);
+}
 .form-select { cursor: pointer; }
 .form-textarea { resize: vertical; min-height: 80px; }
 .input-patient-name-upper { text-transform: uppercase; }

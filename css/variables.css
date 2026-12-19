@@ -11,6 +11,7 @@
 @import "tokens.css";
 
 :root {
+    color-scheme: light;
     /* Nền */
     --bg-primary: var(--surface-2);          /* nền trang  #F4F7FD */
     --bg-secondary: var(--surface-1);        /* thẻ, sidebar #FFFFFF */
@@ -132,6 +133,7 @@
 
 /* ===== DARK MODE ===== */
 [data-theme="dark"] {
+    color-scheme: dark;
     --bg-primary:    var(--surface-2);   /* #0C1022 */
     --bg-secondary:  var(--surface-1);   /* #13192E */
     --bg-tertiary:   var(--surface-3);   /* #1A223D */

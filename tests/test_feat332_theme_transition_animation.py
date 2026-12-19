@@ -272,13 +272,20 @@ class TestFeat332ThemeTransitionAnimation(unittest.TestCase):
 
         self.assertIn("--theme-vt-duration: 750ms;", vars_css)
         self.assertIn("cubic-bezier(0.4, 0, 0.2, 1)", vars_css)
+        self.assertIn("color-scheme: light;", vars_css)
+        self.assertIn("color-scheme: dark;", vars_css)
         self.assertIn("@keyframes ptdtt-theme-wipe", base_css)
         self.assertIn("clip-path: circle(", base_css)
         self.assertIn(".theme-icon-spin", base_css)
         self.assertIn("pointer-events: none;", base_css)
+        self.assertIn(":-webkit-autofill", base_css)
+        self.assertIn("box-shadow: 0 0 0 1000px var(--bg-primary) inset;", base_css)
+        self.assertIn("-webkit-text-fill-color: var(--text-primary);", base_css)
         self.assertEqual(base_css.count("@media (prefers-reduced-motion: reduce)"), 1)
         self.assertIn("ptdtt-theme-wipe", bundle_css)
         self.assertIn("750ms", bundle_css)
+        self.assertIn("-webkit-autofill", bundle_css)
+        self.assertIn("color-scheme:dark", bundle_css)
 
     def test_02_login_toggle_preserves_input_and_origin(self) -> None:
         matrix = [
@@ -292,6 +299,7 @@ class TestFeat332ThemeTransitionAnimation(unittest.TestCase):
                 ctx, page, console_errs, page_errs = self._open_login(engine, w, h, "light")
                 try:
                     page.fill("#login-username", "bacsi.test")
+                    page.fill("#login-password", "SecretPass!1")
                     box = page.locator(".login-theme-toggle").bounding_box()
                     assert box is not None
                     cx = box["x"] + box["width"] / 2
@@ -307,8 +315,12 @@ class TestFeat332ThemeTransitionAnimation(unittest.TestCase):
                             const btn = document.querySelector('.login-theme-toggle');
                             const svg = btn ? btn.querySelector('svg') : null;
                             const lp = document.querySelector('.login-page');
+                            const pw = document.getElementById('login-password');
                             return {
                                 username: document.getElementById('login-username')?.value || '',
+                                password: pw?.value || '',
+                                passwordBg: pw ? getComputedStyle(pw).backgroundColor : '',
+                                colorScheme: getComputedStyle(document.documentElement).colorScheme || '',
                                 ariaPressed: btn?.getAttribute('aria-pressed'),
                                 hasSpin: Boolean(svg && svg.classList.contains('theme-icon-spin')),
                                 vtX: s.getPropertyValue('--theme-vt-x'),
@@ -319,6 +331,9 @@ class TestFeat332ThemeTransitionAnimation(unittest.TestCase):
                         }"""
                     )
                     self.assertEqual(info["username"], "bacsi.test")
+                    self.assertEqual(info["password"], "SecretPass!1")
+                    self.assertEqual(info["passwordBg"], "rgb(12, 16, 34)")
+                    self.assertIn("dark", info["colorScheme"])
                     self.assertEqual(info["ariaPressed"], "true")
                     self.assertEqual(info["bg"], "rgb(12, 16, 34)")
                     self.assertAlmostEqual(_parse_px(info["vtX"]), cx, delta=4.0)
