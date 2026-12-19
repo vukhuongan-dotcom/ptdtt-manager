@@ -1,0 +1,446 @@
+/* =====================================================================
+   PTDTT MANAGER — DESIGN SYSTEM v2 SURGERY FORM (@layer components)
+   FEAT-335 · Stepper 3 bước (Thêm mới khóa tuần tự / Sửa mở khóa cả 3 tab),
+   lưới 7 ngày (Desktop) / 4 cột (Mobile >= 48px), ngăn Robot Hinotori,
+   danh sách DVKT 2 lớp, thanh thời lượng, bộ chọn PTV & Phụ 1–3.
+   Chỉ dùng biến từ css/ds/tokens.css — 0 màu cứng, 0 quy tắc ghi đè cưỡng bức.
+   ===================================================================== */
+
+@layer components {
+  /* Stepper 3 bước */
+  .ds-stepper {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ds-step-btn {
+    box-sizing: border-box;
+    min-height: var(--ds-touch-md);
+    padding: 8px 10px;
+    border-radius: var(--ds-radius-lg);
+    border: 1px solid var(--ds-border-hairline);
+    background-color: var(--ds-bg-subtle);
+    color: var(--ds-text-secondary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    text-align: left;
+    font-family: var(--ds-font-display);
+    font-size: 0.84rem;
+    font-weight: 600;
+    transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+  }
+
+  .ds-step-btn:disabled,
+  .ds-step-btn.is-locked {
+    cursor: not-allowed;
+    opacity: 0.58;
+  }
+
+  .ds-step-num {
+    width: 26px;
+    height: 26px;
+    border-radius: var(--ds-radius-pill);
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-strong);
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 0.8rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--ds-text-primary);
+  }
+
+  .ds-step-btn[aria-current="step"] {
+    background-color: var(--ds-accent-primary-soft);
+    border-color: var(--ds-accent-primary);
+    color: var(--ds-text-heading);
+  }
+
+  .ds-step-btn[aria-current="step"] .ds-step-num {
+    background-color: var(--ds-accent-primary);
+    border-color: var(--ds-accent-primary);
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-step-btn.is-done .ds-step-num {
+    background-color: var(--ds-ok-bg);
+    border-color: var(--ds-ok-border);
+    color: var(--ds-ok-text);
+  }
+
+  .ds-step-btn.has-error {
+    border-color: var(--ds-danger-border);
+  }
+
+  .ds-step-btn.has-error .ds-step-num {
+    background-color: var(--ds-danger-bg);
+    border-color: var(--ds-danger-border);
+    color: var(--ds-danger-text);
+  }
+
+  .ds-step-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 720px) {
+    .ds-step-btn {
+      padding: 8px;
+      gap: 6px;
+      font-size: 0.8rem;
+    }
+
+    .ds-step-label-full {
+      display: none;
+    }
+  }
+
+  @media (min-width: 721px) {
+    .ds-step-label-short {
+      display: none;
+    }
+  }
+
+  /* Nhóm biểu mẫu (tối đa 2 tầng nền, tránh lồng card-in-card) */
+  .ds-group {
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-lg);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ds-group[hidden] {
+    display: none;
+  }
+
+  .ds-group-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ds-border-hairline);
+  }
+
+  .ds-group-title {
+    margin: 0;
+    font-family: var(--ds-font-display);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--ds-text-heading);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ds-group-hint {
+    font-size: 0.82rem;
+    color: var(--ds-text-muted);
+  }
+
+  /* Lưới bệnh nhân & năm sinh + tuổi */
+  .ds-row-patient {
+    display: grid;
+    grid-template-columns: 1.8fr 1fr 0.9fr;
+    gap: 12px;
+    align-items: start;
+  }
+
+  .ds-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  .ds-year-age-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ds-age-pill {
+    box-sizing: border-box;
+    min-height: var(--ds-touch-md);
+    padding: 0 12px;
+    border-radius: var(--ds-radius-sm);
+    background-color: var(--ds-accent-primary-soft);
+    border: 1px solid var(--ds-border-hairline);
+    color: var(--ds-text-heading);
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 0.86rem;
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 720px) {
+    .ds-row-patient,
+    .ds-row-2 {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  /* Lưới 7 ngày trong tuần (Desktop 7 cột / Mobile 4 cột, >= 48px) */
+  .ds-day-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  @media (max-width: 720px) {
+    .ds-day-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .ds-day-chip {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: var(--ds-touch-md);
+    padding: 6px;
+    border-radius: var(--ds-radius-sm);
+    border: 1px solid var(--ds-border-strong);
+    background-color: var(--ds-bg-surface);
+    color: var(--ds-text-primary);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.25;
+    transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+  }
+
+  .ds-day-chip strong {
+    font-family: var(--ds-font-display);
+    font-size: 0.84rem;
+    font-weight: 600;
+  }
+
+  .ds-day-chip span {
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 0.8rem;
+    color: var(--ds-text-secondary);
+  }
+
+  .ds-day-chip[aria-pressed="true"] {
+    background-color: var(--ds-accent-primary);
+    border-color: var(--ds-accent-primary);
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-day-chip[aria-pressed="true"] span {
+    color: var(--ds-text-inverse);
+  }
+
+  /* Ngăn thông tin Robot Hinotori (mở động khi chọn tính chất Robot) */
+  .ds-robot-drawer {
+    padding: 14px;
+    border-radius: var(--ds-radius-lg);
+    border: 1px solid var(--ds-info-border);
+    background-color: var(--ds-info-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .ds-robot-drawer[hidden] {
+    display: none;
+  }
+
+  .ds-capacity-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--ds-border-hairline);
+  }
+
+  .ds-capacity-meter {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .ds-meter-pip {
+    width: 18px;
+    height: 10px;
+    border-radius: var(--ds-radius-xs);
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-strong);
+  }
+
+  .ds-meter-pip.is-filled {
+    background-color: var(--ds-ap-robot-bg);
+    border-color: var(--ds-ap-robot-bg);
+  }
+
+  /* Danh sách chọn Mã DVKT 2 lớp */
+  .ds-dvkt-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ds-dvkt-opt {
+    box-sizing: border-box;
+    width: 100%;
+    min-height: var(--ds-touch-lg);
+    padding: 10px 12px;
+    border-radius: var(--ds-radius-sm);
+    border: 1px solid var(--ds-border-strong);
+    background-color: var(--ds-bg-surface);
+    color: var(--ds-text-primary);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    text-align: left;
+    transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+  }
+
+  .ds-dvkt-opt[aria-pressed="true"] {
+    background-color: var(--ds-ok-bg);
+    border-color: var(--ds-ok-border);
+    color: var(--ds-ok-text);
+  }
+
+  .ds-dvkt-opt-title {
+    font-size: 0.88rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .ds-dvkt-opt-code {
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 0.8rem;
+    opacity: 0.9;
+    white-space: nowrap;
+  }
+
+  /* Thanh chỉnh Thời lượng (-15p / input / +15p) */
+  .ds-dur-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ds-dur-input {
+    width: 112px;
+    text-align: center;
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-weight: 600;
+  }
+
+  /* Khối chọn PTV chính & Phụ 1–3 */
+  .ds-doc-box {
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-lg);
+    padding: 12px;
+    background-color: var(--ds-bg-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ds-doc-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ds-tab-pair {
+    display: inline-flex;
+    gap: 6px;
+  }
+
+  .ds-doc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 8px;
+  }
+
+  .ds-doc-tile {
+    box-sizing: border-box;
+    min-height: 56px;
+    padding: 8px 12px;
+    border-radius: var(--ds-radius-sm);
+    border: 1px solid var(--ds-border-strong);
+    background-color: var(--ds-bg-surface);
+    color: var(--ds-text-primary);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    text-align: left;
+    transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+  }
+
+  .ds-doc-tile[aria-pressed="true"] {
+    background-color: var(--ds-accent-primary);
+    border-color: var(--ds-accent-primary);
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-doc-tile[aria-pressed="true"] .ds-doc-meta {
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-doc-tile.is-warn {
+    border-color: var(--ds-warn-border);
+  }
+
+  .ds-doc-tile:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+    background-color: var(--ds-bg-subtle);
+    border-style: dashed;
+  }
+
+  .ds-doc-name {
+    font-family: var(--ds-font-display);
+    font-size: 0.86rem;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .ds-doc-meta {
+    font-size: 0.8rem;
+    color: var(--ds-text-secondary);
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+}

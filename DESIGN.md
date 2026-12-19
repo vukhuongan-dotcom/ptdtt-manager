@@ -1,7 +1,8 @@
-# DESIGN.md — PTDTT Manager Design System (v2)
+# DESIGN.md — PTDTT Manager Design System (v2 — Kết hợp A + B)
 
 > Canonical design language and token specification for **PTDTT Manager** (`khoaptdtt.info.vn`).  
-> **v2.0 (13/12/2026 — FEAT-321):** Upgraded by BSCKII. Vũ Khương An to **Track 1: Swiss Clinical Operate** with restrained **Editorial Login & Dashboard** accents and strict Anti-Slop compliance (`floor = 0`, `reflex = 0`). Master brand reference: `docs/brand/BRAND.md`.
+> **v2.0 (13/12/2026 — FEAT-321):** Upgraded by BSCKII. Vũ Khương An to **Track 1: Swiss Clinical Operate** with restrained **Editorial Login & Dashboard** accents and strict Anti-Slop compliance (`floor = 0`, `reflex = 0`).  
+> **v2.1 (19/12/2026 — FEAT-335):** Bổ sung nền tảng **Design System v2 (Kết hợp A + B)** cô lập bằng CSS `@layer` (`tokens, layout, components`) và tiền tố `.ds-*` trong `css/ds/`: **Hướng A (Clinical Precision)** cho bảng lịch sắc gọn `1px` hairline `tabular-nums` + **Hướng B (Calm Ward)** cho biểu mẫu Stepper 3 bước, chế độ Sửa mở khóa cả 3 tab và Bottom-Sheet di động `48px`. Master brand reference: `docs/brand/BRAND.md`.
 
 ---
 
@@ -148,3 +149,27 @@ All semantic pairs and WCAG 2.1 AA thresholds (`>= 4.5:1` for body text, `>= 3.0
 - **Z-Index Elevation Scale & iOS Drawer Safe-Area (`BUG-202`, `BUG-206`):**
   - `100` (Desktop `.sidebar`) → `1000` (Mobile bottom `.sidebar` & bottom-sheet `.modal-overlay`) → `1001` (Fixed `.mobile-header`) → `1002` (`.network-status-banner`) → `1200` (Full-screen Case Drawer `#modal-overlay.sap-drawer-overlay.active`, Desktop `width: min(1560px, 96vw) !important`, `grid-template-columns: clamp(385px, 28.5vw, 420px) minmax(0, 1fr)`) → `9999` (Global Search & `#idle-warning-bar`) → `10000–10001` (Notifications, Toasts & Confirm Dialogs).
   - Full-screen mobile drawers lock to `position: fixed; inset: 0; height: 100%; max-height: 100%` (never raw `100dvh`), honoring `env(safe-area-inset-top/right/bottom/left, 0px)` and keeping close controls `>= 44 × 44 px` unobstructed.
+
+---
+
+## 8. Design System v2 — Kết hợp A + B (`FEAT-335`, Cô lập `@layer` & `.ds-*`)
+
+Nền tảng CSS mới được nạp ngay sau `css/variables.css` trong `build-css.sh` và đóng gói vào `css/app.bundle.css`, nhưng **không làm thay đổi bất kỳ pixel nào** của 17 màn hình hiện hữu nhờ hai lớp bảo vệ: (1) khai báo bên trong `@layer tokens, layout, components;` (độ ưu tiên thấp hơn CSS cũ không bọc `@layer`), và (2) tiền tố lớp `.ds-*` độc lập.
+
+### A. Cấu trúc 4 tệp nền tảng (`css/ds/`)
+
+| Tệp | `@layer` | Vai trò chính |
+|---|---|---|
+| `css/ds/tokens.css` | `tokens` | Kế thừa biến từ `css/tokens.css` & `css/variables.css`; Navy `#1D2357`, Dark Mode phòng mổ `#0C1022`, Zero-Teal, `color-scheme: light/dark`, 4 màu đường mổ chuẩn AA (`#A90042`/`#FFFFFF`, `#34A357`/`#111542`, `#7C4CD5`/`#FFFFFF`, `#333C83`/`#FFFFFF`), `--app-vh`, thang touch `44/48/52px`. |
+| `css/ds/layout.css` | `layout` | **Hướng A (Clinical Precision):** `.ds-page`, `.ds-board-head`, `.ds-kpis`, `.ds-kpi-tile`, `.ds-table-wrap`, `.ds-table` (hairline `1px`, sticky header, `tabular-nums`, cột số `.is-num`). **Hướng B (Calm Ward):** `.ds-sheet-overlay`, `.ds-sheet` (`-head`, `-body`, `-foot`, `.ds-foot-group`) — Bottom-Sheet di động bám `window.visualViewport` (`--app-vh`) và safe-area iOS. |
+| `css/ds/components.css` | `components` | `.ds-btn` **3 kiểu × 3 cỡ** (`primary`, `secondary`, `ghost` × `sm >= 44px`, `md >= 48px`, `lg >= 52px`, kèm `warn`/`danger`/`icon`), `.ds-badge` (trạng thái + 4 đường mổ + 4 tính chất lịch mổ), `.ds-field`/`.ds-input`/`.ds-textarea`/`.ds-select` (chống iOS autofill & auto-zoom `>= 16px`), `.ds-seg`, `.ds-chip`, `.ds-switch-tile`, `.ds-banner`, `.ds-panel`, `.ds-toast`, `:focus-visible`, và `prefers-reduced-motion` khoanh vùng `.ds-*`. |
+| `css/ds/surgery-form.css` | `components` | Thành phần chuyên dụng biểu mẫu lịch mổ thống nhất: `.ds-stepper` / `.ds-step-btn` (Thêm mới: khóa tuần tự 3 bước; **Sửa ca: mở khóa cả 3 tab**), `.ds-group`, `.ds-row-patient`, `.ds-day-grid` (**7 cột Desktop / 4 cột Mobile `>= 48px`**), `.ds-age-pill`, `.ds-robot-drawer`, `.ds-capacity-meter`, `.ds-dvkt-list`/`.ds-dvkt-opt`, `.ds-dur-bar`, `.ds-doc-box`/`.ds-doc-grid`/`.ds-doc-tile`. |
+
+### B. Ràng buộc cứng bắt buộc (kiểm định bởi `tests/test_ds_v2_contract.py`)
+
+- `0` `!important` trong toàn bộ `css/ds/*.css`.
+- `0` mã màu `hex`/`rgb()`/`hsl()` ngoài `css/ds/tokens.css`.
+- `0` `transition: all`, `0` `100vw`, `0` `overflow-x: hidden`.
+- `0` màu Teal cấm (`#0891b2`, `#0d9488`).
+- Giữ `>= 44px` vùng chạm tối thiểu cho `sm`/chip và `>= 48px` cho nút chính, input, stepper, ô ngày và tile bác sĩ.
+- Cỡ chữ tối thiểu `>= 0.8rem` (`12px` trên gốc `15px`); ô nhập mobile `>= 16px` chống Safari tự phóng to.

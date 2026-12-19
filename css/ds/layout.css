@@ -1,0 +1,346 @@
+/* =====================================================================
+   PTDTT MANAGER — DESIGN SYSTEM v2 LAYOUT (@layer layout)
+   FEAT-335 · Hướng A (bảng lịch hairline 1px, tabular-nums) +
+   Hướng B (bottom-sheet mobile theo VisualViewport --app-vh).
+   Chỉ dùng biến từ css/ds/tokens.css — 0 màu cứng, 0 quy tắc ghi đè cưỡng bức.
+   ===================================================================== */
+
+@layer layout {
+  .ds-page {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 18px 16px 40px;
+    box-sizing: border-box;
+    font-family: var(--ds-font-body);
+    color: var(--ds-text-primary);
+  }
+
+  .ds-board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--ds-border-hairline);
+  }
+
+  .ds-board-head h1,
+  .ds-board-head h2 {
+    margin: 0;
+    font-family: var(--ds-font-display);
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ds-text-heading);
+  }
+
+  .ds-board-head p {
+    margin: 2px 0 0;
+    font-size: 0.88rem;
+    color: var(--ds-text-secondary);
+  }
+
+  .ds-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .ds-kpi-tile {
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-lg);
+    padding: 12px 14px;
+    box-shadow: var(--ds-shadow-card);
+  }
+
+  .ds-kpi-label {
+    margin: 0 0 4px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--ds-text-muted);
+  }
+
+  .ds-kpi-val {
+    margin: 0;
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--ds-text-heading);
+  }
+
+  .ds-kpi-note {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    color: var(--ds-text-secondary);
+  }
+
+  /* Bảng dữ liệu hairline 1px, số thẳng cột tabular-nums (Hướng A) */
+  .ds-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-lg);
+    box-shadow: var(--ds-shadow-card);
+  }
+
+  .ds-table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+
+  .ds-table th,
+  .ds-table td {
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--ds-border-hairline);
+    font-size: 0.88rem;
+    line-height: 1.4;
+    vertical-align: middle;
+    color: var(--ds-text-primary);
+  }
+
+  .ds-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background-color: var(--ds-bg-subtle);
+    font-family: var(--ds-font-display);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--ds-text-secondary);
+    white-space: nowrap;
+    border-bottom: 1px solid var(--ds-border-strong);
+  }
+
+  .ds-table tbody tr {
+    transition: background-color var(--ds-motion-fast);
+  }
+
+  .ds-table tbody tr:hover {
+    background-color: var(--ds-bg-subtle);
+  }
+
+  .ds-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  .ds-table th.is-num,
+  .ds-table td.is-num {
+    text-align: right;
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    white-space: nowrap;
+  }
+
+  .ds-table-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* Overlay & Bottom-Sheet di động bám sát VisualViewport (--app-vh) */
+  .ds-sheet-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: var(--ds-z-sheet);
+    height: var(--ds-app-vh);
+    max-height: var(--ds-app-vh);
+    background-color: var(--ds-bg-backdrop);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px env(safe-area-inset-right, 0px) 16px env(safe-area-inset-left, 0px);
+    box-sizing: border-box;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ds-sheet-overlay[hidden] {
+    display: none;
+  }
+
+  .ds-sheet {
+    width: min(880px, 100%);
+    max-height: calc(var(--ds-app-vh) - 32px);
+    background-color: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-sheet);
+    box-shadow: var(--ds-shadow-sheet);
+    display: flex;
+    flex-direction: column;
+    overflow: clip;
+    box-sizing: border-box;
+    font-family: var(--ds-font-body);
+    color: var(--ds-text-primary);
+  }
+
+  .ds-sheet-head {
+    flex: 0 0 auto;
+    padding: 14px 18px 12px;
+    background-color: var(--ds-bg-surface);
+    border-bottom: 1px solid var(--ds-border-hairline);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .ds-sheet-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .ds-sheet-title {
+    margin: 0;
+    font-family: var(--ds-font-display);
+    font-size: 1.15rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ds-text-heading);
+  }
+
+  .ds-sheet-subtitle {
+    margin: 2px 0 0;
+    font-size: 0.84rem;
+    color: var(--ds-text-secondary);
+  }
+
+  .ds-sheet-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+    padding: 16px 18px 22px;
+    background-color: var(--ds-bg-canvas);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .ds-sheet-foot {
+    flex: 0 0 auto;
+    padding: 12px 18px calc(12px + env(safe-area-inset-bottom, 0px));
+    background-color: var(--ds-bg-surface);
+    border-top: 1px solid var(--ds-border-hairline);
+    box-shadow: var(--ds-shadow-bar);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .ds-foot-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  @media (max-width: 720px) {
+    .ds-page {
+      padding: 14px 12px 32px;
+    }
+
+    .ds-kpis {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .ds-sheet-overlay {
+      align-items: flex-end;
+      padding: env(safe-area-inset-top, 0px) 0 0;
+    }
+
+    .ds-sheet {
+      width: 100%;
+      height: var(--ds-app-vh);
+      max-height: var(--ds-app-vh);
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      border-left: none;
+      border-right: none;
+      border-bottom: none;
+    }
+
+    .ds-sheet-head {
+      padding: 12px 14px 10px;
+    }
+
+    .ds-sheet-body {
+      padding: 12px 14px 18px;
+    }
+
+    .ds-sheet-foot {
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .ds-sheet-foot > .ds-btn {
+      width: 100%;
+      order: 2;
+    }
+
+    .ds-foot-group {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+      order: 1;
+    }
+
+    .ds-foot-group .ds-btn {
+      width: 100%;
+      padding: 10px 14px;
+      font-size: 0.88rem;
+    }
+  }
+
+  @media (max-height: 480px) {
+    .ds-sheet-overlay {
+      padding: 4px 8px;
+      align-items: stretch;
+    }
+
+    .ds-sheet {
+      max-height: calc(var(--ds-app-vh) - 8px);
+      border-radius: var(--ds-radius-lg);
+    }
+
+    .ds-sheet-head {
+      padding: 8px 12px;
+      gap: 6px;
+    }
+
+    .ds-sheet-subtitle {
+      display: none;
+    }
+
+    .ds-sheet-body {
+      padding: 10px 12px;
+      gap: 10px;
+    }
+
+    .ds-sheet-foot {
+      padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+    }
+  }
+}

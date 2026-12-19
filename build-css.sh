@@ -18,6 +18,10 @@ cat \
   css/fonts.css \
   css/tokens.css \
   css/variables.css \
+  css/ds/tokens.css \
+  css/ds/layout.css \
+  css/ds/components.css \
+  css/ds/surgery-form.css \
   css/base.css \
   css/sidebar.css \
   css/login.css \

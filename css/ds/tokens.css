@@ -1,0 +1,195 @@
+/* =====================================================================
+   PTDTT MANAGER — DESIGN SYSTEM v2 TOKENS (@layer tokens)
+   FEAT-335 · Kết hợp A (Clinical Precision) + B (Calm Ward)
+   Cô lập bằng CSS @layer để KHÔNG ảnh hưởng 17 màn hình hiện hữu.
+   Kế thừa Navy #1D2357, Dark Mode phòng mổ #0C1022, Zero-Teal tuyệt đối.
+   ===================================================================== */
+
+@layer tokens, layout, components;
+
+@layer tokens {
+  :root,
+  [data-theme="light"] {
+    color-scheme: light;
+
+    /* Typography — kế thừa local WOFF2 từ css/tokens.css */
+    --ds-font-display: var(--font-display, 'Be Vietnam Pro', system-ui, -apple-system, sans-serif);
+    --ds-font-body: var(--font-body, 'Noto Sans', 'Be Vietnam Pro', system-ui, -apple-system, sans-serif);
+    --ds-font-mono: var(--font-mono, 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace);
+
+    /* Core Brand Navy (bất biến, Zero-Teal) */
+    --ds-navy-950: #0C1022;
+    --ds-navy-900: #111542;
+    --ds-navy-800: #1D2357;
+    --ds-navy-700: #293275;
+    --ds-navy-100: #E8EBF6;
+    --ds-navy-50: #F2F4FB;
+
+    /* Calm Ward Surfaces (Light) */
+    --ds-bg-canvas: var(--surface-canvas, #F7F9FC);
+    --ds-bg-surface: var(--surface-card, #FFFFFF);
+    --ds-bg-subtle: var(--surface-subtle, #F1F5F9);
+    --ds-bg-elevated: var(--surface-1, #FFFFFF);
+    --ds-bg-backdrop: rgba(12, 16, 34, 0.56);
+
+    /* Hairlines & Text */
+    --ds-border-hairline: var(--border-default, #E2E8F0);
+    --ds-border-subtle: var(--border-subtle, #EDF2F7);
+    --ds-border-strong: var(--border-strong, #CBD5E1);
+    --ds-text-primary: var(--text-primary, #262D40);
+    --ds-text-heading: var(--text-heading, #1D2357);
+    --ds-text-secondary: var(--text-secondary, #535A6E);
+    --ds-text-muted: var(--text-muted, #697082);
+    --ds-text-inverse: #FFFFFF;
+
+    /* Brand Interactive Accents */
+    --ds-accent-primary: var(--primary-fill, #1D2357);
+    --ds-accent-primary-hover: var(--brand-hover, #333C83);
+    --ds-accent-primary-soft: var(--brand-soft-strong, #E7ECFF);
+    --ds-accent-focus: var(--focus-ring, #1878B4);
+
+    /* Semantic Status Pairs (WCAG 2.1 AA) */
+    --ds-ok-bg: var(--state-success-bg, #F0FAED);
+    --ds-ok-border: var(--leaf-600, #41822E);
+    --ds-ok-text: var(--state-success, #316A20);
+
+    --ds-warn-bg: var(--state-warning-bg, #FFF5EA);
+    --ds-warn-border: var(--amber-500, #BF7900);
+    --ds-warn-text: var(--state-warning, #7E4F00);
+
+    --ds-danger-bg: var(--state-danger-bg, #FFF4F3);
+    --ds-danger-border: var(--state-danger, #CB242D);
+    --ds-danger-text: var(--red-800, #860011);
+
+    --ds-info-bg: var(--state-info-bg, #F0F8FF);
+    --ds-info-border: var(--ocean-600, #1878B4);
+    --ds-info-text: var(--navy-800, #1D2357);
+
+    /* 4 Màu Đường Mổ Chuẩn AA (bất biến) */
+    --ds-ap-mo-bg: #A90042;
+    --ds-ap-mo-on: #FFFFFF;
+    --ds-ap-noisoi-bg: #34A357;
+    --ds-ap-noisoi-on: #111542;
+    --ds-ap-nsth-bg: #7C4CD5;
+    --ds-ap-nsth-on: #FFFFFF;
+    --ds-ap-robot-bg: #333C83;
+    --ds-ap-robot-on: #FFFFFF;
+
+    /* 4 Màu Đường Mổ Dạng Pill Mềm (kế thừa từ css/tokens.css) */
+    --ds-ap-mo-soft-bg: var(--surgery-mo-bg, #FFE6E8);
+    --ds-ap-mo-soft-fg: var(--surgery-mo-fg, #830031);
+    --ds-ap-noisoi-soft-bg: var(--surgery-noisoi-bg, #DEF4E1);
+    --ds-ap-noisoi-soft-fg: var(--surgery-noisoi-fg, #005423);
+    --ds-ap-nsth-soft-bg: var(--surgery-nsth-bg, #EEE9FF);
+    --ds-ap-nsth-soft-fg: var(--surgery-nsth-fg, #4F2494);
+    --ds-ap-robot-soft-bg: var(--surgery-robot-bg, #E7ECFF);
+    --ds-ap-robot-soft-fg: var(--surgery-robot-fg, #333C83);
+
+    /* Tính chất lịch mổ (surgeryType) */
+    --ds-st-ct-bg: var(--stype-chuongtrinh, #1878B4);
+    --ds-st-ct-on: var(--stype-chuongtrinh-on, #FFFFFF);
+    --ds-st-yc-bg: var(--stype-yeucau, #FFC107);
+    --ds-st-yc-on: var(--stype-yeucau-on, #111542);
+    --ds-st-bk-bg: var(--stype-bankhan, #AC011A);
+    --ds-st-bk-on: var(--stype-bankhan-on, #FFFFFF);
+    --ds-st-rb-bg: var(--stype-robot, #333C83);
+    --ds-st-rb-on: var(--stype-robot-on, #FFFFFF);
+
+    /* Toast */
+    --ds-toast-bg: #1D2357;
+    --ds-toast-text: #FFFFFF;
+
+    /* Scale: Spacing (4px), Radius, Elevation (blur <= 20px, zero glow) */
+    --ds-space-1: var(--space-1, 4px);
+    --ds-space-2: var(--space-2, 8px);
+    --ds-space-3: var(--space-3, 12px);
+    --ds-space-4: var(--space-4, 16px);
+    --ds-space-5: var(--space-5, 20px);
+    --ds-space-6: var(--space-6, 24px);
+
+    --ds-radius-xs: 4px;
+    --ds-radius-sm: var(--radius-sm, 8px);
+    --ds-radius-md: var(--radius-md, 10px);
+    --ds-radius-lg: var(--radius-lg, 12px);
+    --ds-radius-sheet: 18px;
+    --ds-radius-pill: 9999px;
+
+    --ds-shadow-card: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
+    --ds-shadow-bar: 0 2px 10px rgba(12, 16, 34, 0.08);
+    --ds-shadow-sheet: var(--shadow-float, 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06));
+
+    /* Motion (Swiss Clinical 140–180ms) */
+    --ds-ease: var(--ease-clinical, cubic-bezier(0.22, 1, 0.36, 1));
+    --ds-motion-fast: 140ms var(--ds-ease);
+    --ds-motion-normal: 180ms var(--ds-ease);
+
+    /* Viewport & Touch Targets */
+    --app-vh: 100dvh;
+    --ds-app-vh: var(--app-vh, 100dvh);
+    --ds-touch-sm: 44px;
+    --ds-touch-md: 48px;
+    --ds-touch-lg: 52px;
+
+    /* Z-Index */
+    --ds-z-sheet: 1200;
+    --ds-z-toast: 10001;
+  }
+
+  /* Dark Mode phòng mổ — nền #0C1022 bắt buộc */
+  [data-theme="dark"] {
+    color-scheme: dark;
+
+    --ds-bg-canvas: #0C1022;
+    --ds-bg-surface: var(--surface-1, #13192E);
+    --ds-bg-subtle: var(--surface-3, #1A223D);
+    --ds-bg-elevated: #1A223D;
+    --ds-bg-backdrop: rgba(4, 6, 16, 0.72);
+
+    --ds-border-hairline: var(--border-default, #242E4F);
+    --ds-border-subtle: var(--border-subtle, #1B2340);
+    --ds-border-strong: var(--border-strong, #3B4975);
+    --ds-text-primary: var(--text-primary, #EEF1FB);
+    --ds-text-heading: var(--text-heading, #FFFFFF);
+    --ds-text-secondary: var(--text-secondary, #C3C9DA);
+    --ds-text-muted: var(--text-muted, #97A0B7);
+    --ds-text-inverse: #FFFFFF;
+
+    --ds-accent-primary: var(--primary-fill, #5867C0);
+    --ds-accent-primary-hover: var(--brand-hover, #4551A4);
+    --ds-accent-primary-soft: var(--brand-soft-strong, #28315E);
+    --ds-accent-focus: var(--focus-ring, #96CBF5);
+
+    --ds-ok-bg: var(--state-success-bg, #13261A);
+    --ds-ok-border: #3DB66A;
+    --ds-ok-text: var(--state-success, #A0D593);
+
+    --ds-warn-bg: var(--state-warning-bg, #2B200F);
+    --ds-warn-border: #DC9536;
+    --ds-warn-text: var(--state-warning, #EEB97C);
+
+    --ds-danger-bg: var(--state-danger-bg, #33141A);
+    --ds-danger-border: #FF708D;
+    --ds-danger-text: var(--state-danger, #FFABA3);
+
+    --ds-info-bg: var(--state-info-bg, #0F2236);
+    --ds-info-border: #5FAEE8;
+    --ds-info-text: var(--state-info, #96CBF5);
+
+    /* Giữ nguyên cặp tương phản AA của 4 đường mổ ở Dark Mode */
+    --ds-ap-mo-bg: #A90042;
+    --ds-ap-mo-on: #FFFFFF;
+    --ds-ap-noisoi-bg: #34A357;
+    --ds-ap-noisoi-on: #111542;
+    --ds-ap-nsth-bg: #7C4CD5;
+    --ds-ap-nsth-on: #FFFFFF;
+    --ds-ap-robot-bg: #333C83;
+    --ds-ap-robot-on: #FFFFFF;
+
+    --ds-toast-bg: #1A223D;
+    --ds-toast-text: #EEF1FB;
+
+    --ds-shadow-card: var(--shadow-card, 0 1px 2px rgba(0, 0, 0, 0.35));
+    --ds-shadow-bar: 0 4px 16px rgba(0, 0, 0, 0.45);
+    --ds-shadow-sheet: var(--shadow-float, 0 10px 20px -4px rgba(0, 0, 0, 0.55), 0 2px 6px -1px rgba(0, 0, 0, 0.35));
+  }
+}
