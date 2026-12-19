@@ -82,7 +82,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Áp dụng animation chuyển Sáng/Tối lan tỏa vòng tròn 750ms (View Transitions API) cho PTDTT Manager (`[FEAT-332]`, build `v2612190903`).
+- Áp dụng animation chuyển Sáng/Tối lan tỏa vòng tròn 750ms (View Transitions API) cho PTDTT Manager (`[FEAT-332]`, commit `7354d4f`, build `v2612190903`).
 - Khóa 2 lớp mềm chống bấm nhầm Ngoài danh mục BVBD, nhắc mềm chi tiết kỹ thuật khi Lưu, chuẩn hóa MO-074/MO-SUP-01 và đồng bộ 3 ca trên VPS (`[FEAT-331]`, commit `e295c65`, build `v2612181434`).
 - Cập nhật điều chỉnh phân công phòng bệnh POD 2 Kỳ 3 (21/12/2026 – 21/02/2027): BS Quy tự giữ P705 + hỗ trợ P706, BSNT Thành thay BS Phương tại P712A/P719 và hỗ trợ 2g P712 (`[FEAT-330]`, commit `8d57b25`).
 - Ẩn cảnh báo mềm (Trực BV và Đợt mới / ghi nhận trùng) khỏi thẻ Lịch mổ tuần, chỉ hiển thị trong Chi tiết ca mổ (`[FEAT-329]`, commit `01b9ad4`).
