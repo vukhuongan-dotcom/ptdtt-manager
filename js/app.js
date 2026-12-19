@@ -849,7 +849,7 @@ const App = {
                 ${session.role ? `<div class="mobile-account-menu-role">${esc(session.role)}</div>` : ''}
             </div>
             <button type="button" role="menuitem" class="mobile-account-menu-item mobile-theme-toggle" id="mobile-theme-toggle-btn"
-                onclick="App.toggleTheme(); App.closeMobileAccountMenu();"
+                onclick="App.toggleTheme(this, { closeMobileMenu: true });"
                 aria-label="${isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'}">
                 <span class="mobile-account-menu-ico" aria-hidden="true">${isDark
                     ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>'
@@ -980,7 +980,7 @@ const App = {
                 <button
                     id="theme-toggle-btn"
                     class="theme-toggle-btn"
-                    onclick="App.toggleTheme()"
+                    onclick="App.toggleTheme(this)"
                     aria-pressed="false"
                     aria-label="Giao diện tối"
                     title="Giao diện tối">
@@ -1366,24 +1366,110 @@ const App = {
         this._updateMetaThemeColor(current);
     },
 
-    toggleTheme() {
-        const current = document.documentElement.getAttribute('data-theme') || 'light';
-        const next = current === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', next);
-        localStorage.setItem('ptdtt_theme', next);
-        this._updateThemeToggleUI(next);
-        this._updateMetaThemeColor(next);
-        this.updateMobileHeader(); // cập nhật icon sun/moon trên mobile header
-        // Re-render dashboard trend chart if active
-        if (window.DashboardPage && typeof DashboardPage.renderTrendChart === 'function') {
-            DashboardPage.renderTrendChart();
-        }
-        // Nếu đang ở trang login, re-render để icon toggle cập nhật
-        const loginContainer = document.getElementById('login-container');
-        if (loginContainer) loginContainer.innerHTML = LoginPage.render();
+    _getThemeToggleIconSvg(isDark, size = 16, animate = false) {
+        const cls = animate ? ' class="theme-icon-spin"' : '';
+        return isDark
+            ? `<svg${cls} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="5"/>
+                <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
+                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
+                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+               </svg>`
+            : `<svg${cls} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+               </svg>`;
     },
 
-    _updateThemeToggleUI(theme) {
+    toggleTheme(triggerEl, opts = {}) {
+        const root = document.documentElement;
+        const current = this._pendingTheme || root.getAttribute('data-theme') || 'light';
+        const next = current === 'dark' ? 'light' : 'dark';
+
+        // FEAT-332: Đo tọa độ tâm nút TRƯỚC khi đóng menu / chạy View Transition
+        let el = (triggerEl && typeof triggerEl.getBoundingClientRect === 'function') ? triggerEl : null;
+        if (!el && document.activeElement && typeof document.activeElement.matches === 'function') {
+            if (document.activeElement.matches('.theme-toggle-btn, .mobile-theme-toggle, .login-theme-toggle')) {
+                el = document.activeElement;
+            }
+        }
+        const rect = el ? el.getBoundingClientRect() : null;
+        const hasRect = Boolean(rect && (rect.width > 0 || rect.height > 0));
+        const x = hasRect ? (rect.left + rect.width / 2) : (window.innerWidth / 2);
+        const y = hasRect ? (rect.top + rect.height / 2) : (window.innerHeight / 2);
+        const radius = Math.hypot(Math.max(x, window.innerWidth - x), Math.max(y, window.innerHeight - y));
+        root.style.setProperty('--theme-vt-x', `${Math.round(x * 100) / 100}px`);
+        root.style.setProperty('--theme-vt-y', `${Math.round(y * 100) / 100}px`);
+        root.style.setProperty('--theme-vt-r', `${Math.ceil(radius)}px`);
+
+        const apply = (animateIcon) => {
+            if (opts && opts.closeMobileMenu && typeof this.closeMobileAccountMenu === 'function') {
+                this.closeMobileAccountMenu();
+            }
+            root.setAttribute('data-theme', next);
+            localStorage.setItem('ptdtt_theme', next);
+            this._updateThemeToggleUI(next, { animateIcon });
+            this._updateMetaThemeColor(next);
+            this.updateMobileHeader(); // cập nhật icon sun/moon trên mobile header
+            // Re-render dashboard trend chart if active
+            if (window.DashboardPage && typeof DashboardPage.renderTrendChart === 'function') {
+                DashboardPage.renderTrendChart();
+            }
+            // Nếu đang ở trang login, cập nhật nút toggle tại chỗ để giữ nguyên ô đang gõ
+            const loginContainer = document.getElementById('login-container');
+            if (loginContainer) {
+                const updatedInPlace = this._updateLoginThemeToggleUI(next, { animateIcon });
+                if (!updatedInPlace && loginContainer.innerHTML.trim() && window.LoginPage && typeof LoginPage.render === 'function') {
+                    loginContainer.innerHTML = LoginPage.render();
+                }
+            }
+        };
+
+        const reducedMotion = Boolean(
+            window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        );
+        if (reducedMotion || typeof document.startViewTransition !== 'function') {
+            this._pendingTheme = null;
+            apply(false);
+            return;
+        }
+
+        if (this._activeThemeTransition) {
+            try { this._activeThemeTransition.skipTransition(); } catch (_) {}
+        }
+
+        this._pendingTheme = next;
+        root.classList.add('theme-vt-active');
+
+        let vt;
+        try {
+            vt = document.startViewTransition(() => {
+                apply(true);
+            });
+        } catch (_) {
+            root.classList.remove('theme-vt-active');
+            this._activeThemeTransition = null;
+            this._pendingTheme = null;
+            apply(false);
+            return;
+        }
+
+        this._activeThemeTransition = vt;
+        const cleanup = () => {
+            if (this._activeThemeTransition === vt) {
+                root.classList.remove('theme-vt-active');
+                this._activeThemeTransition = null;
+                this._pendingTheme = null;
+            }
+        };
+        if (vt && vt.finished && typeof vt.finished.finally === 'function') {
+            vt.finished.catch(() => {}).finally(cleanup);
+        } else {
+            cleanup();
+        }
+    },
+
+    _updateThemeToggleUI(theme, opts = {}) {
         const btn = document.getElementById('theme-toggle-btn');
         if (!btn) return;
         const isDark = (theme || document.documentElement.getAttribute('data-theme')) === 'dark';
@@ -1395,17 +1481,20 @@ const App = {
         const label = document.getElementById('theme-toggle-label');
         if (label) label.textContent = labelText;
         // Swap icon sun / moon
-        btn.innerHTML = isDark
-            ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <circle cx="12" cy="12" r="5"/>
-                <line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-                <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-                <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-                <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-               </svg>`
-            : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
-               </svg>`;
+        btn.innerHTML = this._getThemeToggleIconSvg(isDark, 16, Boolean(opts && opts.animateIcon));
+    },
+
+    _updateLoginThemeToggleUI(theme, opts = {}) {
+        const loginContainer = document.getElementById('login-container');
+        if (!loginContainer) return false;
+        const btn = loginContainer.querySelector('.login-theme-toggle');
+        if (!btn) return false;
+        const isDark = (theme || document.documentElement.getAttribute('data-theme')) === 'dark';
+        btn.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+        btn.setAttribute('aria-label', isDark ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối');
+        btn.title = isDark ? 'Giao diện sáng' : 'Giao diện tối';
+        btn.innerHTML = this._getThemeToggleIconSvg(isDark, 18, Boolean(opts && opts.animateIcon));
+        return true;
     },
 
     _updateMetaThemeColor(theme) {

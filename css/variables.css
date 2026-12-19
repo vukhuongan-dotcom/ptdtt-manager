@@ -84,6 +84,13 @@
     --transition-slow: 180ms cubic-bezier(0.22, 1, 0.36, 1);
     --transition-expressive: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
+    /* Chuyển cảnh Sáng/Tối View Transitions (FEAT-332: lan tỏa vòng tròn chậm êm 750ms) */
+    --theme-vt-x: 50%;
+    --theme-vt-y: 50%;
+    --theme-vt-r: 150vmax;
+    --theme-vt-duration: 750ms;
+    --theme-vt-ease: cubic-bezier(0.4, 0, 0.2, 1);
+
     /* Bóng (giới hạn blur <= 20px, zero glow) */
     --shadow-xl: var(--shadow-float);
     --shadow-glow-primary: none;

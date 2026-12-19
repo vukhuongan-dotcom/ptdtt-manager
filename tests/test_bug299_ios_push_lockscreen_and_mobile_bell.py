@@ -622,6 +622,7 @@ class TestBug299IosPushLockscreenAndMobileBell(unittest.TestCase):
             page.click("#mobile-avatar-menu-btn")
             page.wait_for_selector("#mobile-account-menu #mobile-theme-toggle-btn", state="visible", timeout=5000)
             page.click("#mobile-theme-toggle-btn")
+            page.wait_for_function("() => document.documentElement.getAttribute('data-theme') === 'dark'", timeout=2000)
             self.assertEqual(page.evaluate("() => document.documentElement.getAttribute('data-theme')"), "dark")
 
             # Open Notifications Drawer via bell -> switch to Push Settings
