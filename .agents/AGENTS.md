@@ -9,184 +9,61 @@
 2. **Cấu trúc Hình Tháp Ngược & Khuyến Nghị Mô Hình ở Vị Trí Thứ 3 (`C1–C4` — `Rule v2:R24.3` / `GEMINI.md §0.1`):**
    - **`C1` — `## 1. Đề Xuất Tổng Thể (Executive Proposal)`:** Bắt buộc có Callout `> [!IMPORTANT]` nêu giải pháp cốt lõi (BLUF), mục tiêu và phạm vi ngay dưới `# H1`.
    - **`C2` — `## 2. Việc Cần Quyết Định (Decisions Required)`:** Bắt buộc có Callout `> [!WARNING]` và/hoặc bảng chốt phương án cần Bác sĩ phê duyệt ngay đầu Plan.
-   - **`C3` — Vị trí thứ 3 ngay sau Quyết định (`## 3. Khuyến Nghị Mô Hình Thực Thi (Execution Model Recommendation)`):** Đặt duy nhất 01 mục khuyến nghị mô hình ngay sau `## 2.` (hoặc `### 🤖 Khuyến Nghị Mô Hình Thực Thi` ở cuối `## 2.`), chọn đúng **1 trong 5 cấu hình nội sinh chuẩn** (`v2.36.0` — ngừng `Flash`/`Hybrid`, ngừng `Argon` từ `30/11/2026`):
-     * 🚀 `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`) — **mặc định khuyến nghị hàng đầu** (`Neon Planner` + `Hydrogen Executor`) cho đa số feature, sửa lỗi, refactor đa tệp, Web y tế, pipeline nhiều công cụ.
-     * 🎯 `Orchestrator (Carbon)` (`gemini-pro-orchestrator`) — điều phối 2 Pha chuyên sâu (`Carbon Planner` + `Hydrogen Executor`) cho đại phẫu kiến trúc, bảo mật/`WAL+CAS`, DB/Git/VPS, RCA đa lớp, `/swarm`.
-     * 💠 `Gemini 4 Neon (Extra/XHigh/High/Medium/Low)` — **model đơn mặc định** (`512K` tokens, `Extra` App ⇄ `xhigh` CLI) cho y văn dài, bài báo/NCKH, `.docx` NĐ 30/ISO, `.pptx`, Typst/PDF, `.xlsx`, refactor 1 luồng.
-     * 💎 `Gemini 4 Carbon (High/Medium/Low)` — suy luận sâu nhất 1 luồng cho thiết kế hệ thống mới, `race conditions`, di trú đa repo, pháp lý VBQPPL, thống kê phức tạp.
-     * 🧪 `Gemini 4 Hydrogen (Extra/XHigh/High/Medium/Low)` — `Low–High` thi công nhanh (`/ralph-test`, unit test, boilerplate, worker `/swarm`); `Extra/XHigh` kiểm toán chéo độc lập, thuật toán biên, Paul–Elder (`adhd`, `grill-me`).
+   - **`C3` — Vị trí thứ 3 ngay sau Quyết định (`## 3. Khuyến Nghị Mô Hình Thực Thi (Execution Model Recommendation)`):** Đặt duy nhất 01 mục khuyến nghị mô hình ngay sau `## 2.` (hoặc `### 🤖 Khuyến Nghị Mô Hình Thực Thi` ở cuối `## 2.`), chọn đúng **1 trong 9 cấu hình chuẩn** theo Antigravity `v2.42.0` (`6` Gemini mặc định + `3` Claude 5.5 đối tác chính thức; bổ sung `Gemini Helium` `18/12/2026`; ngừng `Argon` từ `30/11/2026` & ngừng `Flash`/`Hybrid`):
+     * 🚀 `Orchestrator (Neon)` (`gemini-pro-orchestrator-neon`) — **mặc định khuyến nghị hàng đầu** (`Neon Planner` + `Gemini Helium (High)`/`Hydrogen` Executor, cấu hình tại `Settings > Models > Orchestrator Settings` trên Pro/Ultra cá nhân hoặc hover `Orchestrator`; Enterprise/ADC giữ `Carbon`+`Hydrogen`) cho đa số feature, sửa lỗi, refactor đa tệp, Web y tế, script `1–2` tệp, pipeline tài liệu/nhiều công cụ.
+     * 🎯 `Orchestrator (Carbon)` (`gemini-pro-orchestrator`) — điều phối 2 Pha chuyên sâu (`Carbon Planner` + `Gemini Helium (High)`/`Hydrogen` Executor, kèm phanh an toàn lần 2 `enter_plan_mode`) cho đại phẫu kiến trúc liên dự án, bảo mật/`WAL+CAS`, DB/Git/VPS, RCA đa lớp, `/swarm`.
+     * 💠 `Gemini 4 Neon (Extra/XHigh/High/Medium/Low)` — **model đơn mặc định** (ngữ cảnh tối đa `512K` tokens, rẻ hơn `Carbon` `32%` ở mức `High`, tỷ lệ ảo giác thấp nhất; nhãn `Extra` trên App tương ứng `xhigh` trên CLI) cho đọc y văn dài, bài báo/phản biện NCKH, soạn `.docx` NĐ 30/ISO, `.pptx` OpenXML, Typst/PDF, `.xlsx`, refactor đa tệp 1 luồng.
+     * 💎 `Gemini 4 Carbon (High/Medium/Low)` — suy luận sâu nhất 1 luồng xuyên suốt cho thiết kế hệ thống mới, điều kiện tranh chấp (`race conditions`), di trú đa repo, pháp lý VBQPPL, toán thống kê sinh tồn phức tạp.
+     * ⚡ `Gemini Helium (Extra/XHigh/High/Medium/Low)` (`gemini-helium`, `512K` tokens, `High` mặc định, có mặt trên mọi gói) — dẫn đầu phân khúc hiệu suất cao (AA Index v5.1 `55` ở `Extra High`, ngang đỉnh `Hydrogen` ở `High` với `>40%` ít output tokens hơn, nhanh tới `2x`, `SWE-sweep 18.9%` vs `13.5%`, giảm `54%` lượt đọc lặp tệp); **Executor ưu tiên** trong `Orchestrator` Pro/Ultra, worker `/swarm`, subagent song song, `ralph-test`, sửa lỗi/unit test/script nhanh và đọc nhanh `512K` tiết kiệm quota.
+     * 🧪 `Gemini 4 Hydrogen (Extra/XHigh/High/Medium/Low)` — Executor mặc định trên Enterprise/ADC & dự phòng lập trình/bảo trì tốc độ cao (`Low–High`); `Extra/XHigh` cho thuật toán biên khó, kiểm toán chéo độc lập, soi điểm mù Paul–Elder (`adhd`, `grill-me`).
+     * 🎨 `Orchestrator (Opus 5.5)` (`Claude Opus 5.5` Planner + `Gemini Helium`/`Hydrogen` hoặc `Claude Sonnet 5.5` Executor) — thiết kế & thi công Web/UI thẩm mỹ cao (`Editorial Showcase`, landing page, micro-animation), refactor đa tệp đòi hỏi bố cục tinh gọn hoặc góc nhìn kiến trúc độc lập.
+     * 🟣 `Claude Opus 5.5 (thinking)` — phản biện chéo khác hãng (`@verifier` `/swarm`), gỡ lỗi logic/UI tinh vi, biên tập văn phong tự nhiên *(rào chắn: tránh PDF `512K` & phiên dài chưa `/compact` ngừa `thinking block`)*.
+     * 🟠 `Claude Sonnet 5.5 (thinking)` — Frontend/CSS mượt, Executor thay thế và dự phòng quota độc lập khi Gemini chạm trần *(tạm khóa khi bật BYOK Gemini API key)*.
    - **`C4` — `## 4..N. Chi Tiết 1..K — ...`:** Đánh số tuần tự các mục `Chi Tiết 1..K — <Tiêu đề>` ngay sau mục Khuyến nghị Mô hình (hoặc `## 3..N` nếu mục mô hình là H3 cuối phần 2), khối cuối gồm 2 mục Paul–Elder & `Verification Gates`.
-3. **Cấm Tuyệt Đối Model Bên Thứ 3 (`C5` — `Rule v2:R24.4`):** Tuyệt đối không đề xuất/nhắc model bên thứ 3 (`Claude`, `Opus`, `Sonnet`, `Haiku`, `GPT-OSS`, `GPT-4`, `GPT-5`, `ChatGPT`, `Anthropic`, `OpenAI`) trong mục khuyến nghị mô hình của Plan; kiểm chứng tự động qua `ag_lint.py --check brain`.
-4. **Tự Động Kế Thừa Thay Đổi Mang Tính Hệ Thống Theo Mốc Thời Gian (`Rule v2:R02 §5`):** Mọi thay đổi mang tính hệ thống của Bộ Quy tắc Toàn cục Antigravity (`rules.md`, `GEMINI.md`, `AGENTS.md`) tự động có hiệu lực áp dụng xuôi chiều cho dự án này tính từ thời điểm ban hành (`Time-Anchor`, giữ nguyên các tài liệu/artifact lịch sử đã đóng băng trước thời điểm đó trừ khi có yêu cầu riêng).
+3. **Cấm Model Ngoài Chuẩn (`C5` — `Rule v2:R24.4`):** Ngoài `3` cấu hình `Claude 5.5` đối tác chính thức của AG, tuyệt đối không đề xuất/nhắc model ngoài chuẩn (`GPT-OSS`, `GPT-4`, `GPT-5`, `ChatGPT`, `OpenAI`, `Haiku`, hay các bản Claude cũ `3/4`) trong mục khuyến nghị mô hình của Plan; kiểm chứng tự động qua `ag_lint.py --check brain`.
+4. **Tự Động Lan Truyền Thay Đổi Luật & Hạ Tầng Hệ Thống Đủ 4 Lớp (`Rule v2:R02 §5`):** Mọi thay đổi mang tính hệ thống của Antigravity (`rules.md`, `GEMINI.md`, `AGENTS.md`, `skills`/`workflows`, chuẩn Plan/bảo mật) tự động có hiệu lực xuôi chiều cho toàn bộ dự án đang hoạt động tính từ thời điểm ban hành (`Time-Anchor` trong `PROJECT_CONTEXT/infra_manifest.json`, đồng bộ đủ 4 lớp: SSoT toàn cục, `19` `OWNED_ENFORCED` + dự án Drive khai báo, Day-0 + `memory/`, và mirror `~/.claude/` qua L1 `ag_lint.py` & L2 `sync_system_infra_to_projects.py`; giữ nguyên các tài liệu/artifact lịch sử đã đóng băng trừ khi có yêu cầu riêng).
+5. **Hạ Tầng Skill – Workflow Chuẩn (`Time-Anchor: 19/12/2026` — Neo `PROJECT_CONTEXT/infra_manifest.json`):** Hệ thống vận hành tinh gọn gồm **`43` Always-On Skills · `29` On-Demand Skills** (`skills/_on_demand/`, bật/tắt 1s qua `python3 "$AGENTS_ROOT/scripts/manage_on_demand_skill.py" enable|disable <ten>`) **· `15` Workflows · `9` Cấu hình Model**. Định tuyến hợp nhất bắt buộc: văn bản NĐ 30/DOCX/XLSX (`vanphong-pro`), xuất & xử lý PDF (`pdf-toolkit`), quy trình ISO/Typst (`iso_procedure_generator`), slide học thuật/Marp/ca lâm sàng (`pptx-generation`) & deck VIP (`ppt-master`), bài báo/abstract y khoa (`medical-academic-writing`), quy chuẩn đặt tên & `CONTEXT.md` (`context-doc`), quản trị Drive (`folder-template`), Fanpage (`fb-content-planner`), pháp lý & trích dẫn (`tu-van-phap-luat`), nhân sự/thống kê khoa (`ptdtt-manager`), kiểm thử trình duyệt (`ralph-test`), checkpoint/bàn giao (`handoff`), thẩm mỹ web chống AI-slop + pixel WCAG QA (`web-design-craft`), sáng kiến BVBD (`/bvbd-sang-kien`).
 
 ---
 
 ## Thống kê phẫu thuật
 
-### Phân nhóm phẫu thuật khi báo cáo
-
-Khi thống kê và trình bày số liệu phẫu thuật từ db.json, **BẮT BUỘC** tách riêng các nhóm sau:
-
-| Nhóm | Định nghĩa | Field DB |
-|---|---|---|
-| **Phẫu thuật mở** | approachType = `mo` | approachType |
-| **Phẫu thuật nội soi** | approachType = `noisoi` + `nsth` | approachType |
-| **Phẫu thuật Robot** | approachType = `robot` | approachType |
-| **Nội soi tiêu hoá** | method chứa: `ESD`, `ERCP`, `nội soi tiêu hóa`, `nội soi nong`... | method |
-
-> ❌ KHÔNG gộp "Nội soi tiêu hoá" vào "Phẫu thuật nội soi"
-> - Nội soi tiêu hoá = thủ thuật qua đường tự nhiên (ESD, ERCP, nong thực quản...)
-> - Phẫu thuật nội soi = PTNS laparoscopic (cắt đại tràng, cắt túi mật...)
-
-### Phân nhóm theo loại mổ
-
-| Nhóm | surgeryType |
-|---|---|
-| Phẫu thuật chương trình | `chuongtrinh` |
-| Phẫu thuật dịch vụ (= mổ yêu cầu) | `yeucau` |
-| Bán khẩn | `bankhan` |
-
-"Phẫu thuật dịch vụ" = mổ yêu cầu (surgeryType = yeucau)
-
-### Keywords nhận diện Nội soi tiêu hoá
-ESD, ERCP, "nội soi tiêu hóa", "nội soi nong", "cắt polyp qua ngã hậu môn", "Nội soi trực tràng cắt polyp"
+Bắt buộc tách riêng `4` nhóm khi thống kê từ `db.json` (**KHÔNG** gộp *Nội soi tiêu hoá* vào *Phẫu thuật nội soi*): **Phẫu thuật mở** (`approachType = mo`) · **Phẫu thuật nội soi** (`noisoi` + `nsth`) · **Phẫu thuật Robot** (`robot`) · **Nội soi tiêu hoá** (thủ thuật qua đường tự nhiên theo `method`: `ESD`, `ERCP`, `nội soi tiêu hóa`, `nội soi nong`, `cắt polyp qua ngã hậu môn`, `Nội soi trực tràng cắt polyp`). Loại mổ: Chương trình (`chuongtrinh`), Dịch vụ/Yêu cầu (`yeucau`), Bán khẩn (`bankhan`).
 
 ---
 
-## Phân Loại Phẫu Thuật & Quy Tắc Xếp Cột Bác Sĩ Mổ Chính (SSoT 2026)
+## Phân Loại Phẫu Thuật & Xếp Cột Bác Sĩ Mổ Chính (SSoT 2026)
 
-> 📋 **NGUỒN SỰ THẬT DUY NHẤT (SSoT):** Cập nhật ngày 28/10/2026 từ `BVBD_PHÂN LOẠI PHẪU THUẬT_nhóm NGOẠI TIÊU HOÁ.xls` (`309` kỹ thuật: `118` Nội soi + `191` dòng Mở), `Quyết định 1073/QĐ-BVBD` và `KẾT QUẢ XẾP CỘT BÁC SĨ KHOA PT-ĐTT 2026.xlsx`. Tra cứu toàn bộ danh mục 309 kỹ thuật tại `docs/PHAN_LOAI_PHAU_THUAT_VA_XEP_COT_BS_PTDTT.md` (đồng bộ tại `PROJECT_CONTEXT/PHAN_LOAI_PHAU_THUAT_VA_XEP_COT_BS_PTDTT.md`).
+> 📋 SSoT: `docs/PHAN_LOAI_PHAU_THUAT_VA_XEP_COT_BS_PTDTT.md` (`309` kỹ thuật: `118` Nội soi + `191` Mở; QĐ `1073/QĐ-BVBD`).
 
-### 1. Nguyên tắc "Bác sĩ chính cột nào mổ được phẫu thuật loại đó"
-- Đối chiếu song song theo **Đường mổ** (`Mổ mở` tra Sheet `PHẪU THUẬT MỞ`; `Mổ nội soi` tra Sheet `PHẪU THUẬT NỘI SOI`) và **Cột chuyên môn** của `BS mổ chính` (`mainSurgeon`):
-  - **Cột Đặc biệt (`Cột ĐB`):** Mổ chính đúng cột `PT-ĐB`, `PT-I`, `PT-II`, `PT-III` (+ Thủ thuật các loại). Riêng **Phẫu thuật Robot** yêu cầu chứng nhận phê duyệt riêng (`TS. BSCKII. Nguyễn Phú Hữu`).
-  - **Cột I (`Cột 1`):** Mổ chính đúng cột `PT-I`, `PT-II`, `PT-III` (`PT-ĐB` cần duyệt vượt cột theo từng DVKT cụ thể).
-  - **Cột II (`Cột 2`):** Mổ chính đúng cột `PT-II`, `PT-III` (`PT-I`, `PT-ĐB` cần duyệt vượt cột theo từng DVKT cụ thể).
-  - **Cột III (`Cột 3`):** Mổ chính đúng cột `PT-III` (`PT-II`, `PT-I`, `PT-ĐB` cần duyệt vượt cột theo từng DVKT cụ thể).
-  - **Bác sĩ nội trú & Bác sĩ học viên (`Chưa xếp cột`):** Cấm đứng tên `BS mổ chính`; chỉ phụ mổ và chuẩn bị hồ sơ tiền phẫu.
-
-### 2. Bảng Xếp Cột Năm 2026 Của 11 Bác Sĩ Khoa Phẫu Thuật Đại Trực Tràng
-- **Cột Đặc biệt (Mổ mở `ĐB` / Nội soi `ĐB` — 04 BS):** `TS. BSCKII. Nguyễn Phú Hữu` (`id: 1`, Trưởng khoa — có chứng nhận **PT Robot**), `BSCKII. Vũ Khương An` (`id: 2`, Phó Trưởng khoa), `BSCKII. Vũ Ngọc Anh Tuấn` (`id: 4`), `BSCKII. Bùi Hồng Minh Hậu` (`id: 5`).
-- **Cột I (Mổ mở `I` / Nội soi `I` — 01 BS):** `BSCKII. Võ Chí Nguyện` (`id: 6`).
-- **Cột II (Mổ mở `II` / Nội soi `II` — 03 BS):** `ThS. BSCKI. Phạm Vĩnh Phú` (`id: 7`), `ThS. BSCKI. Giao Hữu Trường Quy` (`id: 8`), `ThS. BSCKI. Trịnh Hoàng Minh Đức` (`id: 9`).
-- **Cột III (Mổ mở `III` / Nội soi `III` — 03 BS):** `BSCKI. Trần Như Đức` (`id: 10`), `BSCKI. Lê Văn Hoan` (`id: 11`), `BSCKI. Phạm Thị Tuyết Minh` (`id: 12`).
-- **Lưu ý lâm sàng trọng yếu:** Danh mục `PHẪU THUẬT NỘI SOI` có **`0` kỹ thuật `PT-III`** và chỉ **`03` kỹ thuật `PT-II`** (PTNS mở thông dạ dày, PTNS cắt ruột thừa, PTNS cắt ruột thừa + rửa bụng); danh mục `PHẪU THUẬT MỞ` chỉ có **`07` kỹ thuật `PT-III`** (lấy trĩ tắc mạch, cắt u nhú condylome ống hậu môn, mở thông hồi/hỗng tràng, mở thông dạ dày, mở bụng thăm dò/sinh thiết, nối vị tràng). Trong PTNS Đại trực tràng, các ca không nạo hạch thuộc `PT-I`, còn toàn bộ các ca có nạo vét hạch ung thư / cắt toàn bộ đại tràng / nối đại tràng – ống hậu môn thuộc `PT-ĐB`.
+- **Nguyên tắc:** Đối chiếu theo Đường mổ (`Mổ mở` / `Mổ nội soi`) và Cột của `mainSurgeon`. **PT Robot** cần chứng nhận phê duyệt riêng (`id: 1`). **BSNT / HV** cấm đứng tên `BS mổ chính` (chỉ phụ mổ). Vượt cột phải duyệt theo từng DVKT cụ thể.
+- **Xếp cột 11 BS chính:** **ĐB (`PT-ĐB/I/II/III`):** `1` TS. BSCKII. Nguyễn Phú Hữu *(Robot)*, `2` BSCKII. Vũ Khương An, `4` BSCKII. Vũ Ngọc Anh Tuấn, `5` BSCKII. Bùi Hồng Minh Hậu · **I (`PT-I/II/III`):** `6` BSCKII. Võ Chí Nguyện · **II (`PT-II/III`):** `7` ThS. BSCKI. Phạm Vĩnh Phú, `8` ThS. BSCKI. Giao Hữu Trường Quy, `9` ThS. BSCKI. Trịnh Hoàng Minh Đức · **III (`PT-III`):** `10` BSCKI. Trần Như Đức, `11` BSCKI. Lê Văn Hoan, `12` BSCKI. Phạm Thị Tuyết Minh.
+- **Lưu ý lâm sàng:** Nội soi có `0` `PT-III` và `3` `PT-II`; Mổ mở chỉ có `7` `PT-III`. Ca PTNS có nạo vét hạch ung thư / cắt toàn bộ đại tràng / nối đại tràng–ống hậu môn thuộc `PT-ĐB`.
 
 ---
 
-## Bộ Nhận Diện Thương Hiệu (Brand Identity Standards v1)
+## Bộ Nhận Diện Thương Hiệu & Chuẩn Giao Diện (`BRAND.md` / `DESIGN.md`)
 
-> 🎨 **NGUỒN SỰ THẬT DUY NHẤT (SSoT):** Ban hành ngày 03/10/2026 bởi BS. Vũ Khương An. Chi tiết xem tại `docs/brand/BRAND.md` và `DESIGN.md`.
+- **Logo gốc (`img/logo-khoa.jpg`, MD5 `db144bb49b076d907881e6b04f96f478`):** Giữ nguyên bản đầy đủ trên Sidebar & Mobile header, đặt trong ô nền `#FFFFFF`, bo `10px`, viền `1px solid var(--border)`; cấm cắt xén, vẽ lại SVG hoặc đổi màu gốc.
+- **Hệ màu (Zero-Teal):** Navy `#1D2357` (chính), Ocean `#1878B4` (nhấn), Leaf `#54A83C` (active/thành công), Lime `#90C03C` (trang trí); nền Sáng `#F4F7FD`/`#FFFFFF` · Tối `#0C1022`/`#141A30` (cấm `#000000` và Teal cũ `#0891b2`/`#06b6d4`/`#0e7490`/`#155e75`).
+- **Typography cục bộ (Zero CDN):** `Be Vietnam Pro` (Display/UI) và `Noto Sans` (Body/Bảng/Canvas) `.woff2` tại `/fonts/`.
+- **Màu 4 cách mổ:** Mổ mở `#A90042` (chữ trắng) · Nội soi `#34A357` (chữ Navy `#111542` `--surgery-noisoi-on`) · NSTH `#7C4CD5` (chữ trắng) · Robot `#333C83` (chữ trắng).
+- **Stacking `z-index` Mobile (`<= 768px`):** `.sidebar` (`1000`) `<=` bottom-sheet (`1000`) `<` `.mobile-header` (`1001`) `<` `.network-status-banner` (`1002`) `<` Full-Screen Drawer (`1200`, `position: fixed; inset: 0`, đệm `env(safe-area-inset-top)`) `<` `#search`/`#idle-warning-bar` (`9999`) `<` `#notifications`/`#toast-container` (`10000–10001`). Playwright mobile xác minh `elementFromPoint(cx, cy)` trúng `.modal-close` (`>= 44×44px`), không dùng `force: true`.
+- **Chính tả y khoa (`Utils.toProperCase`):** Bảo toàn chữ số La Mã (`I–V`) và viết tắt (`PT-I..IV`, `PT-ĐB`, `PTNS`, `HM`, `HMNT`, `HV`, `BCN`, `TNT`, `GIST`, `PP`, `ESD`, `NSTH`, `GPB`, `MRI`, `CĐHA`, `TNM`) sau `(`, `[`, `/`.
 
-### 1. Logo Khoa — Nguyên Bản & Đầy Đủ
-- **Tệp nguồn chính thức:** `z7671210353977_f44e88d91f47e3616ae9e99a5b74ebb8.jpg` (Google Drive: `.../06. WEB APP/3. LOGO KHOA/`)
-- **Tệp phân phối trên Web:** `img/logo-khoa.jpg` (MD5: `db144bb49b076d907881e6b04f96f478`).
-- 🛑 **Quy tắc bất biến:**
-  - Luôn sử dụng **Logo gốc đầy đủ** có chữ *"BINH DAN HOSPITAL"* và *"COLORECTAL SURGERY DEPARTMENT"* (`img/logo-khoa.jpg`) trên cả **Sidebar desktop** và **Mobile header**.
-  - **TUYỆT ĐỐI KHÔNG** dùng bản cắt xén `logo-mark.png` hay `logo-symbol.png` thay thế logo trên sidebar/header.
-  - Logo luôn đặt trong ô nền trắng (`#FFFFFF`), bo góc `10px`, có viền `1px solid var(--border)` trên cả nền sáng và dark mode.
-  - Không vẽ lại SVG, không đổi màu pixel gốc, không cắt tròn sát viền.
-
-### 2. Hệ Màu Thương Hiệu Rút Từ Logo
-- **Navy `#1D2357` (Chủ đạo):** Nút chính (`var(--primary-fill)`), tiêu đề, menu active, header mobile dark mode.
-- **Ocean `#1878B4` (Nhấn phụ):** Biểu tượng, box Tổng BN trong báo cáo, link nhấn.
-- **Leaf `#54A83C` (Xanh lá):** Vạch chỉ thị menu active (`3px`), trạng thái thành công.
-- **Lime `#90C03C` (Nõn chuối):** Vòng cung nhận diện, dải gradient trang trí.
-- **Nền & Bề mặt:** Sáng `#F4F7FD` (trang) / `#FFFFFF` (card) · Tối `#0C1022` (trang) / `#141A30` (card). Tuyệt đối không dùng đen tuyền `#000000`.
-- ❌ **CẤM:** Không dùng mã màu teal cũ (`#0891b2`, `#06b6d4`, `#0e7490`, `#155e75`). Tất cả phải dùng CSS variables (`var(--primary)`, `var(--primary-fill)`, `var(--accent)`).
-
-### 3. Typography Cục Bộ (Zero External CDN)
-- ❌ **KHÔNG nạp Google Fonts qua mạng:** Không dùng `fonts.googleapis.com` hay `fonts.gstatic.com`.
-- **Phông Display / Tiêu đề:** `Be Vietnam Pro` (WOFF2 cục bộ tại `/fonts/`) cho `h1–h6`, `.page-title`, `.btn`, `.nav-item`, `.logo-title`, `.modal-title`.
-- **Phông Body / Số liệu / Canvas:** `Noto Sans` (WOFF2 cục bộ tại `/fonts/`) cho nội dung văn bản, bảng dữ liệu, KPI tabular-nums, biểu đồ Chart.js/Canvas, và xuất báo cáo 16h / 7h.
-
-### 4. Quy Chuẩn 4 Cách Mổ (Sắc Độ Lâm Sàng Chuẩn)
-- **Mổ mở:** Đỏ Rose `#A90042` (`--surgery-mo-bg` / `--surgery-mo-fg`) — Chữ trắng.
-- **Nội soi:** Xanh lá Green `#34A357` (`--surgery-noisoi-bg` / `--surgery-noisoi-fg`) — ⚠️ **Chữ Navy `#111542`** (`--surgery-noisoi-on`) để đạt chuẩn tương phản.
-- **Nội soi tiêu hóa (NSTH):** Tím Violet `#7C4CD5` (`--surgery-nsth-bg` / `--surgery-nsth-fg`) — Chữ trắng.
-- **Robot:** Navy đậm `#333C83` (`--surgery-robot-bg` / `--surgery-robot-fg`) — Chữ trắng.
-
-### 5. Quy Chuẩn Lớp Phủ Di Động Toàn Màn Hình & Chính Tả Thuật Ngữ Y Khoa (`RCA-016` / `RCA-017`)
-- **Thang `z-index` chuẩn toàn hệ thống (Cấm đè lớp trên Mobile `<= 768px`):**
-  - `.sidebar` (`100` Desktop / `1000` Mobile bottom-nav) $\le$ `.modal-overlay` bottom-sheet (`1000`) $<$ `.mobile-header` (`1001`) $<$ `.network-status-banner` (`1002`) $<$ **Full-Screen Drawer `#modal-overlay.sap-drawer-overlay.active` (`1200`)** $<$ `#search` / `#idle-warning-bar` (`9999`) $<$ `#notifications` / `#toast-container` / Confirm Dialog (`10000–10001`).
-  - Mọi Drawer/Panel mở toàn màn hình trên di động **BẮT BUỘC** đặt `position: fixed; inset: 0; z-index >= 1200`, khung con dùng `width: 100%; height: 100%; max-height: 100%` (tuyệt đối không dùng `100dvh` trần gây tràn mép trên khi thanh địa chỉ trình duyệt mở), và `.modal-header` **BẮT BUỘC** có đệm `padding-top: calc(... + env(safe-area-inset-top, 0px))` để không chìm dưới Dynamic Island / tai thỏ iOS (`viewport-fit=cover`).
-  - Khi kiểm thử Playwright trên di động, **BẮT BUỘC** xác minh `document.elementFromPoint(cx, cy)` trúng nút đóng `.modal-close` (`>= 44×44px`) và gọi `.click()` thật (cấm dùng `force: true` hoặc gọi tắt `Modal.close()` bằng JS).
-- **Bảo toàn Chữ số La Mã & Từ viết tắt Y khoa trong `Utils.toProperCase()` (`BUG-203`):**
-  - Mọi hàm chuẩn hóa tên/tiêu đề hiển thị trên UI phải nhận diện ranh giới từ sau dấu ngoặc `(`, `[`, `/` và giữ nguyên chữ in hoa cho chữ số La Mã (`I, II, III, IV, V`) cùng danh mục viết tắt chuyên môn (`PT-I..IV`, `PT-ĐB`, `PTNS`, `HM`, `HMNT`, `HV`, `BCN`, `TNT`, `GIST`, `PP`, `ESD`, `NSTH`, `GPB`, `MRI`, `CĐHA`, mã `TNM`), đồng thời không làm biến dạng tên riêng tiếng Việt (như `Nguyễn Thị Tường Vi`, `Lê Văn An`).
-
-### 6. Quy Chuẩn Bổ Sung Tháng 12/2026 (Robot 2 Lớp, Nghi Ác & iOS 26 Header)
-- **Robot 2 lớp (`FEAT-296/298/300`):** Lưu riêng `Mã DVKT BVBD` (gồm 8 DVKT Hinotori) để thống kê cột/Excel; giao diện lâm sàng hiển thị tên kỹ thuật sạch và **ẩn tiền tố `ROBOT-H0x · 03.xxxx.xxxx —`**.
-- **Phụ mổ Robot & UX Nội bộ (`FEAT-290/295`):** Phụ mổ Robot Ca 2–3 trùng `Trực BV` là **cảnh báo mềm** (vẫn cho lưu, đồng bộ 3 tab); giữ nguyên họ tên BN IN HOA trên lịch mổ nội bộ đã đăng nhập; Trưởng/Phó khoa luôn kiêm vai trò BS chính trong *"Việc của tôi"*.
-- **Phân tầng màu bệnh học (`FEAT-293`):** Ác tính xác định = Đỏ · **Nghi ác – chưa GPB (`D37–D48`) = Vàng cảnh báo (`#EAB308`/`#FACC15`)** · Lành tính = Navy.
-- **iOS 26 PWA & Đăng nhập (`FEAT-305`, `BUG-306`):** `.mobile-header::before` & `theme-color` dùng `#FFFFFF` (Light) / `#0C1022` (Dark), `apple-mobile-web-app-status-bar-style="default"`, đệm `--ios-standalone-top-extra: 12px`; đăng nhập PWA chỉ nhớ username (`Zero-password` + focus ô mật khẩu cho Face ID).
+### Quy Chuẩn Bổ Sung Tháng 12/2026 (`19/12/2026` — `FEAT-290 → BUG-333`)
+- **Robot & DVKT 2 lớp (`FEAT-296/298/300/320/327/331`):** Robot lưu riêng 8 DVKT Hinotori (ẩn tiền tố `ROBOT-H0x` trên UI lâm sàng). Mổ mở/Nội soi **tắt 100% tự gán mã** (chỉ gợi ý Top 5 + Thẻ xác nhận Đã chọn); khóa mềm 2 bước `OUTSIDE_CATALOG` (Top 3 gần nhất + `dvktOutsideReason >= 5` ký tự); nhắc mềm 1 chạm khi `method == dvktOfficialName`; tách **Đóng hồi tràng ra da → `MO-074`** (`PT-I`) khỏi **`MO-SUP-01`** (đóng HMNT đại tràng); giữ nguyên `NSTH`.
+- **Lịch mổ tuần, Robot & POD Kỳ 3 (`FEAT-290/315/317/319/329/330`, `BUG-325`):** Phụ mổ Robot Ca 2–3 trùng `Trực BV` là cảnh báo mềm; đã mở khóa Da Vinci; ẩn cảnh báo mềm (`Trực BV`, `Đợt mới`, `XV chờ`) khỏi thẻ tuần (chỉ xem trong Chi tiết ca mổ); POD Kỳ 3 `14/12/2026–21/02/2027` (POD 2 từ `21/12/2026`: BS Quy giữ P705 + hỗ trợ P706, BSNT Thành thay BS Phương P712A/P719 + hỗ trợ P712).
+- **Bệnh học, Delta Sync & Hiệu năng (`FEAT-293/295/318`, `BUG-309`):** Ác tính = Đỏ · Nghi ác `D37–D48` = Vàng · Lành = Navy; giữ họ tên BN IN HOA nội bộ; Trưởng/Phó khoa kiêm BS chính trong *"Việc của tôi"*; dùng `GET /api/data/delta` (`surgeriesDelta` row-level) + chỉ mục `Map` O(1) danh mục DVKT.
+- **UI Swiss Clinical, Thông báo & Theme (`FEAT-305/321/323/324/326/328/332`, `BUG-306/322/333`):** iOS 26 header `#FFFFFF`/`#0C1022` + `--ios-standalone-top-extra: 12px`; đăng nhập nhớ chỉ username + phụ đề 1 dòng; Mobile 5 tab ghim (ĐD/BSNT/HV ghim `Báo cáo` slot #4); thông báo đa đầu việc (modal + hàng đợi + Lyria 4 Mẫu A, tắt âm khi `navigator.webdriver === true`); chuyển Sáng/Tối lan tỏa vòng tròn `750ms` (`View Transitions API`) + `color-scheme: light/dark` + ghi đè `:-webkit-autofill`.
 
 ---
 
-## Quy tắc Vận hành & Triển khai (Deployment Protocol)
+## Triển Khai (Auto-Deploy) & Quản Trị Lỗi `Rule v2:R45`
 
-### Quy tắc Auto-Deploy sau khi điều chỉnh xong (Auto-Deploy on Adjustment Done)
-
-> 🛑 **NGUYÊN TẮC BẮT BUỘC RIÊNG CHO DỰ ÁN PTDTT MANAGER**
-> - **Ban hành:** 22/09/2026 theo chỉ đạo của User.
-> - **Phạm vi áp dụng:** Codebase `ptdtt-manager` và máy chủ `khoaptdtt.info.vn`.
-> - **Ủy quyền đặc quyền:** Được miễn trừ bước dừng lại xin lệnh duyệt deploy thủ công tại R01 Phase 2 (Deployment Gate) của `rules.md`.
-
-Mỗi khi Agent thực hiện bất kỳ điều chỉnh, nâng cấp tính năng, sửa lỗi logic hoặc cập nhật giao diện nào trong dự án:
-
-1. **Syntax Verification Gate (BẮT BUỘC 100%):**
-   - Quét kiểm tra cú pháp toàn bộ file JS: `node --check js/*.js`.
-   - Nếu có bất kỳ lỗi cú pháp nào: **DỪNG LẠI NGAY LẬP TỨC**, sửa lỗi triệt để, tuyệt đối KHÔNG commit hoặc deploy mã nguồn lỗi.
-2. **Đồng bộ Phiên bản & Build CSS (nếu có sửa CSS/JS):**
-   - Sinh version mới theo thời gian thực: `YYMMDDHHMM` (ví dụ: `2609221246`).
-   - Cập nhật đồng bộ 3 vị trí: `index.html` (REQUIRED_VER & app.bundle.css), `sw.js` (CACHE_NAME), `js/store.js` (CLIENT_BUILD).
-3. **Tự Động Commit & Push Git:**
-   - Commit với thông điệp rõ ràng theo chuẩn Conventional Commits (`fix:`, `feat:`, `style:`, `refactor:`).
-   - Push lên nhánh `main` của GitHub (`git push origin main`).
-4. **Tự Động Deploy lên Máy chủ Production (Zero-Prompt Auto-Deploy):**
-   - Tự động chạy lệnh deploy lên máy chủ `root@180.93.138.83`:
-     ```bash
-     ssh -o StrictHostKeyChecking=no root@180.93.138.83 \
-       "cd /var/www/ptdtt-manager && git pull origin main && systemctl restart ptdtt"
-     ```
-   - **TUYỆT ĐỐI KHÔNG DỪNG LẠI HỎI LỆNH DUYỆT DEPLOY TỪ USER.**
-5. **Live Smoke Test & Tự Động Mở Chrome (Rule 1.5):**
-   - Kiểm tra HTTP Status: `curl -sI https://khoaptdtt.info.vn/` (phải trả về `200 OK`).
-   - Tự động mở Google Chrome: `open -a "Google Chrome" "https://khoaptdtt.info.vn/"`.
-   - Báo cáo kết quả hoàn thành trong khung chat kèm đường dẫn trực tiếp có thể bấm được: `👉 https://khoaptdtt.info.vn/`.
-
----
-
-## Quy tắc Học tập & Quản trị Lỗi & Tính Năng Mới liên tục (Continuous Bug & Feature Learning Protocol)
-
-### Quy tắc Tự động Ghi nhận 100% Lỗi & Tính Năng Mới vào Bảng Tổng hợp (Auto-Registry Mandate 100%)
-
-> 🛑 **NGUYÊN TẮC BẮT BUỘC RIÊNG CHO DỰ ÁN PTDTT MANAGER**
-> - **Ban hành ban đầu:** 27/09/2026.
-> - **Kiện toàn & Nâng cấp 100% Lỗi & Tính năng:** 09/10/2026 theo chỉ đạo của BS. Vũ Khương An.
-> - **Hồ sơ lưu trữ Single Source of Truth (SSoT):** `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md` (đồng bộ tại `docs/BUG_FIX_REGISTRY.md`).
-
-Mỗi khi Agent thực hiện bất kỳ việc **SỬA LỖI (BUG)** hoặc **PHÁT TRIỂN / NÂNG CẤP TÍNH NĂNG MỚI (FEAT)** nào trong dự án `ptdtt-manager`, Agent **BẮT BUỘC TỰ ĐỘNG GHI NHẬN 100%** vào Bảng tổng hợp lỗi & tính năng của dự án ngay trong đợt commit/deploy đó, tuyệt đối không được bỏ sót:
-1. **Mã số tiếp nối liên tục:** `BUG-xxx` cho sửa lỗi hoặc `FEAT-xxx` cho tính năng mới (ví dụ: `BUG-161`, `FEAT-162`, `FEAT-163`, `FEAT-164`...). Cả lỗi và tính năng dùng chung một chuỗi STT tăng dần.
-2. **Thời gian ghi nhận:** `YYYY-MM-DD`.
-3. **Commit Hash & Liên kết commit:** [`<short-hash>`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/<hash>).
-4. **Phân hệ bị ảnh hưởng:** (Lịch mổ, Thống kê PT, Lịch trực, Báo cáo 7h/16h, Nhân sự, Tổ đặc trách, Auth, VPS, UI/UX...).
-5. **Nội dung tóm tắt & Bản chất kỹ thuật:**
-   - Đối với BUG: Nêu rõ hiện tượng (symptoms), nguyên nhân gốc rễ (Root Cause Analysis - RCA) và giải pháp kỹ thuật đã áp dụng.
-   - Đối với FEAT: Nêu rõ mục tiêu tính năng, kiến trúc thay đổi, các file sửa đổi và phiên bản build (`vYYMMDDHHMM`).
-6. **Đồng bộ song hành 100%:** Luôn ghi đồng thời vào cả 2 file:
-   - `docs/BUG_FIX_REGISTRY.md`
-   - `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`
-7. **Công cụ thực thi tự động & Chốt chặn Git Hook (`scripts/register_bug_feat.py`, `.git/hooks/pre-commit` & `commit-msg` — Kiện toàn 01/11/2026):**
-   - Trước khi chạy `git commit` cho bất kỳ thay đổi mã nguồn hoặc `fix:`/`feat:` nào, chạy `python3 scripts/register_bug_feat.py add --kind {BUG|FEAT} --scope "..." --title "..." --context "..." --solution "..." --build <YYMMDDHHMM> --version-note "..."` để tự động cấp số `STT` + mã định danh tăng dần, cập nhật bảng thống kê đầu trang, ghi dòng changelog vào `version.md` và nhân bản khớp mã băm `SHA-256` sang cả 2 tệp SSoT.
-   - Sau khi `git commit`, chạy `python3 scripts/register_bug_feat.py backfill-sha` để gắn liên kết commit GitHub thực tế vào dòng vừa tạo.
-   - Bộ Git Hooks (`.git/hooks/pre-commit` & `.git/hooks/commit-msg`, cài đặt từ `scripts/install-git-hooks.sh`) tự động kiểm tra cú pháp JS/Python, khớp `SHA-256` Dual SSoT và chặn cứng mọi commit sửa mã nguồn / `fix:` / `feat:` nếu thiếu dòng ghi sổ mới hoặc thiếu `version.md`.
-
-> ⚠️ **Quy chuẩn thực thi:** Thao tác ghi nhận này diễn ra đồng thời với bước commit và auto-deploy, đảm bảo tri thức kỹ thuật được tích lũy liên tục vào Brain của dự án, ngăn chặn triệt để nguy cơ tái diễn lỗi cũ trong tương lai.
-
----
-
-## Cam kết Bảo vệ Dữ liệu Cá nhân & An ninh Y tế (Strict Zero-PHI Protocol)
-
-> 🔒 **NGUYÊN TẮC BẢO MẬT & ZERO-PHI BẮT BUỘC (LUẬT 91/2025/QH15)**
-1. **Tuân thủ pháp luật:** Nghiêm ngặt tuân thủ Luật Khám bệnh, chữa bệnh số 15/2023/QH15, Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15 và Nghị định số 356/2025/NĐ-CP.
-2. **Chế độ Strict Zero-PHI:** Toàn bộ dữ liệu phẫu thuật lưu trữ trong `data/db.json` và các bản sao lưu `data/snapshots/`, `data_backups/` phải được khử định danh (De-identified); tuyệt đối cấm đưa thông tin định danh cá nhân nhạy cảm của người bệnh (số CCCD/CMND, địa chỉ nhà riêng, số điện thoại) vào kho lưu trữ mã nguồn Git công khai.
+- **Auto-Deploy (`khoaptdtt.info.vn`, miễn duyệt deploy thủ công `R01 Phase 2` từ `22/09/2026`):**
+  1. `node --check js/*.js` PASS `100%` (lỗi cú pháp → dừng ngay).
+  2. Nếu sửa CSS/JS: chạy `bash build-css.sh <YYMMDDHHMM>`, đồng bộ `index.html` (`SW_BUILD_VER`, `REQUIRED_VER`, `?v=`), `js/store.js` (`CLIENT_BUILD`) và **`sw.js` (`CACHE_VERSION`** — KHÔNG `sed` vào `CACHE_NAME = 'ptdtt-v' + CACHE_VERSION`).
+  3. Commit (Conventional Commits) → `git push origin main` → SSH `root@180.93.138.83` (`cd /var/www/ptdtt-manager && git pull --ff-only origin main && systemctl restart ptdtt`) → `curl -sI https://khoaptdtt.info.vn/` (`HTTP 200`) → `open -a "Google Chrome" "https://khoaptdtt.info.vn/"` (`Rule v2:R31`).
+- **Sổ lỗi & Tính năng `Rule v2:R45` (SSoT kép: `docs/BUG_FIX_REGISTRY.md` & `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`):** Mọi `BUG`/`FEAT` đi qua `~/Projects/_agents/scripts/project_registry_gate.py`: mở `OPEN` (`--payload-stdin`) → `run-verify-cmd` lấy `VerificationReceipt v1` (`exit_code == 0`) → đóng `VERIFIED_CLOSED` → commit (không stage tệp ngoài phạm vi) → `python3 scripts/register_bug_feat.py backfill-sha --id <ID> --sha <SHA>`.
+- **Zero-PHI (Luật 91/2025/QH15 & NĐ 356/2025/NĐ-CP):** Khử định danh toàn bộ dữ liệu xuất/push/artifact; cấm đưa CCCD/CMND/địa chỉ/SĐT bệnh nhân vào Git hoặc Web Push màn hình khóa.
