@@ -5,7 +5,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 12; // Increment this when SAMPLE data changes (v12: onboard 4 PGY-1 BSNT ID 53-56)
-const CLIENT_BUILD = 2612202050;
+const CLIENT_BUILD = 2612202116;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',

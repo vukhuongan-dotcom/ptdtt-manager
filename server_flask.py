@@ -2228,11 +2228,16 @@ def apply_gender_backfill_batch():
     """FEAT-349: Atomically apply a validated batch of surgery gender updates with automatic backup."""
     body = request.get_json(force=True, silent=True) or {}
     updates = body.get('updates')
+    deferred_ids_raw = body.get('deferredIds') or []
     create_backup = bool(body.get('createBackup', True))
     overwrite = bool(body.get('overwrite', False))
-    if not isinstance(updates, list) or not updates:
+    if not isinstance(updates, list):
+        updates = []
+    if not isinstance(deferred_ids_raw, list):
+        deferred_ids_raw = []
+    if not updates and not deferred_ids_raw:
         return jsonify({'error': 'Danh sách updates không hợp lệ.'}), 400
-    if len(updates) > 5000:
+    if len(updates) + len(deferred_ids_raw) > 5000:
         return jsonify({'error': 'Tối đa 5.000 bản ghi mỗi lần lưu.'}), 400
 
     allowed_sources = {'his_import', 'manual_review', 'robot_sync', 'name_rule_high'}
@@ -2250,7 +2255,16 @@ def apply_gender_backfill_batch():
             continue
         clean_updates[sid] = (g, src)
 
-    if not clean_updates:
+    clean_deferred = set()
+    for item in deferred_ids_raw:
+        try:
+            sid = int(item)
+        except (TypeError, ValueError):
+            continue
+        if sid > 0 and sid not in clean_updates:
+            clean_deferred.add(sid)
+
+    if not clean_updates and not clean_deferred:
         return jsonify({'error': 'Không có bản ghi hợp lệ để cập nhật.'}), 422
 
     _ensure_data_dir()
@@ -2283,8 +2297,10 @@ def apply_gender_backfill_batch():
             os.replace(tmp_b, bpath)
 
         updated_count = 0
+        deferred_count = 0
         skipped_count = 0
         remaining_missing = 0
+        now_vn_iso = _now_vn().isoformat()
         for s in surgs:
             if not isinstance(s, dict):
                 continue
@@ -2295,15 +2311,19 @@ def apply_gender_backfill_batch():
                 if not cur_g or (overwrite and cur_g != new_g):
                     s['gender'] = new_g
                     s['genderSource'] = new_src
+                    s.pop('genderDeferredAt', None)
                     updated_count += 1
                     cur_g = new_g
                 else:
                     skipped_count += 1
+            elif sid in clean_deferred and not cur_g:
+                s['genderDeferredAt'] = now_vn_iso
+                deferred_count += 1
             if not cur_g and s.get('isTestSandboxCase') is not True:
                 remaining_missing += 1
 
         revs = data.setdefault('_revisions', {})
-        if updated_count > 0:
+        if updated_count > 0 or deferred_count > 0:
             revs['surgeries'] = int(revs.get('surgeries', 1) or 1) + 1
             data['_lastModified'] = datetime.now().isoformat()
             tmp = DATA_FILE + '.tmp'
@@ -2316,6 +2336,7 @@ def apply_gender_backfill_batch():
     return jsonify({
         'ok': True,
         'updatedCount': updated_count,
+        'deferredCount': deferred_count,
         'skippedCount': skipped_count,
         'remainingMissingCount': remaining_missing,
         'surgeriesRevision': int(revs.get('surgeries', 1) or 1),

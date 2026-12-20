@@ -226,6 +226,209 @@ class TestFeat349GenderBackfill(unittest.TestCase):
                     os.environ[k] = v
             tmp_obj.cleanup()
 
+    def test_02_keyboard_arrow_scroll_m_load_more_and_unsure_button3_defer_to_bottom(self) -> None:
+        orig_env = {k: os.environ.get(k) for k in ("PTDTT_DATA_DIR", "PTDTT_LOG_DIR", "JWT_SECRET", "PTDTT_TESTING")}
+        tmp_obj = tempfile.TemporaryDirectory(prefix="ptdtt_feat355_")
+        tmp_root = pathlib.Path(tmp_obj.name)
+        data_dir = tmp_root / "data"
+        log_dir = tmp_root / "logs"
+        data_dir.mkdir(parents=True, exist_ok=True)
+        log_dir.mkdir(parents=True, exist_ok=True)
+
+        surgs = []
+        for i in range(70):
+            day = 28 - (i % 28)
+            month = 12 - (i // 28)
+            surgs.append({
+                "id": 5000 + i,
+                "date": f"2026-{month:02d}-{day:02d}",
+                "patientName": f"TRẦN PHÚC ANH {i:02d}",
+                "birthYear": 1970 + (i % 30),
+                "gender": "",
+                "diagnosis": "Trĩ nội độ 3",
+                "method": "Longo",
+                "approachType": "mo",
+                "surgeryType": "chuongtrinh",
+            })
+        # Ensure newest is 5000 (2026-12-28) and second is 5001 (2026-12-27)
+        surgs.sort(key=lambda x: x["date"], reverse=True)
+        db_seed = {
+            "staff": [{"id": 2, "name": "Vũ Khương An", "title": "BSCKII.", "role": "BS Phó trưởng khoa", "active": True}],
+            "surgeries": surgs,
+            "schedules": [],
+            "notifications": [],
+        }
+        (data_dir / "db.json").write_text(json.dumps(db_seed, ensure_ascii=False), encoding="utf-8")
+        (data_dir / "auth.json").write_text('{"users":{}}', encoding="utf-8")
+        import shutil
+        shutil.copy2(REPO_ROOT / "data" / "procedure_catalog_2026_v1.json", data_dir / "procedure_catalog_2026_v1.json")
+        shutil.copy2(REPO_ROOT / "data" / "disease_taxonomy_2026.json", data_dir / "disease_taxonomy_2026.json")
+
+        os.environ["PTDTT_DATA_DIR"] = str(data_dir)
+        os.environ["PTDTT_LOG_DIR"] = str(log_dir)
+        os.environ["JWT_SECRET"] = "feat355-unit-test-secret-2026-gender-backfill-ui"
+        os.environ["PTDTT_TESTING"] = "1"
+
+        sf = importlib.reload(sys.modules["server_flask"]) if "server_flask" in sys.modules else importlib.import_module("server_flask")
+        pw_hash = sf._hash_password("Feat355!Test2026")
+        users = {
+            "admin": {"passwordHash": pw_hash, "name": "Vũ Khương An", "title": "BSCKII.", "role": "BS Phó trưởng khoa", "staffId": 2, "isAdmin": True, "isSuperAdmin": True, "mustChangePassword": False, "disabled": False, "sessionEpoch": 1},
+        }
+        (data_dir / "auth.json").write_text(json.dumps({"users": users}, ensure_ascii=False), encoding="utf-8")
+        tok_admin = sf._create_jwt("admin", users["admin"])
+
+        # API check: deferredIds persists genderDeferredAt without touching gender, then clearing works when gender is set
+        client = sf.app.test_client()
+        r_def = client.post(
+            "/api/surgeries/gender-backfill/batch",
+            headers={"Authorization": f"Bearer {tok_admin}", "Content-Type": "application/json"},
+            data=json.dumps({"updates": [], "deferredIds": [5000]}),
+        )
+        self.assertEqual(r_def.status_code, 200)
+        d_def = r_def.get_json()
+        self.assertEqual(d_def["deferredCount"], 1)
+        self.assertEqual(d_def["updatedCount"], 0)
+        self.assertEqual(d_def["remainingMissingCount"], 70)
+        db_mid = json.loads((data_dir / "db.json").read_text(encoding="utf-8"))
+        rec_5000 = next(x for x in db_mid["surgeries"] if x["id"] == 5000)
+        self.assertTrue(rec_5000.get("genderDeferredAt"))
+        self.assertEqual(rec_5000.get("gender"), "")
+
+        # Clear deferred flag on DB so Playwright starts fresh with all 70 non-deferred
+        rec_5000.pop("genderDeferredAt", None)
+        (data_dir / "db.json").write_text(json.dumps(db_mid, ensure_ascii=False), encoding="utf-8")
+
+        import socket
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as _s:
+            _s.bind(("127.0.0.1", 0))
+            port = int(_s.getsockname()[1])
+        srv = make_server("127.0.0.1", port, sf.app, threaded=True)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        base_url = f"http://127.0.0.1:{port}"
+        try:
+            sess_a = {"staffId": 2, "username": "admin", "name": "Vũ Khương An", "role": "BS Phó trưởng khoa", "title": "BSCKII.", "isAdmin": True, "isSuperAdmin": True, "mustChangePassword": False}
+            with sync_playwright() as pw:
+                browser = pw.chromium.launch(headless=True)
+                for theme in ("light", "dark"):
+                    ctx = browser.new_context(viewport={"width": 1440, "height": 900}, service_workers="block")
+                    ctx.route("**/api/emr*", lambda r: r.fulfill(status=200, content_type="application/json", body='{"available":false,"patients":[]}'))
+                    ctx.add_init_script(f"""
+                        localStorage.setItem('ptdtt_jwt', {json.dumps(tok_admin)});
+                        localStorage.setItem('ptdtt_session', {json.dumps(json.dumps(sess_a, ensure_ascii=False))});
+                        localStorage.setItem('ptdtt_onboarding_done', 'true');
+                        localStorage.setItem('ptdtt_icon_guide_seen', '1');
+                        localStorage.setItem('ptdtt_theme', {json.dumps(theme)});
+                    """)
+                    page = ctx.new_page()
+                    cerr, perr = [], []
+                    page.on("console", lambda m: cerr.append(m.text) if (m.type == "error" and "emr.com.vn" not in m.text) else None)
+                    page.on("pageerror", lambda e: perr.append(str(e)))
+                    try:
+                        page.goto(base_url + "/", wait_until="load")
+                        page.wait_for_function("() => Boolean(typeof Store !== 'undefined' && Store._hasLoadedServerOnce === true)", timeout=15000)
+                        page.evaluate("() => App.navigate('surgery-stats')")
+                        page.wait_for_selector("#sstats-gender-backfill-btn", timeout=10000).click()
+                        page.wait_for_selector("#gb-modal-root", timeout=5000)
+
+                        if theme == "light":
+                            # Initial 60 visible rows + [M] button
+                            self.assertEqual(page.locator(".sstats-gb-row").count(), 60)
+                            self.assertIn("[M]", page.inner_text("#gb-more-btn"))
+
+                            # ArrowDown moves focus and auto-scrolls list
+                            for _ in range(12):
+                                page.keyboard.press("ArrowDown")
+                            scroll_after_down = page.evaluate("() => document.getElementById('gb-list').scrollTop")
+                            focus_idx = page.evaluate("() => Number(document.querySelector('.sstats-gb-row.is-focus')?.dataset.gbIdx || -1)")
+                            self.assertEqual(focus_idx, 12)
+                            self.assertGreater(scroll_after_down, 0)
+
+                            # ArrowUp moves focus back up
+                            page.keyboard.press("ArrowUp")
+                            focus_idx_up = page.evaluate("() => Number(document.querySelector('.sstats-gb-row.is-focus')?.dataset.gbIdx || -1)")
+                            self.assertEqual(focus_idx_up, 11)
+
+                            # 'M' loads more rows (60 -> 70) and removes #gb-more-btn
+                            page.keyboard.press("m")
+                            page.wait_for_timeout(120)
+                            self.assertEqual(page.locator(".sstats-gb-row").count(), 70)
+                            self.assertEqual(page.locator("#gb-more-btn").count(), 0)
+
+                            # Move to top, press '3' (Không chắc) on newest row, '1' (Nam) on second row
+                            for _ in range(12):
+                                page.keyboard.press("ArrowUp")
+                            first_id = int(page.locator(".sstats-gb-row").nth(0).get_attribute("data-gb-id"))
+                            second_id = int(page.locator(".sstats-gb-row").nth(1).get_attribute("data-gb-id"))
+                            page.keyboard.press("3")
+                            page.wait_for_timeout(80)
+                            page.keyboard.press("1")
+                            page.wait_for_timeout(80)
+
+                            # Check WCAG AA contrast on selected unsure button before save
+                            ratio = page.evaluate("""() => {
+                                const parseRgb = (s) => (String(s || '').match(/[\\d.]+/g) || [0,0,0,1]).slice(0,4).map(Number);
+                                const lin = (v) => { const c = v/255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+                                const lum = ([r,g,b]) => 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+                                const el = document.querySelector('.sstats-gb-choice.is-unsure.is-selected');
+                                const fg = parseRgb(getComputedStyle(el).color);
+                                const bg = parseRgb(getComputedStyle(el).backgroundColor);
+                                const l1 = lum(fg.slice(0,3)), l2 = lum(bg.slice(0,3));
+                                return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
+                            }""")
+                            self.assertGreaterEqual(ratio, 4.5)
+
+                            # Save batch -> second_id removed, first_id moves to VERY LAST row with deferred tag!
+                            self.assertIn("2 ca", page.inner_text("#gb-save-btn"))
+                            self.assertIn("1 không chắc", page.inner_text("#gb-save-btn"))
+                            page.click("#gb-save-btn")
+                            page.wait_for_timeout(400)
+                            page.keyboard.press("m")
+                            page.wait_for_timeout(120)
+                            row_ids = page.evaluate("() => [...document.querySelectorAll('.sstats-gb-row')].map(el => Number(el.dataset.gbId))")
+                            self.assertNotIn(second_id, row_ids)
+                            self.assertEqual(row_ids[-1], first_id)
+                            self.assertEqual(page.locator(".sstats-gb-row").last.locator(".sstats-gb-deferred-tag").count(), 1)
+
+                            # Re-opening preserves bottom-of-list order
+                            page.click("#gb-close-btn")
+                            page.wait_for_timeout(150)
+                            page.click("#sstats-gender-backfill-btn")
+                            page.wait_for_selector("#gb-modal-root", timeout=5000)
+                            page.keyboard.press("M")
+                            page.wait_for_timeout(120)
+                            reopen_ids = page.evaluate("() => [...document.querySelectorAll('.sstats-gb-row')].map(el => Number(el.dataset.gbId))")
+                            self.assertEqual(reopen_ids[-1], first_id)
+                        else:
+                            # Dark theme WCAG AA contrast check on button 3 selected
+                            page.keyboard.press("3")
+                            page.wait_for_timeout(80)
+                            ratio_dark = page.evaluate("""() => {
+                                const parseRgb = (s) => (String(s || '').match(/[\\d.]+/g) || [0,0,0,1]).slice(0,4).map(Number);
+                                const lin = (v) => { const c = v/255; return c <= 0.03928 ? c/12.92 : Math.pow((c+0.055)/1.055, 2.4); };
+                                const lum = ([r,g,b]) => 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+                                const el = document.querySelector('.sstats-gb-choice.is-unsure.is-selected');
+                                const fg = parseRgb(getComputedStyle(el).color);
+                                const bg = parseRgb(getComputedStyle(el).backgroundColor);
+                                const l1 = lum(fg.slice(0,3)), l2 = lum(bg.slice(0,3));
+                                return (Math.max(l1,l2)+0.05)/(Math.min(l1,l2)+0.05);
+                            }""")
+                            self.assertGreaterEqual(ratio_dark, 4.5)
+
+                        self.assertEqual(cerr, [])
+                        self.assertEqual(perr, [])
+                    finally:
+                        ctx.close()
+                browser.close()
+        finally:
+            srv.shutdown()
+            srv.server_close()
+            for k, v in orig_env.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+            tmp_obj.cleanup()
+
 
 if __name__ == "__main__":
     unittest.main()

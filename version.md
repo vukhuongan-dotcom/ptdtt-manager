@@ -10,7 +10,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612202050`
+> 📌 **Current Build Stamp:** `2612202116`
 
 ---
 
@@ -94,6 +94,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-355: Hộp thoại Bổ sung giới tính thêm điều hướng ↑/↓ tự cuộn theo dòng, phím M mở thêm +60 ca, nút/phím 3 'Không chắc' đẩy xuống cuối danh sách khi lưu đợt (v2612202116) (`[FEAT-355]`, build `v2612202116`).
 - FEAT-354: Tiếp nhận 4 BSNT năm 1 khóa 2026–2029 (ID 53–56), hỗ trợ kích hoạt tài khoản đúng giờ VN (+07:00) lúc 07:00 21/12/2026, phân công 3 POD theo PA-A (4–4–3) kèm badge NT1 chuẩn WCAG AA và đồng bộ hướng dẫn (v2612202050) (`[FEAT-354]`, commit `7641014`, build `v2612202050`).
 - FEAT-353: Bổ sung thống kê giới tính toàn diện (Bộ lọc 4 trạng thái, KPI 5 thẻ n_valid, Phân tầng × Tính chất, Tháp tuổi × Giới tính, cột Nam/Nữ trên Ma trận ICD-10, Top 12, Theo tháng, Drilldown, tự cập nhật sau backfill, Excel 6 sheet GioiTinh_PhanTang & In PDF) vào tab Mô hình bệnh tật (v2612201956) (`[FEAT-353]`, commit `d61bf34`, build `v2612201956`).
 - Bổ sung BS. Tuyết Minh (12), BS. Như Đức (10) và BS. Hoan (11) vào danh sách Phụ 1 Robot (`[FEAT-352]`, commit `ce1eed9`).

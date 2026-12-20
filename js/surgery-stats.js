@@ -5523,6 +5523,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
             hintFilter: 'all',
             search: '',
             drafts: new Map(),
+            deferredDrafts: new Set(),
             focusIdx: 0,
             importStats: null,
             importUpdates: [],
@@ -5540,7 +5541,16 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 if (state.hintFilter === 'neutral' && hint) return false;
                 if (q && !fold([s.patientName, s.birthYear, s.diagnosis, s.method].join(' ')).includes(q)) return false;
                 return true;
-            }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+            }).sort((a, b) => {
+                const aDef = a.genderDeferredAt ? 1 : 0;
+                const bDef = b.genderDeferredAt ? 1 : 0;
+                if (aDef !== bDef) return aDef - bDef;
+                if (aDef && bDef) {
+                    const cmpDef = String(a.genderDeferredAt).localeCompare(String(b.genderDeferredAt));
+                    if (cmpDef !== 0) return cmpDef;
+                }
+                return String(b.date || '').localeCompare(String(a.date || ''));
+            });
         };
 
         Modal.open('👤 Bổ sung giới tính cho các ca mổ cũ (2025–2026)', `
@@ -5564,7 +5574,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                         </select>
                         <input id="gb-search" type="search" class="form-input" placeholder="Tìm họ tên, năm sinh, chẩn đoán..." />
                     </div>
-                    <p class="sstats-gb-shortcut">Phím tắt: <strong>1</strong> = Nam · <strong>2</strong> = Nữ · <strong>↑/↓</strong> chuyển dòng · <strong>Enter</strong> chấp nhận gợi ý (không tự lưu khi chưa bấm Lưu đợt).</p>
+                    <p class="sstats-gb-shortcut">Phím tắt: <strong>1</strong> = Nam · <strong>2</strong> = Nữ · <strong>3</strong> = Không chắc · <strong>↑/↓</strong> chuyển dòng · <strong>M</strong> mở thêm danh sách · <strong>Enter</strong> chấp nhận gợi ý (không tự lưu khi chưa bấm Lưu đợt).</p>
                     <div id="gb-list" class="sstats-gb-list"></div>
                 </div>
                 <div id="gb-panel-import" hidden>
@@ -5595,8 +5605,10 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
             const saveBtn = document.getElementById('gb-save-btn');
             if (saveBtn) {
                 if (state.tab === 'quick') {
-                    saveBtn.textContent = `Lưu đợt (${state.drafts.size} ca)`;
-                    saveBtn.disabled = state.drafts.size === 0;
+                    const pendingTotal = state.drafts.size + state.deferredDrafts.size;
+                    const unsureSuffix = state.deferredDrafts.size > 0 ? ` (${state.deferredDrafts.size} không chắc)` : '';
+                    saveBtn.textContent = `Lưu đợt (${pendingTotal} ca)${unsureSuffix}`;
+                    saveBtn.disabled = pendingTotal === 0;
                 } else {
                     saveBtn.textContent = `Áp dụng đối chiếu (${state.importUpdates.length} ca)`;
                     saveBtn.disabled = state.importUpdates.length === 0;
@@ -5604,54 +5616,74 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
             }
         };
 
-        const renderList = () => {
+        const renderList = (opts = {}) => {
             const listEl = document.getElementById('gb-list');
             if (!listEl) return;
+            const prevScrollTop = listEl.scrollTop;
             const rows = getFiltered();
             if (!rows.length) {
                 listEl.innerHTML = `<div class="sstats-gb-empty">🎉 Không còn ca nào thiếu giới tính theo bộ lọc hiện tại.</div>`;
                 renderProgress();
                 return;
             }
-            if (state.focusIdx >= rows.length) state.focusIdx = rows.length - 1;
-            if (state.focusIdx < 0) state.focusIdx = 0;
             const visible = rows.slice(0, state.limit);
+            if (state.focusIdx >= visible.length) state.focusIdx = visible.length - 1;
+            if (state.focusIdx < 0) state.focusIdx = 0;
             listEl.innerHTML = visible.map((s, idx) => {
                 const hint = this._suggestGenderSoft(s.patientName);
-                const draft = state.drafts.get(Number(s.id)) || '';
+                const sidNum = Number(s.id);
+                const draft = state.drafts.get(sidNum) || '';
+                const isUnsure = state.deferredDrafts.has(sidNum);
+                const wasDeferred = Boolean(s.genderDeferredAt);
                 const isFocus = idx === state.focusIdx;
-                return `<div class="sstats-gb-row ${isFocus ? 'is-focus' : ''} ${draft ? 'is-drafted' : ''}" data-gb-idx="${idx}" data-gb-id="${s.id}">
+                return `<div class="sstats-gb-row ${isFocus ? 'is-focus' : ''} ${draft ? 'is-drafted' : ''} ${isUnsure ? 'is-unsure-draft' : ''} ${wasDeferred ? 'is-deferred-row' : ''}" data-gb-idx="${idx}" data-gb-id="${s.id}">
                     <div class="sstats-gb-row-main">
                         <div class="sstats-gb-row-name"><strong>${esc(s.patientName || '')}</strong> ${s.birthYear ? `(${esc(s.birthYear)})` : ''} <span class="sstats-gb-date">${esc(String(s.date || '').slice(0, 10))}</span></div>
-                        <div class="sstats-gb-row-sub">${esc([s.diagnosis, s.method].filter(Boolean).join(' · ') || '—')}${hint ? ` <span class="sstats-gb-hint">Gợi ý: ${hint}</span>` : ''}</div>
+                        <div class="sstats-gb-row-sub">${esc([s.diagnosis, s.method].filter(Boolean).join(' · ') || '—')}${hint ? ` <span class="sstats-gb-hint">Gợi ý: ${hint}</span>` : ''}${wasDeferred ? ` <span class="sstats-gb-deferred-tag">Không chắc · cuối DS</span>` : ''}</div>
                     </div>
                     <div class="sstats-gb-row-btns">
                         <button type="button" class="sstats-gb-choice ${draft === 'Nam' ? 'is-selected' : ''}" data-gb-pick="Nam" data-gb-id="${s.id}">Nam (1)</button>
                         <button type="button" class="sstats-gb-choice is-nu ${draft === 'Nữ' ? 'is-selected' : ''}" data-gb-pick="Nữ" data-gb-id="${s.id}">Nữ (2)</button>
+                        <button type="button" class="sstats-gb-choice is-unsure ${isUnsure ? 'is-selected' : ''}" data-gb-pick="unsure" data-gb-id="${s.id}">Không chắc (3)</button>
                     </div>
                 </div>`;
-            }).join('') + (rows.length > visible.length ? `<button type="button" class="btn btn-secondary sstats-gb-more" id="gb-more-btn">Xem thêm (${rows.length - visible.length} ca nữa)</button>` : '');
+            }).join('') + (rows.length > visible.length ? `<button type="button" class="btn btn-secondary sstats-gb-more" id="gb-more-btn">Xem thêm (${rows.length - visible.length} ca nữa) [M]</button>` : '');
+
+            listEl.scrollTop = prevScrollTop;
+            if (opts && opts.scrollToFocus) {
+                const focusEl = listEl.querySelector('.sstats-gb-row.is-focus');
+                if (focusEl && typeof focusEl.scrollIntoView === 'function') {
+                    focusEl.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+                }
+            }
 
             listEl.querySelectorAll('.sstats-gb-row').forEach(r => {
                 r.onclick = (ev) => {
                     if (ev.target.closest('button')) return;
                     state.focusIdx = Number(r.dataset.gbIdx || 0);
-                    renderList();
+                    renderList({ scrollToFocus: true });
                 };
             });
             listEl.querySelectorAll('[data-gb-pick]').forEach(btn => {
                 btn.onclick = () => {
                     const id = Number(btn.dataset.gbId);
                     const g = btn.dataset.gbPick;
-                    if (state.drafts.get(id) === g) state.drafts.delete(id);
-                    else state.drafts.set(id, g);
+                    if (g === 'unsure') {
+                        state.drafts.delete(id);
+                        if (state.deferredDrafts.has(id)) state.deferredDrafts.delete(id);
+                        else state.deferredDrafts.add(id);
+                    } else {
+                        state.deferredDrafts.delete(id);
+                        if (state.drafts.get(id) === g) state.drafts.delete(id);
+                        else state.drafts.set(id, g);
+                    }
                     const idx = visible.findIndex(x => Number(x.id) === id);
                     if (idx >= 0) state.focusIdx = Math.min(idx + 1, visible.length - 1);
-                    renderList();
+                    renderList({ scrollToFocus: true });
                 };
             });
             const moreBtn = document.getElementById('gb-more-btn');
-            if (moreBtn) moreBtn.onclick = () => { state.limit += 60; renderList(); };
+            if (moreBtn) moreBtn.onclick = () => { state.limit += 60; renderList({ scrollToFocus: false }); };
             renderProgress();
         };
 
@@ -5673,7 +5705,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
             el.hidden = !msg;
         };
 
-        const submitBatch = async (updates, source) => {
+        const submitBatch = async (updates, source, deferredIds = []) => {
             showErr('');
             const saveBtn = document.getElementById('gb-save-btn');
             if (saveBtn) saveBtn.disabled = true;
@@ -5682,32 +5714,56 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 const resp = await fetch('/api/surgeries/gender-backfill/batch', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
-                    body: JSON.stringify({ updates: updates.map(u => ({ id: u.id, gender: u.gender, source: u.source || source })), createBackup: true })
+                    body: JSON.stringify({
+                        updates: (updates || []).map(u => ({ id: u.id, gender: u.gender, source: u.source || source })),
+                        deferredIds: deferredIds || [],
+                        createBackup: true
+                    })
                 });
                 const data = await resp.json().catch(() => ({}));
                 if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
-                const mapUp = new Map(updates.map(u => [Number(u.id), u.gender]));
+                const mapUp = new Map((updates || []).map(u => [Number(u.id), u.gender]));
+                const defSet = new Set((deferredIds || []).map(Number));
+                const defIso = new Date().toISOString();
                 if (typeof Store !== 'undefined' && Store._data && Array.isArray(Store._data.surgeries)) {
                     Store._data.surgeries.forEach(s => {
-                        if (s && mapUp.has(Number(s.id))) {
-                            s.gender = mapUp.get(Number(s.id));
+                        if (!s) return;
+                        const sidNum = Number(s.id);
+                        if (mapUp.has(sidNum)) {
+                            s.gender = mapUp.get(sidNum);
                             s.genderSource = source;
+                            delete s.genderDeferredAt;
+                        } else if (defSet.has(sidNum) && !String(s.gender || '').trim()) {
+                            s.genderDeferredAt = defIso;
                         }
                     });
                 }
                 state.drafts.clear();
+                state.deferredDrafts.clear();
+                state.focusIdx = 0;
                 state.importUpdates = [];
                 state.importStats = null;
                 this._dmLastSummary = null;
-                if (typeof Toast !== 'undefined') Toast.success(`Đã cập nhật giới tính cho ${data.updatedCount} ca mổ (còn ${data.remainingMissingCount} ca thiếu).`);
+                const upCnt = Number(data.updatedCount || 0);
+                const defCnt = Number(data.deferredCount || 0);
+                const remCnt = Number(data.remainingMissingCount || 0);
+                if (typeof Toast !== 'undefined') {
+                    if (upCnt > 0 && defCnt > 0) {
+                        Toast.success(`Đã cập nhật giới tính ${upCnt} ca & đẩy ${defCnt} ca không chắc xuống cuối danh sách (còn ${remCnt} ca thiếu).`);
+                    } else if (defCnt > 0) {
+                        Toast.success(`Đã chuyển ${defCnt} ca không chắc xuống cuối danh sách (còn ${remCnt} ca thiếu).`);
+                    } else {
+                        Toast.success(`Đã cập nhật giới tính cho ${upCnt} ca mổ (còn ${remCnt} ca thiếu).`);
+                    }
+                }
                 if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
-                if (data.remainingMissingCount === 0) {
+                if (remCnt === 0) {
                     this._cleanupGenderKeyHandler();
                     Modal.close();
                 } else {
                     const ir = document.getElementById('gb-import-result');
-                    if (ir && state.tab === 'import') ir.innerHTML = `<div class="sstats-gb-empty">✅ Đã áp dụng đối chiếu thành công (${data.updatedCount} ca).</div>`;
-                    renderList();
+                    if (ir && state.tab === 'import') ir.innerHTML = `<div class="sstats-gb-empty">✅ Đã áp dụng đối chiếu thành công (${upCnt} ca).</div>`;
+                    renderList({ scrollToFocus: true });
                 }
             } catch (err) {
                 showErr(err.message || 'Không thể lưu giới tính.');
@@ -5717,16 +5773,17 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
 
         document.getElementById('gb-tab-quick')?.addEventListener('click', () => setTab('quick'));
         document.getElementById('gb-tab-import')?.addEventListener('click', () => setTab('import'));
-        document.getElementById('gb-year')?.addEventListener('change', (e) => { state.year = e.target.value; state.focusIdx = 0; renderList(); });
-        document.getElementById('gb-hint')?.addEventListener('change', (e) => { state.hintFilter = e.target.value; state.focusIdx = 0; renderList(); });
-        document.getElementById('gb-search')?.addEventListener('input', (e) => { state.search = e.target.value; state.focusIdx = 0; renderList(); });
+        document.getElementById('gb-year')?.addEventListener('change', (e) => { state.year = e.target.value; state.focusIdx = 0; try { e.target.blur(); } catch (_) {} renderList({ scrollToFocus: true }); });
+        document.getElementById('gb-hint')?.addEventListener('change', (e) => { state.hintFilter = e.target.value; state.focusIdx = 0; try { e.target.blur(); } catch (_) {} renderList({ scrollToFocus: true }); });
+        document.getElementById('gb-search')?.addEventListener('input', (e) => { state.search = e.target.value; state.focusIdx = 0; renderList({ scrollToFocus: false }); });
         document.getElementById('gb-close-btn')?.addEventListener('click', () => { this._cleanupGenderKeyHandler(); Modal.close(); });
         document.getElementById('gb-save-btn')?.addEventListener('click', () => {
             if (state.tab === 'quick') {
                 const updates = Array.from(state.drafts.entries()).map(([id, gender]) => ({ id, gender, source: 'manual_review' }));
-                if (updates.length) submitBatch(updates, 'manual_review');
+                const deferredIds = Array.from(state.deferredDrafts.values()).map(Number).filter(id => id > 0);
+                if (updates.length || deferredIds.length) submitBatch(updates, 'manual_review', deferredIds);
             } else if (state.importUpdates.length) {
-                submitBatch(state.importUpdates, 'his_import');
+                submitBatch(state.importUpdates, 'his_import', []);
             }
         });
 
@@ -5790,36 +5847,64 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 return;
             }
             if (state.tab !== 'quick') return;
-            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            if (e.ctrlKey || e.metaKey || e.altKey) return;
+            const target = e.target;
+            const tag = (target && target.tagName) ? target.tagName.toLowerCase() : '';
+            if (target && target.id === 'gb-search' && e.key === 'ArrowDown') {
+                e.preventDefault();
+                try { target.blur(); } catch (_) {}
+                state.focusIdx = 0;
+                renderList({ scrollToFocus: true });
+                return;
+            }
             if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
             const rows = getFiltered();
             if (!rows.length) return;
-            const cur = rows[Math.min(state.focusIdx, rows.length - 1)];
+            const visibleLen = Math.min(rows.length, state.limit);
+            if (e.key === 'm' || e.key === 'M') {
+                if (rows.length > visibleLen) {
+                    e.preventDefault();
+                    state.limit += 60;
+                    renderList({ scrollToFocus: true });
+                }
+                return;
+            }
+            const cur = rows[Math.min(state.focusIdx, visibleLen - 1)];
+            const curId = Number(cur.id);
             if (e.key === '1') {
                 e.preventDefault();
-                state.drafts.set(Number(cur.id), 'Nam');
-                state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
-                renderList();
+                state.deferredDrafts.delete(curId);
+                state.drafts.set(curId, 'Nam');
+                state.focusIdx = Math.min(state.focusIdx + 1, visibleLen - 1);
+                renderList({ scrollToFocus: true });
             } else if (e.key === '2') {
                 e.preventDefault();
-                state.drafts.set(Number(cur.id), 'Nữ');
-                state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
-                renderList();
+                state.deferredDrafts.delete(curId);
+                state.drafts.set(curId, 'Nữ');
+                state.focusIdx = Math.min(state.focusIdx + 1, visibleLen - 1);
+                renderList({ scrollToFocus: true });
+            } else if (e.key === '3') {
+                e.preventDefault();
+                state.drafts.delete(curId);
+                state.deferredDrafts.add(curId);
+                state.focusIdx = Math.min(state.focusIdx + 1, visibleLen - 1);
+                renderList({ scrollToFocus: true });
             } else if (e.key === 'ArrowDown') {
                 e.preventDefault();
-                state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
-                renderList();
+                state.focusIdx = Math.min(state.focusIdx + 1, visibleLen - 1);
+                renderList({ scrollToFocus: true });
             } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
                 state.focusIdx = Math.max(state.focusIdx - 1, 0);
-                renderList();
+                renderList({ scrollToFocus: true });
             } else if (e.key === 'Enter') {
                 const hint = this._suggestGenderSoft(cur.patientName);
                 if (hint) {
                     e.preventDefault();
-                    state.drafts.set(Number(cur.id), hint);
-                    state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
-                    renderList();
+                    state.deferredDrafts.delete(curId);
+                    state.drafts.set(curId, hint);
+                    state.focusIdx = Math.min(state.focusIdx + 1, visibleLen - 1);
+                    renderList({ scrollToFocus: true });
                 }
             }
         };

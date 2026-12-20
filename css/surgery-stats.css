@@ -683,15 +683,20 @@
 .sstats-gb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);flex-wrap:wrap}
 .sstats-gb-row.is-focus{border-color:var(--ds-accent-focus);box-shadow:0 0 0 1px var(--ds-accent-focus)}
 .sstats-gb-row.is-drafted{background:var(--ds-ok-bg);border-color:var(--ds-ok-border)}
+.sstats-gb-row.is-unsure-draft{background:var(--ds-warn-bg);border-color:var(--ds-warn-border)}
+.sstats-gb-row.is-deferred-row{opacity:0.88;border-style:dashed}
+.sstats-gb-deferred-tag{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--ds-warn-bg);color:var(--ds-warn-text);font-weight:700;font-size:.8rem}
 .sstats-gb-row-main{flex:1 1 200px;min-width:0}
 .sstats-gb-row-name{font-size:.88rem;color:var(--ds-text-primary)}
 .sstats-gb-date{font-family:var(--ds-font-mono);font-size:.8rem;color:var(--ds-text-secondary);margin-left:6px}
 .sstats-gb-row-sub{font-size:.8rem;color:var(--ds-text-secondary);margin-top:2px}
 .sstats-gb-hint{display:inline-block;margin-left:6px;padding:1px 6px;border-radius:6px;background:var(--ds-info-bg);color:var(--ds-info-text);font-weight:700;font-size:.8rem}
-.sstats-gb-row-btns{display:flex;gap:6px;flex-shrink:0}
+.sstats-gb-row-btns{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
 .sstats-gb-choice{min-height:44px;min-width:84px;padding:8px 12px;border-radius:8px;border:1px solid var(--ds-border-strong);background:var(--ds-bg-subtle);color:var(--ds-text-primary);font-size:.82rem;font-weight:700;cursor:pointer}
 .sstats-gb-choice.is-selected{background:#006095;border-color:#006095;color:#FFFFFF}
 .sstats-gb-choice.is-nu.is-selected{background:#9D174D;border-color:#9D174D;color:#FFFFFF}
+.sstats-gb-choice.is-unsure.is-selected{background:#92400E;border-color:#92400E;color:#FFFFFF}
+[data-theme="dark"] .sstats-gb-choice.is-unsure.is-selected{background:#B45309;border-color:#B45309;color:#FFFFFF}
 .sstats-gb-empty{padding:16px;text-align:center;color:var(--ds-ok-text);background:var(--ds-ok-bg);border:1px solid var(--ds-ok-border);border-radius:10px;font-weight:600}
 .sstats-gb-more{min-height:44px;width:100%}
 .sstats-gb-import-box{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:10px;border:1px dashed var(--ds-border-strong);background:var(--ds-bg-subtle)}
