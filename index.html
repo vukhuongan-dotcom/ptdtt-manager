@@ -6,7 +6,7 @@
     <script>
         (function () {
             var SCHEMA_MIGRATION_VER = '2609281105';
-            var SW_BUILD_VER = '2612201255';
+            var SW_BUILD_VER = '2612201630';
             var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
             var ATTEMPT_KEY = 'ptdtt_sw_transition_attempt';
             window.SW_BUILD_VER = SW_BUILD_VER;
@@ -132,24 +132,98 @@
     <link rel="icon" href="img/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
     <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
-    <!-- P2.1: CSS bundle (26 files → 1 request). Build: bash build-css.sh -->
-    <link rel="stylesheet" href="css/app.bundle.css?v=2612201255">
-    <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
-    <!-- U0 Dark mode: set theme trước CSS bundle để tránh flash. Tôn trọng OS preference nếu chưa có saved theme -->
+    <!-- FEAT-346: Preload core Vietnamese fonts & logo for Mobile LCP <= 2.5s -->
+    <link rel="preload" as="font" type="font/woff2" href="fonts/be-vietnam-pro-vietnamese-600-normal.woff2" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" href="fonts/be-vietnam-pro-vietnamese-700-normal.woff2" crossorigin>
+    <link rel="preload" as="font" type="font/woff2" href="fonts/noto-sans-vietnamese-400-normal.woff2" crossorigin>
+    <link rel="preload" as="image" href="img/logo-khoa.jpg" fetchpriority="high">
+    <!-- U0 Dark mode + pre-login flag set BEFORE CSS bundle to eliminate flash & enable non-blocking Login LCP -->
     <script>
+        var _ptdttHasJwt = false;
         try {
             var _saved = localStorage.getItem('ptdtt_theme');
             var _t = _saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
             document.documentElement.setAttribute('data-theme', _t);
+            _ptdttHasJwt = !!(localStorage.getItem('ptdtt_jwt') || sessionStorage.getItem('ptdtt_jwt'));
+            if (!_ptdttHasJwt) {
+                document.documentElement.setAttribute('data-pre-login', '1');
+            }
             if ((window.navigator && window.navigator.standalone === true) ||
                 (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches && /iPhone|iPad|iPod/i.test(navigator.userAgent || ''))) {
                 document.documentElement.classList.add('ios-standalone-pwa');
             }
         } catch (_) {}
     </script>
+    <style id="critical-login-css">
+        html[data-pre-login="1"] body{margin:0;background:#F4F6FB;color:#111542;font-family:'Noto Sans',system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+        html[data-pre-login="1"][data-theme="dark"] body{background:#0C1022;color:#F8FAFC}
+        html[data-pre-login="1"] #app{display:none}
+        #login-prepaint{display:none}
+        html[data-pre-login="1"] #login-prepaint{min-height:100vh;display:flex;align-items:flex-start;justify-content:center;padding:calc(16px + env(safe-area-inset-top,0px)) calc(16px + env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) calc(16px + env(safe-area-inset-left,0px));box-sizing:border-box}
+        @media (min-width:900px){html[data-pre-login="1"] #login-prepaint{align-items:center;padding:20px 16px}}
+        .lp-shell{width:100%;max-width:480px;display:grid;grid-template-columns:1fr;background:#FFFFFF;border:1px solid #D9E0EC;border-radius:12px;overflow:hidden;box-shadow:0 4px 18px rgba(12,16,34,.08)}
+        html[data-theme="dark"] .lp-shell{background:#13192E;border-color:#263150;box-shadow:0 4px 18px rgba(0,0,0,.35)}
+        @media (min-width:900px){.lp-shell{max-width:920px;grid-template-columns:1.1fr 0.9fr}}
+        .lp-ed{background:#1D2357;color:#FFFFFF;padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;border-bottom:1px solid #2A3270}
+        html[data-theme="dark"] .lp-ed{background:#13192E;border-bottom-color:#263150}
+        @media (min-width:900px){.lp-ed{padding:40px 36px;gap:24px;border-bottom:none;border-right:1px solid #2A3270}html[data-theme="dark"] .lp-ed{border-right-color:#263150}}
+        .lp-brand{display:flex;align-items:center;gap:14px}
+        .lp-logo{width:42px;height:42px;background:#FFFFFF;border-radius:10px;padding:4px;display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden;box-sizing:border-box}
+        @media (min-width:900px){.lp-logo{width:52px;height:52px}}
+        .lp-logo img{width:100%;height:100%;object-fit:contain;display:block}
+        .lp-hosp{font-family:'Be Vietnam Pro',system-ui,sans-serif;font-size:.92rem;font-weight:600;color:#E3E7F5}
+        .lp-title{font-family:'Be Vietnam Pro',system-ui,sans-serif;font-size:1.28rem;font-weight:700;color:#FFFFFF;line-height:1.22;margin:0 0 6px;padding-right:40px}
+        @media (min-width:900px){.lp-title{font-size:1.95rem;margin-bottom:14px;padding-right:0}}
+        .lp-rule{height:1px;background:rgba(255,255,255,.24);margin:0 0 6px}
+        @media (min-width:900px){.lp-rule{margin-bottom:14px}}
+        .lp-sub{margin:0;font-size:clamp(.75rem,3.45vw,.92rem);font-weight:500;line-height:1.4;color:#F1F5F9;white-space:nowrap;letter-spacing:-.015em}
+        @media (min-width:900px){.lp-sub{font-size:clamp(.88rem,1.35vw,.96rem);letter-spacing:-.01em}}
+        .lp-ed-foot{display:none;font-size:.84rem;color:#E2E8F0;padding-top:12px;border-top:1px solid rgba(255,255,255,.16);gap:10px}
+        @media (min-width:900px){.lp-ed-foot{display:flex;align-items:center}}
+        .lp-card{background:#FFFFFF;padding:20px 18px;display:flex;flex-direction:column;justify-content:center;gap:12px}
+        html[data-theme="dark"] .lp-card{background:#13192E}
+        @media (min-width:900px){.lp-card{padding:40px 36px;gap:16px}}
+        .lp-h2{font-family:'Be Vietnam Pro',system-ui,sans-serif;font-size:1.15rem;font-weight:700;color:#111542;margin:0}
+        html[data-theme="dark"] .lp-h2{color:#FFFFFF}
+        @media (min-width:900px){.lp-h2{font-size:1.35rem}}
+        .lp-skel{height:46px;border-radius:8px;background:#EDF1F7;border:1px solid #D9E0EC}
+        html[data-theme="dark"] .lp-skel{background:#0C1022;border-color:#263150}
+        .lp-btn-skel{height:48px;border-radius:8px;background:#1B2A7B;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-family:'Be Vietnam Pro',system-ui,sans-serif;font-size:1rem;font-weight:600}
+        html[data-theme="dark"] .lp-btn-skel{background:#3A4BA6}
+        .lp-foot{text-align:center;color:#5A667E;font-size:.8rem;margin:2px 0 0}
+        html[data-theme="dark"] .lp-foot{color:#94A3B8}
+    </style>
+    <!-- P2.1: CSS bundle (33 files → 1 request). Non-blocking on Login, blocking when authenticated (0 FOUC). Build: bash build-css.sh -->
+    <link rel="stylesheet" id="ptdtt-bundle-css" href="css/app.bundle.css?v=2612201630" media="print" onload="this.media='all'">
+    <script>if (_ptdttHasJwt) { var _bc = document.getElementById('ptdtt-bundle-css'); if (_bc) _bc.media = 'all'; }</script>
+    <noscript><link rel="stylesheet" href="css/app.bundle.css?v=2612201630"></noscript>
+    <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
 </head>
 
 <body>
+    <div id="login-prepaint" aria-hidden="true">
+        <div class="lp-shell">
+            <div class="lp-ed">
+                <div class="lp-brand">
+                    <div class="lp-logo"><img src="img/logo-khoa.jpg" alt="Logo Khoa Phẫu thuật Đại trực tràng" width="42" height="42" fetchpriority="high" decoding="sync"></div>
+                    <span class="lp-hosp">Bệnh viện Bình Dân</span>
+                </div>
+                <div>
+                    <div class="lp-title">Khoa Phẫu thuật Đại trực tràng</div>
+                    <div class="lp-rule"></div>
+                    <p class="lp-sub">Hệ thống Điều hành Lâm sàng &amp; Phẫu thuật</p>
+                </div>
+                <div class="lp-ed-foot"><span>PTDTT Manager</span><span>·</span><span>Quản lý Khoa Nội trú &amp; Phẫu thuật</span></div>
+            </div>
+            <div class="lp-card">
+                <div class="lp-h2">Đăng nhập hệ thống</div>
+                <div class="lp-skel"></div>
+                <div class="lp-skel"></div>
+                <div class="lp-btn-skel">Đăng nhập</div>
+                <div class="lp-foot">Khoa Phẫu thuật Đại trực tràng · Bệnh viện Bình Dân</div>
+            </div>
+        </div>
+    </div>
     <div id="app">
         <!-- Mobile-only top header -->
         <div class="mobile-header" id="mobile-header">
@@ -394,34 +468,84 @@
     </div>
     <div id="robot-pctxh-print-root" aria-hidden="true"></div>
 
-    <!-- Core: defer — execute in order after DOM parsed -->
-    <script defer src="js/data.js?v=2612201255"></script>
-    <script defer src="js/store.js?v=2612201255"></script>
-    <script defer src="js/auth.js?v=2612201255"></script>
-    <script defer src="js/staff-photos.js?v=2612201255"></script>
-    <script defer src="js/icons.js?v=2612201255"></script>
-    <script defer src="js/utils.js?v=2612201255"></script>
-    <script defer src="js/telemetry.js?v=2612201255"></script>
-
-    <!-- Core page & clinical modules: defer — lazy tabs loaded on demand via App.ensureModule() -->
+    <!-- Auth-Gated Clinical Scripts (loaded immediately when JWT exists or on login success; skipped on Login screen for LCP <= 2.5s) -->
+    <template id="ptdtt-clinical-scripts">
+        <span data-src="js/staff-photos.js?v=2612201630"></span>
+        <span data-src="js/surgery-metrics.js?v=2612201630"></span>
+        <span data-src="js/dashboard.js?v=2612201630"></span>
+        <span data-src="js/staff.js?v=2612201630"></span>
+        <span data-src="js/schedule.js?v=2612201630"></span>
+        <span data-src="js/unified-surgery-form.js?v=2612201630"></span>
+        <span data-src="js/surgery.js?v=2612201630"></span>
+        <span data-src="js/robot-schedule.js?v=2612201630"></span>
+        <span data-src="js/surgery-approval.js?v=2612201630"></span>
+        <span data-src="js/emr.js?v=2612201630"></span>
+        <span data-src="js/notifications.js?v=2612201630"></span>
+        <span data-src="js/search.js?v=2612201630"></span>
+        <span data-src="js/onboarding.js?v=2612201630"></span>
+    </template>
     <script>
-        var REQUIRED_VER = '2612201255';
+        var REQUIRED_VER = '2612201630';
         if (typeof window !== 'undefined') window.REQUIRED_VER = REQUIRED_VER;
+        window.__ptdttEnsureClinicalScripts = (function () {
+            var _p = null;
+            return function () {
+                if (_p) return _p;
+                var _bc = document.getElementById('ptdtt-bundle-css');
+                if (_bc && _bc.media !== 'all') _bc.media = 'all';
+                var tpl = document.getElementById('ptdtt-clinical-scripts');
+                var nodes = tpl ? Array.prototype.slice.call(tpl.content.querySelectorAll('[data-src]')) : [];
+                if (!nodes.length) {
+                    _p = Promise.resolve(true);
+                    return _p;
+                }
+                _p = new Promise(function (resolve, reject) {
+                    var remaining = nodes.length;
+                    var failed = false;
+                    nodes.forEach(function (n) {
+                        var s = document.createElement('script');
+                        s.src = n.getAttribute('data-src');
+                        s.async = false;
+                        s.onload = function () {
+                            if (failed) return;
+                            remaining -= 1;
+                            if (remaining === 0) resolve(true);
+                        };
+                        s.onerror = function (err) {
+                            if (failed) return;
+                            failed = true;
+                            _p = null;
+                            reject(err);
+                        };
+                        document.body.appendChild(s);
+                    });
+                });
+                return _p;
+            };
+        })();
+        if (_ptdttHasJwt) {
+            var _tplPre = document.getElementById('ptdtt-clinical-scripts');
+            if (_tplPre && _tplPre.content) {
+                Array.prototype.forEach.call(_tplPre.content.querySelectorAll('[data-src]'), function (n) {
+                    var pl = document.createElement('link');
+                    pl.rel = 'preload';
+                    pl.as = 'script';
+                    pl.href = n.getAttribute('data-src');
+                    document.head.appendChild(pl);
+                });
+            }
+        }
     </script>
-    <script defer src="js/surgery-metrics.js?v=2612201255"></script>
-    <script defer src="js/dashboard.js?v=2612201255"></script>
-    <script defer src="js/staff.js?v=2612201255"></script>
-    <script defer src="js/schedule.js?v=2612201255"></script>
-    <script defer src="js/unified-surgery-form.js?v=2612201255"></script>
-    <script defer src="js/surgery.js?v=2612201255"></script>
-    <script defer src="js/robot-schedule.js?v=2612201255"></script>
-    <script defer src="js/surgery-approval.js?v=2612201255"></script>
-    <script defer src="js/emr.js?v=2612201255"></script>
-    <script defer src="js/notifications.js?v=2612201255"></script>
-    <script defer src="js/search.js?v=2612201255"></script>
-    <script defer src="js/onboarding.js?v=2612201255"></script>
-    <!-- app.js must be last — initializes after all eager modules -->
-    <script defer src="js/app.js?v=2612201255"></script>
+
+    <!-- Core: defer — execute in order after DOM parsed (7 lightweight files) -->
+    <script defer src="js/data.js?v=2612201630"></script>
+    <script defer src="js/store.js?v=2612201630"></script>
+    <script defer src="js/auth.js?v=2612201630"></script>
+    <script defer src="js/icons.js?v=2612201630"></script>
+    <script defer src="js/utils.js?v=2612201630"></script>
+    <script defer src="js/telemetry.js?v=2612201630"></script>
+    <!-- app.js must be last — initializes after all eager core modules -->
+    <script defer src="js/app.js?v=2612201630"></script>
 
     <!-- Offline Banner -->
     <div id="offline-banner"

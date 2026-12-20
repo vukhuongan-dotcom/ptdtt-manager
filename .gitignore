@@ -38,3 +38,4 @@ logs/
 # Secrets
 PROJECT_CONTEXT/DEPLOY_SECRETS.md
 screenshots/
+*.gz

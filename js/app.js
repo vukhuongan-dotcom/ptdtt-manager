@@ -25,13 +25,15 @@ const App = {
         nckh: 'Nghiên cứu KH',
     },
 
-    pages: {
-        dashboard: DashboardPage,
-        staff: StaffPage,
-        schedule: SchedulePage,
-        surgery: SurgeryPage,
-        'robot-schedule': RobotSchedulePage,
-        'surgery-approval': SurgeryApprovalPage,
+    pages: {},
+
+    _syncCorePages() {
+        if (typeof DashboardPage !== 'undefined') this.pages.dashboard = DashboardPage;
+        if (typeof StaffPage !== 'undefined') this.pages.staff = StaffPage;
+        if (typeof SchedulePage !== 'undefined') this.pages.schedule = SchedulePage;
+        if (typeof SurgeryPage !== 'undefined') this.pages.surgery = SurgeryPage;
+        if (typeof RobotSchedulePage !== 'undefined') this.pages['robot-schedule'] = RobotSchedulePage;
+        if (typeof SurgeryApprovalPage !== 'undefined') this.pages['surgery-approval'] = SurgeryApprovalPage;
     },
 
     _pageCollectionDeps: {
@@ -203,20 +205,18 @@ const App = {
             return;
         }
 
-        // Token exists — validate with server in parallel with ETag-backed data sync (100% Fail-Closed)
+        // Token exists — validate session & execute all clinical scripts BEFORE starting authenticated sync
+        // so Store._hasLoadedServerOnce never flips before core pages & all 20 scripts are ready (Fail-Closed).
         this._showAuthChecking();
         Store.init();
-        const hasValidLocalJwt = Boolean(Auth.getSession());
-        let session = null;
-        if (hasValidLocalJwt) {
-            const [validatedSession] = await Promise.all([
-                Auth.validateStoredSession(),
-                Store.startAuthenticatedSync().catch(() => null),
-            ]);
-            session = validatedSession;
-        } else {
-            session = await Auth.validateStoredSession();
-        }
+        const clinicalReady = (typeof window.__ptdttEnsureClinicalScripts === 'function')
+            ? window.__ptdttEnsureClinicalScripts()
+            : Promise.resolve(true);
+        const [validatedSession] = await Promise.all([
+            Auth.validateStoredSession(),
+            clinicalReady,
+        ]);
+        let session = validatedSession;
 
         if (!session && typeof Auth.tryLocalAutoLogin === 'function' && Auth.isLocalHost() && navigator.onLine !== false) {
             const localLogin = await Auth.tryLocalAutoLogin();
@@ -232,10 +232,9 @@ const App = {
             return;
         }
 
-        // Server confirmed session — ensure initial sync completed (e.g. after local auto-login)
-        if (!hasValidLocalJwt) {
-            await Store.startAuthenticatedSync();
-        }
+        // Server confirmed session & all clinical scripts executed — sync pages then initial authenticated data
+        this._syncCorePages();
+        await Store.startAuthenticatedSync();
         this.showApp();
     },
 
@@ -306,9 +305,15 @@ const App = {
         localStorage.removeItem(this._IDLE_KEY);
         document.getElementById('idle-warning-bar')?.remove();
         document.getElementById('auth-checking')?.remove();
+        document.documentElement.removeAttribute('data-pre-login');
+        document.getElementById('login-prepaint')?.remove();
+        const _bundleCss = document.getElementById('ptdtt-bundle-css');
+        if (_bundleCss && _bundleCss.media !== 'all') _bundleCss.media = 'all';
         const closeBtn = document.getElementById('modal-close');
         if (closeBtn) closeBtn.style.display = '';
-        Notifications.stopPolling();
+        if (typeof Notifications !== 'undefined' && typeof Notifications.stopPolling === 'function') {
+            Notifications.stopPolling();
+        }
         this.closeMobileAccountMenu();
         if (typeof Telemetry !== 'undefined' && typeof Telemetry.resetForLogout === 'function') {
             Telemetry.resetForLogout();
@@ -373,7 +378,9 @@ const App = {
         // Show loading while syncing data from server
         this._showAuthChecking();
 
-        // Start authenticated server sync + polling now that JWT is available
+        // Load clinical modules first so Store._hasLoadedServerOnce only flips once all 20 scripts & pages are ready
+        await ((typeof window.__ptdttEnsureClinicalScripts === 'function') ? window.__ptdttEnsureClinicalScripts() : Promise.resolve(true));
+        this._syncCorePages();
         await Store.startAuthenticatedSync();
 
         if (typeof IconGuideNotice !== 'undefined') {
@@ -400,6 +407,11 @@ const App = {
     _superAdminOnlyPages: [],
 
     showApp(initialPage = 'dashboard') {
+        this._syncCorePages();
+        document.documentElement.removeAttribute('data-pre-login');
+        document.getElementById('login-prepaint')?.remove();
+        const _bundleCss = document.getElementById('ptdtt-bundle-css');
+        if (_bundleCss && _bundleCss.media !== 'all') _bundleCss.media = 'all';
         document.getElementById('auth-checking')?.remove();
         document.getElementById('app').style.display = 'flex';
         // Restore modal-overlay to CSS-controlled display (was set inline by _showAuthChecking)
@@ -794,7 +806,7 @@ const App = {
                     <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
             </button>
-            ${Notifications.renderBellButton('mobile')}
+            ${typeof Notifications !== 'undefined' && Notifications.renderBellButton ? Notifications.renderBellButton('mobile') : ''}
             <button type="button" class="mobile-user-avatar" id="mobile-avatar-menu-btn"
                 aria-label="Menu tài khoản ${escName}" aria-haspopup="menu" aria-expanded="false"
                 title="Menu tài khoản (${escName})" onclick="App.toggleMobileAccountMenu(event)">
@@ -991,7 +1003,7 @@ const App = {
                 <span class="theme-toggle-label" id="theme-toggle-label">Giao diện tối</span>
             </div>
             <div class="sidebar-bell-area">
-                ${Notifications.renderBellButton('desktop')}
+                ${typeof Notifications !== 'undefined' && Notifications.renderBellButton ? Notifications.renderBellButton('desktop') : ''}
                 <span class="notif-bell-label">Thông báo</span>
             </div>
             <div class="user-info" id="user-info-toggle">

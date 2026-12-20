@@ -156,6 +156,9 @@ p.write_bytes(min_bytes)
 print(f"CSS_MINIFY: raw {len(raw_bytes)} -> {len(min_bytes)} bytes | gzip-6 {raw_gz} -> {min_gz} bytes")
 PYEOF
 
+echo "=== Generating static gzip-9 sidecars (.gz) for Nginx gzip_static ==="
+gzip -9 -k -f "$OUT" js/*.js
+
 SIZE=$(wc -c < "$OUT")
 echo "✅ Bundle created: $OUT ($SIZE bytes)"
 echo "   Files: $(grep -c '@' $OUT || echo 'many') @ rules included"
