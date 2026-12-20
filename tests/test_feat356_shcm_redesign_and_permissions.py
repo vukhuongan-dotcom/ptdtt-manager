@@ -174,6 +174,32 @@ class TestFeat356ShcmSyncScript(unittest.TestCase):
         self.assertEqual(sync_mod.verify_invariants(updated2), [])
         self.assertEqual(updated2["_revisions"]["shcmSchedule"], updated["_revisions"]["shcmSchedule"])
 
+    def test_sync_script_cli_preserves_file_mode_0644(self) -> None:
+        """BUG-358 regression guard: atomic mkstemp+replace must preserve 0o644 instead of downgrading to 0o600."""
+        import stat
+        shcm, plans = _build_mock_40_shcm_db()
+        base_db = {
+            "shcmSettings": [{"id": 1, "defaultTime": "15:30", "defaultDuration": "30m"}],
+            "shcmSchedule": shcm,
+            "plans": plans,
+            "nextIds": {"shcmSchedule": 41, "plans": 124},
+            "_revisions": {"shcmSchedule": 5, "plans": 5},
+        }
+        tmp_dir = Path(tempfile.mkdtemp(prefix="ptdtt_bug358_"))
+        try:
+            db_path = tmp_dir / "db.json"
+            db_path.write_text(json.dumps(base_db, ensure_ascii=False), encoding="utf-8")
+            os.chmod(db_path, 0o644)
+            res = subprocess.run(
+                [sys.executable, str(ROOT_DIR / "scripts" / "sync_shcm_2026_12_pdf.py"), "--db", str(db_path), "--apply"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+            mode_after = stat.S_IMODE(os.stat(db_path).st_mode)
+            self.assertEqual(mode_after, 0o644, f"Expected 0o644 preserved after atomic replace, got {oct(mode_after)}")
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
 
 class TestFeat356BackendRbacAndE2E(unittest.TestCase):
     @classmethod

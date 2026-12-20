@@ -13,6 +13,7 @@ import argparse
 import json
 import os
 import shutil
+import stat
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -274,12 +275,16 @@ def main() -> int:
             print(f"Backup created: {backup_path}")
         else:
             print(f"Backup already exists: {backup_path}")
+        orig_stat = os.stat(args.db)
         fd, tmp_path = tempfile.mkstemp(prefix="db_feat356_", suffix=".json", dir=db_dir)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as tf:
                 json.dump(new_db, tf, ensure_ascii=False, indent=2)
                 tf.flush()
                 os.fsync(tf.fileno())
+            os.chmod(tmp_path, stat.S_IMODE(orig_stat.st_mode))
+            if hasattr(os, "geteuid") and os.geteuid() == 0:
+                os.chown(tmp_path, orig_stat.st_uid, orig_stat.st_gid)
             os.replace(tmp_path, args.db)
         except Exception:
             if os.path.exists(tmp_path):
