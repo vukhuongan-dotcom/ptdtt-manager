@@ -94,7 +94,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- FEAT-354: Tiếp nhận 4 BSNT năm 1 khóa 2026–2029 (ID 53–56), hỗ trợ kích hoạt tài khoản đúng giờ VN (+07:00) lúc 07:00 21/12/2026, phân công 3 POD theo PA-A (4–4–3) kèm badge NT1 chuẩn WCAG AA và đồng bộ hướng dẫn (v2612202050) (`[FEAT-354]`, build `v2612202050`).
+- FEAT-354: Tiếp nhận 4 BSNT năm 1 khóa 2026–2029 (ID 53–56), hỗ trợ kích hoạt tài khoản đúng giờ VN (+07:00) lúc 07:00 21/12/2026, phân công 3 POD theo PA-A (4–4–3) kèm badge NT1 chuẩn WCAG AA và đồng bộ hướng dẫn (v2612202050) (`[FEAT-354]`, commit `7641014`, build `v2612202050`).
 - FEAT-353: Bổ sung thống kê giới tính toàn diện (Bộ lọc 4 trạng thái, KPI 5 thẻ n_valid, Phân tầng × Tính chất, Tháp tuổi × Giới tính, cột Nam/Nữ trên Ma trận ICD-10, Top 12, Theo tháng, Drilldown, tự cập nhật sau backfill, Excel 6 sheet GioiTinh_PhanTang & In PDF) vào tab Mô hình bệnh tật (v2612201956) (`[FEAT-353]`, commit `d61bf34`, build `v2612201956`).
 - Bổ sung BS. Tuyết Minh (12), BS. Như Đức (10) và BS. Hoan (11) vào danh sách Phụ 1 Robot (`[FEAT-352]`, commit `ce1eed9`).
 - Cấp quyền canEditSchedule cho BS. Minh (pttminh, staffId=12) và khôi phục bộ chọn thứ tự Ca 1/2/3 cho ca Robot đồng bộ 3 tab (`[FEAT-350]`, commit `0066640`).
