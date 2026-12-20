@@ -18,7 +18,7 @@ import fcntl
 import json
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from flask import jsonify, request
 
@@ -3592,6 +3592,299 @@ def register_robot_schedule_routes(app, sf_mod):
 
         return _run_wal_tx(
             action_key="robot_placeholder_merge",
+            response_post_serializer=_mask_robot_response_payload,
+            handler_fn=_tx,
+        )
+
+    @app.route("/api/robot/convert-approach", methods=["POST"])
+    def convert_robot_approach():
+        """FEAT-348: Atomically convert a scheduled/completed Robot case to Laparoscopic (noisoi) or Open (mo).
+        Preserves robotCaseId link for conversion analytics, updates surgeryType/approachType/method/DVKT
+        so Surgery Stats counts it under Laparoscopic/Open (0% Robot), and enforces RBAC + 14-day window
+        (Admin/SuperAdmin override allowed for older cases).
+        """
+        def _tx(*, db, body, real_user, actor, catalog, cfg):
+            perms = _extended_robot_permissions(real_user, db)
+            is_admin = bool(perms.get("isAdmin") or perms.get("isSuperAdmin") or real_user.get("isAdmin") or real_user.get("isSuperAdmin"))
+            uname = str(perms.get("username") or "").strip().lower()
+            actor_sid = perms.get("staffId")
+            actor_name = format_doctor_full_name(actor) or _staff_display_name(db, actor_sid, uname)
+            now_iso = now_vn_iso()
+            today_d = now_vn().date()
+            week_mon_d = today_d - timedelta(days=today_d.weekday())
+
+            raw_code = str(body.get("robotCaseCode") or body.get("robotCaseId") or "").strip()
+            raw_sid = body.get("surgeryId")
+            sid_int = int(raw_sid) if is_pos_int(raw_sid) else None
+
+            rcase = _find_robot_case(db, raw_code) if raw_code else None
+            if rcase is not None and rcase.get("status") == "archived_deleted":
+                rcase = None
+
+            srec = None
+            surgeries = db.setdefault("surgeries", [])
+            if sid_int is not None:
+                for s in surgeries:
+                    if isinstance(s, dict) and s.get("id") == sid_int:
+                        srec = s
+                        break
+            if srec is None and rcase is not None:
+                code_l = _robot_code_of(rcase)
+                cid = rcase.get("canonicalSurgeryId") or rcase.get("activeLinkedSurgeryId")
+                for s in surgeries:
+                    if not isinstance(s, dict):
+                        continue
+                    if (is_pos_int(cid) and s.get("id") == int(cid)) or (code_l and str(s.get("robotCaseId") or "").strip() == code_l):
+                        srec = s
+                        break
+            if rcase is None and srec is not None:
+                link_code = str(srec.get("robotCaseId") or "").strip()
+                if link_code:
+                    cand = _find_robot_case(db, link_code)
+                    if cand is not None and cand.get("status") != "archived_deleted":
+                        rcase = cand
+
+            if srec is None and rcase is None:
+                raise ApprovalEngineError(404, "CASE_NOT_FOUND", "Không tìm thấy ca mổ Robot cần chuyển đổi.")
+
+            if (srec and srec.get("isTestSandboxCase") is True) or (rcase and rcase.get("isTestSandboxCase") is True):
+                if not perms.get("canAccessSandbox"):
+                    raise ApprovalEngineError(404, "CASE_NOT_FOUND", "Không tìm thấy ca mổ Robot cần chuyển đổi.")
+
+            # Check case is currently Robot and not already converted
+            already_conv = bool(
+                (srec and srec.get("convertedFromRobot"))
+                or (rcase and rcase.get("intraopConversion"))
+            )
+            cur_is_robot = bool(
+                (srec and _is_robot_surgery(srec))
+                or (rcase and (
+                    rcase.get("status") == "da_xep_robot"
+                    or (rcase.get("status") == "da_mo" and not already_conv and str(rcase.get("scheduledApproach") or "robot") == "robot" and str(rcase.get("consultOutcome") or "robot") != "noisoi")
+                ))
+            )
+            if already_conv or not cur_is_robot:
+                raise ApprovalEngineError(409, "NOT_ROBOT_CASE", "Ca mổ này không phải ca Robot hoặc đã được chuyển đổi phương pháp trước đó.")
+
+            # RBAC: Admin/BCN/SuperAdmin/RobotCoordinator/mainSurgeon/createdBy
+            main_ids = set()
+            creators = set()
+            if srec:
+                if is_pos_int(srec.get("mainSurgeon")):
+                    main_ids.add(int(srec.get("mainSurgeon")))
+                if srec.get("createdBy"):
+                    creators.add(str(srec.get("createdBy")).strip().lower())
+            if rcase:
+                if is_pos_int(rcase.get("mainSurgeon")):
+                    main_ids.add(int(rcase.get("mainSurgeon")))
+                if rcase.get("createdBy"):
+                    creators.add(str(rcase.get("createdBy")).strip().lower())
+            allowed_actor = (
+                is_admin
+                or bool(perms.get("canManageRobot"))
+                or (is_pos_int(actor_sid) and int(actor_sid) in main_ids)
+                or (bool(uname) and uname in creators)
+            )
+            if not allowed_actor:
+                raise ApprovalEngineError(403, "CONVERSION_FORBIDDEN", "Chỉ Ban Chủ nhiệm Khoa, Điều phối Robot, PTV chính hoặc BS tạo ca mới được chuyển đổi phương pháp sau mổ.")
+
+            # 14-day window check (current week Monday OR <= 14 days after surgery date); Admin bypasses
+            raw_date = str((srec or {}).get("date") or (rcase or {}).get("surgeryDate") or "").strip()[:10]
+            case_d = None
+            if is_valid_iso_date(raw_date):
+                case_d = datetime.strptime(raw_date, "%Y-%m-%d").date()
+            if case_d is not None and not is_admin:
+                days_since = (today_d - case_d).days
+                if case_d < week_mon_d and days_since > 14:
+                    raise ApprovalEngineError(
+                        403,
+                        "CONVERSION_WINDOW_EXPIRED",
+                        "Chỉ được chuyển đổi trong tuần hiện tại hoặc trong vòng 14 ngày sau ngày mổ. Vui lòng liên hệ Ban Chủ nhiệm Khoa để đối soát ca cũ hơn.",
+                    )
+
+            # Validate payload
+            target_ap = str(body.get("targetApproach") or "").strip().lower()
+            if target_ap not in ("noisoi", "mo"):
+                raise ApprovalEngineError(422, "INVALID_TARGET_APPROACH", "Vui lòng chọn đường mổ thực tế: Nội soi hoặc Mổ mở.")
+            target_stype = str(body.get("targetSurgeryType") or "chuongtrinh").strip().lower()
+            if target_stype not in ("chuongtrinh", "yeucau", "bankhan"):
+                raise ApprovalEngineError(422, "INVALID_SURGERY_TYPE", "Loại mổ thực tế phải là Chương trình, Yêu cầu hoặc Bán khẩn.")
+            method = str(body.get("method") or "").strip()
+            if len(method) < 3:
+                raise ApprovalEngineError(422, "INVALID_METHOD", "Vui lòng nhập phương pháp phẫu thuật thực tế (tối thiểu 3 ký tự).")
+            conv_reason = str(body.get("conversionReason") or body.get("reason") or "").strip()
+            if len(conv_reason) < 5:
+                raise ApprovalEngineError(422, "INVALID_REASON", "Vui lòng nhập hoặc chọn lý do chuyển đổi phương pháp (tối thiểu 5 ký tự).")
+
+            is_outside = bool(body.get("isOutsideCatalog"))
+            dvkt_code = str(body.get("dvktCode") or body.get("procedureCode") or "").strip()
+            dvkt_name = str(body.get("dvktOfficialName") or body.get("procedureName") or "").strip()
+            dvkt_entry_id = str(body.get("dvktEntryId") or ("OUTSIDE_CATALOG" if is_outside else "")).strip()
+            dvkt_class = str(body.get("procedureClass") or body.get("procedureRank") or "").strip()
+            outside_reason = str(body.get("outsideCatalogReason") or body.get("dvktOutsideReason") or "").strip()
+
+            if is_outside:
+                if len(outside_reason) < 5:
+                    raise ApprovalEngineError(422, "OUTSIDE_REASON_REQUIRED", "Khi chọn Ngoài danh mục BVBD, vui lòng nhập lý do tối thiểu 5 ký tự.")
+                dvkt_entry_id = "OUTSIDE_CATALOG"
+                dvkt_code = "OUTSIDE"
+                if not dvkt_name:
+                    dvkt_name = method
+            else:
+                if not dvkt_code or not dvkt_name:
+                    raise ApprovalEngineError(422, "DVKT_REQUIRED", "Vui lòng chọn 1 mã DVKT BVBD phù hợp (hoặc chọn Ngoài danh mục kèm lý do).")
+
+            # Optional team & duration overrides
+            opt_dur = body.get("duration")
+            dur_val = None
+            if opt_dur not in (None, ""):
+                try:
+                    dur_val = int(opt_dur)
+                except (TypeError, ValueError):
+                    raise ApprovalEngineError(422, "INVALID_DURATION", "Thời lượng mổ phải là số nguyên từ 15 đến 900 phút.")
+                if dur_val < 15 or dur_val > 900:
+                    raise ApprovalEngineError(422, "INVALID_DURATION", "Thời lượng mổ phải trong khoảng 15–900 phút.")
+
+            team_updates = {}
+            for k in ("mainSurgeon", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+                if k in body:
+                    raw_v = body.get(k)
+                    if raw_v in (None, ""):
+                        team_updates[k] = None
+                    elif is_pos_int(raw_v):
+                        team_updates[k] = int(raw_v)
+                    else:
+                        raise ApprovalEngineError(422, "INVALID_TEAM", f"Mã bác sĩ không hợp lệ ở trường {k}.")
+
+            if team_updates:
+                merged_team = [
+                    team_updates.get("mainSurgeon", (srec or rcase or {}).get("mainSurgeon")),
+                    team_updates.get("assistSurgeon1", (srec or rcase or {}).get("assistSurgeon1")),
+                    team_updates.get("assistSurgeon2", (srec or rcase or {}).get("assistSurgeon2")),
+                    team_updates.get("assistSurgeon3", (srec or rcase or {}).get("assistSurgeon3")),
+                ]
+                non_empty_team = [int(x) for x in merged_team if is_pos_int(x)]
+                if len(non_empty_team) != len(set(non_empty_team)):
+                    raise ApprovalEngineError(422, "DUPLICATE_TEAM_MEMBER", "Một bác sĩ không thể giữ 2 vị trí trong cùng ê-kíp mổ.")
+
+            revs = db.setdefault("_revisions", {})
+            linked_ops = []
+            rev_before = int((rcase or srec or {}).get("caseRevision") or 1)
+            code = _robot_code_of(rcase) if rcase is not None else str((srec or {}).get("robotCaseId") or "").strip()
+
+            orig_sys = normalize_robot_system((srec or {}).get("robotSystem") or (rcase or {}).get("robotSystem") or "")
+            orig_slot = str((srec or {}).get("robotCaseSlot") or (rcase or {}).get("caseSlot") or "").strip()
+            orig_method = str((srec or {}).get("method") or (rcase or {}).get("robotProcedure") or "").strip()
+
+            conv_meta = {
+                "from": "robot",
+                "to": target_ap,
+                "surgeryType": target_stype,
+                "robotCaseId": code,
+                "originalRobotSystem": orig_sys,
+                "originalCaseSlot": orig_slot,
+                "originalMethod": orig_method,
+                "method": method,
+                "dvktCode": dvkt_code,
+                "dvktOfficialName": dvkt_name,
+                "reason": conv_reason,
+                "convertedAt": now_iso,
+                "convertedBy": uname,
+                "convertedByName": actor_name,
+            }
+
+            if srec is not None:
+                srec["surgeryType"] = target_stype
+                srec["approachType"] = target_ap
+                srec["method"] = method
+                srec["dvktEntryId"] = dvkt_entry_id
+                srec["dvktCode"] = dvkt_code
+                srec["dvktOfficialName"] = dvkt_name
+                if dvkt_class:
+                    srec["procedureClass"] = dvkt_class
+                srec["dvktOutsideReason"] = outside_reason if is_outside else ""
+                srec["isOutsideCatalog"] = is_outside
+                srec["robotSystem"] = ""
+                srec["robotCaseSlot"] = ""
+                if dur_val is not None:
+                    srec["duration"] = dur_val
+                for tk, tv in team_updates.items():
+                    srec[tk] = tv
+                if code and not srec.get("robotCaseId"):
+                    srec["robotCaseId"] = code
+                if isinstance(srec.get("robotSyncMeta"), dict):
+                    srec["robotSyncMeta"]["scheduledApproach"] = target_ap
+                    srec["robotSyncMeta"]["robotSystem"] = ""
+                    srec["robotSyncMeta"]["caseSlot"] = ""
+                srec["convertedFromRobot"] = copy.deepcopy(conv_meta)
+                srec["caseRevision"] = int(srec.get("caseRevision") or 1) + 1
+                srec["updatedAt"] = now_iso
+                srec["updatedBy"] = uname
+                revs["surgeries"] = int(revs.get("surgeries", 1)) + 1
+                linked_ops.append({"op": "upsert_active", "record": copy.deepcopy(srec)})
+
+            if rcase is not None:
+                if rcase.get("status") == "da_mo" or (case_d is not None and case_d <= today_d):
+                    rcase["status"] = "da_mo"
+                else:
+                    rcase["status"] = "da_xep_noisoi" if target_ap == "noisoi" else "da_mo"
+                rcase["scheduledApproach"] = target_ap
+                rcase["scheduledSurgeryType"] = target_stype
+                rcase["consultOutcome"] = target_ap
+                rcase["robotSystem"] = ""
+                rcase["caseSlot"] = ""
+                rcase["robotProcedure"] = method
+                rcase["dvktEntryId"] = dvkt_entry_id
+                rcase["dvktCode"] = dvkt_code
+                rcase["dvktOfficialName"] = dvkt_name
+                if dvkt_class:
+                    rcase["procedureClass"] = dvkt_class
+                rcase["isOutsideCatalog"] = is_outside
+                rcase["dvktOutsideReason"] = outside_reason if is_outside else ""
+                for tk, tv in team_updates.items():
+                    rcase[tk] = tv
+                rcase["intraopConversion"] = copy.deepcopy(conv_meta)
+                rcase["linkState"] = "active" if srec is not None else rcase.get("linkState", "none")
+                rcase["caseRevision"] = int(rcase.get("caseRevision") or 1) + 1
+                rcase["updatedAt"] = now_iso
+                rcase["updatedBy"] = uname
+                revs["robotCases"] = int(revs.get("robotCases", 1)) + 1
+
+            sync_robot_surgeries_to_weekly_schedules(db)
+            rev_after = int((rcase or srec or {}).get("caseRevision") or (rev_before + 1))
+
+            return {
+                "httpStatus": 200,
+                "response": {
+                    "ok": True,
+                    "surgery": copy.deepcopy(srec) if srec is not None else None,
+                    "case": copy.deepcopy(rcase) if rcase is not None else None,
+                    "conversion": conv_meta,
+                    "revisions": {
+                        "surgeries": int(revs.get("surgeries", 1)),
+                        "robotCases": int(revs.get("robotCases", 1)),
+                    },
+                    "davinciSummary": get_davinci_quota_summary(db, get_robot_config(db)),
+                },
+                "wal": _build_wal_spec(
+                    action="robot_converted_approach",
+                    rcase=rcase,
+                    rev_before=rev_before,
+                    rev_after=rev_after,
+                    linked_ops=linked_ops,
+                    record_ref=rcase or srec,
+                    surgery_id=(srec or {}).get("id"),
+                    summary_extra={
+                        "targetApproach": target_ap,
+                        "targetSurgeryType": target_stype,
+                        "reason": conv_reason,
+                        "dvktCode": dvkt_code,
+                    },
+                ),
+            }
+
+        return _run_wal_tx(
+            action_key="robot_convert_approach",
             response_post_serializer=_mask_robot_response_payload,
             handler_fn=_tx,
         )

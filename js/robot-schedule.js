@@ -116,6 +116,13 @@
     const ROBOT_CERTIFIED_MAIN_IDS_FALLBACK = [1];
     const ROBOT_ASSIST_POOL_1_FALLBACK = [7, 8, 6, 9, 2];
     const ROBOT_ASSIST_POOL_2_FALLBACK = [11, 12, 10, 46];
+    const ROBOT_ASSIST_DUAL_2_3_FALLBACK = [46]; // FEAT-348: BSNT Nguyễn Ngọc Minh Khôi được phép cả Phụ 2 & Phụ 3
+    const CONVERSION_REASON_PRESETS = [
+        'Khối u xâm lấn / dính nhiều',
+        'Sự cố kỹ thuật hệ thống Robot',
+        'Chuyển đường mổ vì an toàn người bệnh',
+        'Khác'
+    ];
     const DELETE_REASON_PRESETS = [
         'Nhập trùng hồ sơ',
         'BN hủy khám / chuyển viện',
@@ -1385,6 +1392,10 @@
                 this.openPostponeModal(code);
                 return;
             }
+            if (action === 'open_convert_approach') {
+                this.openConvertApproachModal({ robotCaseCode: code, surgeryId: extra || null });
+                return;
+            }
             if (action === 'mark_completed') {
                 await this._submitSimplePatch(code, 'mark_completed', {}, 'Đã xác nhận ca bệnh đã phẫu thuật.');
                 return;
@@ -1881,6 +1892,7 @@
                         ${isRobot ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 13)} In A5</button>` : ''}
                         ${isRobot && this._canEditRobotAssistants() ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 13)} Phụ 1–3</button>` : ''}
                         ${p.canEditSchedule ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">Sửa lịch</button>` : ''}
+                        ${isRobot && this.canConvertRobotCase(c) ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>` : ''}
                         ${p.canManageInpatientWait && c.inpatientState !== 'xuat_vien_cho'
                             ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 13)} XV chờ</button>`
                             : ''}
@@ -2207,8 +2219,12 @@
             const doneList = cases
                 .filter(c => c.status === 'da_mo' && matchStats(c))
                 .sort((a, b) => String(b.surgeryDate || '').localeCompare(String(a.surgeryDate || '')));
-            const doneH = doneList.filter(c => normRobotSystem(c.robotSystem) === 'H').length;
-            const doneD = doneList.filter(c => normRobotSystem(c.robotSystem) === 'D').length;
+            const isConvNsFn = (c) => (!c.intraopConversion && (c.status === 'da_xep_noisoi' || c.scheduledApproach === 'noisoi' || c.consultOutcome === 'noisoi')) || (c.intraopConversion && c.intraopConversion.to === 'noisoi');
+            const isConvMoFn = (c) => (c.intraopConversion && c.intraopConversion.to === 'mo') || (!c.intraopConversion && c.scheduledApproach === 'mo');
+            const doneConvNs = doneList.filter(isConvNsFn).length;
+            const doneConvMo = doneList.filter(isConvMoFn).length;
+            const doneH = doneList.filter(c => !isConvNsFn(c) && !isConvMoFn(c) && normRobotSystem(c.robotSystem) === 'H').length;
+            const doneD = doneList.filter(c => !isConvNsFn(c) && !isConvMoFn(c) && normRobotSystem(c.robotSystem) === 'D').length;
             const visibleDone = doneList.slice(0, this._completedVisibleLimit);
 
             return `<div class="rbt-panel">
@@ -2235,7 +2251,7 @@
                     <div class="rbt-stat-pill rbt-stat-pill--green"><strong>${decidedRobot} (${convRobotPct}%)</strong><span>Chốt Mổ Robot</span></div>
                     <div class="rbt-stat-pill rbt-stat-pill--ocean"><strong>${decidedNs}</strong><span>Chuyển Nội soi</span></div>
                     <div class="rbt-stat-pill rbt-stat-pill--red"><strong>${decidedNo}</strong><span>Không đồng ý mổ</span></div>
-                    <div class="rbt-stat-pill rbt-stat-pill--navy"><strong>${doneList.length}</strong><span>Đã mổ (Hinotori:${doneH} · Da Vinci:${doneD})</span></div>
+                    <div class="rbt-stat-pill rbt-stat-pill--navy"><strong>${doneList.length}</strong><span>Đã mổ (Hinotori:${doneH} · Da Vinci:${doneD}${(doneConvNs + doneConvMo) > 0 ? ` · Chuyển NS:${doneConvNs} / Mổ mở:${doneConvMo}` : ''})</span></div>
                 </div>
 
                 <div class="rbt-table-wrap rbt-desktop-only">
@@ -2254,17 +2270,26 @@
                         <tbody>
                             ${visibleDone.length ? visibleDone.map(c => {
                                 const code = c.robotCaseCode || c.soNV;
-                                const isConvertedNs = (c.status === 'da_xep_noisoi' || c.scheduledApproach === 'noisoi' || c.consultOutcome === 'noisoi');
+                                const isConvertedNs = isConvNsFn(c);
+                                const isConvertedMo = isConvMoFn(c);
+                                const isConverted = isConvertedNs || isConvertedMo;
+                                const convBadge = isConvertedNs
+                                    ? `<span class="rbt-badge rbt-badge--ocean" title="${esc(c.intraopConversion?.reason || '')}">🔬 Chuyển Nội soi</span>`
+                                    : (isConvertedMo
+                                        ? `<span class="rbt-badge rbt-badge--red" title="${esc(c.intraopConversion?.reason || '')}">🔪 Chuyển Mổ mở</span>`
+                                        : (c.robotSystem ? `<span class="rbt-sys-inline">${esc(c.robotSystem)} · ${esc(c.caseSlot || '—')}</span>` : `<small>${esc(c.caseSlot || '—')}</small>`));
+                                const convNote = isConverted && c.intraopConversion?.reason ? `<div class="rbt-conv-note">${esc(c.intraopConversion.reason)}</div>` : '';
                                 return `<tr>
                                     <td class="rbt-col-code">${esc(code)}</td>
-                                    <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br>${isConvertedNs ? `<span class="rbt-badge rbt-badge--ocean">🔬 Chuyển Nội soi</span>` : (c.robotSystem ? `<span class="rbt-sys-inline">${esc(c.robotSystem)} · ${esc(c.caseSlot || '—')}</span>` : `<small>${esc(c.caseSlot || '—')}</small>`)}</td>
+                                    <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br>${convBadge}</td>
                                     <td class="rbt-col-patient">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</td>
                                     <td>${esc(roomLabel(c.wardRoom))}</td>
-                                    <td>${esc(c.robotProcedure || c.diagnosis || '—')}${!isConvertedNs && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</td>
+                                    <td>${esc(c.robotProcedure || c.diagnosis || '—')}${convNote}${!isConverted && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</td>
                                     <td class="rbt-col-surgeon">${esc(this._surgeonDisplay(c))}</td>
                                     <td class="rbt-col-actions">
                                         <div class="rbt-card-actions">
                                             <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
+                                            ${!isConverted && this.canConvertRobotCase(c) ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>` : ''}
                                             ${p.canManageRobot ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_postpone" data-rbt-code="${esc(code)}">Hoãn hậu kiểm</button>` : ''}
                                         </div>
                                     </td>
@@ -2278,16 +2303,25 @@
                     ${visibleDone.length
                         ? `<div class="rbt-cards-stack">${visibleDone.map(c => {
                             const code = c.robotCaseCode || c.soNV;
-                            const isConvertedNs = (c.status === 'da_xep_noisoi' || c.scheduledApproach === 'noisoi' || c.consultOutcome === 'noisoi');
+                            const isConvertedNs = isConvNsFn(c);
+                            const isConvertedMo = isConvMoFn(c);
+                            const isConverted = isConvertedNs || isConvertedMo;
+                            const convTop = isConvertedNs
+                                ? `<span class="rbt-badge rbt-badge--ocean">🔬 Chuyển Nội soi · ${fmtViDate(c.surgeryDate)}</span>`
+                                : (isConvertedMo
+                                    ? `<span class="rbt-badge rbt-badge--red">🔪 Chuyển Mổ mở · ${fmtViDate(c.surgeryDate)}</span>`
+                                    : this._formatSystemSlotBadge(c.robotSystem, `${fmtViDate(c.surgeryDate)}${c.caseSlot ? ` · ${c.caseSlot}` : ''}`));
+                            const convNote = isConverted && c.intraopConversion?.reason ? `<div class="rbt-conv-note">Lý do: ${esc(c.intraopConversion.reason)}</div>` : '';
                             return `<article class="rbt-case-card rbt-case-card--da_mo">
                                 <div class="rbt-case-top">
                                     <span class="rbt-case-code">${esc(code)}</span>
-                                    ${isConvertedNs ? `<span class="rbt-badge rbt-badge--ocean">🔬 Chuyển Nội soi · ${fmtViDate(c.surgeryDate)}</span>` : this._formatSystemSlotBadge(c.robotSystem, `${fmtViDate(c.surgeryDate)}${c.caseSlot ? ` · ${c.caseSlot}` : ''}`)}
+                                    ${convTop}
                                 </div>
                                 <div class="rbt-case-name">${escUpper(c.patientName)}</div>
-                                <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}${!isConvertedNs && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</div>
+                                <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}${convNote}${!isConverted && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</div>
                                 <div class="rbt-card-actions">
                                     <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
+                                    ${!isConverted && this.canConvertRobotCase(c) ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>` : ''}
                                 </div>
                             </article>`;
                         }).join('')}</div>`
@@ -2913,6 +2947,9 @@
             const p2 = (typeof UnifiedSurgeryForm !== 'undefined' && UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS && Array.isArray(UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[2]))
                 ? UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[2]
                 : ROBOT_ASSIST_POOL_2_FALLBACK;
+            const dual23 = (typeof UnifiedSurgeryForm !== 'undefined' && Array.isArray(UnifiedSurgeryForm.ROBOT_ASSIST_DUAL_2_3_IDS))
+                ? UnifiedSurgeryForm.ROBOT_ASSIST_DUAL_2_3_IDS.map(Number)
+                : ROBOT_ASSIST_DUAL_2_3_FALLBACK;
             const isActiveTrainee = (st) => {
                 if (!st) return false;
                 const role = String(st.role || '').toLowerCase();
@@ -2926,7 +2963,7 @@
                     if (hit) pool.push(hit);
                 });
             } else {
-                pool = staffList.filter(st => isActiveTrainee(st) && !p2.includes(Number(st.id)));
+                pool = staffList.filter(st => isActiveTrainee(st) && (!p2.includes(Number(st.id)) || dual23.includes(Number(st.id))));
             }
             if (!pool.length) pool = staffList;
             const curVal = Number(currentIds[slotNum - 1] || 0);
@@ -2935,7 +2972,13 @@
                 if (existing) pool = [existing, ...pool];
             }
             const mainInt = Number(mainSurgeonId || 0);
-            return pool.filter(st => Number(st.id) !== mainInt);
+            const otherSelected = new Set(
+                (currentIds || []).map((v, idx) => (idx === slotNum - 1 ? 0 : Number(v || 0))).filter(Boolean)
+            );
+            return pool.filter(st => {
+                const sid = Number(st.id);
+                return sid !== mainInt && !otherSelected.has(sid);
+            });
         },
 
         openCreateModal(mode = 'create_consult', opts = {}) {
@@ -3988,12 +4031,16 @@
                 ${(rc.status === 'da_xep_robot' || rc.robotSystem) ? `<div><strong>Hệ thống &amp; Ca Robot:</strong> ${this._formatSystemSlotBadge(rc.robotSystem, rc.caseSlot || 'Chưa rõ ca', { full: true })}</div>` : ''}
                 ${rc.surgeryDate ? `<div><strong>Lịch phẫu thuật:</strong> ${fmtViDate(rc.surgeryDate)} ${rc.robotSystem ? `· ${esc(fmtSystemFullName(rc.robotSystem, this._robotSystems()))}` : ''} ${rc.caseSlot ? `· ${esc(rc.caseSlot)}` : ''} · PTV: ${esc(this._surgeonDisplay(rc))}</div>` : ''}
                 ${rc.status === 'da_xep_robot' ? `<div><strong>Ê-kíp phụ 1–3:</strong> ${esc(this._assistSummaryText(rc) || 'Chưa phân công')} ${this._renderRobotTrucBvBadgeHtml(rc)}</div>` : ''}
+                ${rc.intraopConversion ? `<div><strong>Chuyển đổi sau mổ:</strong> <span class="rbt-badge ${rc.intraopConversion.to === 'mo' ? 'rbt-badge--red' : 'rbt-badge--ocean'}">${rc.intraopConversion.to === 'mo' ? '🔪 Chuyển Mổ mở' : '🔬 Chuyển Nội soi'}</span> · ${esc(rc.intraopConversion.reason || '')}${rc.intraopConversion.convertedByName ? ` (${esc(rc.intraopConversion.convertedByName)})` : ''}</div>` : ''}
                 ${rc.note ? `<div><strong>Ghi chú khác:</strong> ${esc(rc.note)}</div>` : ''}
             </div>`;
 
             const footerBtns = [
                 `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>`
             ];
+            if (this.canConvertRobotCase(rc)) {
+                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>`);
+            }
             if (rc.status === 'da_xep_robot') {
                 if (this._canEditRobotAssistants()) {
                     footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–3</button>`);
@@ -4474,6 +4521,327 @@
                 notifyToast(err?.message || 'Không thể lưu phân công Phụ 1–3.', 'error');
             } finally {
                 if (btnEl) btnEl.disabled = false;
+            }
+        },
+
+        canConvertRobotCase(rec) {
+            if (!rec) return false;
+            if (rec.convertedFromRobot || rec.intraopConversion) return false;
+            const isRobot = (
+                rec.surgeryType === 'robot'
+                || rec.approachType === 'robot'
+                || rec.status === 'da_xep_robot'
+                || (rec.status === 'da_mo' && String(rec.scheduledApproach || 'robot') === 'robot' && String(rec.consultOutcome || 'robot') !== 'noisoi')
+            );
+            if (!isRobot) return false;
+            const session = (typeof Auth !== 'undefined' && Auth.getSession) ? (Auth.getSession() || {}) : {};
+            const isAdmin = Boolean(session.isAdmin || session.isSuperAdmin);
+            const p = this._perms();
+            const mySid = Number(session.staffId || 0);
+            const myUser = String(session.username || '').trim().toLowerCase();
+            const ownerOk = (
+                isAdmin
+                || Boolean(p.canManageRobot)
+                || Boolean(session.isRobotCoordinator)
+                || (mySid > 0 && Number(rec.mainSurgeon || 0) === mySid)
+                || (myUser && String(rec.createdBy || '').trim().toLowerCase() === myUser)
+            );
+            if (!ownerOk) return false;
+            if (isAdmin) return true;
+            const rawDate = String(rec.date || rec.surgeryDate || '').trim().slice(0, 10);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(rawDate)) return true;
+            const todayIso = this._todayIso();
+            const dCase = new Date(rawDate + 'T00:00:00');
+            const dToday = new Date(todayIso + 'T00:00:00');
+            if (Number.isNaN(dCase.getTime()) || Number.isNaN(dToday.getTime())) return true;
+            const dow = (dToday.getDay() + 6) % 7;
+            const mon = new Date(dToday);
+            mon.setDate(dToday.getDate() - dow);
+            const diffDays = Math.floor((dToday.getTime() - dCase.getTime()) / 86400000);
+            return dCase >= mon || diffDays <= 14;
+        },
+
+        _scoreConversionDvkt(approach, methodText, queryText) {
+            const cat = (typeof SurgeryPage !== 'undefined' && SurgeryPage._procedureCatalogCache && Array.isArray(SurgeryPage._procedureCatalogCache.procedures))
+                ? SurgeryPage._procedureCatalogCache.procedures
+                : [];
+            const tokens = (s) => foldVi(s).split(/[^a-z0-9]+/).filter(t => t.length >= 2);
+            const mToks = tokens(methodText);
+            const qStr = foldVi(queryText);
+            const qToks = tokens(queryText);
+            const isApMatch = (p) => {
+                const aps = Array.isArray(p.approaches) ? p.approaches : (p.approach ? [p.approach] : []);
+                if (!aps.length) return true;
+                return aps.includes(approach);
+            };
+            const list = cat.filter(p => p && isApMatch(p));
+            const scored = list.map(p => {
+                const code = String(p.dvktCode || p.code || '').trim();
+                const name = String(p.officialName || p.name || '').trim();
+                const hay = foldVi(code + ' ' + name + ' ' + (Array.isArray(p.synonyms) ? p.synonyms.join(' ') : ''));
+                if (qStr && !hay.includes(qStr) && !qToks.every(t => hay.includes(t))) return null;
+                let score = 0;
+                if (qStr && hay.includes(qStr)) score += 30;
+                mToks.forEach(t => { if (hay.includes(t)) score += 10; });
+                return {
+                    entryId: String(p.entryId || p.id || code),
+                    code,
+                    name,
+                    cls: String(p.procedureClass || p.rank || ''),
+                    score
+                };
+            }).filter(Boolean);
+            scored.sort((a, b) => b.score - a.score);
+            return scored.slice(0, qStr ? 12 : 5);
+        },
+
+        async openConvertApproachModal(opts = {}) {
+            const rawCode = String(opts.robotCaseCode || '').trim();
+            const rawSid = opts.surgeryId ? Number(opts.surgeryId) : null;
+            const rc = rawCode ? this._cases().find(c => (c.robotCaseCode || c.soNV) === rawCode) : null;
+            const srec = rawSid && typeof Store !== 'undefined' && Store.getById
+                ? Store.getById('surgeries', rawSid)
+                : (rc && rc.canonicalSurgeryId && typeof Store !== 'undefined' && Store.getById ? Store.getById('surgeries', rc.canonicalSurgeryId) : null);
+            const ref = srec || rc;
+            if (!ref) {
+                Toast.error('Không tìm thấy thông tin ca mổ Robot.');
+                return;
+            }
+            if (!this.canConvertRobotCase(ref)) {
+                Toast.warning('Bạn không có quyền chuyển đổi hoặc ca đã quá cửa sổ 14 ngày (liên hệ BCN Khoa).');
+                return;
+            }
+            if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.ensureProcedureCatalogLoaded === 'function') {
+                await SurgeryPage.ensureProcedureCatalogLoaded().catch(() => null);
+            }
+
+            const initMethod = String(srec?.method || rc?.robotProcedure || '').replace(/robot\s*(hinotori|da\s*vinci)?/gi, '').trim();
+            const patName = escUpper(ref.patientName || '');
+            const birthYr = ref.birthYear ? ` (${esc(ref.birthYear)})` : '';
+            const surgDate = ref.date || ref.surgeryDate || '';
+            const origSys = fmtSystemFullName(ref.robotSystem || rc?.robotSystem || 'H', this._robotSystems());
+            const staffList = (typeof Store !== 'undefined' && Store.getAll) ? (Store.getAll('staff') || []).filter(st => st.status !== 'departed') : [];
+            const curDur = Number(srec?.duration || rc?.duration || 120);
+            const curMain = Number(ref.mainSurgeon || 0);
+            const curA1 = Number(ref.assistSurgeon1 || 0);
+            const curA2 = Number(ref.assistSurgeon2 || 0);
+            const curA3 = Number(ref.assistSurgeon3 || 0);
+            const docOpts = (selId, allowEmpty) => (allowEmpty ? '<option value="">— Giữ / Không chọn —</option>' : '')
+                + staffList.map(st => `<option value="${st.id}" ${Number(st.id) === Number(selId) ? 'selected' : ''}>${esc([st.title, st.name].filter(Boolean).join(' '))}</option>`).join('');
+
+            const state = {
+                targetApproach: 'noisoi',
+                targetSurgeryType: 'chuongtrinh',
+                method: initMethod || 'Phẫu thuật nội soi ',
+                dvktEntryId: '',
+                dvktCode: '',
+                dvktOfficialName: '',
+                procedureClass: '',
+                isOutsideCatalog: false,
+                outsideReason: '',
+                reason: '',
+                search: ''
+            };
+
+            Modal.open('🔄 Chuyển đổi phương pháp sau mổ (từ Robot)', `
+                <div class="rbt-conv-modal">
+                    <div class="rbt-conv-summary">
+                        <strong>${patName}${birthYr}</strong> · Ngày mổ: <strong>${fmtViDate(surgDate)}</strong><br>
+                        <span>Ban đầu: ${esc(origSys)}${ref.robotCaseSlot || rc?.caseSlot ? ` · ${esc(ref.robotCaseSlot || rc.caseSlot)}` : ''} — giữ liên kết hồ sơ để thống kê tỷ lệ chuyển đổi.</span>
+                    </div>
+
+                    <div class="rbt-conv-field">
+                        <label class="form-label">Đường mổ thực tế <span class="rbt-req">*</span></label>
+                        <div class="rbt-conv-seg">
+                            <button type="button" class="rbt-conv-seg-btn is-active" data-conv-ap="noisoi">🔬 Phẫu thuật nội soi</button>
+                            <button type="button" class="rbt-conv-seg-btn" data-conv-ap="mo">🔪 Mổ mở</button>
+                        </div>
+                    </div>
+
+                    <div class="rbt-conv-field">
+                        <label class="form-label">Loại mổ thực tế <span class="rbt-req">*</span></label>
+                        <div class="rbt-conv-seg">
+                            <button type="button" class="rbt-conv-seg-btn is-active" data-conv-st="chuongtrinh">Chương trình</button>
+                            <button type="button" class="rbt-conv-seg-btn" data-conv-st="yeucau">Yêu cầu</button>
+                            <button type="button" class="rbt-conv-seg-btn" data-conv-st="bankhan">Bán khẩn</button>
+                        </div>
+                    </div>
+
+                    <div class="rbt-conv-field">
+                        <label class="form-label" for="rbt-conv-method">Phương pháp phẫu thuật thực tế <span class="rbt-req">*</span></label>
+                        <input id="rbt-conv-method" type="text" class="form-input" value="${esc(state.method)}" placeholder="VD: Phẫu thuật nội soi cắt trực tràng..." />
+                    </div>
+
+                    <div class="rbt-conv-field">
+                        <label class="form-label" for="rbt-conv-dvkt-search">Mã DVKT BVBD (gợi ý Top 5 phù hợp) <span class="rbt-req">*</span></label>
+                        <input id="rbt-conv-dvkt-search" type="text" class="form-input" placeholder="Tìm nhanh theo mã hoặc tên DVKT..." />
+                        <div id="rbt-conv-dvkt-selected" class="rbt-conv-selected" hidden></div>
+                        <div id="rbt-conv-dvkt-list" class="rbt-conv-dvkt-list"></div>
+                        <label class="rbt-conv-outside-chk">
+                            <input type="checkbox" id="rbt-conv-outside" /> Ngoài danh mục BVBD (nhập lý do)
+                        </label>
+                        <input id="rbt-conv-outside-reason" type="text" class="form-input" placeholder="Lý do ngoài danh mục (tối thiểu 5 ký tự)..." hidden />
+                    </div>
+
+                    <div class="rbt-conv-field">
+                        <label class="form-label" for="rbt-conv-reason">Lý do chuyển đổi <span class="rbt-req">*</span></label>
+                        <div class="rbt-conv-presets">
+                            ${CONVERSION_REASON_PRESETS.map(pr => `<button type="button" class="rbt-conv-preset" data-conv-preset="${esc(pr)}">${esc(pr)}</button>`).join('')}
+                        </div>
+                        <textarea id="rbt-conv-reason" class="form-input" rows="2" placeholder="Nhập chi tiết lý do chuyển đổi (tối thiểu 5 ký tự)..."></textarea>
+                    </div>
+
+                    <details class="rbt-conv-optional">
+                        <summary>Tùy chỉnh thời lượng &amp; ê-kíp thực tế (tùy chọn)</summary>
+                        <div class="rbt-conv-grid">
+                            <div><label class="form-label" for="rbt-conv-dur">Thời lượng (phút)</label><input id="rbt-conv-dur" type="number" min="15" max="900" class="form-input" value="${curDur}" /></div>
+                            <div><label class="form-label" for="rbt-conv-main">PTV chính</label><select id="rbt-conv-main" class="form-select">${docOpts(curMain, false)}</select></div>
+                            <div><label class="form-label" for="rbt-conv-a1">Phụ 1</label><select id="rbt-conv-a1" class="form-select">${docOpts(curA1, true)}</select></div>
+                            <div><label class="form-label" for="rbt-conv-a2">Phụ 2</label><select id="rbt-conv-a2" class="form-select">${docOpts(curA2, true)}</select></div>
+                            <div><label class="form-label" for="rbt-conv-a3">Phụ 3</label><select id="rbt-conv-a3" class="form-select">${docOpts(curA3, true)}</select></div>
+                        </div>
+                    </details>
+                    <div id="rbt-conv-err" class="rbt-conv-err" role="alert" hidden></div>
+                </div>
+            `, `
+                <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
+                <button type="button" class="btn btn-primary" id="rbt-conv-submit-btn">Xác nhận chuyển đổi</button>
+            `);
+
+            const renderDvkt = () => {
+                const listEl = document.getElementById('rbt-conv-dvkt-list');
+                const selEl = document.getElementById('rbt-conv-dvkt-selected');
+                if (!listEl || !selEl) return;
+                if (state.isOutsideCatalog) {
+                    listEl.hidden = true;
+                    selEl.hidden = true;
+                    return;
+                }
+                listEl.hidden = false;
+                if (state.dvktCode) {
+                    selEl.hidden = false;
+                    selEl.innerHTML = `✅ Đã chọn: <strong>${esc(state.dvktCode)}</strong> — ${esc(state.dvktOfficialName)}${state.procedureClass ? ` (${esc(state.procedureClass)})` : ''}`;
+                } else {
+                    selEl.hidden = true;
+                }
+                const items = this._scoreConversionDvkt(state.targetApproach, state.method, state.search);
+                listEl.innerHTML = items.length
+                    ? items.map(it => `<button type="button" class="rbt-conv-dvkt-item ${state.dvktCode === it.code ? 'is-selected' : ''}" data-dvkt-code="${esc(it.code)}" data-dvkt-entry="${esc(it.entryId)}" data-dvkt-name="${esc(it.name)}" data-dvkt-cls="${esc(it.cls)}">
+                        <span class="rbt-conv-dvkt-code">${esc(it.code)}</span>
+                        <span class="rbt-conv-dvkt-name">${esc(it.name)}</span>
+                        ${it.cls ? `<span class="rbt-conv-dvkt-cls">${esc(it.cls)}</span>` : ''}
+                    </button>`).join('')
+                    : `<div class="rbt-empty" style="padding:8px">Không tìm thấy mã DVKT phù hợp — hãy thử từ khóa khác hoặc chọn Ngoài danh mục.</div>`;
+                listEl.querySelectorAll('.rbt-conv-dvkt-item').forEach(btn => {
+                    btn.onclick = () => {
+                        state.dvktCode = btn.dataset.dvktCode || '';
+                        state.dvktEntryId = btn.dataset.dvktEntry || '';
+                        state.dvktOfficialName = btn.dataset.dvktName || '';
+                        state.procedureClass = btn.dataset.dvktCls || '';
+                        renderDvkt();
+                    };
+                });
+            };
+
+            document.querySelectorAll('[data-conv-ap]').forEach(btn => {
+                btn.onclick = () => {
+                    state.targetApproach = btn.dataset.convAp;
+                    state.dvktCode = '';
+                    state.dvktEntryId = '';
+                    state.dvktOfficialName = '';
+                    state.procedureClass = '';
+                    document.querySelectorAll('[data-conv-ap]').forEach(b => b.classList.toggle('is-active', b === btn));
+                    renderDvkt();
+                };
+            });
+            document.querySelectorAll('[data-conv-st]').forEach(btn => {
+                btn.onclick = () => {
+                    state.targetSurgeryType = btn.dataset.convSt;
+                    document.querySelectorAll('[data-conv-st]').forEach(b => b.classList.toggle('is-active', b === btn));
+                };
+            });
+            const methodEl = document.getElementById('rbt-conv-method');
+            const searchEl = document.getElementById('rbt-conv-dvkt-search');
+            const outChk = document.getElementById('rbt-conv-outside');
+            const outReason = document.getElementById('rbt-conv-outside-reason');
+            const reasonEl = document.getElementById('rbt-conv-reason');
+            const errEl = document.getElementById('rbt-conv-err');
+            if (methodEl) methodEl.oninput = () => { state.method = methodEl.value; renderDvkt(); };
+            if (searchEl) searchEl.oninput = () => { state.search = searchEl.value; renderDvkt(); };
+            if (outChk) outChk.onchange = () => {
+                state.isOutsideCatalog = outChk.checked;
+                if (outReason) outReason.hidden = !state.isOutsideCatalog;
+                renderDvkt();
+            };
+            document.querySelectorAll('[data-conv-preset]').forEach(btn => {
+                btn.onclick = () => {
+                    const v = btn.dataset.convPreset || '';
+                    if (reasonEl) {
+                        reasonEl.value = v === 'Khác' ? '' : v;
+                        reasonEl.focus();
+                    }
+                };
+            });
+            renderDvkt();
+
+            const submitBtn = document.getElementById('rbt-conv-submit-btn');
+            if (submitBtn) {
+                submitBtn.onclick = async () => {
+                    const showErr = (m) => { if (errEl) { errEl.textContent = m; errEl.hidden = false; } };
+                    if (errEl) errEl.hidden = true;
+                    const payload = {
+                        robotCaseCode: rawCode || (srec && srec.robotCaseId) || '',
+                        surgeryId: rawSid || (rc && rc.canonicalSurgeryId) || null,
+                        targetApproach: state.targetApproach,
+                        targetSurgeryType: state.targetSurgeryType,
+                        method: (methodEl?.value || '').trim(),
+                        conversionReason: (reasonEl?.value || '').trim(),
+                        isOutsideCatalog: Boolean(state.isOutsideCatalog),
+                        dvktEntryId: state.dvktEntryId,
+                        dvktCode: state.dvktCode,
+                        dvktOfficialName: state.dvktOfficialName,
+                        procedureClass: state.procedureClass,
+                        outsideCatalogReason: (outReason?.value || '').trim()
+                    };
+                    const durV = document.getElementById('rbt-conv-dur')?.value;
+                    if (durV) payload.duration = Number(durV);
+                    const mainV = document.getElementById('rbt-conv-main')?.value;
+                    const a1V = document.getElementById('rbt-conv-a1')?.value;
+                    const a2V = document.getElementById('rbt-conv-a2')?.value;
+                    const a3V = document.getElementById('rbt-conv-a3')?.value;
+                    if (mainV) payload.mainSurgeon = Number(mainV);
+                    payload.assistSurgeon1 = a1V ? Number(a1V) : null;
+                    payload.assistSurgeon2 = a2V ? Number(a2V) : null;
+                    payload.assistSurgeon3 = a3V ? Number(a3V) : null;
+
+                    if (payload.method.length < 3) return showErr('Vui lòng nhập phương pháp phẫu thuật thực tế (tối thiểu 3 ký tự).');
+                    if (payload.isOutsideCatalog && payload.outsideCatalogReason.length < 5) return showErr('Vui lòng nhập lý do Ngoài danh mục BVBD (tối thiểu 5 ký tự).');
+                    if (!payload.isOutsideCatalog && !payload.dvktCode) return showErr('Vui lòng chọn 1 mã DVKT BVBD hoặc tích Ngoài danh mục.');
+                    if (payload.conversionReason.length < 5) return showErr('Vui lòng nhập hoặc chọn lý do chuyển đổi (tối thiểu 5 ký tự).');
+
+                    submitBtn.disabled = true;
+                    try {
+                        const res = await this._apiJson('/api/robot/convert-approach', { method: 'POST', body: payload });
+                        if (res.surgery && typeof Store !== 'undefined' && Store._data && Array.isArray(Store._data.surgeries)) {
+                            const idx = Store._data.surgeries.findIndex(x => Number(x.id) === Number(res.surgery.id));
+                            if (idx >= 0) Store._data.surgeries[idx] = res.surgery;
+                        }
+                        if (res.case && this._bootstrap && Array.isArray(this._bootstrap.cases)) {
+                            const cidx = this._bootstrap.cases.findIndex(x => (x.robotCaseCode || x.soNV) === (res.case.robotCaseCode || res.case.soNV));
+                            if (cidx >= 0) this._bootstrap.cases[cidx] = res.case;
+                        }
+                        Modal.close();
+                        Toast.success(payload.targetApproach === 'mo' ? 'Đã chuyển sang Mổ mở và đồng bộ thống kê!' : 'Đã chuyển sang Nội soi và đồng bộ thống kê!');
+                        if (typeof Store !== 'undefined' && typeof Store.fetchFromServer === 'function') {
+                            Store.fetchFromServer(true).catch(() => null);
+                        }
+                        this._refreshBootstrapInBackground();
+                        if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
+                    } catch (err) {
+                        submitBtn.disabled = false;
+                        showErr(err.message || 'Không thể chuyển đổi phương pháp.');
+                    }
+                };
             }
         },
 

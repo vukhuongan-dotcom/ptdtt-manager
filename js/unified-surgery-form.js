@@ -53,8 +53,9 @@
     var ROBOT_ASSIST_SLOT_POOLS = {
         1: [7, 8, 6, 9, 2],   // Phụ 1: Phú, Quy, Nguyện, Minh Đức, An
         2: [11, 12, 10, 46]   // Phụ 2: Hoan, Tuyết Minh, Như Đức, Minh Khôi
-        // Phụ 3: các BSNT & Học viên active còn lại, loại trừ Phụ 2
+        // Phụ 3: các BSNT & Học viên active còn lại + BS. Minh Khôi (46) được phép cả Phụ 2 & Phụ 3 (FEAT-348)
     };
+    var ROBOT_ASSIST_DUAL_2_3_IDS = [46];
 
     var ROBOT_MAX_PER_DAY = 6;
     var ROBOT_STD_WARN_THRESHOLD = 4;
@@ -377,6 +378,7 @@
             1: ROBOT_ASSIST_SLOT_POOLS[1].slice(),
             2: ROBOT_ASSIST_SLOT_POOLS[2].slice()
         },
+        ROBOT_ASSIST_DUAL_2_3_IDS: ROBOT_ASSIST_DUAL_2_3_IDS.slice(),
 
         // ===== External Data Adapters (read-only hooks into existing PTDTT modules) =====
         _getCatalog: function () {
@@ -787,9 +789,10 @@
                     if (hit) list.push(hit);
                 });
             } else {
-                // Slot 3 (dynamic): remaining active BSNT & Học viên, excluding Slot 2 pool
+                // Slot 3 (dynamic): remaining active BSNT & Học viên, excluding Slot 2 pool EXCEPT dual 2/3 IDs (BS. Minh Khôi = 46)
+                var dualIds = Array.isArray(this.ROBOT_ASSIST_DUAL_2_3_IDS) ? this.ROBOT_ASSIST_DUAL_2_3_IDS.map(Number) : ROBOT_ASSIST_DUAL_2_3_IDS;
                 list = docs.filter(function (d) {
-                    return d.isTrainee && poolIds2.indexOf(d.id) < 0;
+                    return d.isTrainee && (poolIds2.indexOf(d.id) < 0 || dualIds.indexOf(d.id) >= 0);
                 });
             }
 
@@ -1108,6 +1111,7 @@
                 '  </div>' +
                 '  <div id="usf-robot-approach-note" class="ds-banner ds-banner-info" hidden>' +
                 '    <div class="ds-banner-head">' + ICON_PATHS.robot + '<span>Đường mổ cố định: <strong>Phẫu thuật Robot Hinotori</strong> (tính chất Robot đã chọn ở Bước 1).</span></div>' +
+                '    <div id="usf-robot-convert-cta" style="margin-top:8px" hidden><button type="button" id="usf-btn-convert-robot" class="btn btn-secondary btn-sm">🔄 Lên phòng mổ không làm được Robot? Chuyển đổi PP sau mổ</button></div>' +
                 '  </div>' +
                 '  <div class="ds-field">' +
                 '    <label class="ds-label" for="usf-inp-method">Phương pháp phẫu thuật lâm sàng <span class="ds-req">*</span></label>' +
@@ -1845,6 +1849,23 @@
 
             this._q('usf-approach-wrap').hidden = isRobot;
             this._q('usf-robot-approach-note').hidden = !isRobot;
+            var convCta = this._q('usf-robot-convert-cta');
+            var convBtn = this._q('usf-btn-convert-robot');
+            var canConv = isRobot && this.state.mode === 'edit' && this.state.editingRecord &&
+                typeof global.RobotSchedulePage !== 'undefined' &&
+                typeof global.RobotSchedulePage.canConvertRobotCase === 'function' &&
+                global.RobotSchedulePage.canConvertRobotCase(this.state.editingRecord);
+            if (convCta) convCta.hidden = !canConv;
+            if (convBtn && canConv) {
+                var editRec = this.state.editingRecord;
+                convBtn.onclick = function () {
+                    self.close();
+                    global.RobotSchedulePage.openConvertApproachModal({
+                        surgeryId: editRec.id,
+                        robotCaseCode: editRec.robotCaseId || ''
+                    });
+                };
+            }
             this._overlayEl.querySelectorAll('[data-usf-approach]').forEach(function (btn) {
                 btn.setAttribute('aria-pressed', btn.getAttribute('data-usf-approach') === self.state.approach ? 'true' : 'false');
             });

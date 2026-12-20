@@ -537,7 +537,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'bot',
                 title: 'Bước 3: PTV Chính, Robot Hinotori & Lưu Lịch',
-                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng và khóa cứng Trực Khoa. Đã tắt chức năng in giấy giới thiệu P.CTXH (A5); dùng nút "Lưu & Sang Duyệt mổ" khi cần duyệt vượt cột.',
+                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng (BSNT Minh Khôi hỗ trợ cả Phụ 2 & Phụ 3, chặn chọn trùng) và khóa cứng Trực Khoa. Khi lên phòng mổ không làm được Robot, dùng nút "Chuyển đổi PP sau mổ" ngay trong Chi tiết ca / Điều phối Robot (cửa sổ 14 ngày; Ban Chủ nhiệm Khoa có ngoại lệ đối soát ca cũ).',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];
@@ -936,7 +936,7 @@ const RobotTutorial = {
             {
                 iconName: 'stethoscope',
                 title: 'Tư Vấn, Xếp Lịch Hinotori & Phụ 1–3 Thống Nhất',
-                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; khi chốt mổ (Hinotori / chuyển Nội soi) hoặc tạo thẳng ca Robot sẽ mở biểu mẫu 3 bước thống nhất (Hinotori 2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới, bỏ chọn Ca 1/2/3 & bỏ Số nhập viện). PTV chính Robot hiện hành chỉ TS. Hữu; bấm "Sửa lịch" mở khóa đủ 3 tab, BS Minh & Ban Chủ nhiệm bấm "Phụ 1–3" mở thẳng Bước 3 phân tầng P1/P2/P3 (chặn Trực khoa, cảnh báo vàng Trực BV).`,
+                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; khi chốt mổ (Hinotori / chuyển Nội soi) hoặc tạo thẳng ca Robot sẽ mở biểu mẫu 3 bước thống nhất (Hinotori 2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới, bỏ chọn Ca 1/2/3 & bỏ Số nhập viện). PTV chính Robot hiện hành chỉ TS. Hữu; BS Minh & Ban Chủ nhiệm bấm "Phụ 1–3" mở thẳng Bước 3 (BSNT Minh Khôi chọn được cả Phụ 2 & Phụ 3, chống trùng). Khi lên phòng mổ không thực hiện được Robot, bấm "Đổi PP thực tế" để chuyển sang Nội soi / Mổ mở đồng bộ 2 chiều sang Lịch mổ tuần & Thống kê (cửa sổ 14 ngày, BCN có ngoại lệ).`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {

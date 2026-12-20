@@ -315,7 +315,14 @@ class TestUnifiedSurgeryFormLane2(unittest.TestCase):
                 pools = page.evaluate("() => ({ p1: UnifiedSurgeryForm._getRobotAssistPool(1).map(x=>x.id), p2: UnifiedSurgeryForm._getRobotAssistPool(2).map(x=>x.id), p3: UnifiedSurgeryForm._getRobotAssistPool(3).map(x=>x.id) })")
                 self.assertEqual(pools["p1"], [7, 8, 6, 9, 2])
                 self.assertEqual(pools["p2"], [11, 12, 10, 46])
-                self.assertTrue(set(pools["p2"]).isdisjoint(set(pools["p3"])))
+                # FEAT-348: BSNT Nguyễn Ngọc Minh Khôi (#46) is allowed in BOTH Slot 2 & Slot 3, others remain disjoint
+                self.assertEqual(set(pools["p2"]) & set(pools["p3"]), {46})
+                self.assertIn(46, pools["p3"])
+                # Cross-slot de-dup: picking #46 in Slot 2 hides #46 from Slot 3
+                page.evaluate("() => { UnifiedSurgeryForm.state.assist2 = 46; }")
+                p3_after = page.evaluate("() => UnifiedSurgeryForm._getRobotAssistPool(3).map(x=>x.id)")
+                self.assertNotIn(46, p3_after)
+                page.evaluate("() => { UnifiedSurgeryForm.state.assist2 = null; }")
 
                 # BUG-342: Robot hides standard BS phu 1 wrap completely; non-Robot always opens BS phu 1 & requires it
                 rbt_vis = page.evaluate("""() => ({

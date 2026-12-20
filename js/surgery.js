@@ -877,6 +877,10 @@ const SurgeryPage = {
                     <div class="surgery-detail-label">Ghi chú</div>
                     <div class="surgery-detail-value">${Utils.escapeHtml(s.notes)}</div>
                 </div>` : ''}
+                ${s.convertedFromRobot ? `<div class="surgery-detail-row">
+                    <div class="surgery-detail-label">Chuyển đổi từ Robot</div>
+                    <div class="surgery-detail-value"><span class="rbt-badge ${s.approachType === 'mo' ? 'rbt-badge--red' : 'rbt-badge--ocean'}">${s.approachType === 'mo' ? '🔪 Chuyển Mổ mở' : '🔬 Chuyển Nội soi'}</span> · ${Utils.escapeHtml(s.convertedFromRobot.reason || '')} <span style="font-size:0.8rem;color:var(--text-secondary)">(${Utils.escapeHtml(s.convertedFromRobot.convertedByName || s.convertedFromRobot.convertedBy || 'BS')})</span></div>
+                </div>` : ''}
                 ${s.rescheduledFrom ? `<div class="surgery-detail-row">
                     <div class="surgery-detail-label">Lịch sử dời ca</div>
                     <div class="surgery-detail-value"><span style="color:#b45309;font-weight:600">🔄 Dời từ ngày ${Utils.formatDate(s.rescheduledFrom.fromDate)} sang ngày ${Utils.formatDate(s.rescheduledFrom.toDate)}</span> <span style="font-size:0.8rem;color:var(--text-secondary)">(${s.rescheduledFrom.by || 'BS'})</span></div>
@@ -900,6 +904,9 @@ const SurgeryPage = {
                 ` : ''}
                 ${(typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isCaseApprovalEnabled(s) && s.approachType !== 'nsth') ? `
                     <button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryApprovalPage.openCaseModal(${s.id})">${this._ico('clipboard', 15)} Hồ sơ duyệt mổ</button>
+                ` : ''}
+                ${((s.surgeryType === 'robot' || s.approachType === 'robot') && !s.convertedFromRobot && typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage.canConvertRobotCase && RobotSchedulePage.canConvertRobotCase(s)) ? `
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openConvertApproachModal({ surgeryId: ${s.id}, robotCaseCode: '${Utils.escapeHtml(s.robotCaseId || '')}' })">🔄 Chuyển đổi PP sau mổ</button>
                 ` : ''}
                 ${canEdit ? `
                     <button type="button" class="btn btn-danger" onclick="SurgeryPage.deleteSurgery(${s.id})">Xoá</button>
