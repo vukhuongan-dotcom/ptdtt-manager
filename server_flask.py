@@ -774,6 +774,19 @@ def _can_edit_shcm(user):
     role = str((user or {}).get('role') or '')
     return ('Bác sĩ chính' in role) or ('Trưởng khoa' in role) or ('Phó trưởng khoa' in role)
 
+def _is_shcm_manager(user):
+    if not user:
+        return False
+    if _is_superadmin(user):
+        return True
+    uname = str(user.get('username') or user.get('sub') or '').strip().lower()
+    if uname in ('vkan', 'nphuu', 'thmduc') or user.get('staffId') in (1, 2, 9):
+        return True
+    role = str(user.get('role') or '')
+    if _is_admin(user) and ('Trưởng khoa' in role or 'Phó trưởng khoa' in role or 'Bác sĩ' in role):
+        return True
+    return False
+
 def _is_schedule_editor(user):
     if _is_admin(user):
         return True
@@ -1356,19 +1369,21 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
     if collection == 'shcmSchedule':
         if not _can_edit_shcm(user):
             raise CollectionAuthError(403, 'Chỉ Bác sĩ chính và Ban Chủ nhiệm mới có quyền chỉnh sửa lịch Sinh hoạt chuyên môn.')
-        if not _is_superadmin(user):
+        if not _is_shcm_manager(user):
             for old_r in auth_diff['removed']:
                 if old_r.get('status') == 'done':
-                    raise CollectionAuthError(403, 'Bài SHCM đã trình bày (done) đã bị khóa. Chỉ Super Admin mới có quyền xóa.')
+                    raise CollectionAuthError(403, 'Bài SHCM đã trình bày (done) đã bị khóa. Chỉ Ban Chủ nhiệm Khoa hoặc BS phụ trách lịch SHCM mới có quyền xóa.')
             for old_r, new_r, ckeys in auth_diff['modified']:
                 if old_r.get('status') == 'done':
-                    raise CollectionAuthError(403, 'Bài SHCM đã trình bày (done) đã bị khóa. Chỉ Super Admin mới có quyền chỉnh sửa.')
+                    raise CollectionAuthError(403, 'Bài SHCM đã trình bày (done) đã bị khóa. Chỉ Ban Chủ nhiệm Khoa hoặc BS phụ trách lịch SHCM mới có quyền chỉnh sửa.')
+            if len(auth_diff['modified']) > 1:
+                raise CollectionAuthError(403, 'Chỉ Ban Chủ nhiệm Khoa hoặc BS phụ trách lịch SHCM mới có quyền dời lịch hàng loạt.')
         return _stamp_audit_fields(user, old_items, candidate_items, collection)
 
     # 11. shcmSettings
     if collection == 'shcmSettings':
-        if not _can_edit_shcm(user):
-            raise CollectionAuthError(403, 'Chỉ Bác sĩ chính và Ban Chủ nhiệm mới có quyền cập nhật cài đặt SHCM.')
+        if not (_is_shcm_manager(user) or _is_admin(user)):
+            raise CollectionAuthError(403, 'Chỉ Ban Chủ nhiệm Khoa hoặc BS phụ trách lịch SHCM mới có quyền cập nhật cài đặt SHCM.')
         return _stamp_audit_fields(user, old_items, candidate_items, collection)
 
     # 12. plans
@@ -1404,7 +1419,7 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
             if old_p.get('source') != 'shcm':
                 raise CollectionAuthError(403, 'Bác sĩ chính không được xóa kế hoạch ngoài Sinh hoạt chuyên môn.')
             s = shcm_by_id.get(old_p.get('shcmId'))
-            if s and s.get('status') == 'done':
+            if s and s.get('status') == 'done' and not _is_shcm_manager(user):
                 raise CollectionAuthError(403, 'Không được xóa kế hoạch của bài SHCM đã trình bày (done).')
 
         return _stamp_audit_fields(user, old_items, candidate_items, collection)
@@ -3402,6 +3417,7 @@ def auth_login():
             'isSuperAdmin': user.get('isSuperAdmin', False),
             'isRobotCoordinator': bool(robot_perms.get('canManageRobot')),
             'canEditRobotSchedule': bool(robot_perms.get('canEditSchedule')),
+            'canManageShcm': _is_shcm_manager(user),
             'notifPilot': is_notif_pilot_staff(user['staffId']),
             'color': user.get('color', '#6366f1'),
             'mustChangePassword': must_change,
@@ -3438,6 +3454,7 @@ def auth_me():
         'isSuperAdmin': payload.get('isSuperAdmin', False),
         'isRobotCoordinator': bool(robot_perms.get('canManageRobot')),
         'canEditRobotSchedule': bool(robot_perms.get('canEditSchedule')),
+        'canManageShcm': _is_shcm_manager(payload),
         'notifPilot': is_notif_pilot_staff(payload.get('staffId', 0)),
         'staffId': payload.get('staffId', 0),
         'color': payload.get('color', '#6366f1'),
@@ -3475,6 +3492,7 @@ def auth_local_session():
             'staffId': user.get('staffId', 2),
             'isAdmin': user.get('isAdmin', True),
             'isSuperAdmin': user.get('isSuperAdmin', True),
+            'canManageShcm': _is_shcm_manager(user),
             'notifPilot': is_notif_pilot_staff(user.get('staffId', 2)),
             'color': user.get('color', '#8b5cf6'),
             'mustChangePassword': bool(user.get('mustChangePassword', False)),

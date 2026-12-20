@@ -228,6 +228,7 @@ const Auth = {
                 isSuperAdmin: result.user.isSuperAdmin || false,
                 isRobotCoordinator: Boolean(result.user.isRobotCoordinator),
                 canEditRobotSchedule: Boolean(result.user.canEditRobotSchedule),
+                canManageShcm: Boolean(result.user.canManageShcm),
                 notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword || result.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
@@ -273,6 +274,7 @@ const Auth = {
                 isSuperAdmin: user.isSuperAdmin || false,
                 isRobotCoordinator: Boolean(user.isRobotCoordinator),
                 canEditRobotSchedule: Boolean(user.canEditRobotSchedule),
+                canManageShcm: Boolean(user.canManageShcm),
                 notifPilot: Boolean(user.notifPilot),
                 mustChangePassword: Boolean(user.mustChangePassword),
                 sessionEpoch: Number(user.sessionEpoch || 1),
@@ -319,6 +321,7 @@ const Auth = {
                 title: result.user.title || '',
                 isAdmin: result.user.isAdmin,
                 isSuperAdmin: result.user.isSuperAdmin || false,
+                canManageShcm: Boolean(result.user.canManageShcm !== undefined ? result.user.canManageShcm : true),
                 notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
@@ -401,6 +404,7 @@ const Auth = {
             isSuperAdmin: Boolean(payload.isSuperAdmin),
             isRobotCoordinator: Boolean(matched && matched.isRobotCoordinator),
             canEditRobotSchedule: Boolean(matched && matched.canEditRobotSchedule),
+            canManageShcm: Boolean(matched && matched.canManageShcm),
             notifPilot: Boolean(matched && matched.notifPilot),
             mustChangePassword: Boolean(payload.mustChangePassword || (matched && matched.mustChangePassword)),
             sessionEpoch: Number(payload.sessionEpoch || (matched && matched.sessionEpoch) || 1),
@@ -443,6 +447,19 @@ const Auth = {
         if (s.isSuperAdmin || uname === 'vkan' || uname === 'nphuu') return true;
         if (Number(s.staffId) === 3) return false;
         if (Number(s.staffId) === 12 || uname === 'pttminh') return true;
+        if (s.isAdmin && !String(s.role || '').toLowerCase().includes('điều dưỡng')) return true;
+        return false;
+    },
+
+    // Check if current session can manage SHCM schedule (unlock done items, insert+shift, bulk shift, undo)
+    // BCN Khoa / SuperAdmin + BS. Trịnh Hoàng Minh Đức (staffId 9, thmduc), excluding ĐD Trưởng (staffId 3)
+    canManageShcm() {
+        const s = this.getSession();
+        if (!s) return false;
+        const uname = String(s.username || '').toLowerCase();
+        if (s.isSuperAdmin || s.canManageShcm || uname === 'vkan' || uname === 'nphuu' || uname === 'thmduc') return true;
+        if ([1, 2, 9].includes(Number(s.staffId))) return true;
+        if (Number(s.staffId) === 3) return false;
         if (s.isAdmin && !String(s.role || '').toLowerCase().includes('điều dưỡng')) return true;
         return false;
     },

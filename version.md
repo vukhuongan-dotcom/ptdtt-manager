@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612202157` (`FEAT-356`, 2026-12-20): Khắc phục lỗi tự sửa ngày SHCM của BS. Trịnh Hoàng Minh Đức (gỡ bỏ `_cascadeFrom` sắp theo ID, `_shiftSubsequentDates` ngầm và `_autoDedupDates`); tái thiết kế form nhập đa báo cáo viên dạng chip + nhóm (`BCN Khoa`/`Khoa PTĐTT`) + khách mời, phân loại sự kiện (`SHCM Khoa`/`SHCM BV`/`CLB & Hội nghị`), Thứ 2 định kỳ, 3 chế độ lưu tường minh kèm bảng xem trước (`single`/`insert_shift`/`swap`), nút *Chèn bài tại ngày này*, *Dời lịch hàng loạt*, *Đánh dấu Đã trình 1 chạm* & thanh *Hoàn tác (Undo)*; cấp quyền quản trị SHCM (`canManageShcm`) cho **BS. Trịnh Hoàng Minh Đức (`staffId=9`)** cùng BCN Khoa; viết `scripts/sync_shcm_2026_12_pdf.py` đồng bộ 41 mục SHCM khớp PDF (`26 done + 15 pending` `21/12/2026` → `05/07/2027`) và cập nhật hướng dẫn (`huong_dan_bao_cao.html`, `js/onboarding.js`).
 - `v2612201851` (`FEAT-352`, 2026-12-20): Bổ sung 3 BS (**Phạm Thị Tuyết Minh `12`**, **Trần Như Đức `10`**, **Lê Văn Hoan `11`**) vào danh sách chọn **Phụ 1 Robot** (`ROBOT_ASSIST_SLOT_POOLS[1]` & fallback `robot-schedule.js`, giữ lọc chống trùng chéo với Phụ 2); đồng bộ `onboarding.js`, `huong_dan_bao_cao.html` và `test_unified_surgery_form_lane2.py`.
 - `v2612201848` (`BUG-351`, 2026-12-20): Bổ sung thứ tự ca **`Ca 1 / Ca 2 / Ca 3`** vào nhãn cột `Hệ thống & Ca` (ví dụ `Hinotori (H) · Ca 1`, nới cột lên `155px`) trên ảnh PNG xuất ra từ `SchedulePage.exportRobotImage()` và đồng bộ fallback `openRobotAssistModal()`.
 - `v2612201815` (`FEAT-350`, 2026-12-20): Cấp quyền `canEditSchedule` (& `canOverrideConflict`) cho BS. Minh (`pttminh`, `staffId=12`) mà không mở quyền quản trị/tư vấn khác; phơi bày `canEditRobotSchedule` qua `/api/auth/login`, `/api/auth/me` & `Auth.canEditRobotSchedule()`; sửa `_slot_to_session_int('', False) == 2`; khôi phục bộ chọn thứ tự ca Robot **`Ca 1 / Ca 2 / Ca 3`** (2 phòng Hinotori/ca, đồng bộ `isFirstCase = (Ca 1)`) ở Bước 1 `UnifiedSurgeryForm`; đồng bộ sắp xếp & hiển thị cả 3 tab (`Lịch mổ tuần`, `Điều phối Robot` mobile sorted, `Phân công tuần` badge `Hinotori (H) · Ca X` bấm mở Bước 1); cập nhật hướng dẫn (`onboarding.js`, `huong_dan_bao_cao.html`).
@@ -10,7 +11,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612202116`
+> 📌 **Current Build Stamp:** `2612202157`
 
 ---
 
@@ -94,6 +95,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Cập nhật lịch SHCM 2025-2027, sửa lỗi tự dời ngày theo ID, tái thiết kế form nhập đa báo cáo viên có xem trước & Undo, cấp quyền quản trị SHCM cho BS. Minh Đức (`[FEAT-356]`).
 - FEAT-355: Hộp thoại Bổ sung giới tính thêm điều hướng ↑/↓ tự cuộn theo dòng, phím M mở thêm +60 ca, nút/phím 3 'Không chắc' đẩy xuống cuối danh sách khi lưu đợt (v2612202116) (`[FEAT-355]`, commit `cf17264`, build `v2612202116`).
 - FEAT-354: Tiếp nhận 4 BSNT năm 1 khóa 2026–2029 (ID 53–56), hỗ trợ kích hoạt tài khoản đúng giờ VN (+07:00) lúc 07:00 21/12/2026, phân công 3 POD theo PA-A (4–4–3) kèm badge NT1 chuẩn WCAG AA và đồng bộ hướng dẫn (v2612202050) (`[FEAT-354]`, commit `7641014`, build `v2612202050`).
 - FEAT-353: Bổ sung thống kê giới tính toàn diện (Bộ lọc 4 trạng thái, KPI 5 thẻ n_valid, Phân tầng × Tính chất, Tháp tuổi × Giới tính, cột Nam/Nữ trên Ma trận ICD-10, Top 12, Theo tháng, Drilldown, tự cập nhật sau backfill, Excel 6 sheet GioiTinh_PhanTang & In PDF) vào tab Mô hình bệnh tật (v2612201956) (`[FEAT-353]`, commit `d61bf34`, build `v2612201956`).

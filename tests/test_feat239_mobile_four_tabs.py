@@ -776,25 +776,25 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
         finally:
             ctx.close()
 
-        # Non-SuperAdmin Admin lock guard check (nphuu)
-        ctx, page, cerr, perr = self._open_page("webkit", 390, 844, username="nphuu")
+        # Non-manager doctor lock guard check (vnatuan — FEAT-356 grants SHCM management to BCN Khoa nphuu/vkan & BS. Minh Duc)
+        ctx, page, cerr, perr = self._open_page("webkit", 390, 844, username="vnatuan")
         try:
             self._navigate_tab(page, "research", "#research-page")
-            self.assertEqual(page.locator('[data-rsch-more="1"]').count(), 0, "Locked done item #1 must not expose ⋮ action to non-SuperAdmin")
+            self.assertEqual(page.locator('[data-rsch-more="1"]').count(), 0, "Locked done item #1 must not expose ⋮ action to non-manager doctor")
             locked_status = page.evaluate(
                 """() => {
                     ResearchPage.setQuickStatus(1, 'pending');
                     return Store.getById('shcmSchedule', 1)?.status;
                 }"""
             )
-            self.assertEqual(locked_status, "done", "setQuickStatus must strictly enforce done lock for non-SuperAdmin")
+            self.assertEqual(locked_status, "done", "setQuickStatus must strictly enforce done lock for non-manager doctor")
 
-            # Pending/registered item #902 CAN be switched by Admin
+            # Pending/registered item #902 CAN be switched by Bác sĩ chính
             page.locator('[data-rsch-more="902"]').click()
             page.wait_for_selector("#modal .rsch-sheet-actions", timeout=5000)
             page.locator('[data-rsch-quick-status="pending"]').click()
             self.assertEqual(page.evaluate("() => Store.getById('shcmSchedule', 902)?.status"), "pending")
-            self._assert_no_overflow(page, "research-webkit-nphuu")
+            self._assert_no_overflow(page, "research-webkit-vnatuan")
             self.assertEqual(cerr, [])
             self.assertEqual(perr, [])
         finally:
