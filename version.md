@@ -61,7 +61,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Bổ sung thứ tự Ca 1 / Ca 2 / Ca 3 vào nhãn Hệ thống & Ca trên hình xuất Lịch mổ Robot (`[BUG-351]`).
+- Bổ sung thứ tự Ca 1 / Ca 2 / Ca 3 vào nhãn Hệ thống & Ca trên hình xuất Lịch mổ Robot (`[BUG-351]`, commit `afd81eb`).
 - Hiển thị đúng nhãn Chuyển Nội soi cho ca đã chuyển phương pháp trong bảng/thẻ Đã mổ (`[BUG-345]`, commit `60d631e`, build `v2612201255`).
 - Tắt hoàn toàn chức năng In P.CTXH (A5) trên tab Điều phối Robot (`[BUG-344]`, commit `24e31c9`, build `v2612201245`).
 - Tối ưu chiều rộng bảng Nhân sự để hiển thị đầy đủ các nút Thao tác trong 1 khung hình (`[BUG-343]`, commit `0ac60f1`, build `v2612201241`).
