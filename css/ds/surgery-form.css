@@ -444,6 +444,97 @@
     gap: 6px;
   }
 
+  /* Bộ chọn thứ tự ca Robot (Ca 1 / Ca 2 / Ca 3) */
+  .ds-robot-slot-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .ds-robot-slot-wrap[hidden] {
+    display: none;
+  }
+
+  .ds-robot-slot-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .ds-robot-slot-btn {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 60px;
+    padding: 8px 10px;
+    border-radius: var(--ds-radius-sm);
+    border: 1px solid var(--ds-border-strong);
+    background-color: var(--ds-bg-surface);
+    color: var(--ds-text-primary);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    text-align: left;
+    transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+  }
+
+  .ds-robot-slot-title {
+    font-family: var(--ds-font-display);
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .ds-robot-slot-sub {
+    font-size: 0.8rem;
+    color: var(--ds-text-secondary);
+    line-height: 1.25;
+  }
+
+  .ds-robot-slot-cap {
+    font-family: var(--ds-font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--ds-text-secondary);
+    line-height: 1.25;
+  }
+
+  .ds-robot-slot-btn[aria-pressed="true"] {
+    background-color: var(--ds-accent-primary);
+    border-color: var(--ds-accent-primary);
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-robot-slot-btn[aria-pressed="true"] .ds-robot-slot-sub,
+  .ds-robot-slot-btn[aria-pressed="true"] .ds-robot-slot-cap {
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-robot-slot-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
+    background-color: var(--ds-bg-subtle);
+    border-style: dashed;
+  }
+
+  @media (max-width: 520px) {
+    .ds-robot-slot-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .ds-robot-slot-btn {
+      min-height: 48px;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  }
+
   .ds-doc-box[hidden],
   .ds-doc-grid[hidden],
   .ds-tab-pair[hidden],

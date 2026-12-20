@@ -7,7 +7,7 @@ Validates:
 - SurgeryTutorial updated to 3-step UnifiedSurgeryForm workflow (retaining MO-074 / MO-SUP-01 / 5 mã gợi ý)
 - Browser verification (Playwright Chromium):
   - Add mode: 3-step sequential locked stepper, 7 days T2-CN, uppercase Vietnamese name, auto Age
-  - Zero admissionId / robotCaseSlot (Ca 1/2/3) / Da Vinci new-case option / P.CTXH auto-print switch / [TEST] UI
+  - Zero admissionId / Da Vinci new-case option / P.CTXH auto-print switch / [TEST] UI; Ca 1/2/3 hidden for non-Robot & visible (3 buttons) for Robot (FEAT-350)
   - Edit mode: ALL 3 tab steps unlocked, Save buttons visible on all 3 steps, missing field auto-jumps back
   - Robot Hinotori: only TS. BSCKII. Nguyễn Phú Hữu (#1) selectable as main surgeon, tiered pools P1/P2/P3
   - Step 2 forward flow: Chẩn đoán -> Phương pháp -> Top-5 DVKT (no generic quick detail block)
@@ -296,20 +296,29 @@ class TestUnifiedSurgeryFormLane2(unittest.TestCase):
                     }));
                     const body = document.getElementById('usf-overlay').innerText;
                     const days = document.querySelectorAll('.ds-day-chip').length;
-                    return { steps, body, days, hasAdm: !!document.querySelector('[name="admissionId"]'), hasSlot: !!document.querySelector('[name="robotCaseSlot"]'), hasPcth: /P\\.CTXH|Giấy giới thiệu/i.test(body) };
+                    const slotWrap = document.getElementById('usf-robot-slot-wrap');
+                    return { steps, body, days, hasAdm: !!document.querySelector('[name="admissionId"]'), hasVisibleSlot: !!(slotWrap && !slotWrap.hidden), hasPcth: /P\\.CTXH|Giấy giới thiệu/i.test(body) };
                 }""")
                 self.assertEqual(add_state["days"], 7)
                 self.assertFalse(add_state["steps"][0]["disabled"])
                 self.assertTrue(add_state["steps"][1]["disabled"] or add_state["steps"][1]["locked"])
                 self.assertTrue(add_state["steps"][2]["disabled"] or add_state["steps"][2]["locked"])
                 self.assertFalse(add_state["hasAdm"])
-                self.assertFalse(add_state["hasSlot"])
+                self.assertFalse(add_state["hasVisibleSlot"])
                 self.assertFalse(add_state["hasPcth"])
                 self.assertNotIn("Da Vinci", add_state["body"])
                 self.assertNotIn("[TEST]", add_state["body"])
 
-                # Robot selection -> main surgeon restricted to TS. Hữu (#1)
-                page.evaluate("() => { UnifiedSurgeryForm.state.patientName = 'NGUYỄN ROBOT TEST'; UnifiedSurgeryForm.state.birthYear = 1970; UnifiedSurgeryForm.state.gender = 'Nam'; UnifiedSurgeryForm._setSurgeryType('robot'); UnifiedSurgeryForm.state.step = 3; UnifiedSurgeryForm._renderAll(); }")
+                # Robot selection -> Step 1 shows Ca 1 / Ca 2 / Ca 3 picker & Step 3 restricts main surgeon to TS. Hữu (#1)
+                page.evaluate("() => { UnifiedSurgeryForm.state.patientName = 'NGUYỄN ROBOT TEST'; UnifiedSurgeryForm.state.birthYear = 1970; UnifiedSurgeryForm.state.gender = 'Nam'; UnifiedSurgeryForm._setSurgeryType('robot'); UnifiedSurgeryForm.state.step = 1; UnifiedSurgeryForm._renderAll(); }")
+                rbt_slot_state = page.evaluate("""() => {
+                    const wrap = document.getElementById('usf-robot-slot-wrap');
+                    const btns = Array.from(document.querySelectorAll('#usf-robot-slot-grid [data-usf-rslot]')).map(b => b.getAttribute('data-usf-rslot'));
+                    return { visible: !!(wrap && !wrap.hidden), btns };
+                }""")
+                self.assertTrue(rbt_slot_state["visible"])
+                self.assertEqual(rbt_slot_state["btns"], ["Ca 1", "Ca 2", "Ca 3"])
+                page.evaluate("() => { UnifiedSurgeryForm.state.step = 3; UnifiedSurgeryForm._renderAll(); }")
                 robot_main_ids = page.evaluate("() => UnifiedSurgeryForm._getAllowedRobotMainIds()")
                 self.assertEqual(robot_main_ids, [1])
                 pools = page.evaluate("() => ({ p1: UnifiedSurgeryForm._getRobotAssistPool(1).map(x=>x.id), p2: UnifiedSurgeryForm._getRobotAssistPool(2).map(x=>x.id), p3: UnifiedSurgeryForm._getRobotAssistPool(3).map(x=>x.id) })")

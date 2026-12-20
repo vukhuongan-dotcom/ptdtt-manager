@@ -72,6 +72,10 @@ tr[data-group] .schedule-pos-label{background:rgba(0,0,0,0.02)}
 .robot-empty-text{font-size:.85rem;color:var(--ds-text-secondary)}
 .sched-robot-consult-chip{font-size:.8rem;font-weight:600}
 .sched-rbt-sys-pill{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.8rem;font-weight:700;white-space:nowrap}
+.sched-rbt-sys-pill.is-clickable{border:1px dashed currentColor;cursor:pointer;font-family:inherit;line-height:1.3;transition:opacity 0.15s ease,transform 0.15s ease}
+.sched-rbt-sys-pill.is-clickable:hover{opacity:0.88;text-decoration:underline}
+.sched-rbt-sys-pill.is-clickable:focus-visible{outline:2px solid var(--ds-accent-primary);outline-offset:2px}
+@media (max-width:768px){.sched-rbt-sys-pill.is-clickable{min-height:44px;display:inline-flex;align-items:center;padding:0 12px}}
 .sched-rbt-sys--h{background:var(--ds-info-bg);color:var(--ds-info-text)}
 .sched-rbt-sys--d{background:var(--ds-warn-bg);color:var(--ds-warn-text)}
 .sched-rbt-mobile-clinical{margin-bottom:10px;font-size:.85rem;line-height:1.4}

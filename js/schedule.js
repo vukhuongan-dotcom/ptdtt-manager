@@ -2324,7 +2324,7 @@ const SchedulePage = {
         const linkedRows = allSurgeries.map(s => {
             const meta = (s.robotSyncMeta && typeof s.robotSyncMeta === 'object') ? s.robotSyncMeta : {};
             const rSys = String(s.robotSystem || meta.robotSystem || 'H').toUpperCase() === 'D' ? 'D' : 'H';
-            const slotStr = String(s.robotCaseSlot || meta.caseSlot || (s.isFirstCase ? 'Ca 1' : 'Ca 1')).trim();
+            const slotStr = String(s.robotCaseSlot || meta.caseSlot || (s.isFirstCase ? 'Ca 1' : 'Ca 2')).trim();
             const m = slotStr.match(/(\d+)/);
             const sess = m ? Math.min(3, Math.max(1, parseInt(m[1], 10))) : 1;
             return {
@@ -2394,11 +2394,17 @@ const SchedulePage = {
             ? `<button type="button" id="sched-robot-consult-chip" class="btn btn-secondary btn-sm sched-robot-consult-chip" onclick="App.navigate('robot-schedule')" ${this._robotConsultCache ? '' : 'hidden'}>${this._ico('stethoscope', 14)} Tư vấn Robot: ${this._robotConsultCache ? this._robotConsultCache.total : 0} ca</button>`
             : '';
 
+        const canEditRobotSched = !resolved.isLegacy && canEditRobot && typeof Auth !== 'undefined' && typeof Auth.canEditRobotSchedule === 'function' && Auth.canEditRobotSchedule();
         const fmtSysCaBadge = (entry) => {
             if (resolved.isLegacy) return `<span class="badge badge-info">Ca ${entry.session}</span>`;
             const sys = entry.robotSystem === 'D' ? 'Da Vinci (D · lịch sử)' : 'Hinotori (H)';
+            const slotTxt = entry.caseSlot || `Ca ${entry.session || 1}`;
+            const label = `${sys} · ${slotTxt}`;
             const cls = entry.robotSystem === 'D' ? 'sched-rbt-sys--d' : 'sched-rbt-sys--h';
-            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(sys)}</span>`;
+            if (canEditRobotSched) {
+                return `<button type="button" class="sched-rbt-sys-pill ${cls} is-clickable" onclick="SchedulePage.openRobotScheduleEditModal(${entry.surgeryId})" title="Bấm để đổi thứ tự Ca 1–3 hoặc sửa lịch mổ">${Utils.escapeHtml(label)}</button>`;
+            }
+            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(label)}</span>`;
         };
 
         const renderEntryActions = (entry) => {
@@ -2676,6 +2682,29 @@ const SchedulePage = {
             if (hintEl) {
                 hintEl.hidden = dAvail;
             }
+        }
+    },
+
+    openRobotScheduleEditModal(surgeryId) {
+        if (typeof Auth === 'undefined' || typeof Auth.canEditRobotSchedule !== 'function' || !Auth.canEditRobotSchedule()) {
+            Toast.warning('Chỉ BCN Khoa, Điều phối viên Robot hoặc BS. Minh mới có quyền điều chỉnh lịch / thứ tự ca Robot.');
+            return;
+        }
+        const s = Store.getById('surgeries', surgeryId);
+        if (!s) {
+            Toast.error('Không tìm thấy ca mổ Robot.');
+            return;
+        }
+        if (typeof UnifiedSurgeryForm !== 'undefined' && typeof UnifiedSurgeryForm.openEdit === 'function') {
+            UnifiedSurgeryForm.openEdit(s, 1, {
+                onSaved: () => {
+                    if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
+                }
+            });
+            return;
+        }
+        if (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage.openEditScheduleModal && s.robotCaseId) {
+            RobotSchedulePage.openEditScheduleModal(s.robotCaseId);
         }
     },
 

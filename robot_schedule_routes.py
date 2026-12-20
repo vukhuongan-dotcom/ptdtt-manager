@@ -2762,7 +2762,7 @@ def register_robot_schedule_routes(app, sf_mod):
                     {"action", "expectedRevision", "surgeryDate", "robotSystem", "caseSlot", "operatingRoom", "surgeryTime", "durationMinutes", "mainSurgeonId", "assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "scheduledSurgeryType", "note", "confirmConflict", "conflictOverrideReason", "expectedConflictFingerprint"},
                 )
                 if not perms["canEditSchedule"]:
-                    raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Ban Chủ nhiệm hoặc Điều phối viên mới có quyền điều chỉnh lịch mổ.")
+                    raise ApprovalEngineError(403, "ROBOT_COORDINATOR_REQUIRED", "Chỉ Ban Chủ nhiệm, Điều phối viên Robot hoặc BS. Minh mới có quyền điều chỉnh lịch mổ.")
                 if cur_status not in ROBOT_ACTIVE_SCHEDULE_STATUSES:
                     raise ApprovalEngineError(409, "INVALID_STATE_TRANSITION", f"Chỉ chỉnh lịch cho ca đã xếp lịch mổ (hiện tại: {cur_status}).")
 

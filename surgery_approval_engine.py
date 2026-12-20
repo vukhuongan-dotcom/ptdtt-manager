@@ -774,11 +774,15 @@ def resolve_robot_permissions(real_user: dict, db: dict) -> dict:
     is_sa = bool((real_user or {}).get("isSuperAdmin"))
     is_bcn = is_sa or (username in {"nphuu", "vkan"})
     is_coord = username in coords
+    staff_id = (real_user or {}).get("staffId")
+    is_bs_minh = bool(username) and (
+        username == "pttminh"
+        or (not isinstance(staff_id, bool) and str(staff_id or "").strip() == "12")
+    )
     can_manage = bool(username) and (is_bcn or is_coord)
 
     role_str = str((real_user or {}).get("role") or "")
     role_lc = role_str.lower()
-    staff_id = (real_user or {}).get("staffId")
     consultant_ids = {int(x) for x in (cfg.get("consultantStaffIds") or DEFAULT_ROBOT_CONSULTANT_STAFF_IDS) if is_pos_int(x)}
     is_consultant = bool(username) and is_pos_int(staff_id) and int(staff_id) in consultant_ids
     can_consult_manage = bool(can_manage or is_consultant)
@@ -811,10 +815,10 @@ def resolve_robot_permissions(real_user: dict, db: dict) -> dict:
         "canEditInfo": can_create,
         "canScheduleConsult": can_consult_manage,
         "canDecideConsult": can_consult_manage,
-        "canEditSchedule": can_consult_manage,
+        "canEditSchedule": bool(can_consult_manage or is_bs_minh),
         "canApproveSteps": can_manage,
         "canInlineNote": can_manage,
-        "canOverrideConflict": can_consult_manage,
+        "canOverrideConflict": bool(can_consult_manage or is_bs_minh),
         "canManageInpatientWait": can_create,
         "canPostponeOrDischarge": can_postpone,
         "canManageRobot": can_manage,
@@ -1139,7 +1143,7 @@ def _slot_to_session_int(slot_str: str, is_first: bool = False) -> int:
         return 2
     if s == "Ca 3":
         return 3
-    return 1 if is_first else 1
+    return 1 if is_first else 2
 
 
 def _default_truc_khoa_for_day(day_key: str, week_key: str) -> set:
@@ -5379,7 +5383,7 @@ def _reconcile_linked_robot_surgery_edit(
         raise ApprovalEngineError(
             403,
             "ROBOT_SCHEDULE_COORDINATOR_REQUIRED",
-            "Chỉ Ban Chủ nhiệm hoặc Điều phối viên Robot mới có quyền đổi Ngày mổ / Hệ thống / Ca / PTV chính của ca liên kết.",
+            "Chỉ Ban Chủ nhiệm, Điều phối viên Robot hoặc BS. Minh mới có quyền đổi Ngày mổ / Hệ thống / Ca / PTV chính của ca liên kết.",
             {"robotCaseCode": robot_code},
         )
 

@@ -39,6 +39,14 @@ const PRIORITY_DOCTOR_BY_DAY = {
 
 const _typePriority = { robot: 0, bankhan: 1, chuongtrinh: 2, yeucau: 3 };
 
+function _robotSlotRank(s) {
+    const raw = String((s && (s.robotCaseSlot || (s.robotSyncMeta && s.robotSyncMeta.caseSlot))) || '').trim();
+    if (raw === 'Ca 1') return 1;
+    if (raw === 'Ca 2') return 2;
+    if (raw === 'Ca 3') return 3;
+    return (s && s.isFirstCase) ? 1 : 2;
+}
+
 // Sort surgeries:
 // 1. By surgery type priority: robot > bankhan > chuongtrinh > yeucau
 // 2. Within same type: group cases of the same doctor together
@@ -84,9 +92,14 @@ function sortSurgeries(surgeries, date) {
             docGroups.get(docId).push(s);
         }
 
-        // Sort each doctor's cases: isFirstCase first, then duration desc
+        // Sort each doctor's cases: for Robot sort by Ca 1/2/3 first; else isFirstCase first, then duration desc
         for (const [docId, cases] of docGroups.entries()) {
             cases.sort((a, b) => {
+                if (type === 'robot') {
+                    const ra = _robotSlotRank(a);
+                    const rb = _robotSlotRank(b);
+                    if (ra !== rb) return ra - rb;
+                }
                 const aFirst = a.isFirstCase ? 0 : 1;
                 const bFirst = b.isFirstCase ? 0 : 1;
                 if (aFirst !== bFirst) return aFirst - bFirst;
@@ -105,6 +118,12 @@ function sortSurgeries(surgeries, date) {
 
             const casesA = docGroups.get(docA);
             const casesB = docGroups.get(docB);
+
+            if (type === 'robot') {
+                const aMinSlot = Math.min(...casesA.map(c => _robotSlotRank(c)));
+                const bMinSlot = Math.min(...casesB.map(c => _robotSlotRank(c)));
+                if (aMinSlot !== bMinSlot) return aMinSlot - bMinSlot;
+            }
 
             // A doctor with "Ca đầu tiên" (isFirstCase) goes first
             const aHasFirst = casesA.some(c => c.isFirstCase) ? 0 : 1;

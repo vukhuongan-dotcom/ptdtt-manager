@@ -1961,7 +1961,16 @@
                     }).join('')}
                 </div>
                 ${mobileDaysToShow.map(d => {
-                    const list = active.filter(c => c.surgeryDate === d);
+                    const list = active.filter(c => c.surgeryDate === d).sort((a, b) => {
+                        const slotRank = (x) => {
+                            if (x.status === 'da_xep_noisoi') return 9;
+                            const sl = String(x.caseSlot || '').trim();
+                            return sl === 'Ca 1' ? 1 : (sl === 'Ca 2' ? 2 : (sl === 'Ca 3' ? 3 : 4));
+                        };
+                        const dr = slotRank(a) - slotRank(b);
+                        if (dr !== 0) return dr;
+                        return String(a.robotCaseCode || a.soNV || '').localeCompare(String(b.robotCaseCode || b.soNV || ''));
+                    });
                     return `<div class="rbt-mobile-day-group">
                         <div class="rbt-mobile-day-title">${fmtWeekdayVi(d)} · ${fmtViDate(d)} (${list.length} ca)</div>
                         ${list.length

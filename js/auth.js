@@ -227,6 +227,7 @@ const Auth = {
                 isAdmin: result.user.isAdmin,
                 isSuperAdmin: result.user.isSuperAdmin || false,
                 isRobotCoordinator: Boolean(result.user.isRobotCoordinator),
+                canEditRobotSchedule: Boolean(result.user.canEditRobotSchedule),
                 notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword || result.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
@@ -271,6 +272,7 @@ const Auth = {
                 isAdmin: user.isAdmin,
                 isSuperAdmin: user.isSuperAdmin || false,
                 isRobotCoordinator: Boolean(user.isRobotCoordinator),
+                canEditRobotSchedule: Boolean(user.canEditRobotSchedule),
                 notifPilot: Boolean(user.notifPilot),
                 mustChangePassword: Boolean(user.mustChangePassword),
                 sessionEpoch: Number(user.sessionEpoch || 1),
@@ -398,6 +400,7 @@ const Auth = {
             isAdmin: Boolean(payload.isAdmin),
             isSuperAdmin: Boolean(payload.isSuperAdmin),
             isRobotCoordinator: Boolean(matched && matched.isRobotCoordinator),
+            canEditRobotSchedule: Boolean(matched && matched.canEditRobotSchedule),
             notifPilot: Boolean(matched && matched.notifPilot),
             mustChangePassword: Boolean(payload.mustChangePassword || (matched && matched.mustChangePassword)),
             sessionEpoch: Number(payload.sessionEpoch || (matched && matched.sessionEpoch) || 1),
@@ -412,6 +415,23 @@ const Auth = {
         if (!s) return false;
         const uname = String(s.username || '').toLowerCase();
         return Boolean(s.isSuperAdmin || s.isRobotCoordinator || uname === 'vkan' || uname === 'nphuu');
+    },
+
+    // Check if current session can edit Robot schedule / case slot order (Ca 1–3)
+    canEditRobotSchedule() {
+        const s = this.getSession();
+        if (!s) return false;
+        const uname = String(s.username || '').toLowerCase();
+        if (Number(s.staffId) === 3 && !s.isRobotCoordinator) return false;
+        if (s.canEditRobotSchedule || s.isSuperAdmin || s.isRobotCoordinator || uname === 'vkan' || uname === 'nphuu' || uname === 'pttminh' || Number(s.staffId) === 12) {
+            return true;
+        }
+        return Boolean(
+            typeof RobotSchedulePage !== 'undefined' &&
+            RobotSchedulePage._bootstrap &&
+            RobotSchedulePage._bootstrap.permissions &&
+            RobotSchedulePage._bootstrap.permissions.canEditSchedule
+        );
     },
 
     // Check if current session can assign/edit Robot assistants (Phụ 1–3)
