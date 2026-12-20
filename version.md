@@ -10,7 +10,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612201737`
+> 📌 **Current Build Stamp:** `2612201956`
 
 ---
 
@@ -94,6 +94,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- FEAT-353: Bổ sung thống kê giới tính toàn diện (Bộ lọc 4 trạng thái, KPI 5 thẻ n_valid, Phân tầng × Tính chất, Tháp tuổi × Giới tính, cột Nam/Nữ trên Ma trận ICD-10, Top 12, Theo tháng, Drilldown, tự cập nhật sau backfill, Excel 6 sheet GioiTinh_PhanTang & In PDF) vào tab Mô hình bệnh tật (v2612201956) (`[FEAT-353]`, build `v2612201956`).
 - Bổ sung BS. Tuyết Minh (12), BS. Như Đức (10) và BS. Hoan (11) vào danh sách Phụ 1 Robot (`[FEAT-352]`, commit `ce1eed9`).
 - Cấp quyền canEditSchedule cho BS. Minh (pttminh, staffId=12) và khôi phục bộ chọn thứ tự Ca 1/2/3 cho ca Robot đồng bộ 3 tab (`[FEAT-350]`, commit `0066640`).
 - Đóng FEAT-349 (v2612201737): Backfill giới tính 3 tầng, 2 API Admin, modal rà soát nhanh & nạp Excel HIS/EMR, sửa Modal.open footer & sàn chữ 12px (`[FEAT-349]`, commit `858502a`, build `v2612201737`).

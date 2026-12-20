@@ -249,7 +249,7 @@ const IconGuideNotice = {
         // Quản trị & Học thuật (6 tab sau)
         { group: 'manage', page: 'staff', name: 'Nhân sự', desc: 'Danh bạ & thông tin nhân sự khoa' },
         { group: 'manage', page: 'plans', name: 'Kế hoạch', desc: 'Lịch SHCM & công tác theo tháng' },
-        { group: 'manage', page: 'surgery-stats', name: 'Thống kê PT', desc: 'Thống kê số ca mổ theo bác sĩ' },
+        { group: 'manage', page: 'surgery-stats', name: 'Thống kê PT', desc: 'Thống kê ca mổ theo BS & Mô hình bệnh tật (ICD-10, Tuổi, Giới tính)' },
         { group: 'manage', page: 'research', name: 'Sinh hoạt CM', desc: 'Lịch & bài trình bày chuyên môn' },
         { group: 'manage', page: 'conferences', name: 'Hội nghị', desc: 'Hội nghị khoa học & báo cáo viên' },
         { group: 'manage', page: 'nckh', name: 'Nghiên cứu KH', desc: 'Đề tài NCKH & sáng kiến cải tiến' },

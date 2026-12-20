@@ -464,6 +464,7 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
     except Exception:
         age = None
 
+    gender = normalize_gender(s.get("gender"))
     return {
         "icdGroup": icd_key,
         "icdCode": matched_grp["icdCode"],
@@ -477,6 +478,8 @@ def classify_surgery_disease(s: dict[str, Any], compiled: CompiledTaxonomy, *, r
         "clinicalAxis": classify_clinical_axis(s),
         "approach": resolve_approach(s),
         "surgeryType": resolve_surgery_type(s),
+        "gender": gender,
+        "genderLabel": gender_label_for(gender),
         "age": age,
         "ageGroup": _age_group_for(age, compiled.age_groups),
         "date": str(s.get("date") or "")[:10],
@@ -546,6 +549,51 @@ def _pct(part: int, whole: int) -> float:
     return round((part * 100.0 / whole), 1) if whole > 0 else 0.0
 
 
+def normalize_gender(raw_val: Any) -> str:
+    g = normalize_vi(raw_val)
+    if g in ("nam", "m", "male"):
+        return "male"
+    if g in ("nu", "f", "female"):
+        return "female"
+    return "unknown"
+
+
+def gender_label_for(g_key: str) -> str:
+    if g_key == "male":
+        return "Nam"
+    if g_key == "female":
+        return "Nữ"
+    return "Chưa rõ"
+
+
+def _gender_metrics(male: int, female: int, unknown: int) -> dict[str, Any]:
+    m = int(male or 0)
+    f = int(female or 0)
+    u = int(unknown or 0)
+    valid = m + f
+    total = valid + u
+    ratio = round(m / f, 2) if (m > 0 and f > 0) else None
+    if ratio is not None:
+        ratio_text = f"{ratio:.2f}:1"
+    elif m > 0:
+        ratio_text = "Chỉ Nam"
+    elif f > 0:
+        ratio_text = "Chỉ Nữ"
+    else:
+        ratio_text = "—"
+    return {
+        "male": m,
+        "female": f,
+        "unknown": u,
+        "genderValidCount": valid,
+        "genderCoveragePct": _pct(valid, total),
+        "malePct": _pct(m, valid),
+        "femalePct": _pct(f, valid),
+        "maleFemaleRatio": ratio,
+        "maleFemaleRatioText": ratio_text,
+    }
+
+
 def aggregate_disease_model(
     surgeries: list[dict[str, Any]],
     taxonomy: dict[str, Any],
@@ -553,6 +601,8 @@ def aggregate_disease_model(
     year: int = 2026,
     cutoff_date: str = "auto",
     today_vn: str | None = None,
+    malignancy_filter: str = "all",
+    gender_filter: str = "all",
 ) -> dict[str, Any]:
     compiled = CompiledTaxonomy(taxonomy)
     cutoff_info = resolve_year_cutoff(year=year, cutoff_date=cutoff_date, today_vn=today_vn)
@@ -567,7 +617,26 @@ def aggregate_disease_model(
     in_prev_year = [s for s in clean_all if str(s.get("date") or "").startswith(f"{prev_year}-")]
 
     def _summarize(items: list[dict[str, Any]], ref_y: int) -> dict[str, Any]:
-        classified = [classify_surgery_disease(s, compiled, ref_year=ref_y) for s in items]
+        pairs = [(s, classify_surgery_disease(s, compiled, ref_year=ref_y)) for s in items]
+        gender_scoped = pairs if gender_filter == "all" else [(s, c) for s, c in pairs if c["gender"] == gender_filter]
+        mal_scoped = pairs if malignancy_filter == "all" else [(s, c) for s, c in pairs if c["malignancy"] == malignancy_filter]
+        gender_filter_counts = {
+            "all": len(mal_scoped),
+            "male": sum(1 for _, c in mal_scoped if c["gender"] == "male"),
+            "female": sum(1 for _, c in mal_scoped if c["gender"] == "female"),
+            "unknown": sum(1 for _, c in mal_scoped if c["gender"] == "unknown"),
+        }
+        total_all = len(gender_scoped)
+        malignant_all = sum(1 for _, c in gender_scoped if c["malignancy"] == "malignant")
+        benign_all = sum(1 for _, c in gender_scoped if c["malignancy"] == "benign")
+        suspected_all = sum(1 for _, c in gender_scoped if c["malignancy"] == "suspected")
+        malignant_incl_suspected_all = malignant_all + suspected_all
+        other_all = sum(1 for _, c in gender_scoped if c["malignancy"] == "other")
+
+        filtered_pairs = gender_scoped if malignancy_filter == "all" else [(s, c) for s, c in gender_scoped if c["malignancy"] == malignancy_filter]
+        f_items = [s for s, _ in filtered_pairs]
+        classified = [c for _, c in filtered_pairs]
+
         total = len(classified)
         malignant_count = sum(1 for c in classified if c["malignancy"] == "malignant")
         benign_count = sum(1 for c in classified if c["malignancy"] == "benign")
@@ -575,7 +644,20 @@ def aggregate_disease_model(
         malignant_incl_suspected_count = malignant_count + suspected_count
         other_count = sum(1 for c in classified if c["malignancy"] == "other")
         stoma_cancer_hist = sum(1 for c in classified if c["icdGroup"] == "Z43_Z93" and c["hasCancerHistory"])
-        gender_filled = sum(1 for s in items if str(s.get("gender") or "").strip())
+        male_count = sum(1 for c in classified if c["gender"] == "male")
+        female_count = sum(1 for c in classified if c["gender"] == "female")
+        unknown_gender_count = sum(1 for c in classified if c["gender"] == "unknown")
+
+        mal_gender_order = [
+            ("malignant", "Ác tính xác định"),
+            ("suspected", "Nghi ác – chưa GPB"),
+            ("benign", "Lành tính"),
+            ("other", "Khác"),
+        ]
+        mal_gender_map: dict[str, dict[str, Any]] = {
+            k: {"key": k, "label": lbl, "total": 0, "male": 0, "female": 0, "unknown": 0}
+            for k, lbl in mal_gender_order
+        }
 
         ages = [c["age"] for c in classified if c["age"] is not None]
         median_age = round(statistics.median(ages), 1) if ages else None
@@ -606,6 +688,9 @@ def aggregate_disease_model(
                 "unknownApproach": 0,
                 "misCount": 0,
                 "misPct": 0.0,
+                "male": 0,
+                "female": 0,
+                "unknown": 0,
                 "yeucau": 0,
                 "chuongtrinh": 0,
                 "ages": [],
@@ -615,17 +700,23 @@ def aggregate_disease_model(
 
         cond_map: dict[str, dict[str, Any]] = {}
         age_map: dict[str, dict[str, Any]] = {
-            g["key"]: {"key": g["key"], "label": g["label"], "total": 0, "malignant": 0, "benign": 0, "suspected": 0, "other": 0}
+            g["key"]: {"key": g["key"], "label": g["label"], "total": 0, "malignant": 0, "benign": 0, "suspected": 0, "other": 0, "male": 0, "female": 0, "unknown": 0}
             for g in (taxonomy.get("ageGroups") or [])
         }
-        age_map["unknown"] = {"key": "unknown", "label": "Chưa rõ tuổi", "total": 0, "malignant": 0, "benign": 0, "suspected": 0, "other": 0}
+        age_map["unknown"] = {"key": "unknown", "label": "Chưa rõ tuổi", "total": 0, "malignant": 0, "benign": 0, "suspected": 0, "other": 0, "male": 0, "female": 0, "unknown": 0}
 
         month_map: dict[str, dict[str, Any]] = {}
         unclassified_samples: dict[str, int] = {}
 
-        for raw_s, c in zip(items, classified):
+        for raw_s, c in zip(f_items, classified):
+            gk = c.get("gender") or normalize_gender(raw_s.get("gender"))
+            mg_bucket = mal_gender_map.get(c["malignancy"], mal_gender_map["other"])
+            mg_bucket["total"] += 1
+            mg_bucket[gk] = mg_bucket.get(gk, 0) + 1
+
             g = icd_map[c["icdGroup"]]
             g["count"] += 1
+            g[gk] = g.get(gk, 0) + 1
             app = c["approach"]
             if app in ("noisoi", "robot", "mo", "nsth"):
                 g[app] += 1
@@ -657,10 +748,14 @@ def aggregate_disease_model(
                     "nsth": 0,
                     "misCount": 0,
                     "misPct": 0.0,
+                    "male": 0,
+                    "female": 0,
+                    "unknown": 0,
                     "ages": [],
                 }
             cm = cond_map[ck]
             cm["count"] += 1
+            cm[gk] = cm.get(gk, 0) + 1
             if app in ("noisoi", "robot", "mo", "nsth"):
                 cm[app] += 1
             if app in ("noisoi", "robot"):
@@ -671,6 +766,7 @@ def aggregate_disease_model(
             ag = age_map.get(c["ageGroup"], age_map["unknown"])
             ag["total"] += 1
             ag[c["malignancy"]] = ag.get(c["malignancy"], 0) + 1
+            ag[gk] = ag.get(gk, 0) + 1
 
             ym = c["date"][:7]
             if ym:
@@ -688,10 +784,14 @@ def aggregate_disease_model(
                         "noisoi": 0,
                         "mo": 0,
                         "nsth": 0,
+                        "male": 0,
+                        "female": 0,
+                        "unknown": 0,
                     }
                 mm = month_map[ym]
                 mm["total"] += 1
                 mm[c["malignancy"]] = mm.get(c["malignancy"], 0) + 1
+                mm[gk] = mm.get(gk, 0) + 1
                 if app in ("noisoi", "robot"):
                     mm["misCount"] += 1
                 if app in ("noisoi", "robot", "mo", "nsth"):
@@ -703,6 +803,7 @@ def aggregate_disease_model(
 
         by_icd = []
         for k, g in icd_map.items():
+            g.update(_gender_metrics(g["male"], g["female"], g["unknown"]))
             g["pct"] = _pct(g["count"], total)
             g["misPct"] = _pct(g["misCount"], g["count"])
             g["meanAge"] = round(sum(g["ages"]) / len(g["ages"]), 1) if g["ages"] else None
@@ -713,6 +814,7 @@ def aggregate_disease_model(
 
         top_conditions = []
         for ck, cm in cond_map.items():
+            cm.update(_gender_metrics(cm["male"], cm["female"], cm["unknown"]))
             cm["pct"] = _pct(cm["count"], total)
             cm["misPct"] = _pct(cm["misCount"], cm["count"])
             cm["meanAge"] = round(sum(cm["ages"]) / len(cm["ages"]), 1) if cm["ages"] else None
@@ -723,6 +825,7 @@ def aggregate_disease_model(
         by_month = []
         for ym in sorted(month_map.keys()):
             mm = month_map[ym]
+            mm.update(_gender_metrics(mm["male"], mm["female"], mm["unknown"]))
             mm["misPct"] = _pct(mm["misCount"], mm["total"])
             mm["malignantPct"] = _pct(mm["malignant"], mm["total"])
             by_month.append(mm)
@@ -731,15 +834,34 @@ def aggregate_disease_model(
         for g in [*(taxonomy.get("ageGroups") or []), {"key": "unknown", "label": "Chưa rõ tuổi"}]:
             ag = age_map[g["key"]]
             if g["key"] != "unknown" or ag["total"] > 0:
+                ag.update(_gender_metrics(ag["male"], ag["female"], ag["unknown"]))
                 ag["pct"] = _pct(ag["total"], total)
                 ag["malignantPct"] = _pct(ag["malignant"], ag["total"])
                 by_age.append(ag)
+
+        by_malignancy_gender = []
+        for k, _ in mal_gender_order:
+            b = mal_gender_map[k]
+            row = {"key": b["key"], "label": b["label"], "total": b["total"]}
+            row.update(_gender_metrics(b["male"], b["female"], b["unknown"]))
+            by_malignancy_gender.append(row)
 
         axis_totals = {ax: 0 for ax in CLINICAL_AXIS_LABELS}
         for c in classified:
             axis_totals[c["clinicalAxis"]] = axis_totals.get(c["clinicalAxis"], 0) + 1
 
+        g_top = _gender_metrics(male_count, female_count, unknown_gender_count)
         return {
+            "malignancyFilter": malignancy_filter,
+            "genderFilter": gender_filter,
+            "genderFilterCounts": gender_filter_counts,
+            "totalAll": total_all,
+            "malignantAll": malignant_all,
+            "benignAll": benign_all,
+            "suspectedAll": suspected_all,
+            "malignantInclSuspectedAll": malignant_incl_suspected_all,
+            "malignantInclSuspectedAllPct": _pct(malignant_incl_suspected_all, total_all),
+            "otherAll": other_all,
             "total": total,
             "malignantCount": malignant_count,
             "malignantPct": _pct(malignant_count, total),
@@ -754,7 +876,16 @@ def aggregate_disease_model(
             "classifiedCount": total - other_count,
             "classifiedPct": _pct(total - other_count, total),
             "stomaCancerHistoryCount": stoma_cancer_hist,
-            "genderFilledCount": gender_filled,
+            "genderFilledCount": g_top["genderValidCount"],
+            "genderCoveragePct": g_top["genderCoveragePct"],
+            "maleCount": g_top["male"],
+            "femaleCount": g_top["female"],
+            "unknownGenderCount": g_top["unknown"],
+            "malePct": g_top["malePct"],
+            "femalePct": g_top["femalePct"],
+            "maleFemaleRatio": g_top["maleFemaleRatio"],
+            "maleFemaleRatioText": g_top["maleFemaleRatioText"],
+            "byMalignancyGender": by_malignancy_gender,
             "ageValidCount": len(ages),
             "medianAge": median_age,
             "meanAge": mean_age,

@@ -4,6 +4,7 @@ const SurgeryStatsPage = {
     offset: 0, // 0 = current, -1 = previous, 1 = next, etc.
     activeTab: 'radar', // 'radar' (Dashboard BS & Radar) | 'summary' (Tổng hợp toàn khoa) | 'disease_model' (Mô hình bệnh tật)
     dmMalignancyFilter: 'all', // 'all' | 'malignant' | 'suspected' | 'benign'
+    dmGenderFilter: 'all', // 'all' | 'male' | 'female' | 'unknown'
     dmSelectedIcd: null,
     dmMobileSection: 'icd', // 'icd' | 'charts' | 'monthly'
     dmSearch: '',
@@ -2403,13 +2404,28 @@ const SurgeryStatsPage = {
             this.dmSearch = '';
         }
         this.activeTab = tab;
+        this._dmLastSummary = null;
         App.renderCurrentPage();
     },
 
     setDiseaseMalignancyFilter(val) {
         this.dmMalignancyFilter = val || 'all';
         this.dmSelectedIcd = null;
+        this._dmLastSummary = null;
         App.renderCurrentPage();
+    },
+
+    setDiseaseGenderFilter(val) {
+        this.dmGenderFilter = val || 'all';
+        this.dmSelectedIcd = null;
+        this._dmLastSummary = null;
+        App.renderCurrentPage();
+    },
+
+    _dmGenderBadgeHtml(gKey) {
+        if (gKey === 'male') return '<span class="sstats-dm-gender-badge is-male">Nam</span>';
+        if (gKey === 'female') return '<span class="sstats-dm-gender-badge is-female">Nữ</span>';
+        return '<span class="sstats-dm-gender-badge is-unknown">—</span>';
     },
 
     toggleDiseaseIcdDrilldown(icdKey) {
@@ -2545,7 +2561,7 @@ const SurgeryStatsPage = {
                     <div class="sstats-dm-mis-fill" style="width:${misBarW}%"></div>
                 </div>
                 <div class="sstats-dm-icd-card-foot">
-                    <span>Tuổi TB: <strong>${g.meanAge ?? '—'}</strong></span>
+                    <span>Tuổi TB: <strong>${g.meanAge ?? '—'}</strong>${(g.genderValidCount || 0) > 0 ? ` · Nam/Nữ: <strong>${g.male}/${g.female}</strong> (${g.malePct}% N)` : ''}</span>
                     <span class="sstats-dm-icd-card-cta">Xem danh sách ca ›</span>
                 </div>
             </div>`;
@@ -2580,6 +2596,8 @@ const SurgeryStatsPage = {
                         <span class="sstats-dm-mchip is-mal">Ác tính: <strong>${m.malignant}</strong> (${m.malignantPct}%)</span>
                         ${m.suspected > 0 ? `<span class="sstats-dm-mchip is-sus">Nghi ác: <strong>${m.suspected}</strong></span>` : ''}
                         <span class="sstats-dm-mchip">Lành: <strong>${m.benign}</strong></span>
+                        <span class="sstats-dm-mchip is-male">Nam: <strong>${m.male || 0}</strong></span>
+                        <span class="sstats-dm-mchip is-female">Nữ: <strong>${m.female || 0}</strong></span>
                         <span class="sstats-dm-mchip">Nội soi: <strong>${m.noisoi}</strong></span>
                         <span class="sstats-dm-mchip">Robot: <strong>${m.robot}</strong></span>
                         <span class="sstats-dm-mchip">Mổ mở: <strong>${m.mo}</strong></span>
@@ -2598,6 +2616,7 @@ const SurgeryStatsPage = {
         const surgeries = this.getSurgeriesInRange();
             summary = DiseaseModelEngine.aggregate(surgeries, {
                 malignancyFilter: this.dmMalignancyFilter,
+                genderFilter: this.dmGenderFilter,
                 axisClassifier: rec => this.classifySurgery(rec)
             });
             this._dmLastSummary = summary;
@@ -2656,6 +2675,7 @@ const SurgeryStatsPage = {
                     <span>Robot: <strong>${item.robot || 0}</strong></span>
                     <span>Mổ mở: <strong>${item.mo || 0}</strong></span>
                     <span>MIS: <strong>${item.misPct || 0}%</strong></span>
+                    <span>Nam/Nữ: <strong>${item.male || 0}/${item.female || 0}</strong> (${(item.genderValidCount || 0) > 0 ? Utils.escapeHtml(item.maleFemaleRatioText) : '—'})</span>
                 </div>
                 ${item.axes ? `<div class="sstats-dm-axis-chips">${this._dmRenderAxisChipsHtml(item.axes)}</div>` : ''}
             </div>
@@ -2679,7 +2699,7 @@ const SurgeryStatsPage = {
         const matched = q
             ? st.cases.filter(({ raw, cls }) => {
                 const appLabel = approachMap[cls && cls.approach] || '';
-                const text = `${raw && raw.patientName ? raw.patientName : ''} ${raw && raw.diagnosis ? raw.diagnosis : ''} ${raw && raw.method ? raw.method : ''} ${raw && raw.date ? raw.date : ''} ${appLabel}`;
+                const text = `${raw && raw.patientName ? raw.patientName : ''} ${raw && raw.diagnosis ? raw.diagnosis : ''} ${raw && raw.method ? raw.method : ''} ${raw && raw.date ? raw.date : ''} ${appLabel} ${cls && cls.genderLabel ? cls.genderLabel : ''}`;
                 return this._normalizeVnText(text).includes(q);
             })
             : st.cases;
@@ -2704,7 +2724,7 @@ const SurgeryStatsPage = {
                         <span class="sstats-dm-case-date">${Utils.formatDate(raw.date)}</span>
                         <span class="approach-tag approach-${appKey}">${appLabel}</span>
                     </div>
-                    <div class="sstats-dm-case-patient">${ptName} ${raw.birthYear ? `<span class="sstats-dm-case-byear">(${raw.birthYear})</span>` : ''}</div>
+                    <div class="sstats-dm-case-patient">${ptName} ${raw.birthYear ? `<span class="sstats-dm-case-byear">(${raw.birthYear})</span>` : ''} ${this._dmGenderBadgeHtml(cls && cls.gender)}</div>
                     <div class="sstats-dm-case-diag">${Utils.escapeHtml(raw.diagnosis || '—')}</div>
                     <div class="sstats-dm-case-method">${Utils.escapeHtml(raw.method || '—')}</div>
                 </div>`;
@@ -2725,6 +2745,7 @@ const SurgeryStatsPage = {
         const surgeries = this.getSurgeriesInRange();
                 const summary = DiseaseModelEngine.aggregate(surgeries, {
                     malignancyFilter: this.dmMalignancyFilter,
+                    genderFilter: this.dmGenderFilter,
                     axisClassifier: rec => this.classifySurgery(rec)
                 });
                 DiseaseModelEngine.exportExcelWorkbook(summary, this.getPeriodLabel());
@@ -2749,9 +2770,15 @@ const SurgeryStatsPage = {
 
         const summary = DiseaseModelEngine.aggregate(surgeries, {
             malignancyFilter: this.dmMalignancyFilter,
+            genderFilter: this.dmGenderFilter,
             axisClassifier: rec => this.classifySurgery(rec)
         });
         this._dmLastSummary = summary;
+        const gfc = summary.genderFilterCounts || { all: summary.totalAll, male: 0, female: 0, unknown: 0 };
+        const _dmSess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+        const isAdminUser = Boolean((_dmSess && _dmSess.isAdmin) || (typeof App !== 'undefined' && typeof App.isAdmin === 'function' && App.isAdmin()));
+        const malGenderRows = (summary.byMalignancyGender || []).filter(r => r.total > 0);
+        const maxAgeGender = Math.max(1, ...(summary.byAgeGroup || []).flatMap(a => [a.male || 0, a.female || 0]));
         const futureCount = this.getScheduledFutureCount();
         const top12 = (summary.topConditions || []).slice(0, 12);
         const maxCondCount = top12.length ? Math.max(...top12.map(c => c.count), 1) : 1;
@@ -2787,18 +2814,26 @@ const SurgeryStatsPage = {
                         🏥 Phân tích Mô hình Bệnh tật 2 Tầng (ICD-10 × 6 Trục) — <strong>${Utils.escapeHtml(this.getPeriodLabel())}</strong>
                     </div>
                     <div class="sstats-dm-toolbar-sub">
-                        Phân loại tự động từ chẩn đoán trước mổ trên ${summary.totalAll} ca thực tế theo ICD-10 (QĐ 4469/QĐ-BYT), chưa đối chiếu GPB/ICD ra viện HIS${futureCount > 0 ? ` · Không tính ${futureCount} ca dự kiến sau hôm nay` : ''} · <strong>Nhóm Nghi ác – chưa GPB (D37–D48) là phân loại tạm</strong><span class="sstats-dm-desktop-only-inline"> · Giới tính có ${summary.genderFilledCount}/${summary.total} ca</span>
+                        Phân loại tự động từ chẩn đoán trước mổ trên ${summary.totalAll} ca thực tế theo ICD-10 (QĐ 4469/QĐ-BYT), chưa đối chiếu GPB/ICD ra viện HIS${futureCount > 0 ? ` · Không tính ${futureCount} ca dự kiến sau hôm nay` : ''} · <strong>Nhóm Nghi ác – chưa GPB (D37–D48) là phân loại tạm</strong><span class="sstats-dm-desktop-only-inline"> · Độ phủ giới tính: ${summary.genderFilledCount}/${summary.total} ca (${summary.genderCoveragePct}%)</span>
                     </div>
                 </div>
-                <div class="sstats-dm-filter-pills" role="group" aria-label="Lọc theo tính chất bệnh">
-                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'all' ? 'active' : ''}" data-dm-filter="all" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('all')">Tất cả (${summary.totalAll})</button>
-                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'malignant' ? 'active' : ''}" data-dm-filter="malignant" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('malignant')">${this._ico('alert-triangle', 14)} Ác tính xác định (${summary.malignantAll})</button>
-                    ${summary.suspectedAll > 0 ? `<button type="button" class="sstats-dm-pill is-suspected-pill ${this.dmMalignancyFilter === 'suspected' ? 'active' : ''}" data-dm-filter="suspected" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('suspected')">${this._ico('help-circle', 14)} Nghi ác – chưa GPB (${summary.suspectedAll})</button>` : ''}
-                    <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'benign' ? 'active' : ''}" data-dm-filter="benign" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('benign')">${this._ico('check-circle', 14)} Lành tính (${summary.benignAll})</button>
+                <div class="sstats-dm-filter-stack">
+                    <div class="sstats-dm-filter-pills" role="group" aria-label="Lọc theo tính chất bệnh">
+                        <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'all' ? 'active' : ''}" data-dm-filter="all" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('all')">Tất cả (${summary.totalAll})</button>
+                        <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'malignant' ? 'active' : ''}" data-dm-filter="malignant" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('malignant')">${this._ico('alert-triangle', 14)} Ác tính xác định (${summary.malignantAll})</button>
+                        ${summary.suspectedAll > 0 ? `<button type="button" class="sstats-dm-pill is-suspected-pill ${this.dmMalignancyFilter === 'suspected' ? 'active' : ''}" data-dm-filter="suspected" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('suspected')">${this._ico('help-circle', 14)} Nghi ác – chưa GPB (${summary.suspectedAll})</button>` : ''}
+                        <button type="button" class="sstats-dm-pill ${this.dmMalignancyFilter === 'benign' ? 'active' : ''}" data-dm-filter="benign" onclick="SurgeryStatsPage.setDiseaseMalignancyFilter('benign')">${this._ico('check-circle', 14)} Lành tính (${summary.benignAll})</button>
+                    </div>
+                    <div class="sstats-dm-filter-pills sstats-dm-gender-pills" role="group" aria-label="Lọc theo giới tính">
+                        <button type="button" class="sstats-dm-pill is-gender-pill ${this.dmGenderFilter === 'all' ? 'active' : ''}" data-dm-gender-filter="all" onclick="SurgeryStatsPage.setDiseaseGenderFilter('all')">Giới tính: Tất cả (${gfc.all})</button>
+                        <button type="button" class="sstats-dm-pill is-gender-pill is-male ${this.dmGenderFilter === 'male' ? 'active' : ''}" data-dm-gender-filter="male" onclick="SurgeryStatsPage.setDiseaseGenderFilter('male')">Nam (${gfc.male})</button>
+                        <button type="button" class="sstats-dm-pill is-gender-pill is-female ${this.dmGenderFilter === 'female' ? 'active' : ''}" data-dm-gender-filter="female" onclick="SurgeryStatsPage.setDiseaseGenderFilter('female')">Nữ (${gfc.female})</button>
+                        ${(gfc.unknown > 0 || this.dmGenderFilter === 'unknown') ? `<button type="button" class="sstats-dm-pill is-gender-pill is-unknown ${this.dmGenderFilter === 'unknown' ? 'active' : ''}" data-dm-gender-filter="unknown" onclick="SurgeryStatsPage.setDiseaseGenderFilter('unknown')">Chưa rõ (${gfc.unknown})</button>` : ''}
+                    </div>
                 </div>
             </div>
 
-            <!-- 4 KPI Cards -->
+            <!-- 5 KPI Cards -->
             <div class="sstats-dm-kpi-grid">
                 <div class="card sstats-dm-kpi-card">
                     <div class="sstats-dm-kpi-label">Tổng số ca phân tích</div>
@@ -2819,6 +2854,15 @@ const SurgeryStatsPage = {
                     <div class="sstats-dm-kpi-label">Tuổi trung vị &amp; Độ phủ ICD-10</div>
                     <div class="sstats-dm-kpi-value">${summary.medianAge != null ? summary.medianAge + ' tuổi' : '—'}</div>
                     <div class="sstats-dm-kpi-sub">Tuổi TB: <strong>${summary.meanAge != null ? summary.meanAge : '—'}</strong> · Độ phủ mã bệnh: <strong>${summary.classifiedPct}%</strong></div>
+                </div>
+                <div class="card sstats-dm-kpi-card is-gender" id="sstats-dm-kpi-gender">
+                    <div class="sstats-dm-kpi-label">Cơ cấu Giới tính (n_valid)</div>
+                    <div class="sstats-dm-kpi-value sstats-dm-kpi-gender-val">${summary.genderFilledCount > 0 ? `<span class="sstats-dm-g-male-txt">Nam ${summary.malePct}%</span> <span class="sstats-dm-g-sep">/</span> <span class="sstats-dm-g-female-txt">Nữ ${summary.femalePct}%</span>` : '<span class="sstats-dm-g-empty">Chưa có dữ liệu</span>'}</div>
+                    <div class="sstats-dm-gender-mini-bar" aria-hidden="true">
+                        ${summary.genderFilledCount > 0 ? `<div class="sstats-dm-gseg is-male" style="width:${summary.malePct}%"></div><div class="sstats-dm-gseg is-female" style="width:${summary.femalePct}%"></div>` : ''}
+                    </div>
+                    <div class="sstats-dm-kpi-sub">Nam: <strong>${summary.maleCount}</strong> · Nữ: <strong>${summary.femaleCount}</strong> · Tỷ số: <strong>${Utils.escapeHtml(summary.maleFemaleRatioText)}</strong> · Độ phủ: <strong>${summary.genderFilledCount}/${summary.total}</strong> (${summary.genderCoveragePct}%${summary.unknownGenderCount > 0 ? `, chưa rõ ${summary.unknownGenderCount}` : ''})</div>
+                    ${(isAdminUser && summary.unknownGenderCount > 0) ? `<button type="button" id="sstats-dm-gender-backfill-btn" class="sstats-dm-backfill-link" onclick="SurgeryStatsPage.openGenderBackfillModal()">Bổ sung ${summary.unknownGenderCount} ca thiếu giới tính</button>` : ''}
                 </div>
             </div>
 
@@ -2844,8 +2888,67 @@ const SurgeryStatsPage = {
 
             <div class="sstats-dm-mobile-only sstats-dm-mobile-segbar ${hasMonthly ? '' : 'is-2col'}" role="tablist" aria-label="Phân đoạn Mô hình Bệnh tật">
                 <button type="button" role="tab" aria-selected="${effMobileSec === 'icd' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'icd' ? 'active' : ''}" data-dm-section="icd" onclick="SurgeryStatsPage.setDiseaseMobileSection('icd')">Nhóm ICD-10 (${(summary.byIcdGroup || []).length})</button>
-                <button type="button" role="tab" aria-selected="${effMobileSec === 'charts' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'charts' ? 'active' : ''}" data-dm-section="charts" onclick="SurgeryStatsPage.setDiseaseMobileSection('charts')">Top bệnh &amp; Tuổi</button>
+                <button type="button" role="tab" aria-selected="${effMobileSec === 'charts' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'charts' ? 'active' : ''}" data-dm-section="charts" onclick="SurgeryStatsPage.setDiseaseMobileSection('charts')">Top bệnh &amp; Tuổi–GT</button>
                 ${hasMonthly ? `<button type="button" role="tab" aria-selected="${effMobileSec === 'monthly' ? 'true' : 'false'}" class="sstats-dm-mobile-segbtn ${effMobileSec === 'monthly' ? 'active' : ''}" data-dm-section="monthly" onclick="SurgeryStatsPage.setDiseaseMobileSection('monthly')">Theo tháng</button>` : ''}
+            </div>
+
+            <!-- Gender Stratification Grid: Gender x Malignancy + Age x Gender Pyramid -->
+            <div class="sstats-dm-gender-grid" data-dm-mobile-sec="charts">
+                <div class="card sstats-dm-panel" id="sstats-dm-gender-mal-panel">
+                    <div class="sstats-dm-panel-hdr">
+                        <h3>Cơ Cấu Giới Tính × Tính Chất Bệnh</h3>
+                        <div class="sstats-dm-legend">
+                            <span><i class="sstats-dm-dot is-male"></i>Nam</span>
+                            <span><i class="sstats-dm-dot is-female"></i>Nữ</span>
+                            <span class="sstats-dm-legend-note">(% trên n_valid)</span>
+                        </div>
+                    </div>
+                    ${summary.genderFilledCount === 0
+                        ? `<div class="sstats-dm-gender-empty">Chưa có dữ liệu giới tính trong tập lọc này${summary.unknownGenderCount > 0 ? ` (${summary.unknownGenderCount} ca chưa rõ)` : ''}.</div>`
+                        : `<div class="sstats-dm-gender-mal-list">
+                            ${malGenderRows.map(r => `
+                            <div class="sstats-dm-gender-mal-row">
+                                <div class="sstats-dm-gender-mal-top">
+                                    <span class="sstats-dm-badge ${malClass(r.key)}">${Utils.escapeHtml(r.label)}</span>
+                                    <span class="sstats-dm-gender-mal-ratio">Tỷ số Nam:Nữ: <strong>${Utils.escapeHtml(r.maleFemaleRatioText)}</strong> <span class="sstats-dm-muted">(n=${r.genderValidCount}/${r.total})</span></span>
+                                </div>
+                                <div class="sstats-dm-gender-split-track" title="Nam: ${r.male} (${r.malePct}%) · Nữ: ${r.female} (${r.femalePct}%) · Chưa rõ: ${r.unknown}">
+                                    ${r.genderValidCount > 0 ? `<div class="sstats-dm-gseg is-male" style="width:${r.malePct}%"></div><div class="sstats-dm-gseg is-female" style="width:${r.femalePct}%"></div>` : ''}
+                                </div>
+                                <div class="sstats-dm-gender-mal-sub">Nam: <strong>${r.male}</strong> (${r.malePct}%) · Nữ: <strong>${r.female}</strong> (${r.femalePct}%)${r.unknown > 0 ? ` · Chưa rõ: ${r.unknown}` : ''}</div>
+                            </div>`).join('')}
+                        </div>`}
+                </div>
+
+                <div class="card sstats-dm-panel" id="sstats-dm-age-gender-panel">
+                    <div class="sstats-dm-panel-hdr">
+                        <h3>Tháp Tuổi × Giới Tính</h3>
+                        <div class="sstats-dm-legend">
+                            <span><i class="sstats-dm-dot is-male"></i>Nam (trái)</span>
+                            <span><i class="sstats-dm-dot is-female"></i>Nữ (phải)</span>
+                        </div>
+                    </div>
+                    ${summary.genderFilledCount === 0
+                        ? `<div class="sstats-dm-gender-empty">Chưa có dữ liệu giới tính trong tập lọc này.</div>`
+                        : `<div class="sstats-dm-pyramid">
+                            ${(summary.byAgeGroup || []).map(ag => {
+                                const mw = Math.round(((ag.male || 0) * 100) / maxAgeGender);
+                                const fw = Math.round(((ag.female || 0) * 100) / maxAgeGender);
+                                return `
+                                <div class="sstats-dm-pyramid-row" title="Nam: ${ag.male || 0} (${ag.malePct || 0}%) · Nữ: ${ag.female || 0} (${ag.femalePct || 0}%) · Chưa rõ: ${ag.unknown || 0}">
+                                    <div class="sstats-dm-pyr-left">
+                                        <span class="sstats-dm-pyr-num">${ag.male || 0}</span>
+                                        <div class="sstats-dm-pyr-track is-left">${mw > 0 ? `<div class="sstats-dm-pyr-bar is-male" style="width:${mw}%"></div>` : ''}</div>
+                                    </div>
+                                    <div class="sstats-dm-pyr-age">${Utils.escapeHtml(ag.label)}</div>
+                                    <div class="sstats-dm-pyr-right">
+                                        <div class="sstats-dm-pyr-track is-right">${fw > 0 ? `<div class="sstats-dm-pyr-bar is-female" style="width:${fw}%"></div>` : ''}</div>
+                                        <span class="sstats-dm-pyr-num">${ag.female || 0}</span>
+                                    </div>
+                                </div>`;
+                            }).join('')}
+                        </div>`}
+                </div>
             </div>
 
             <!-- Charts Grid: Top 12 Mat benh + Nhom tuoi & Duong mo -->
@@ -2868,7 +2971,7 @@ const SurgeryStatsPage = {
                             <div class="sstats-dm-bar-row" role="button" tabindex="0" data-condition-key="${Utils.escapeHtml(c.key)}" onclick="if(window.innerWidth<=768)SurgeryStatsPage.openDiseaseCasesSheet('condition','${safeCondKey}')">
                                 <div class="sstats-dm-bar-meta">
                                     <span class="sstats-dm-bar-name">${idx + 1}. ${Utils.escapeHtml(c.label)} <span class="sstats-dm-code">${Utils.escapeHtml(c.icdCode)}</span></span>
-                                    <span class="sstats-dm-bar-right"><span class="sstats-dm-bar-num">${c.count} ca (${c.pct}%)</span><span class="sstats-dm-mobile-chevron" aria-hidden="true">›</span></span>
+                                    <span class="sstats-dm-bar-right">${(c.genderValidCount || 0) > 0 ? `<span class="sstats-dm-bar-gender" title="Nam: ${c.male} (${c.malePct}%) · Nữ: ${c.female} (${c.femalePct}%) · Tỷ số Nam:Nữ: ${Utils.escapeHtml(c.maleFemaleRatioText)} · Chưa rõ: ${c.unknown}">N ${c.malePct}%</span>` : ''}<span class="sstats-dm-bar-num">${c.count} ca (${c.pct}%)</span><span class="sstats-dm-mobile-chevron" aria-hidden="true">›</span></span>
                                 </div>
                                 <div class="sstats-dm-bar-track">
                                     <div class="sstats-dm-bar-fill ${malClass(c.malignancy)}" style="width:${wPct}%"></div>
@@ -2963,6 +3066,7 @@ const SurgeryStatsPage = {
                                 <th>Robot</th>
                                 <th>Mổ mở</th>
                                 <th>MIS %</th>
+                                <th>Nam / Nữ</th>
                                 <th>Tuổi TB</th>
                             </tr>
                         </thead>
@@ -2991,11 +3095,14 @@ const SurgeryStatsPage = {
                                     <td>${g.robot}</td>
                                     <td>${g.mo}</td>
                                     <td><strong>${g.misPct}%</strong></td>
+                                    ${(g.genderValidCount || 0) > 0
+                                        ? `<td title="Nam: ${g.male} (${g.malePct}%) · Nữ: ${g.female} (${g.femalePct}%) · Tỷ số: ${Utils.escapeHtml(g.maleFemaleRatioText)} · Chưa rõ: ${g.unknown}"><span class="sstats-dm-cell-mf"><span class="is-m">${g.male}</span>/<span class="is-f">${g.female}</span></span></td>`
+                                        : `<td title="Chưa có giới tính (${g.unknown || 0} ca chưa rõ)">—</td>`}
                                     <td>${g.meanAge ?? '—'}</td>
                                 </tr>
                                 ${isSel ? `
                                 <tr id="sstats-dm-drilldown-row" class="sstats-dm-drilldown-row">
-                                    <td colspan="11">
+                                    <td colspan="12">
                                         <div class="sstats-dm-drilldown-box">
                                             <div class="sstats-dm-drilldown-hdr">
                                                 <strong>📋 Danh sách ca thuộc nhóm ${Utils.escapeHtml(g.icdCode)} — ${Utils.escapeHtml(g.label)} (${g.count} ca${g.count > 50 ? ', hiển thị 50 ca gần nhất' : ''})</strong>
@@ -3008,6 +3115,7 @@ const SurgeryStatsPage = {
                                                             <th>Ngày mổ</th>
                                                             <th>Họ tên BN</th>
                                                             <th>Năm sinh</th>
+                                                            <th>Giới tính</th>
                                                             <th>Chẩn đoán</th>
                                                             <th>Phương pháp phẫu thuật</th>
                                                             <th>Đường mổ</th>
@@ -3019,6 +3127,7 @@ const SurgeryStatsPage = {
                                                             <td>${Utils.formatDate(raw.date)}</td>
                                                             <td><strong>${raw.patientName ? Utils.escapeHtml(Utils.normalizePatientName(raw.patientName)) : ('BN #' + raw.id)}</strong></td>
                                                             <td>${raw.birthYear || '—'}</td>
+                                                            <td>${this._dmGenderBadgeHtml(cls.gender)}</td>
                                                             <td>${Utils.escapeHtml(raw.diagnosis || '—')}</td>
                                                             <td>${Utils.escapeHtml(raw.method || '—')}</td>
                                                             <td>${({ noisoi: 'Nội soi', robot: 'Robot', mo: 'Mổ mở', nsth: 'TSM/NSTH', unknown: '—' })[cls.approach] || '—'}</td>
@@ -3056,6 +3165,9 @@ const SurgeryStatsPage = {
                                 <th>Nội soi</th>
                                 <th>Robot</th>
                                 <th>Mổ mở</th>
+                                <th>Nam</th>
+                                <th>Nữ</th>
+                                <th>% Nam</th>
                                 <th>Tỷ lệ MIS</th>
                             </tr>
                         </thead>
@@ -3070,6 +3182,9 @@ const SurgeryStatsPage = {
                                 <td>${m.noisoi}</td>
                                 <td>${m.robot}</td>
                                 <td>${m.mo}</td>
+                                <td class="sstats-dm-g-male-txt">${m.male || 0}</td>
+                                <td class="sstats-dm-g-female-txt">${m.female || 0}</td>
+                                <td>${(m.genderValidCount || 0) > 0 ? m.malePct + '%' : '—'}</td>
                                 <td><strong>${m.misPct}%</strong></td>
                             </tr>`).join('')}
                         </tbody>
@@ -3098,24 +3213,28 @@ const SurgeryStatsPage = {
         this.period = p;
         this.offset = 0;
         this.expandedDoctor = null;
+        this._dmLastSummary = null;
         App.renderCurrentPage();
     },
 
     prevPeriod() {
         this.offset--;
         this.expandedDoctor = null;
+        this._dmLastSummary = null;
         App.renderCurrentPage();
     },
 
     nextPeriod() {
         this.offset++;
         this.expandedDoctor = null;
+        this._dmLastSummary = null;
         App.renderCurrentPage();
     },
 
     resetPeriod() {
         this.offset = 0;
         this.expandedDoctor = null;
+        this._dmLastSummary = null;
         App.renderCurrentPage();
     },
 
@@ -5579,6 +5698,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 state.drafts.clear();
                 state.importUpdates = [];
                 state.importStats = null;
+                this._dmLastSummary = null;
                 if (typeof Toast !== 'undefined') Toast.success(`Đã cập nhật giới tính cho ${data.updatedCount} ca mổ (còn ${data.remainingMissingCount} ca thiếu).`);
                 if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
                 if (data.remainingMissingCount === 0) {

@@ -77,4 +77,57 @@
         margin-right: 2px !important;
         border-radius: 2px !important;
     }
+
+    /* Disease Model & Gender Statistics Print Rules (FEAT-353) */
+    #sstats-disease-model-root .sstats-dm-filter-pills,
+    #sstats-disease-model-root .sstats-dm-filter-stack,
+    #sstats-disease-model-root .sstats-dm-backfill-link,
+    #sstats-disease-model-root #sstats-dm-gender-backfill-btn,
+    #sstats-disease-model-root .sstats-dm-mobile-segbar,
+    #sstats-disease-model-root .sstats-dm-mobile-only {
+        display: none !important;
+    }
+
+    #sstats-disease-model-root .sstats-dm-desktop-only {
+        display: block !important;
+    }
+
+    #sstats-disease-model-root .sstats-table-responsive {
+        overflow: visible !important;
+    }
+
+    #sstats-disease-model-root .sstats-dm-gender-mini-bar,
+    #sstats-disease-model-root .sstats-dm-gender-split-track,
+    #sstats-disease-model-root .sstats-dm-gseg,
+    #sstats-disease-model-root .sstats-dm-pyr-bar,
+    #sstats-disease-model-root .sstats-dm-bar-fill,
+    #sstats-disease-model-root .sstats-dm-age-seg,
+    #sstats-disease-model-root .sstats-dm-app-seg,
+    #sstats-disease-model-root .sstats-dm-badge,
+    #sstats-disease-model-root .sstats-dm-gender-badge {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+    }
+
+    #sstats-disease-model-root .sstats-dm-kpi-card,
+    #sstats-disease-model-root .sstats-dm-panel,
+    #sstats-disease-model-root .sstats-dm-gender-grid,
+    #sstats-disease-model-root .sstats-dm-charts-grid,
+    #sstats-disease-model-root .sstats-dm-icd-row {
+        break-inside: avoid !important;
+        page-break-inside: avoid !important;
+    }
+
+    #sstats-disease-model-root .sstats-dm-table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }
+
+    #sstats-disease-model-root .sstats-dm-table th,
+    #sstats-disease-model-root .sstats-dm-table td {
+        border: 1px solid #cbd5e1 !important;
+        padding: 4px 5px !important;
+        font-size: 8.5pt !important;
+        color: #000000 !important;
+    }
 }
