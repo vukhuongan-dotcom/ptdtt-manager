@@ -40,7 +40,7 @@ class TestDesignSystemV2Contract(unittest.TestCase):
             txt = _strip_comments(path.read_text(encoding="utf-8"))
             self.assertIn(expected_layers[name], txt, f"css/ds/{name} must wrap rules in {expected_layers[name]}")
         tokens_txt = _strip_comments((DS_DIR / "tokens.css").read_text(encoding="utf-8"))
-        self.assertIn("@layer tokens, layout, components;", tokens_txt)
+        self.assertIn("@layer reset, tokens, layout, components;", tokens_txt)
 
     def test_wired_in_build_css_after_variables_and_in_bundle(self) -> None:
         build_sh = (REPO_ROOT / "build-css.sh").read_text(encoding="utf-8")
@@ -58,7 +58,7 @@ class TestDesignSystemV2Contract(unittest.TestCase):
 
         bundle = (REPO_ROOT / "css" / "app.bundle.css").read_text(encoding="utf-8")
         for token in (
-            "@layer tokens,layout,components;",
+            "@layer reset,tokens,layout,components;",
             "--ds-ap-mo-bg:#A90042",
             "--ds-bg-canvas:#0C1022",
             ".ds-sheet-overlay",

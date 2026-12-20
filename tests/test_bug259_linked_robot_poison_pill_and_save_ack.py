@@ -467,6 +467,7 @@ class TestBug259LinkedRobotPoisonPillAndSaveAck(unittest.TestCase):
             self.assertEqual(second["repaired_linked_robot"], 0)
             self.assertEqual(after_apply["_revisions"]["surgeries"], 11)
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_04_playwright_e2e_surgery_save_waits_for_server_ack(self):
         _, _, _ = self._new_env()
         target_day = _iso_offset(2)

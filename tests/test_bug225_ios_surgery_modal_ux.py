@@ -94,6 +94,7 @@ class TestBug225IosSurgeryModalUx(unittest.TestCase):
         )
         return context, page
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_tc_225_01_zero_horizontal_overflow_across_viewports(self):
         """TC-225-01: Zero horizontal overflow & full control containment across mobile viewports on WebKit & Chromium."""
         viewports = [
@@ -183,6 +184,7 @@ class TestBug225IosSurgeryModalUx(unittest.TestCase):
                     finally:
                         ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_tc_225_02_stacking_context_and_real_close_click(self):
         """TC-225-02: .modal-overlay z-index > .mobile-header and real click on #modal-close succeeds."""
         for browser_name in ("webkit", "chromium"):
@@ -244,6 +246,7 @@ class TestBug225IosSurgeryModalUx(unittest.TestCase):
                 finally:
                     ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_tc_225_03_sticky_footer_no_bottom_gap_when_keyboard_closed(self):
         """TC-225-03: No 16px gap below sticky .modal-footer across scroll positions when !kb-open."""
         for browser_name in ("webkit", "chromium"):
@@ -279,6 +282,7 @@ class TestBug225IosSurgeryModalUx(unittest.TestCase):
                 finally:
                     ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_tc_225_04_visual_viewport_keyboard_zoom_and_manual_scroll(self):
         """TC-225-04: VisualViewport adapter distinguishes keyboard vs pinch-zoom and preserves manual scroll."""
         for browser_name in ("webkit", "chromium"):
@@ -370,6 +374,7 @@ class TestBug225IosSurgeryModalUx(unittest.TestCase):
                 finally:
                     ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_tc_225_05_regression_drawer_scroll_restore_and_desktop_grid(self):
         """TC-225-05: Regression checks for .sap-drawer-overlay, 5x open/close scrollY restore, and desktop 2-col grid."""
         for browser_name in ("webkit", "chromium"):

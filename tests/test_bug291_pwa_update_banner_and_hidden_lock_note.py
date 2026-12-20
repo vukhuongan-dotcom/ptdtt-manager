@@ -183,6 +183,7 @@ class TestBug291PwaBannerAndHiddenLockNote(unittest.TestCase):
         self.rroutes.ensure_robot_bootstrapped(self.sf)
         return users
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_01_css_hidden_robot_lock_note_and_extra_assists_both_roles(self):
         users = self._new_app_env()
         port = _find_free_sw_port()

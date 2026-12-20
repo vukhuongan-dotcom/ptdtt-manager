@@ -292,6 +292,7 @@ class TestFeat290RobotAssistTrucBvSoftWarn(unittest.TestCase):
         self.assertEqual(w_ra[0]["slot"], 1)
         self.assertEqual(w_ra[0]["caseSlot"], "Ca 3")
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_e2e_3tabs_truc_bv_soft_warn_desktop_and_mobile(self):
         target_wed, _, _, client = self._new_env()
         hdrs_bcn = self._headers("vkan")

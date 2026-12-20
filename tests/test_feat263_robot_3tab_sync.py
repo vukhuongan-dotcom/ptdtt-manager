@@ -816,6 +816,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
         self.assertEqual(live_copy["robotCases"][0]["assistSurgeon3"], 10)
 
     # ── Gate 7: Headless Playwright Desktop + Mobile + Dark Mode + 2K PNG Export + BUG-260 Check ──
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_gate7_playwright_ui_desktop_mobile_light_dark_2k_export(self):
         _, db_file, client = self._new_env()
         # Use fixed Monday inside current week + 1 day (so it falls inside current week on /schedule)

@@ -501,6 +501,7 @@ class TestFeat257RobotMultiSystemAndSlot(unittest.TestCase):
             mutated_counts = self.mig_mod.migrate_db_dict(after_apply)
             self.assertEqual(mutated_counts["total_changed"], 0)
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_tc06_playwright_chromium_and_webkit_e2e_and_screenshots(self):
         _, db_file, client = self._new_env()
         self._extend_davinci_retire_for_test(db_file)

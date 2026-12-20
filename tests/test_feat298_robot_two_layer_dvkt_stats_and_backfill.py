@@ -442,6 +442,7 @@ class TestFeat298RobotTwoLayerDvktStatsAndBackfill(unittest.TestCase):
             },
         )
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_03_playwright_5_entry_points_notice_dark_mode_stats_and_excel(self) -> None:
         ctx, page, errs = self._open_page(1440, 900, theme="light", notice_now="2026-12-10T10:00:00+07:00")
         try:

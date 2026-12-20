@@ -524,20 +524,20 @@ const SurgeryTutorial = {
         return [
             {
                 iconName: 'file-text',
-                title: 'Nhập Ca Mổ Mới & Chuẩn Hóa Tên Bệnh Nhân',
-                desc: 'Bấm "+ Thêm ca mổ", chọn Ngày mổ, Loại phẫu thuật, Đường mổ và Thời lượng dự kiến. Họ tên bệnh nhân tự chuyển IN HOA đúng tiếng Việt và tự cảnh báo nếu bị trùng ca trong tuần.',
+                title: 'Bước 1: Bệnh Nhân & Lịch Mổ (Đủ 7 Ngày)',
+                desc: 'Bấm "+ Thêm ca mổ" để mở biểu mẫu 3 bước (Thêm mới đi tuần tự; Sửa ca mở khóa cả 3 tab để nhảy tự do). Chọn đủ Thứ 2–CN và suất Ca đầu tiên (Hinotori ≤ 2/ngày, nhóm thường ≤ 1/ngày). Họ tên tự IN HOA tiếng Việt, Năm sinh tự tính Tuổi; không nhập Số nhập viện hay chọn Ca 1/2/3.',
                 targets: ['#surgery-page .surg-header-actions .btn-primary', '#surgery-page .surg-mobile-primary-btn', '#surgery-page .page-header']
             },
             {
                 iconName: 'stethoscope',
-                title: 'Chẩn Đoán, Phương Pháp Mổ & Chọn Mã DVKT 2 Lớp BVBD',
-                desc: 'Gõ Chẩn đoán không dấu; ghi rõ kỹ thuật lâm sàng ở ô Phương pháp (hoặc chạm chip chi tiết 1 chạm với mã DVKT tên chung), rồi chạm 1 trong 5 mã gợi ý (Đóng hồi tràng ra da → MO-074; Đóng HMNT đại tràng → MO-SUP-01). Nút Ngoài danh mục sẽ kiểm tra Top 3 và yêu cầu lý do 1 dòng.',
+                title: 'Bước 2: Chẩn Đoán → Phương Pháp → Mã DVKT',
+                desc: 'Đi theo luồng thuận: nhập Chẩn đoán → chọn Phương pháp theo chẩn đoán → chạm 1 trong 5 mã gợi ý Mã DVKT BVBD (Đóng hồi tràng ra da → MO-074; Đóng HMNT đại tràng → MO-SUP-01; NSTH tự ẩn DVKT; Ngoài danh mục cần lý do ≥ 5 ký tự). Bỏ bước Chi tiết kỹ thuật 1 chạm; chỉnh Thời lượng bằng chip hoặc nút −15p/+15p.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {
                 iconName: 'bot',
-                title: 'Ca Mổ Robot, Lưu Lịch & Xem Lại Hướng Dẫn',
-                desc: 'Ca Robot từ 11/12 áp dụng 2 máy Hinotori (tối đa 6 ca/ngày) và Da Vinci theo hạn mức dụng cụ; phân công Phụ 1–3 do BS Minh và Ban Chủ nhiệm phụ trách. Hướng dẫn chỉ tự bật lần đầu — bấm nút Trợ giúp (?) bất kỳ lúc nào để mở lại.',
+                title: 'Bước 3: PTV Chính, Robot Hinotori & Lưu Lịch',
+                desc: 'Ca thường chọn PTV Trong/Ngoài khoa; ca Robot chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng và khóa cứng Trực Khoa. Lưu xong không tự mở in P.CTXH (A5); dùng nút "Lưu & Sang Duyệt mổ" khi cần duyệt vượt cột.',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];

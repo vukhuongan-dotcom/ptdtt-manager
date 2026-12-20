@@ -309,6 +309,7 @@ class TestFeat296HinotoriRobotDvktCatalog(unittest.TestCase):
         cid_ns, _, _ = self.eng.suggest_procedure_from_method(cat, "Phẫu thuật nội soi cắt đoạn đại trực tràng + nạo vét hạch", "noisoi")
         self.assertEqual(cid_ns, "PTNS-216", f"Expected PTNS-216, got {cid_ns}")
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_03_playwright_three_surfaces_robot_hinotori_selection(self) -> None:
         ctx, page, errs = self._open_page(1440, 900)
         try:

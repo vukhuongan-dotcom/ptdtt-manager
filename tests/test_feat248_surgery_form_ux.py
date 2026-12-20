@@ -275,6 +275,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         self.assertEqual(len(data.get("attendingColumns") or {}), 11)
         self.assertIn(1, data.get("robotCertifiedStaffIds") or [])
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_02_one_touch_controls_and_robot_lock_sync(self):
         """TC-248-02: Segmented surgeryType, 4 approach buttons, day chips, and duration chips sync 2-way with form inputs."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -318,6 +319,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_03_doctor_chip_picker_no_autoprefill_and_search(self):
         """TC-248-03: No auto-prefill of mainSurgeon/assistSurgeon1; accent-insensitive search & External Doctors tab work."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -354,6 +356,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_04_independent_autocomplete_keyboard_navigation(self):
         """TC-248-04: Diagnosis & Method autocompletes work independently; Enter selects without submit; Escape closes dropdown without closing modal."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -393,6 +396,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_05_non_blocking_column_hint_still_saves(self):
         """TC-248-05: Soft column mismatch warns without blocking save; certified Robot shows ok badge."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -439,6 +443,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_06_mobile_declutter_touch_targets_and_zero_overflow(self):
         """TC-248-06: Android 360x800 & iPhone Air 420x912 keep optional collapsed, >=44px chips, 0 horizontal overflow, equal date/text widths."""
         for browser_name in ("webkit", "chromium"):
@@ -476,6 +481,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
                     finally:
                         ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_07_save_and_add_next_batch_entry(self):
         """TC-248-07: Lưu & thêm ca tiếp saves case 1, keeps modal open on same date, clears patient/clinical/surgeon fields."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -531,6 +537,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_08_robot_linked_case_approach_lock_preserved(self):
         """TC-248-08: Editing a surgery linked to Robot Coordination preserves .rbt-dirty-banner and locks approach."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -566,6 +573,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_09_feat249_no_case_count_and_keep_dvkt_classification(self):
         """TC-249-01: Remove case count badges from diagnosis/method; keep PT classification badges on BVBD DVKT items."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -588,6 +596,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_10_feat249_custom_method_pick_equivalent_dvkt_and_save(self):
         """TC-249-02 (FEAT-320 2-layer): Picking a DVKT in #surgery-dvkt-dialog attaches dvktEntryId+procedureClass while preserving verbatim clinical method."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -642,6 +651,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_11_feat249_custom_method_keep_custom_and_save(self):
         """TC-249-03: Clicking 'Vẫn lưu phương án tự nhập' saves verbatim custom method without altering text."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -683,6 +693,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_12_feat249_skip_dvkt_dialog_for_nsth_and_empty_prompt_top5_for_unselected_noisoi(self):
         """TC-249-04 + FEAT-327: NSTH and empty method save directly; unselected noisoi prompts top-5 #surgery-dvkt-dialog with exact match at #1."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -760,6 +771,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_13_feat250_diagnosis_recommends_5_bvbd_dvkt_on_method_click(self):
         """TC-250-01: Focusing/clicking empty method after entering diagnosis recommends 5 matching BVBD DVKT items."""
         ctx, page = self._open_app_page("chromium", 1440, 900)
@@ -827,6 +839,7 @@ class TestFeat248SurgeryFormUx(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_14_feat250_typing_in_method_switches_to_search_filter(self):
         """TC-250-02: Typing keywords into method replaces diagnosis recommendation header with direct search filter."""
         ctx, page = self._open_app_page("chromium", 1440, 900)

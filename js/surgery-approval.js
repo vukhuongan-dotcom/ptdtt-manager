@@ -222,14 +222,14 @@ const SAP_HOLD_CATEGORIES = [
 
 const SAP_SIMULATOR_ROLES = [
     { staffId: 0, label: 'Thực thi thật: Tài khoản hiện tại' },
-    { staffId: 1, label: 'Giả lập [TEST]: TS. BSCKII. Nguyễn Phú Hữu (Trưởng khoa #1)' },
-    { staffId: 2, label: 'Giả lập [TEST]: BSCKII. Vũ Khương An (Phó Trưởng khoa #2)' },
-    { staffId: 4, label: 'Giả lập [TEST]: BS chính Cột ĐB (#4)' },
-    { staffId: 6, label: 'Giả lập [TEST]: BS chính Cột I (#6)' },
-    { staffId: 8, label: 'Giả lập [TEST]: BS chính Cột II (#8)' },
-    { staffId: 10, label: 'Giả lập [TEST]: BS chính Cột III (#10)' },
-    { staffId: 44, label: 'Giả lập [TEST]: BS học viên / BSNT (#44)' },
-    { staffId: 3, label: 'Giả lập [TEST]: ThS. ĐD. Nguyễn Thị Ngọc Thùy (ĐD Trưởng #3)' }
+    { staffId: 1, label: 'Xem vai trò: TS. BSCKII. Nguyễn Phú Hữu (Trưởng khoa #1)' },
+    { staffId: 2, label: 'Xem vai trò: BSCKII. Vũ Khương An (Phó Trưởng khoa #2)' },
+    { staffId: 4, label: 'Xem vai trò: BS chính Cột ĐB (#4)' },
+    { staffId: 6, label: 'Xem vai trò: BS chính Cột I (#6)' },
+    { staffId: 8, label: 'Xem vai trò: BS chính Cột II (#8)' },
+    { staffId: 10, label: 'Xem vai trò: BS chính Cột III (#10)' },
+    { staffId: 44, label: 'Xem vai trò: BS học viên / BSNT (#44)' },
+    { staffId: 3, label: 'Xem vai trò: ThS. ĐD. Nguyễn Thị Ngọc Thùy (ĐD Trưởng #3)' }
 ];
 
 // BƯỚC 2.10: Ánh xạ toàn diện mã lỗi 422 / blockingReasons máy chủ sang tiếng Việt tự nhiên + mục nhảy tới
@@ -714,14 +714,13 @@ const SurgeryApprovalPage = {
     },
 
     canAccessSandboxCases() {
-        if (!this.isFeatureVisibleForCurrentUser()) return false;
-        if (typeof App !== 'undefined' && App.isSuperAdmin && App.isSuperAdmin()) return true;
-        const cfg = this.getConfig();
-        return cfg.rolloutAccessMode === 'all_staff' && cfg.sandboxOnlyMode !== false;
+        // FEAT-337: [TEST] sandbox UI retired on operational screens
+        return false;
     },
 
     isInPhase1Scope(surgery) {
         if (!surgery || typeof surgery !== 'object') return false;
+        if (surgery.isTestSandboxCase === true) return false;
         if (surgery.approachType === 'nsth') return false;
         const appStatus = surgery.approval?.status || '';
         if (appStatus === 'not_in_scope' || appStatus === 'legacy_exempt' || appStatus === 'trashed_inactive') return false;
@@ -729,23 +728,16 @@ const SurgeryApprovalPage = {
         if (!['chuongtrinh', 'robot'].includes(stype)) return false;
         const dStr = String(surgery.date || '');
         if (!/^\d{4}-\d{2}-\d{2}$/.test(dStr)) return false;
-        if (surgery.isTestSandboxCase !== true) {
-            const effDate = this.getConfig().rolloutEffectiveSurgeryDate || '2026-11-09';
-            if (dStr < effDate && !appStatus) return false;
-        }
+        const effDate = this.getConfig().rolloutEffectiveSurgeryDate || '2026-11-09';
+        if (dStr < effDate && !appStatus) return false;
         return true;
     },
 
     isCaseApprovalEnabled(surgery) {
         if (!this.isFeatureVisibleForCurrentUser()) return false;
         if (!surgery || typeof surgery !== 'object') return false;
+        if (surgery.isTestSandboxCase === true) return false;
         if (!this.isInPhase1Scope(surgery)) return false;
-        if (this.getConfig().sandboxOnlyMode !== false) {
-            return surgery.isTestSandboxCase === true && this.canAccessSandboxCases();
-        }
-        if (surgery.isTestSandboxCase === true) {
-            return Boolean(typeof App !== 'undefined' && App.isSuperAdmin && App.isSuperAdmin());
-        }
         return true;
     },
 
@@ -960,13 +952,13 @@ const SurgeryApprovalPage = {
         if (this._isTraineeActor(actor)) {
             return `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-default);font-size:13px;color:var(--text-secondary);">
                 <strong>${this._ico('🎓')} Quyền tài khoản của bạn (${Utils.escapeHtml(fullName)} — Bác sĩ học viên / BSNT):</strong>
-                ✅ Được tạo ca [TEST], nhập nháp Bước ①–②, đánh dấu rà sơ bộ Bước ③ và bấm <em>Gửi BS chính xác nhận</em> · 🔒 Bị khóa (403): Không xác nhận Phim gốc (CK-04) / Cam kết PT (CK-08), không bấm Trình duyệt hoặc Phê duyệt BCN, không giả lập tài khoản khác.
+                Được nhập nháp Bước ①–②, đánh dấu rà sơ bộ Bước ③ và bấm <em>Gửi BS chính xác nhận</em> · 🔒 Bị khóa (403): Không xác nhận Phim gốc (CK-04) / Cam kết PT (CK-08), không bấm Trình duyệt hoặc Phê duyệt BCN.
             </div>`;
         }
         if (this._isAttendingActor(actor)) {
             return `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-default);font-size:13px;color:var(--text-secondary);">
                 <strong>${this._ico('🩺')} Quyền tài khoản của bạn (${Utils.escapeHtml(fullName)} — Bác sĩ chính):</strong>
-                ✅ Được tạo ca [TEST] đứng tên mình, xác nhận Bước ①–②–③ (gồm CK-04 & CK-08 trên ca mình phụ trách) và bấm <em>Trình duyệt mổ</em> (hoặc trình thay khi đứng Phụ mổ 1 / cùng khu vực POD) · 🔒 Bị khóa (403): Không Tiền duyệt / Phê duyệt BCN, không trình ca của BS khu vực khác, không giả lập tài khoản khác.
+                Được xác nhận Bước ①–②–③ (gồm CK-04 & CK-08 trên ca mình phụ trách) và bấm <em>Trình duyệt mổ</em> (hoặc trình thay khi đứng Phụ mổ 1 / cùng khu vực POD) · 🔒 Bị khóa (403): Không Tiền duyệt / Phê duyệt BCN, không trình ca của BS khu vực khác.
             </div>`;
         }
         return `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--border-default);font-size:13px;color:var(--text-secondary);">
@@ -1410,21 +1402,7 @@ const SurgeryApprovalPage = {
                 Thực tế quy trình duyệt mổ chuyên môn nội bộ tại Khoa PT Đại trực tràng chính là phần chi tiết hóa <strong>Bước 01 đến Bước 04</strong> trong quy trình toàn viện (HD.04.KHTH — kiểm tra chỉ định, xếp cột phẫu thuật viên 2026, thuốc chống huyết khối, cận lâm sàng tiền phẫu và cam kết phẫu thuật), trước khi chuyển tiếp sang <strong>Bước 05 toàn viện (Khám tiền mê tại Khoa Gây mê hồi sức 1)</strong> và <strong>Bước 06–08 (Phòng KHTH / Ban Giám đốc duyệt trên HIS, in lưu HSBA)</strong>.
             </div>` : ''}` : ''}
 
-            ${App.isSuperAdmin() ? this._renderCanaryToolbar(cfg) : (cfg.sandboxOnlyMode !== false ? `
-            <div class="sap-canary-bar ${actor.isSimulated || this._mobileCanaryExpanded ? 'is-mobile-open' : 'is-mobile-collapsed'}" id="sap-staff-training-banner">
-                <div class="sap-canary-header">
-                    <div class="sap-canary-title">
-                        ${this._ico('🧪')} <span>Chế độ Demo trên bệnh nhân giả [TEST] đến hết Chủ nhật 08/11/2026 — Dự kiến Thứ Hai 09/11/2026 áp dụng thực tế cho nhóm bệnh nhân mổ chương trình có lịch mổ (0% đụng bệnh nhân thật)</span>
-                    </div>
-                    ${this._canActorEditCases(actor) ? `
-                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                        <button type="button" class="sap-btn sap-btn--primary" onclick="App.navigate('surgery'); setTimeout(() => { if (typeof SurgeryPage !== 'undefined') SurgeryPage.openForm(0, null, { sandbox: true }); }, 80);">
-                            ${this._ico('📅')} <span>+ Tạo ca giả lập từ Lịch mổ</span>
-                        </button>
-                    </div>` : ''}
-                </div>
-                ${this._renderOwnRolePermissionSummary(actor)}
-            </div>` : '')}
+            ${App.isSuperAdmin() ? this._renderCanaryToolbar(cfg) : ''}
 
             <div class="sap-top-nav-row">
                 <div class="sap-subtabs" role="tablist" aria-label="Chế độ xem Duyệt mổ tại khoa">
@@ -1513,9 +1491,7 @@ const SurgeryApprovalPage = {
             const lastDay = new Date(yy, now.getMonth() + 1, 0).getDate();
             const fromStr = `${yy}-${mm}-01`;
             const toStr = `${yy}-${mm}-${String(lastDay).padStart(2, '0')}`;
-            const cfg = this.getConfig();
-            const includeTest = cfg.sandboxOnlyMode !== false ? '1' : '0';
-            const res = await this._api(`/api/surgery-approval/kpi?from=${fromStr}&to=${toStr}&includeTest=${includeTest}`, 'GET');
+            const res = await this._api(`/api/surgery-approval/kpi?from=${fromStr}&to=${toStr}&includeTest=0`, 'GET');
             this._kpiState = { from: fromStr, to: toStr, ...(res || {}) };
         } catch (_) {
             this._kpiState = null;
@@ -1647,7 +1623,7 @@ const SurgeryApprovalPage = {
                 tier,
                 fullName,
                 roleHint,
-                label: `Giả lập [TEST]: ${fullName}${roleHint ? ` (${roleHint})` : ''}`,
+                label: `Xem vai trò: ${fullName}${roleHint ? ` (${roleHint})` : ''}`,
                 shortLabel: `${shortName}${roleHint ? ` · ${roleHint}` : ''}`
             });
         }
@@ -1764,11 +1740,9 @@ const SurgeryApprovalPage = {
         </div>`;
     },
 
-    // ── Superadmin Canary Control & Zero-PHI Sandbox Toolbar (Zero <select> on mobile!) ──
+    // ── Superadmin Operational Config Toolbar (Zero [TEST] UI — FEAT-337) ──
     _renderCanaryToolbar(cfg) {
         const isLocked = cfg.rolloutAccessMode !== 'all_staff';
-        const sandboxOnly = cfg.sandboxOnlyMode !== false;
-        const sandboxCount = (Store._data?.surgeries || []).filter(s => s && s.isTestSandboxCase === true).length;
         const simOptions = this._getSimulatorRoleOptions();
         const attendingRowOpts = simOptions.filter(r => r.tier === 'self' || r.tier === 'attending');
         const traineeAndNurseOpts = simOptions.filter(r => r.tier === 'trainee' || r.tier === 'readonly');
@@ -1780,36 +1754,24 @@ const SurgeryApprovalPage = {
         <div class="sap-canary-bar ${mobileCls}" id="sap-superadmin-toolbar">
             <div class="sap-canary-header">
                 <div class="sap-canary-title">
-                    ${this._ico('🛡️')} <span>Bảng Kiểm Thử Super Admin</span>
-                    <span class="sap-canary-pill ${sandboxOnly ? 'sap-canary-pill--locked' : 'sap-canary-pill--live'}">
-                        ${this._ico(sandboxOnly ? '🧪' : '🏥')} <span>${sandboxOnly ? 'Demo ca TEST đến CN 08/11 (0% BN thật · T2 09/11 mở ca thật)' : 'Lịch mổ thật'}</span>
-                    </span>
+                    ${this._ico('🛡️')} <span>Cấu hình Duyệt mổ (Super Admin)</span>
                     <span class="sap-canary-pill ${isLocked ? 'sap-canary-pill--locked' : 'sap-canary-pill--live'}">
                         ${this._ico(isLocked ? '🔒' : '🌐')} <span>${isLocked ? 'Chỉ Super Admin' : 'Mở toàn khoa'}</span>
                     </span>
                 </div>
                 <div style="display:flex;flex-wrap:wrap;gap:8px;">
-                    <button type="button" class="sap-btn" id="sap-btn-create-from-schedule" onclick="App.navigate('surgery'); setTimeout(() => { if (typeof SurgeryPage !== 'undefined') SurgeryPage.openForm(0, null, { sandbox: true }); }, 80);">
-                        ${this._ico('📅')} <span>+ Tạo ca giả lập từ Lịch mổ</span>
-                    </button>
-                    <button type="button" class="sap-btn sap-btn--primary" id="sap-btn-seed-sandbox" onclick="SurgeryApprovalPage.seedSandboxCases(${sandboxCount > 0 ? 'true' : 'false'})">
-                        ${this._ico('🎲')} <span>${sandboxCount > 0 ? `Tạo mới 16 ca TEST (${sandboxCount})` : 'Tạo 16 ca TEST'}</span>
-                    </button>
-                    <button type="button" class="sap-btn sap-btn--danger" id="sap-btn-clean-sandbox" onclick="SurgeryApprovalPage.cleanupSandboxCases()" ${sandboxCount === 0 ? 'disabled' : ''}>
-                        ${this._ico('🧹')} <span>Xóa ca TEST</span>
+                    <button type="button" class="sap-btn sap-btn--primary" id="sap-btn-create-from-schedule" onclick="App.navigate('surgery'); setTimeout(() => { if (typeof UnifiedSurgeryForm !== 'undefined') UnifiedSurgeryForm.openNew(); else if (typeof SurgeryPage !== 'undefined') SurgeryPage.openForm(); }, 80);">
+                        ${this._ico('📅')} <span>+ Thêm ca mổ mới</span>
                     </button>
                     <button type="button" class="sap-btn" onclick="SurgeryApprovalPage.toggleCanaryMobile()" aria-expanded="${!this._canaryCollapsedMobile}">
-                        ${this._ico('⚙️')} <span>Cấu hình & Giả lập ${this._canaryCollapsedMobile ? '▾' : '▴'}</span>
+                        ${this._ico('⚙️')} <span>Cấu hình ${this._canaryCollapsedMobile ? '▾' : '▴'}</span>
                     </button>
                 </div>
             </div>
             ${!this._canaryCollapsedMobile ? `
             <div style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--border-default);display:flex;flex-direction:column;gap:10px;">
                 <div class="sap-filter-sub-group">
-                    <span class="sap-filter-sub-label">Nguồn dữ liệu:</span>
-                    <button type="button" class="sap-chip ${sandboxOnly ? 'sap-chip--selected' : ''}" onclick="SurgeryApprovalPage.updateConfigField('sandboxOnlyMode', true)">Chỉ ca TEST</button>
-                    <button type="button" class="sap-chip ${!sandboxOnly ? 'sap-chip--selected' : ''}" onclick="SurgeryApprovalPage.updateConfigField('sandboxOnlyMode', false)">Mở Lịch mổ thật</button>
-                    <span class="sap-filter-sub-label" style="margin-left:8px;">Hiển thị:</span>
+                    <span class="sap-filter-sub-label">Hiển thị:</span>
                     <button type="button" class="sap-chip ${cfg.rolloutAccessMode === 'superadmin_only' ? 'sap-chip--selected' : ''}" onclick="SurgeryApprovalPage.updateConfigField('rolloutAccessMode', 'superadmin_only')">Chỉ Super Admin</button>
                     <button type="button" class="sap-chip ${cfg.rolloutAccessMode === 'all_staff' ? 'sap-chip--selected' : ''}" onclick="SurgeryApprovalPage.updateConfigField('rolloutAccessMode', 'all_staff')">Mở toàn Khoa</button>
                     <span class="sap-filter-sub-label" style="margin-left:8px;">Cổng kiểm tra:</span>
@@ -1924,22 +1886,13 @@ const SurgeryApprovalPage = {
     _getEligibleSurgeries(cfg) {
         const all = Store._data?.surgeries || [];
         const rolloutDate = cfg.rolloutEffectiveSurgeryDate || '2026-11-09';
-        const sandboxOnly = cfg.sandboxOnlyMode !== false;
         return all.filter(s => {
             if (!s || typeof s !== 'object') return false;
+            // FEAT-337: silently exclude legacy [TEST] sandbox records from operational approval queue
+            if (s.isTestSandboxCase === true) return false;
             const st = s.approval?.status;
-            if (st === 'trashed_inactive' || st === 'not_in_scope') return false;
+            if (st === 'trashed_inactive' || st === 'not_in_scope' || st === 'legacy_exempt') return false;
             if (!this.isInPhase1Scope(s)) return false;
-            if (sandboxOnly) {
-                if (s.isTestSandboxCase !== true || !this.canAccessSandboxCases()) return false;
-                if (this._filters.scope === 'week' && typeof SurgeryPage !== 'undefined') {
-                    const weekDates = SurgeryPage.getWeekDates().map(d => SurgeryPage.dateStr(d));
-                    return weekDates.includes(s.date);
-                }
-                return true;
-            }
-            if (s.isTestSandboxCase === true) return Boolean(typeof App !== 'undefined' && App.isSuperAdmin && App.isSuperAdmin());
-            if (st === 'legacy_exempt') return false;
             if (this._filters.scope === 'week' && typeof SurgeryPage !== 'undefined') {
                 const weekDates = SurgeryPage.getWeekDates().map(d => SurgeryPage.dateStr(d));
                 return weekDates.includes(s.date);
@@ -2293,11 +2246,10 @@ const SurgeryApprovalPage = {
             : '';
 
         return `
-        <article class="sap-case-card ${s.isTestSandboxCase ? 'sap-case-card--sandbox' : ''} ${isNsth ? 'sap-case-card--readonly' : ''}"
+        <article class="sap-case-card ${isNsth ? 'sap-case-card--readonly' : ''}"
             data-approval-card-id="${s.id}" ${clickAttrs}>
             <div class="sap-card-line1">
                 <div class="sap-card-patient">
-                    ${s.isTestSandboxCase ? `<span class="sap-tag sap-tag--sandbox">TEST</span>` : ''}
                     <span>${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</span>
                     ${s.birthYear ? `<span class="sap-card-yob">(${Utils.escapeHtml(String(s.birthYear))})</span>` : ''}
                     ${wasEditedAfterApprove ? `<span class="sap-tag sap-tag--modified">${this._ico('🔄')} <span>Đã sửa sau khi duyệt</span></span>` : ''}
@@ -2381,7 +2333,7 @@ const SurgeryApprovalPage = {
                 </div>
                 <div style="display:flex;justify-content:flex-end;margin-top:8px;">
                     <button type="submit" class="sap-btn sap-btn--primary">
-                        ${this._ico('✅')} <span>${actor.staffId === SAP_CHIEF_ID ? 'Cấp ủy quyền duyệt mổ' : 'Cấp ủy quyền mẫu [TEST]'}</span>
+                        ${this._ico('✅')} <span>Cấp ủy quyền duyệt mổ</span>
                     </button>
                 </div>
             </form>` : ''}
@@ -2411,7 +2363,6 @@ const SurgeryApprovalPage = {
                             <tr>
                                 <td>
                                     <strong>${Utils.escapeHtml(d.delegationId)}</strong>
-                                    ${d.isTestSandboxDelegation ? '<br><span class="sap-tag sap-tag--sandbox">TEST</span>' : ''}
                                 </td>
                                 <td>
                                     Từ: ${Utils.escapeHtml(d.effectiveFrom)}<br>
@@ -2448,7 +2399,7 @@ const SurgeryApprovalPage = {
                     return `
                     <article class="sap-mobile-item-card">
                         <div class="sap-mi-top">
-                            <strong>${Utils.escapeHtml(d.delegationId)} ${d.isTestSandboxDelegation ? '<span class="sap-tag sap-tag--sandbox">TEST</span>' : ''}</strong>
+                            <strong>${Utils.escapeHtml(d.delegationId)}</strong>
                             <span class="sap-mi-badge ${statusCls}">${statusText}</span>
                         </div>
                         <div class="sap-mi-title">${d.scope === 'routine_only' ? 'Thường quy' : 'Toàn bộ ca khoa'} · ${Utils.escapeHtml(d.reason || '')}</div>
@@ -2554,7 +2505,6 @@ const SurgeryApprovalPage = {
                             <td>${Utils.escapeHtml((e.timestamp || '').replace('T', ' '))}</td>
                             <td>
                                 <strong>${Utils.escapeHtml(e.actor?.name || '')}</strong>
-                                ${(e.actor?.isSimulated || e.actor?.simulatedBySuperAdminStaffId) ? '<br><span class="sap-tag sap-tag--sandbox">Giả lập TEST</span>' : ''}
                             </td>
                             <td>
                                 <strong>${Utils.escapeHtml(SAP_WAL_ACTION_LABELS[e.action] || e.action || '')}</strong>
@@ -2575,7 +2525,6 @@ const SurgeryApprovalPage = {
                     </div>
                     <div class="sap-mi-title">
                         ${Utils.escapeHtml(e.actor?.name || '')}
-                        ${(e.actor?.isSimulated || e.actor?.simulatedBySuperAdminStaffId) ? ' <span class="sap-tag sap-tag--sandbox">Giả lập TEST</span>' : ''}
                     </div>
                     <div class="sap-mi-meta">🕒 ${Utils.escapeHtml((e.timestamp || '').replace('T', ' '))} · <span class="sap-hash-mono">${Utils.escapeHtml((e.entryHash || '').slice(0, 14))}…</span></div>
                 </article>`).join('') : '<div class="sap-empty-mobile">Chưa có sự kiện nào trong nhật ký duyệt.</div>'}
@@ -3462,7 +3411,7 @@ const SurgeryApprovalPage = {
             { num: 3, title: '③ Bảng kiểm', miss: step3Miss.length }
         ];
 
-        const simOpts = App.isSuperAdmin() && s.isTestSandboxCase ? this._getDrawerSimulatorRoleOptions(s) : [];
+        const simOpts = [];
 
         return `
         <div class="sap-drawer-shell" data-case-drawer-id="${s.id}">
@@ -3484,7 +3433,6 @@ const SurgeryApprovalPage = {
                     <div class="sap-rail-summary">
                         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;">
                             ${this.renderBadge(s)}
-                            ${s.isTestSandboxCase ? `<span class="sap-tag sap-tag--sandbox">TEST</span>` : ''}
                         </div>
                         ${wasEditedAfterApprove ? `<span class="sap-tag sap-tag--modified">${this._ico('🔄')} <span>Đã sửa sau khi duyệt</span></span>` : ''}
                         <div class="sap-rail-patient">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}${s.birthYear ? ` (${s.birthYear})` : ''}</div>
@@ -3528,7 +3476,7 @@ const SurgeryApprovalPage = {
 
                     ${simOpts.length > 0 ? `
                     <div class="sap-rail-summary" style="gap:6px;">
-                        <div style="font-size:13px;font-weight:700;color:var(--text-secondary);">${this._ico('🎭')} Đổi nhanh vai trò [TEST]:</div>
+                        <div style="font-size:13px;font-weight:700;color:var(--text-secondary);">${this._ico('🎭')} Đổi vai trò xem thử:</div>
                         <div class="sap-chip-group">
                             ${simOpts.map(r => `
                             <button type="button" class="sap-chip ${Number(this._simulatedStaffId) === r.staffId ? 'sap-chip--selected' : ''}"

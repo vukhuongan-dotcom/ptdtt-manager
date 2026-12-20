@@ -5,7 +5,7 @@
    Kế thừa Navy #1D2357, Dark Mode phòng mổ #0C1022, Zero-Teal tuyệt đối.
    ===================================================================== */
 
-@layer tokens, layout, components;
+@layer reset, tokens, layout, components;
 
 @layer tokens {
   :root,

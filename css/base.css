@@ -1,7 +1,9 @@
-*, *::before, *::after {
-    margin: 0;
-    padding: 0;
-    box-sizing: border-box;
+@layer reset {
+    *, *::before, *::after {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
 }
 
 /* A1 — Accessibility: enhanced keyboard focus ring (WCAG 2.4.7 / 2.4.11) */

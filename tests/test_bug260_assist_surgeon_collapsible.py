@@ -329,6 +329,7 @@ class TestBug260AssistSurgeonCollapsible(unittest.TestCase):
         finally:
             ctx.close()
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_01_desktop_and_mobile_light_and_dark_assist_collapsible(self):
         target_day = self._new_server()
         port = _find_free_port()

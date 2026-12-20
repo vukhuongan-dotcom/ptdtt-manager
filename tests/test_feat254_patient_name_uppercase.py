@@ -440,13 +440,13 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                 with self.subTest(engine=engine, dark=dark):
                     ctx, page = self._open_synthetic_page(engine, 1280, 860, dark=dark)
                     try:
-                        # 1. Weekly Surgery modal
+                        # 1. UnifiedSurgeryForm (FEAT-337: replaces #modal old surgery form; zero [TEST] toggle)
                         page.evaluate("() => SurgeryPage.openForm(null, SurgeryPage.dateStr(SurgeryPage.getWeekDates()[1]))")
-                        page.wait_for_selector('#modal input[name="patientName"]', state="visible")
+                        page.wait_for_selector('#usf-inp-name', state="visible")
                         surg_check = page.evaluate(
                             """() => {
-                                const inp = document.querySelector('#modal input[name="patientName"]');
-                                const hint = inp.parentElement.querySelector('.form-help-upper');
+                                const inp = document.querySelector('#usf-inp-name');
+                                const hint = inp.parentElement.querySelector('.ds-help');
                                 const ph1 = inp.placeholder;
 
                                 // Simulated active IME composition must NOT mutate value mid-composition
@@ -466,13 +466,8 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                                 const blurNfcVal = inp.value;
                                 const isNfc = blurNfcVal === blurNfcVal.normalize('NFC');
 
-                                // Sandbox toggle placeholder updates to uppercase
-                                const sbx = document.getElementById('surg-is-sandbox-case');
-                                if (sbx && !sbx.checked) { sbx.click(); }
-                                const phSandbox = inp.placeholder;
-
                                 return {
-                                    hasClass: inp.classList.contains('input-patient-name-upper'),
+                                    hasClass: inp.classList.contains('ds-input-upper'),
                                     hintText: hint ? hint.textContent.trim() : '',
                                     hintVisible: hint ? hint.getBoundingClientRect().height > 8 : false,
                                     ph1,
@@ -480,35 +475,37 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                                     postCompVal,
                                     blurNfcVal,
                                     isNfc,
-                                    phSandbox,
+                                    hasSandbox: !!document.getElementById('surg-is-sandbox-case'),
                                 };
                             }"""
                         )
                         self.assertTrue(surg_check["hasClass"])
-                        self.assertIn("Tự động viết IN HOA có dấu tiếng Việt", surg_check["hintText"])
+                        self.assertIn("Tự chuyển IN HOA tiếng Việt", surg_check["hintText"])
                         self.assertTrue(surg_check["hintVisible"])
                         self.assertEqual(surg_check["ph1"], "VD: NGUYỄN VĂN A")
                         self.assertEqual(surg_check["midComposingVal"], "nguyeen")
                         self.assertEqual(surg_check["postCompVal"], "NGUYỄN")
                         self.assertEqual(surg_check["blurNfcVal"], "NGUYỄN VĂN Á")
                         self.assertTrue(surg_check["isNfc"])
-                        self.assertEqual(surg_check["phSandbox"], "[TEST] NGUYỄN VĂN MINH")
+                        self.assertFalse(surg_check["hasSandbox"])
 
                         if engine == "chromium" and not dark:
                             ARTIFACT_SCRATCH.mkdir(parents=True, exist_ok=True)
-                            page.locator("#modal").screenshot(path=str(ARTIFACT_SCRATCH / "feat254_form_light.png"))
+                            page.locator("#usf-sheet").screenshot(path=str(ARTIFACT_SCRATCH / "feat254_form_light.png"))
 
-                        # Save sandbox record -> verify [TEST] UPPERCASE stored
+                        # Save real record via UnifiedSurgeryForm -> verify UPPERCASE stored (zero [TEST] prefix)
                         page.evaluate(
-                            """() => {
-                                const inp = document.querySelector('#modal input[name="patientName"]');
-                                inp.value = 'trần văn thử nghiệm';
-                                document.querySelector('#modal input[name="birthYear"]').value = '1975';
-                                document.querySelector('.surg-approach-btn[data-approach="mo"]')?.click();
-                                document.querySelector('#surg-doc-chips-mainSurgeon .surg-doc-chip[data-doc-id="2"]')?.click();
-                                document.querySelector('#modal input[name="diagnosis"]').value = 'Trĩ hỗn hợp độ III';
-                                document.querySelector('#modal input[name="method"]').value = '';
-                                document.getElementById('surg-submit-primary-btn').click();
+                            """async () => {
+                                UnifiedSurgeryForm.state.patientName = 'TRẦN VĂN THỬ NGHIỆM';
+                                UnifiedSurgeryForm.state.birthYear = '1975';
+                                UnifiedSurgeryForm.state.gender = 'Nam';
+                                UnifiedSurgeryForm.state.surgeryType = 'chuongtrinh';
+                                UnifiedSurgeryForm.state.approach = 'nsth';
+                                UnifiedSurgeryForm.state.diagnosis = 'Trĩ hỗn hợp độ III';
+                                UnifiedSurgeryForm.state.method = 'Nội soi can thiệp';
+                                UnifiedSurgeryForm.state.mainSurgeonId = 2;
+                                UnifiedSurgeryForm.state.duration = 45;
+                                await UnifiedSurgeryForm.save();
                             }"""
                         )
                         page.wait_for_function(
@@ -516,7 +513,7 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                             timeout=5000,
                         )
                         saved_names = page.evaluate("() => (Store._data.surgeries || []).map(x => x.patientName)")
-                        self.assertIn("[TEST] TRẦN VĂN THỬ NGHIỆM", saved_names)
+                        self.assertIn("TRẦN VĂN THỬ NGHIỆM", saved_names)
 
                         # 2. Robot Create + Edit modals
                         page.evaluate("() => App.navigate('robot-schedule')")

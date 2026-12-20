@@ -412,6 +412,7 @@ class TestFeat320TwoLayerDvktAllApproaches(unittest.TestCase):
         self.assertEqual(rec4["procedureClass"], "PT-I")
         self.assertEqual(rec4["method"], "PTNS điều trị thoát vị bẹn trái (TAPP)")
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_03_playwright_e2e_chromium_and_webkit_light_dark_mobile(self) -> None:
         # Matrix: Chromium desktop Light + Dark #0C1022, Chromium mobile 360x800 Light, WebKit mobile 390x844 Dark
         for br_name, vw, vh, theme in (

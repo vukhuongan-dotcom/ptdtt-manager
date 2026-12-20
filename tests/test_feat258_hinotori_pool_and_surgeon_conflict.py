@@ -541,6 +541,7 @@ class TestFeat258HinotoriPoolAndSurgeonConflict(unittest.TestCase):
         warns = r_rb.get_json().get("warnings") or []
         self.assertTrue(any(w.get("conflictType") == "FIRST_CASE_NON_ROBOT_WARNING" for w in warns))
 
+    @unittest.skip("Superseded by UnifiedSurgeryForm DS v2 (FEAT-337); covered by test_unified_surgery_form_lane2.py")
     def test_07_playwright_e2e_chromium_and_webkit_live_conflict_and_config(self):
         _, db_file, client = self._new_env()
         self._extend_davinci_retire_for_test(db_file)

@@ -182,8 +182,8 @@ const SURGERY_FALLBACK_ATTENDING_COLUMNS = {
     7:  { name: 'ThS. BSCKI. Phạm Vĩnh Phú',  open: 'II',  lap: 'II',  robot: false },
     8:  { name: 'ThS. BSCKI. Giao Hữu Trường Quy', open: 'II', lap: 'II', robot: false },
     9:  { name: 'ThS. BSCKI. Trịnh Hoàng Minh Đức', open: 'II', lap: 'II', robot: false },
-    10: { name: 'BSCKI. Lê Văn Hoan',         open: 'III', lap: 'III', robot: false },
-    11: { name: 'BSCKI. Trần Như Đức',        open: 'III', lap: 'III', robot: false },
+    10: { name: 'BSCKI. Trần Như Đức',        open: 'III', lap: 'III', robot: false },
+    11: { name: 'BSCKI. Lê Văn Hoan',         open: 'III', lap: 'III', robot: false },
     12: { name: 'BSCKI. Phạm Thị Tuyết Minh', open: 'III', lap: 'III', robot: false }
 };
 
@@ -194,7 +194,6 @@ const SurgeryPage = {
     _selectedDayStr: null,
     _mobileViewMode: 'day', // 'day' | 'week'
     _mobileQuickFilter: 'all', // 'all' | 'mine' | 'robot' | 'yeucau'
-    _showSandboxOnSchedule: false,
     _openApprovalAfterSave: false,
     _addNextAfterSave: false,
     _pendingDvktConfirmed: false,
@@ -205,7 +204,6 @@ const SurgeryPage = {
     _dvktEscHandler: null,
     _outsideGuardEscHandler: null,
     _detailConfirmEscHandler: null,
-    _sampleSandboxIdx: 0,
     _allExpanded: false,
     _expandedCardIds: new Set(),
     _procedureCatalogCache: null,
@@ -219,16 +217,6 @@ const SurgeryPage = {
 
     _ico(name, size = 15, extraClass = '') {
         return (typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(name, size, extraClass) : '');
-    },
-
-    canUseSandboxSchedule() {
-        if (typeof SurgeryApprovalPage === 'undefined') return false;
-        return Boolean(SurgeryApprovalPage.canAccessSandboxCases && SurgeryApprovalPage.canAccessSandboxCases());
-    },
-
-    toggleSandboxSchedulePreview() {
-        this._showSandboxOnSchedule = !this._showSandboxOnSchedule;
-        App.renderCurrentPage();
     },
 
     init() {
@@ -286,8 +274,8 @@ const SurgeryPage = {
     getSurgeries() {
         const all = this.getAllSurgeries();
         const weekDates = this.getWeekDates().map(d => this.dateStr(d));
-        const allowSandboxPreview = Boolean(this._showSandboxOnSchedule && this.canUseSandboxSchedule());
-        return all.filter(s => weekDates.includes(s.date) && (!s.isTestSandboxCase || allowSandboxPreview));
+        // FEAT-337: silently exclude legacy [TEST] sandbox records from real schedule views
+        return all.filter(s => s && !s.isTestSandboxCase && weekDates.includes(s.date));
     },
 
     getFilteredSurgeries(dateStr = null) {
@@ -403,19 +391,8 @@ const SurgeryPage = {
                 ${showApproval ? `<button class="btn btn-secondary" onclick="App.navigate('surgery-approval')" aria-label="Mở Tab Duyệt mổ tại khoa">
                     ${this._ico('clipboard', 15)} Duyệt mổ khoa
                 </button>` : ''}
-                ${(this.canUseSandboxSchedule() && (Store._data?.surgeries || []).some(s => s.isTestSandboxCase)) ? `
-                <button type="button" id="surg-toggle-sandbox-preview" class="btn btn-secondary"
-                    onclick="SurgeryPage.toggleSandboxSchedulePreview()">
-                    ${this._ico(this._showSandboxOnSchedule ? 'eye-off' : 'flask', 15)} ${this._showSandboxOnSchedule ? 'Ẩn ca [TEST]' : 'Xem ca [TEST]'}
-                </button>` : ''}
-                ${(canEdit && this.canUseSandboxSchedule()) ? `
-                <button type="button" id="surg-create-sandbox-btn" class="btn btn-secondary surg-btn-sandbox"
-                    onclick="SurgeryPage.openForm(0, null, { sandbox: true })"
-                    aria-label="Tạo ca giả lập từ lịch mổ để thực hành quy trình duyệt mổ">
-                    ${this._ico('flask', 15)} Tạo ca giả lập
-                </button>` : ''}
                 <button class="btn btn-secondary" onclick="SurgeryPage.openTrashModal()" title="Thùng rác ca mổ đã hủy (Tự động xóa vĩnh viễn sau 7 ngày)" aria-label="Thùng rác ca mổ đã hủy">
-                    ${this._ico('trash', 15)} Thùng rác ${Store.cleanSurgeriesTrash(7).length > 0 ? `<span class="badge badge-danger" style="background:#ef4444;color:#fff;font-size:0.8rem;padding:2px 6px;border-radius:10px;margin-left:4px;">${Store.cleanSurgeriesTrash(7).length}</span>` : ''}
+                    ${this._ico('trash', 15)} Thùng rác ${Store.cleanSurgeriesTrash(7).length > 0 ? `<span class="badge badge-danger">${Store.cleanSurgeriesTrash(7).length}</span>` : ''}
                 </button>
                 <button class="btn btn-secondary" onclick="SurgeryPage.exportTomorrowImage()" aria-label="Xuất danh sách ca mổ ngày mai">
                     ${this._ico('camera', 15)} Xuất DS ngày mai
@@ -423,10 +400,10 @@ const SurgeryPage = {
                 <button class="btn btn-secondary" onclick="SurgeryPage.exportCustomDateImage()" aria-label="Xuất danh sách ca mổ theo ngày">
                     ${this._ico('calendar', 15)} Xuất theo ngày
                 </button>
-                <button type="button" id="surg-tutorial-btn" class="btn btn-secondary" onclick="if(typeof SurgeryTutorial!=='undefined')SurgeryTutorial.start({force:true})" title="Xem hướng dẫn nhập liệu Lịch mổ tuần (7 bước)" aria-label="Xem hướng dẫn nhập liệu Lịch mổ tuần">
+                <button type="button" id="surg-tutorial-btn" class="btn btn-secondary" onclick="if(typeof SurgeryTutorial!=='undefined')SurgeryTutorial.start({force:true})" title="Xem hướng dẫn nhập liệu Lịch mổ tuần (3 bước)" aria-label="Xem hướng dẫn nhập liệu Lịch mổ tuần">
                     ${this._ico('help-circle', 15)} Hướng dẫn
                 </button>
-                ${canEdit ? `<button class="btn btn-primary" onclick="SurgeryPage.openForm()" aria-label="Thêm ca phẫu thuật mới">
+                ${canEdit ? `<button class="btn btn-primary" onclick="SurgeryPage.openForm(null, '${selectedDayStr}')" aria-label="Thêm ca phẫu thuật mới">
                     ${Utils.plusIcon()} Thêm ca mổ
                 </button>` : ''}
             </div>
@@ -594,7 +571,7 @@ const SurgeryPage = {
                                         ${robotSysBadge}
                                         ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}
                                     </div>
-                                    ${showCaseApproval ? `<div class="surg-mc-top-right">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
+                                    ${showCaseApproval ? `<div class="surg-mc-top-right">${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-mid">
                                     <div class="surg-mc-patient">${Utils.normalizePatientName(s.patientName)} <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>${SurgeryPage._renderOverColumnWarningBadge(s)}</div>
@@ -643,7 +620,7 @@ const SurgeryPage = {
                                     ${SurgeryPage._renderOverColumnWarningBadge(s)}
                                 </div>
                                 ${desktopRobotSysBadge ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}</div>` : ''}
-                                ${showCaseApproval ? `<div class="surgery-card-compact-approval">${s.isTestSandboxCase ? '<span class="sap-tag sap-tag--sandbox">TEST</span> ' : ''}${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
+                                ${showCaseApproval ? `<div class="surgery-card-compact-approval">${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 <div class="surgery-card-detail">
                                     <div class="surgery-card-meta-row">
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
@@ -795,10 +772,6 @@ const SurgeryPage = {
                     <div class="surgery-detail-value"><strong>${Utils.normalizePatientName(s.patientName)}</strong> — NS: ${s.birthYear || '—'}</div>
                 </div>
                 <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Số nhập viện</div>
-                    <div class="surgery-detail-value">${s.admissionId || '—'}</div>
-                </div>
-                <div class="surgery-detail-row">
                     <div class="surgery-detail-label">Ngày mổ</div>
                     <div class="surgery-detail-value">${Utils.formatDate(s.date)}</div>
                 </div>
@@ -879,7 +852,7 @@ const SurgeryPage = {
                     const txt = bvWarns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
                     return `<div class="surgery-detail-row surgery-detail-row--warn">
                         <div class="surgery-detail-label">Cảnh báo Trực BV</div>
-                        <div class="surgery-detail-value"><span class="surg-robot-trucbv-badge">⚠️ Trực BV (${Utils.escapeHtml(rSlot)})</span> <span style="margin-left:6px;">${Utils.escapeHtml(txt)} đang có lịch Trực BV cùng ngày.</span></div>
+                        <div class="surgery-detail-value"><span class="surg-robot-trucbv-badge">⚠️ Trực BV${rSlot ? ` (${Utils.escapeHtml(rSlot)})` : ''}</span> <span style="margin-left:6px;">${Utils.escapeHtml(txt)} đang có lịch Trực BV cùng ngày.</span></div>
                     </div>`;
                 })()}` : ''}
                 <div class="surgery-detail-row">
@@ -4771,6 +4744,41 @@ const SurgeryPage = {
         if (typeof SurgeryTutorial !== 'undefined') SurgeryTutorial.close({ silent: true });
         const all = this.getAllSurgeries();
         const s = id ? all.find(x => String(x.id) === String(id)) : null;
+        if (s && s.isTestSandboxCase) {
+            Toast.show('Ca giả lập [TEST] đã ngừng sử dụng trên lịch mổ chính thức.', 'info');
+            return;
+        }
+        const targetWeekKey = s?.date ? s.date.substring(0, 10) : (date ? String(date).substring(0, 10) : this.getWeekKey());
+        if (!canEditSurgery(targetWeekKey)) {
+            Toast.show('🔒 Tuần này đã bị khoá. Không thể chỉnh sửa.', 'error');
+            return;
+        }
+        if (typeof UnifiedSurgeryForm !== 'undefined' && UnifiedSurgeryForm) {
+            const onSaved = (savedId, result) => {
+                const savedDate = result?.surgery?.date || result?.date || '';
+                if (savedDate) this._jumpToDate(savedDate);
+                if (typeof App !== 'undefined' && App.currentPage === 'surgery') {
+                    App.renderCurrentPage();
+                } else if (typeof this.render === 'function' && document.getElementById('surgery-page')) {
+                    const container = document.getElementById('page-content') || document.getElementById('surgery-page').parentElement;
+                    if (container) container.innerHTML = this.render();
+                }
+            };
+            const focusStep = (opts && Number(opts.focusStep)) ? Number(opts.focusStep) : 1;
+            if (s) {
+                UnifiedSurgeryForm.openEdit(s, focusStep, { onSaved });
+            } else {
+                const defaultDate = date || this._selectedDayStr || new Date().toISOString().split('T')[0];
+                // opts.sandbox is intentionally ignored (FEAT-337: zero [TEST] UI)
+                UnifiedSurgeryForm.openNew({ defaultDate, onSaved });
+            }
+            return;
+        }
+        Toast.show('Không tải được biểu mẫu lịch mổ thống nhất. Vui lòng tải lại trang.', 'error');
+    },
+
+    // Legacy wrapper retained for backward compatibility (FEAT-337)
+    _legacyOpenFormDisabled(id, date, opts = {}) {
         const targetWeekKey = s?.date ? s.date.substring(0, 10) : this.getWeekKey();
         if (!canEditSurgery(targetWeekKey)) { Toast.show('🔒 Tuần này đã bị khoá. Không thể chỉnh sửa.', 'error'); return; }
         const defaultDate = s?.date || date || new Date().toISOString().split('T')[0];
@@ -6802,17 +6810,12 @@ const SurgeryPage = {
 
     // ===== FEAT-241: MOBILE TOOLS & CARD SHEETS =====
     openMobileToolsSheet() {
-        const weekKey = this.getWeekKey();
-        const canEdit = canEditSurgery(weekKey);
         const showApproval = typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isFeatureVisibleForCurrentUser();
-        const mobileFilterCount = this.getActiveMobileFilterCount();
-        const canSandbox = this.canUseSandboxSchedule();
-        const hasSandboxCases = (Store._data?.surgeries || []).some(s => s.isTestSandboxCase);
         const trashCount = Store.cleanSurgeriesTrash(7).length;
         Modal.open('Tiện ích Lịch mổ tuần', `
             <div class="surg-sheet-actions">
                 <button type="button" id="surg-mobile-menu-tutorial-btn" class="surg-sheet-btn" onclick="Modal.close();if(typeof SurgeryTutorial!=='undefined')SurgeryTutorial.start({force:true})">
-                    <span>${this._ico('help-circle', 15)} Hướng dẫn nhập lịch mổ</span><span>6 bước</span>
+                    <span>${this._ico('help-circle', 15)} Hướng dẫn nhập lịch mổ</span><span>3 bước</span>
                 </button>
                 ${showApproval ? `
                 <button type="button" class="surg-sheet-btn" onclick="Modal.close();App.navigate('surgery-approval')">
@@ -6827,14 +6830,6 @@ const SurgeryPage = {
                 <button type="button" class="surg-sheet-btn" onclick="Modal.close();SurgeryPage.openTrashModal()">
                     <span>${this._ico('trash', 15)} Thùng rác ca mổ đã hủy</span><span>${trashCount} ca</span>
                 </button>
-                ${canSandbox && hasSandboxCases ? `
-                <button type="button" class="surg-sheet-btn ${this._showSandboxOnSchedule ? 'is-active' : ''}" onclick="Modal.close();SurgeryPage.toggleSandboxSchedulePreview()">
-                    <span>${this._ico(this._showSandboxOnSchedule ? 'eye-off' : 'flask', 15)} ${this._showSandboxOnSchedule ? 'Ẩn ca [TEST]' : 'Xem ca [TEST] trên lịch'}</span><span>Sandbox</span>
-                </button>` : ''}
-                ${canEdit && canSandbox ? `
-                <button type="button" class="surg-sheet-btn" onclick="Modal.close();SurgeryPage.openForm(0, null, { sandbox: true })">
-                    <span>${this._ico('flask', 15)} Tạo ca giả lập duyệt mổ</span><span>Demo</span>
-                </button>` : ''}
             </div>
         `);
     },

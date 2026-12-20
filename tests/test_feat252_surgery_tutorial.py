@@ -295,9 +295,10 @@ class TestFeat252SurgeryTutorial(unittest.TestCase):
             page.click('#surgery-tutorial-overlay [data-surg-tut-dot="2"]')
             self.assertIn("Bước 3/3", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
             s3_desc = page.locator("#surgery-tutorial-overlay .rbt-tut-desc").inner_text()
-            self.assertIn("11/12", s3_desc)
+            self.assertIn("Hinotori", s3_desc)
             self.assertIn("Phụ 1–3", s3_desc)
-            self.assertIn("BS Minh", s3_desc)
+            self.assertIn("Nguyễn Phú Hữu", s3_desc)
+            self.assertIn("P.CTXH", s3_desc)
             self.assertIn("Hoàn tất", page.locator("#surg-tut-next-btn").inner_text())
 
             # Click "✓ Hoàn tất" -> persists per-user dismiss flag & closes overlay
@@ -405,7 +406,7 @@ class TestFeat252SurgeryTutorial(unittest.TestCase):
             page.wait_for_selector("#surgery-tutorial-overlay #surg-tut-card", timeout=4000)
 
             page.evaluate("() => SurgeryPage.openForm()")
-            page.wait_for_selector("#modal-overlay.active", timeout=4000)
+            page.wait_for_selector("#usf-overlay", timeout=4000)
             self.assertEqual(page.locator("#surgery-tutorial-overlay").count(), 0)
 
             # Zero-Local-PHI enforcement (SurgeryTutorial keys & non-store localStorage/sessionStorage never hold PHI)
