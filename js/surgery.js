@@ -553,7 +553,6 @@ const SurgeryPage = {
                     <div class="surg-day-focus-list">
                         ${daySurgeries.length ? daySurgeries.map((s, idx) => {
                             const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
-                            const showCaseApproval = showApproval && SurgeryApprovalPage.isCaseApprovalEnabled(s);
                             const mainDocName = Utils.getStaffName(s.mainSurgeon);
                             const assistNames = [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]
                                 .filter(Boolean)
@@ -571,7 +570,6 @@ const SurgeryPage = {
                                         ${robotSysBadge}
                                         ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}
                                     </div>
-                                    ${showCaseApproval ? `<div class="surg-mc-top-right">${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 </div>
                                 <div class="surg-mc-mid">
                                     <div class="surg-mc-patient">${Utils.normalizePatientName(s.patientName)} <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>${SurgeryPage._renderOverColumnWarningBadge(s)}</div>
@@ -607,7 +605,6 @@ const SurgeryPage = {
                 const approachLabel = (s.surgeryType === 'robot' && s.approachType === 'robot')
                     ? ''
                     : (({ mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'NSTH', robot: 'Robot' })[s.approachType] || '');
-                const showCaseApproval = showApproval && SurgeryApprovalPage.isCaseApprovalEnabled(s);
                 const isCardExpanded = Boolean(this._allExpanded || (this._expandedCardIds && this._expandedCardIds.has(String(s.id))));
                 const desktopRobotSysBadge = SurgeryPage._renderRobotSystemSlotBadge(s);
                 return `
@@ -620,7 +617,6 @@ const SurgeryPage = {
                                     ${SurgeryPage._renderOverColumnWarningBadge(s)}
                                 </div>
                                 ${desktopRobotSysBadge ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}</div>` : ''}
-                                ${showCaseApproval ? `<div class="surgery-card-compact-approval">${SurgeryApprovalPage.renderScheduleBadge(s)}</div>` : ''}
                                 <div class="surgery-card-detail">
                                     <div class="surgery-card-meta-row">
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
@@ -649,16 +645,6 @@ const SurgeryPage = {
         }).join('')}
         </div>
         </div><!-- end .surgery-scroll-zone -->
-        ${showApproval ? `<div class="sap-schedule-footer-legend" role="note">
-            <strong>Chú giải (Duyệt nội bộ Khoa = Bước 01–04 toàn viện, độc lập HIS):</strong>
-            <span><span aria-hidden="true">✅</span> Đã duyệt</span> ·
-            <span><span aria-hidden="true">⏳</span> Chờ duyệt</span> ·
-            <span><span aria-hidden="true">📝</span> Chưa trình</span> ·
-            <span><span aria-hidden="true">↩️</span> Trả về</span> ·
-            <span><span aria-hidden="true">⏸️</span> Tạm hoãn</span> ·
-            <span><span aria-hidden="true">⚡</span> Ngoại lệ</span>
-            <span class="sap-schedule-footer-hint">(Bấm vào nhãn trên thẻ để mở thẳng hồ sơ duyệt ca mổ)</span>
-        </div>` : ''}
         </div>
         `;
     },
