@@ -58,7 +58,7 @@
     // Robot assistant slot pools (IDs verified against data/db.json)
     // Note: in db.json: 10 = BSCKI Trần Như Đức, 11 = BSCKI Lê Văn Hoan, 12 = BSCKI Phạm Thị Tuyết Minh, 46 = BSNT Nguyễn Ngọc Minh Khôi
     var ROBOT_ASSIST_SLOT_POOLS = {
-        1: [7, 8, 6, 9, 2],   // Phụ 1: Phú, Quy, Nguyện, Minh Đức, An
+        1: [7, 8, 6, 9, 2, 12, 10, 11],   // Phụ 1: Phú, Quy, Nguyện, Minh Đức, An, Tuyết Minh, Như Đức, Hoan (FEAT-352)
         2: [11, 12, 10, 46]   // Phụ 2: Hoan, Tuyết Minh, Như Đức, Minh Khôi
         // Phụ 3: các BSNT & Học viên active còn lại + BS. Minh Khôi (46) được phép cả Phụ 2 & Phụ 3 (FEAT-348)
     };
@@ -2174,7 +2174,7 @@
                 slotsHost.hidden = !canEditRA;
                 if (canEditRA) {
                     var slotLabels = {
-                        1: 'Phụ 1 (Phú · Quy · Nguyện · Minh Đức · An)',
+                        1: 'Phụ 1 (Phú · Quy · Nguyện · Minh Đức · An · Tuyết Minh · Như Đức · Hoan)',
                         2: 'Phụ 2 (Hoan · Tuyết Minh · Như Đức · Minh Khôi)',
                         3: 'Phụ 3 (Các BSNT & Học viên còn lại)'
                     };

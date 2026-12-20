@@ -114,7 +114,7 @@
         'Làm lại XN tiền phẫu khi nhập lại'
     ];
     const ROBOT_CERTIFIED_MAIN_IDS_FALLBACK = [1];
-    const ROBOT_ASSIST_POOL_1_FALLBACK = [7, 8, 6, 9, 2];
+    const ROBOT_ASSIST_POOL_1_FALLBACK = [7, 8, 6, 9, 2, 12, 10, 11]; // FEAT-352: + Tuyết Minh (12), Như Đức (10), Hoan (11)
     const ROBOT_ASSIST_POOL_2_FALLBACK = [11, 12, 10, 46];
     const ROBOT_ASSIST_DUAL_2_3_FALLBACK = [46]; // FEAT-348: BSNT Nguyễn Ngọc Minh Khôi được phép cả Phụ 2 & Phụ 3
     const CONVERSION_REASON_PRESETS = [
