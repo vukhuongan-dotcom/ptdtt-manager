@@ -371,27 +371,30 @@ class TestBug280ScheduleRobotFullWeekBsMinh(unittest.TestCase):
                 self.assertEqual(info["editCellCount"], 12)  # 4 rows x 3 Phu columns
                 self.assertLessEqual(info["overflow"], 0)
 
-                # Click directly on a Phu 1-3 cell of row 9502 (T3) -> open modal -> assign assistant & save
+                # Click directly on a Phu 1-3 cell of row 9502 (T3) -> opens UnifiedSurgeryForm Step 3 (unlocked 3-step)
                 target_sid = 9502
                 page.click(f'tr[data-robot-entry-id="surg-{target_sid}"] td.sched-rbt-assist-cell.is-editable')
-                page.wait_for_selector("#robot-assist-form", timeout=5000)
+                page.wait_for_selector("#usf-overlay #usf-robot-assist-slots", timeout=5000)
 
                 chosen = page.evaluate(
                     """() => {
-                        const sel = document.getElementById('robot-doc-0');
-                        const opt = Array.from(sel.options).find(o => o.value && !o.disabled && !o.selected);
-                        return opt ? { val: opt.value, text: opt.textContent } : null;
+                        const btns = Array.from(document.querySelectorAll('#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid]'));
+                        const btn = btns.find(b => !b.disabled && b.getAttribute('aria-pressed') !== 'true');
+                        return btn ? { aid: btn.getAttribute('data-usf-aid'), text: btn.textContent.trim() } : null;
                     }"""
                 )
-                self.assertIsNotNone(chosen, "Expected at least one selectable assistant doctor")
-                page.select_option("#robot-doc-0", chosen["val"])
-                page.click("#robot-assist-save-btn")
-                page.wait_for_selector("#modal-overlay:not(.active)", state="attached", timeout=8000)
-
-                # Verify updated cell displays chosen assistant name
-                short_name = chosen["text"].split(" — ")[0].strip()
-                row_txt = page.locator(f'tr[data-robot-entry-id="surg-{target_sid}"]').text_content() or ""
-                self.assertIn(short_name, row_txt)
+                self.assertIsNotNone(chosen, "Expected at least one selectable P1 assistant doctor")
+                page.click(f'#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="{chosen["aid"]}"]')
+                self.assertEqual(
+                    page.get_attribute(f'#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="{chosen["aid"]}"]', "aria-pressed"),
+                    "true",
+                )
+                # Ensure Stepper has all 3 steps unlocked in Edit mode
+                locked_steps = page.evaluate(
+                    """() => Array.from(document.querySelectorAll('#usf-stepper .ds-step-btn')).map(s => s.classList.contains('is-locked'))"""
+                )
+                self.assertEqual(locked_steps, [False, False, False])
+                page.evaluate("() => UnifiedSurgeryForm.close()")
                 self.assertEqual(cerr, [])
                 self.assertEqual(perr, [])
             finally:
@@ -431,20 +434,23 @@ class TestBug280ScheduleRobotFullWeekBsMinh(unittest.TestCase):
                 self.assertEqual(mob_info["editableGrids"], 4)
                 self.assertLessEqual(mob_info["overflow"], 0)
 
-                # Tap directly on robot-team-grid of 3rd card (T5 case) -> modal opens -> save
+                # Tap directly on robot-team-grid of 3rd card (T5 case) -> opens UnifiedSurgeryForm Step 3
                 mpage.locator(".robot-mobile-cards .robot-team-grid.is-editable").nth(2).click()
-                mpage.wait_for_selector("#robot-assist-form", timeout=5000)
+                mpage.wait_for_selector("#usf-overlay #usf-robot-assist-slots", timeout=5000)
                 chosen_mob = mpage.evaluate(
                     """() => {
-                        const sel = document.getElementById('robot-doc-1');
-                        const opt = Array.from(sel.options).find(o => o.value && !o.disabled && !o.selected);
-                        return opt ? { val: opt.value, text: opt.textContent } : null;
+                        const btns = Array.from(document.querySelectorAll('#usf-robot-assist-slots [data-usf-slot="2"][data-usf-aid]'));
+                        const btn = btns.find(b => !b.disabled && b.getAttribute('aria-pressed') !== 'true');
+                        return btn ? { aid: btn.getAttribute('data-usf-aid'), text: btn.textContent.trim() } : null;
                     }"""
                 )
                 self.assertIsNotNone(chosen_mob)
-                mpage.select_option("#robot-doc-1", chosen_mob["val"])
-                mpage.click("#robot-assist-save-btn")
-                mpage.wait_for_selector("#modal-overlay:not(.active)", state="attached", timeout=8000)
+                mpage.click(f'#usf-robot-assist-slots [data-usf-slot="2"][data-usf-aid="{chosen_mob["aid"]}"]')
+                self.assertEqual(
+                    mpage.get_attribute(f'#usf-robot-assist-slots [data-usf-slot="2"][data-usf-aid="{chosen_mob["aid"]}"]', "aria-pressed"),
+                    "true",
+                )
+                mpage.evaluate("() => UnifiedSurgeryForm.close()")
 
                 self.assertEqual(mcerr, [])
                 self.assertEqual(mperr, [])

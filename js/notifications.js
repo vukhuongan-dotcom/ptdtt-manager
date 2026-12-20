@@ -978,7 +978,7 @@ const Notifications = {
         let surg = null;
         if (n.surgeryId && typeof Store !== 'undefined' && typeof Store.getById === 'function') {
             surg = Store.getById('surgeries', n.surgeryId);
-            if (surg && surg.isTestSandboxCase && !session.isSuperAdmin) {
+            if (surg && surg.isTestSandboxCase) {
                 surg = null;
             }
         }
@@ -987,7 +987,7 @@ const Notifications = {
         }
         if (n.robotCaseCode && typeof RobotSchedulePage !== 'undefined' && Array.isArray(RobotSchedulePage._bootstrap?.cases)) {
             const rc = RobotSchedulePage._bootstrap.cases.find(c => c && c.robotCaseCode === n.robotCaseCode);
-            if (rc && (!rc.isTestSandboxCase || session.isSuperAdmin) && rc.patientName) {
+            if (rc && !rc.isTestSandboxCase && rc.patientName) {
                 return this._formatPatientInitials(rc.patientName, rc.birthYear);
             }
         }

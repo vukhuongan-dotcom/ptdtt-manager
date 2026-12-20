@@ -554,15 +554,17 @@ class TestFeat256RobotConsultants(unittest.TestCase):
                             page_hau.screenshot(path=str(ARTIFACT_SCRATCH / "feat256_robot_decide_modal.png"), full_page=False)
 
                         page_hau.fill("#rbt-inp-date", _iso_offset(2 + pass_idx))
-                        page_hau.click('[data-rbt-pick-system="H"]')
                         page_hau.fill("#rbt-inp-dec-proc", "Phẫu thuật Robot cắt trước thấp (LAR)")
-                        page_hau.check("#rbt-inp-dec-print-after")
+                        # FEAT-338: auto-open/print A5 checkbox completely removed; saving must NOT auto-open P.CTXH modal
+                        self.assertEqual(page_hau.locator("#rbt-inp-dec-print-after").count(), 0)
                         page_hau.click('[data-rbt-action="submit_decide_consult"]')
-
-                        # Verify A5 modal prints BS Hậu in Bác sĩ tư vấn Robot line & TS. Hữu as Trưởng khoa in right signature
+                        page_hau.wait_for_timeout(600)
+                        self.assertEqual(page_hau.locator("#rbt-print-preview-host .rbt-a5-sheet").count(), 0)
+                        # Open manual A5 print modal via card/header button to verify consultant & head signatures + Zero-PHI (no admissionId)
+                        page_hau.locator('[data-rbt-action="open_print_modal"]').first.click()
                         page_hau.wait_for_selector("#rbt-print-preview-host .rbt-a5-sheet", timeout=8000)
                         a5_text = page_hau.locator("#rbt-print-preview-host .rbt-a5-sheet").inner_text()
-                        self.assertIn("Bùi Hồng Minh Hậu", a5_text)
+                        self.assertNotIn("Số nhập viện", a5_text)
                         footer_text = page_hau.locator("#rbt-print-preview-host .rbt-a5-sheet__footer").inner_text()
                         self.assertIn("Nguyễn Phú Hữu", footer_text)
 

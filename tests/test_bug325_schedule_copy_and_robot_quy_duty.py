@@ -498,51 +498,59 @@ class Bug325ScheduleCopyAndRobotQuyDutyTest(unittest.TestCase):
             self.assertEqual(copied["noteIds"], ["wk1_note_1"])  # Target notes kept, prev leave notes NOT copied
             self.assertEqual(copied["hardCount"], 0)
 
-            # Thursday Robot case (wk1_t5): BS Quy (8) MUST be enabled & save HTTP 200!
+            # Thursday Robot case (wk1_t5): opens UnifiedSurgeryForm Step 3 — BS Quy (8) MUST be enabled, BS Phú (7) disabled (Trực Khoa)!
             page.evaluate("() => SchedulePage.openRobotAssistModal(9993251)")
-            page.wait_for_selector("#robot-doc-0", timeout=5000)
+            page.wait_for_selector("#usf-overlay #usf-robot-assist-slots", timeout=5000)
             quy_th5 = page.evaluate(
                 """() => {
-                    const o = document.querySelector('#robot-doc-0 option[value="8"]');
-                    const o7 = document.querySelector('#robot-doc-0 option[value="7"]');
+                    const b8 = document.querySelector('#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="8"]');
+                    const b7 = document.querySelector('#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="7"]');
                     return {
-                        quyDisabled: o ? o.disabled : null,
-                        quyText: o ? o.textContent : '',
-                        phuDisabled: o7 ? o7.disabled : null,
+                        quyDisabled: b8 ? b8.disabled : null,
+                        quyText: b8 ? b8.textContent : '',
+                        phuDisabled: b7 ? b7.disabled : null,
+                        phuText: b7 ? b7.textContent : '',
                     };
                 }"""
             )
             self.assertFalse(quy_th5["quyDisabled"], f"BS Quy must be selectable on Thursday: {quy_th5}")
-            self.assertNotIn("Đang trực khoa", quy_th5["quyText"])
+            self.assertNotIn("Trực Khoa", quy_th5["quyText"])
             self.assertTrue(quy_th5["phuDisabled"])  # BS Phú is TrucKhoa Thursday
+            self.assertIn("Trực Khoa", quy_th5["phuText"])
 
-            page.select_option("#robot-doc-0", "8")
-            with page.expect_response(lambda r: "/api/robot-assistants" in r.url and r.request.method == "PATCH") as resp_info:
-                page.click("#robot-assist-save-btn")
-            self.assertEqual(resp_info.value.status, 200)
-            page.wait_for_timeout(300)
+            page.click('#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="8"]')
+            page.evaluate("() => UnifiedSurgeryForm.close()")
 
+            # Verify backend PATCH /api/robot-assistants still accepts BS Quy (8) on Thursday HTTP 200
+            save_ok = page.evaluate(
+                """async () => {
+                    const res = await Store.patchRobotAssistants({ surgeryId: 9993251, assistSurgeon1: 8 });
+                    return Boolean(res && res.ok !== false);
+                }"""
+            )
+            self.assertTrue(save_ok)
             saved_db = json.loads(self.data_file.read_text(encoding="utf-8"))
             surg_t5 = next(s for s in saved_db["surgeries"] if s["id"] == 9993251)
             self.assertEqual(surg_t5["assistSurgeon1"], 8)
 
-            # Friday Robot case (wk1_t6): BS Quy (8) MUST be disabled ("Đang trực khoa"), BS Phú (7) enabled!
+            # Friday Robot case (wk1_t6): BS Quy (8) MUST be disabled ("Trực Khoa"), BS Phú (7) enabled!
             page.evaluate("() => SchedulePage.openRobotAssistModal(9993252)")
-            page.wait_for_selector("#robot-doc-0", timeout=5000)
+            page.wait_for_selector("#usf-overlay #usf-robot-assist-slots", timeout=5000)
             quy_th6 = page.evaluate(
                 """() => {
-                    const o = document.querySelector('#robot-doc-0 option[value="8"]');
-                    const o7 = document.querySelector('#robot-doc-0 option[value="7"]');
+                    const b8 = document.querySelector('#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="8"]');
+                    const b7 = document.querySelector('#usf-robot-assist-slots [data-usf-slot="1"][data-usf-aid="7"]');
                     return {
-                        quyDisabled: o ? o.disabled : null,
-                        quyText: o ? o.textContent : '',
-                        phuDisabled: o7 ? o7.disabled : null,
+                        quyDisabled: b8 ? b8.disabled : null,
+                        quyText: b8 ? b8.textContent : '',
+                        phuDisabled: b7 ? b7.disabled : null,
                     };
                 }"""
             )
             self.assertTrue(quy_th6["quyDisabled"])
-            self.assertIn("Đang trực khoa", quy_th6["quyText"])
+            self.assertIn("Trực Khoa", quy_th6["quyText"])
             self.assertFalse(quy_th6["phuDisabled"])
+            page.evaluate("() => UnifiedSurgeryForm.close()")
             self.assertEqual(console_errs, [])
             self.assertEqual(page_errs, [])
         finally:

@@ -935,14 +935,14 @@ const RobotTutorial = {
             },
             {
                 iconName: 'stethoscope',
-                title: 'Tư Vấn, Chốt Máy Robot & Phụ 1–3',
-                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; BS tư vấn chốt Hinotori (từ 11/12 chuẩn 2 máy = 6 ca/ngày) / Da Vinci (theo hạn mức) hoặc Nội soi. BS Minh & Ban Chủ nhiệm gán Phụ 1–3 trực tiếp trên lịch.`,
+                title: 'Tư Vấn, Xếp Lịch Hinotori & Phụ 1–3 Thống Nhất',
+                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; khi chốt mổ (Hinotori / chuyển Nội soi) hoặc tạo thẳng ca Robot sẽ mở biểu mẫu 3 bước thống nhất (Hinotori 2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới, bỏ chọn Ca 1/2/3 & bỏ Số nhập viện). PTV chính Robot hiện hành chỉ TS. Hữu; bấm "Sửa lịch" mở khóa đủ 3 tab, BS Minh & Ban Chủ nhiệm bấm "Phụ 1–3" mở thẳng Bước 3 phân tầng P1/P2/P3 (chặn Trực khoa, cảnh báo vàng Trực BV).`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {
                 iconName: 'printer',
                 title: 'Theo Dõi Phòng, Hẹn Nhập Lại & In Giấy P.CTXH (A5)',
-                desc: 'BS phòng xem KQ kèm nguồn BN; nếu lịch mổ còn xa có thể cho xuất viện hẹn nhập lại mà vẫn giữ nguyên lịch mổ. Bấm "In P.CTXH" (A5) hoặc "Copy lịch TV Zalo"; bấm nút Trợ giúp (?) bất kỳ lúc nào để xem lại.',
+                desc: 'Hệ thống không tự mở/in A5 sau khi lưu — BS phòng chủ động bấm "In P.CTXH (A5)" khi cần (bản in đã bỏ Số nhập viện). Có thể cho xuất viện hẹn nhập lại mà vẫn giữ lịch mổ, hoặc "Copy lịch TV Zalo"; bấm nút Trợ giúp (?) bất kỳ lúc nào để xem lại.',
                 targets: ['#robot-schedule-page [data-rbt-action="open_print_modal"]', '#robot-schedule-page [data-rbt-action="open_mobile_menu"]', '#robot-schedule-page .rbt-header']
             }
         ];
@@ -1341,14 +1341,14 @@ const ScheduleTutorial = {
             },
             {
                 iconName: 'bot',
-                title: 'Bảng Mổ Robot Chính Thức & Đối Chiếu Trực',
-                desc: 'Bảng cuối trang hiện các ca Robot chính thức kèm nhãn "Tư vấn Robot" (từ 11/12 Hinotori 6 ca/ngày + Da Vinci theo hạn mức). Trùng Trực khoa khóa lưu; trùng Trực BV ca 2–3 Robot cảnh báo vàng nhưng vẫn cho lưu.',
+                title: 'Bảng Mổ Robot Hinotori & Đối Chiếu Trực',
+                desc: 'Bảng cuối trang đồng bộ các ca Robot Hinotori chính thức (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới; nhãn lịch sử giữ nguyên cho ca cũ). Trùng Trực khoa sẽ khóa cứng không cho chọn; trùng Trực BV hiện cảnh báo vàng nhưng vẫn cho lưu.',
                 targets: ['#schedule-page .robot-surgery-card', '#schedule-page .sched-robot-mobile-summary', '#schedule-page .page-header']
             },
             {
                 iconName: 'save',
-                title: 'Phân Công Phụ 1–3, Xuất Ảnh Zalo & Xem Lại Hướng Dẫn',
-                desc: 'Bấm "Phụ 1–3" để gán ê-kíp trực tiếp, bấm "Lưu lịch" và "Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm nút "Hướng dẫn" (hoặc menu "⋮") để mở lại bất kỳ lúc nào.',
+                title: 'Phân Công Phụ 1–3 (Bước 3), Xuất Ảnh Zalo & Xem Lại Hướng Dẫn',
+                desc: 'Bấm "Phụ 1–3" để mở thẳng Bước 3 của biểu mẫu mổ thống nhất (mở khóa đủ 3 tab, phân tầng P1/P2/P3), bấm "Lưu lịch" và "Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm "Hướng dẫn" (hoặc menu "⋮") để xem lại.',
                 targets: ['#sched-tutorial-btn', '#export-robot-btn', '#sched-mobile-more-btn', '#schedule-page .page-header']
             }
         ];

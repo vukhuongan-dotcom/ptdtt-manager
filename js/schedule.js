@@ -2396,9 +2396,9 @@ const SchedulePage = {
 
         const fmtSysCaBadge = (entry) => {
             if (resolved.isLegacy) return `<span class="badge badge-info">Ca ${entry.session}</span>`;
-            const sys = entry.robotSystem === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
+            const sys = entry.robotSystem === 'D' ? 'Da Vinci (D · lịch sử)' : 'Hinotori (H)';
             const cls = entry.robotSystem === 'D' ? 'sched-rbt-sys--d' : 'sched-rbt-sys--h';
-            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(sys)} · Ca ${entry.session || 1}</span>`;
+            return `<span class="sched-rbt-sys-pill ${cls}">${Utils.escapeHtml(sys)}</span>`;
         };
 
         const renderEntryActions = (entry) => {
@@ -2692,8 +2692,16 @@ const SchedulePage = {
             Toast.error('Không tìm thấy ca mổ Robot.');
             return;
         }
-        const rSys = (s.robotSystem || s.robotSyncMeta?.robotSystem || 'H') === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
-        const slotStr = s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : 'Ca 1');
+        if (typeof UnifiedSurgeryForm !== 'undefined' && typeof UnifiedSurgeryForm.openAssistants === 'function') {
+            UnifiedSurgeryForm.openAssistants(s, {
+                onSaved: () => {
+                    if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
+                }
+            });
+            return;
+        }
+        const rSys = (s.robotSystem || s.robotSyncMeta?.robotSystem || 'H') === 'D' ? 'Da Vinci (D · lịch sử)' : 'Hinotori (H)';
+        const slotStr = s.robotCaseSlot || s.robotSyncMeta?.caseSlot || '';
         const mainName = s.mainSurgeon ? Utils.getStaffName(s.mainSurgeon) : '—';
         const clinicalLine = [s.diagnosis, s.method].filter(Boolean).join(' · ') || '—';
 
@@ -2712,10 +2720,10 @@ const SchedulePage = {
                 <div class="card p-12 mb-12" style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px">
                     <div style="font-weight:700;font-size:0.95rem">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}${s.birthYear ? ` (${s.birthYear})` : ''}</div>
                     <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px">${Utils.escapeHtml(clinicalLine)}</div>
-                    <div style="font-size:0.84rem;margin-top:6px">📅 ${Utils.formatDate(s.date)} · <strong>${rSys} · ${Utils.escapeHtml(slotStr)}</strong> · PTV: <strong>${Utils.escapeHtml(mainName)}</strong></div>
+                    <div style="font-size:0.84rem;margin-top:6px">📅 ${Utils.formatDate(s.date)} · <strong>${rSys}</strong> · PTV: <strong>${Utils.escapeHtml(mainName)}</strong></div>
                 </div>
                 <div class="card p-12 bg-subtle mb-16" style="border:1px solid var(--border);border-radius:10px">
-                    <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">👨‍⚕️ Phân công Ê-kíp Phụ 1–3 (chặn Trực khoa · cảnh báo Trực BV Ca 2–3)</div>
+                    <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">Phân công Ê-kíp Phụ 1–3 (chặn Trực khoa · cảnh báo Trực BV)</div>
                     ${renderSelect(0, 'assistSurgeon1', 'Bác sĩ phụ 1')}
                     ${renderSelect(1, 'assistSurgeon2', 'Bác sĩ phụ 2')}
                     ${renderSelect(2, 'assistSurgeon3', 'Bác sĩ phụ 3')}
@@ -3294,7 +3302,7 @@ const SchedulePage = {
                     const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
                     const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
                     const docs = [0, 1, 2].map(slot => entry.doctors?.[slot] ? (this.getShortName(entry.doctors[slot]) || '—') : '—');
-                    const sysLabel = entry.robotSystem === 'D' ? 'Da Vinci (D)' : 'Hinotori (H)';
+                    const sysLabel = entry.robotSystem === 'D' ? 'Da Vinci (D · lịch sử)' : 'Hinotori (H)';
                     const sysBg = entry.robotSystem === 'D' ? '#FEF3C7' : '#DBEAFE';
                     const sysColor = entry.robotSystem === 'D' ? '#92400E' : '#1E40AF';
                     const patHtml = `<strong>${escH(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${escH(entry.birthYear)})` : ''}`;
@@ -3303,7 +3311,7 @@ const SchedulePage = {
                     const rowBg = idx % 2 === 1 ? '#f8fafc' : '#ffffff';
                     return `<tr style="background:${rowBg}">
                         <td style="border:1px solid #cbd5e1;padding:9px 10px;font-size:12px;color:#0f172a;font-weight:700;white-space:nowrap">${escH(dayLabel)}, ${String(dayDate.getDate()).padStart(2,'0')}/${String(dayDate.getMonth() + 1).padStart(2,'0')}</td>
-                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:11.5px;text-align:center;white-space:nowrap"><span style="display:inline-block;padding:3px 8px;border-radius:999px;background:${sysBg};color:${sysColor};font-weight:700">${escH(sysLabel)} · Ca ${entry.session || 1}</span></td>
+                        <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:11.5px;text-align:center;white-space:nowrap"><span style="display:inline-block;padding:3px 8px;border-radius:999px;background:${sysBg};color:${sysColor};font-weight:700">${escH(sysLabel)}</span></td>
                         <td style="border:1px solid #cbd5e1;padding:9px 10px;font-size:12px;color:#0f172a">${patHtml}</td>
                         <td style="border:1px solid #cbd5e1;padding:9px 10px;font-size:11.5px;line-height:1.4">${clinHtml}</td>
                         <td style="border:1px solid #cbd5e1;padding:9px 8px;font-size:12px;font-weight:700;color:#1D2357;text-align:center">${escH(mainDoc)}</td>

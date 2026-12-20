@@ -970,26 +970,14 @@ class TestFeat231RobotSchedule(unittest.TestCase):
             finally:
                 ctx_desk.close()
 
-            # 1b) SuperAdmin Sandbox auto-fill verification
+            # 1b) FEAT-338: [TEST] sandbox UI removed completely from Robot Schedule
             ctx_sbx, spage = _open_logged_page("chromium", 1440, 900, "vkan")
             try:
                 spage.click("#nav-robot-schedule")
-                spage.wait_for_selector("#rbt-open-sandbox-btn", timeout=8000)
-                spage.click("#rbt-open-sandbox-btn")
-                spage.wait_for_selector("#rbt-inp-sandbox", timeout=5000)
-                self.assertTrue(spage.is_checked("#rbt-inp-sandbox"))
-                self.assertIn("[TEST]", spage.input_value("#rbt-inp-name"))
-                self.assertTrue(len(spage.input_value("#rbt-inp-phone")) == 10)
-                self.assertTrue(bool(spage.input_value("#rbt-inp-ward-room")))
-                self.assertTrue(bool(spage.input_value("#rbt-inp-diag")))
-                self.assertTrue(spage.is_checked("#rbt-inp-labs-ready"))
-                # Rotate profile button changes patientName
-                first_name = spage.input_value("#rbt-inp-name")
-                spage.click("#rbt-btn-autofill-sandbox")
-                self.assertNotEqual(spage.input_value("#rbt-inp-name"), first_name)
-                spage.click('[data-rbt-action="submit_create"]')
-                spage.wait_for_timeout(500)
-                self.assertIn("RBSBX-", spage.inner_text("#robot-schedule-page"))
+                spage.wait_for_selector("#robot-schedule-page .rbt-header", timeout=8000)
+                self.assertEqual(spage.locator("#rbt-open-sandbox-btn").count(), 0)
+                self.assertEqual(spage.locator(".rbt-badge--sandbox").count(), 0)
+                self.assertNotIn("[TEST]", spage.inner_text("#robot-schedule-page"))
             finally:
                 ctx_sbx.close()
 

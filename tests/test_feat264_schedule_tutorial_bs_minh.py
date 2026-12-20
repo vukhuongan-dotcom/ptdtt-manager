@@ -342,8 +342,8 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
 
             # Walk steps 2..3 and verify clinical rules content
             expected_keywords = {
-                2: ("chính thức", "11/12", "Tư vấn Robot", "Trực khoa"),
-                3: ("Phụ 1–3",),
+                2: ("chính thức", "Hinotori", "6 ca/ngày", "Trực khoa"),
+                3: ("Phụ 1–3", "Bước 3"),
             }
             for step_num in range(2, 4):
                 page.click("#sched-tut-next-btn")
@@ -457,9 +457,9 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
             page.click("#sched-tutorial-btn")
             page.wait_for_selector("#schedule-tutorial-overlay #sched-tut-card", timeout=4000)
             page.evaluate("() => SchedulePage.openRobotAssistModal(999264)")
-            page.wait_for_selector("#modal-overlay.active", timeout=4000)
+            page.wait_for_selector("#usf-overlay #usf-sheet", timeout=4000)
             self.assertEqual(page.locator("#schedule-tutorial-overlay").count(), 0)
-            page.evaluate("() => Modal.close()")
+            page.evaluate("() => UnifiedSurgeryForm.close()")
 
             # Zero-Local-PHI check
             leaks = page.evaluate(
