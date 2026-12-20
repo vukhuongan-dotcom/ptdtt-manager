@@ -14,7 +14,7 @@ import threading
 import glob
 import shutil
 import copy
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from urllib.parse import urlencode
 from http.cookiejar import CookieJar
 import urllib.request
@@ -544,6 +544,30 @@ def _cleanup_old_logs(days=90):
             pass
 
 # ────────────────────────────── Auth Middleware ──────────────────────────────
+_VN_TZ = timezone(timedelta(hours=7))
+
+
+def _now_vn():
+    return datetime.now(_VN_TZ)
+
+
+def _parse_active_from(raw_val):
+    """Parse activeFrom in Vietnam timezone (+07:00). Supports 'YYYY-MM-DD' and ISO datetime 'YYYY-MM-DDTHH:MM(:SS)(+07:00)'."""
+    s = str(raw_val or '').strip()
+    if not s:
+        raise ValueError('empty activeFrom')
+    if len(s) == 10 and s[4] == '-' and s[7] == '-':
+        d = date.fromisoformat(s)
+        dt = datetime(d.year, d.month, d.day, 0, 0, 0, tzinfo=_VN_TZ)
+        return dt, d.strftime('%d/%m/%Y')
+    dt = datetime.fromisoformat(s.replace(' ', 'T'))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=_VN_TZ)
+    else:
+        dt = dt.astimezone(_VN_TZ)
+    return dt, f"{dt.strftime('%H:%M')} ngày {dt.strftime('%d/%m/%Y')}"
+
+
 def _get_current_user():
     """Extract and verify JWT from Authorization header (Fail-Closed).
     Returns payload dict with live user info, or None.
@@ -577,9 +601,9 @@ def _get_current_user():
     if user.get('disabled'):
         active_from = user.get('activeFrom')
         if active_from:
-            from datetime import date
             try:
-                if date.today() >= date.fromisoformat(active_from):
+                target_dt, _ = _parse_active_from(active_from)
+                if _now_vn() >= target_dt:
                     user['disabled'] = False
                     user.pop('activeFrom', None)
                     _save_auth(auth_data)
@@ -3294,20 +3318,19 @@ def auth_login():
             pass
 
     if user.get('disabled'):
-        # Auto-activate if activeFrom date has passed
+        # Auto-activate if activeFrom date/time (VN +07:00) has passed
         active_from = user.get('activeFrom')
         if active_from:
-            from datetime import date
             try:
-                if date.today() >= date.fromisoformat(active_from):
+                target_dt, activation_label = _parse_active_from(active_from)
+                if _now_vn() >= target_dt:
                     user['disabled'] = False
                     user.pop('activeFrom', None)
                     _save_auth(auth)
                     # Allow login to continue
                 else:
-                    activation_date = date.fromisoformat(active_from).strftime('%d/%m/%Y')
                     audit_log(username, 'auth.login.fail', {'reason': 'not_yet_active', 'activeFrom': active_from})
-                    return jsonify({'error': f'Tài khoản chưa được kích hoạt. Có hiệu lực từ {activation_date}.'}), 403
+                    return jsonify({'error': f'Tài khoản chưa được kích hoạt. Có hiệu lực từ {activation_label}.'}), 403
             except ValueError:
                 audit_log(username, 'auth.login.fail', {'reason': 'disabled'})
                 return jsonify({'error': 'Tài khoản đã bị vô hiệu hoá. Liên hệ quản trị viên.'}), 403

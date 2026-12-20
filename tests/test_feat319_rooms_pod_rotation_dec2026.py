@@ -40,12 +40,12 @@ def _find_free_port() -> int:
 
 
 EXPECTED_ROTATION = {
-    "718": (1, [(2, "chính"), (12, "chính"), (47, "NT")]),
-    "707": (1, [(9, "chính"), (50, "HV")]),
-    "705": (2, [(8, "chính")]),
+    "718": (1, [(2, "chính"), (12, "chính"), (47, "NT"), (53, "NT1")]),
+    "707": (1, [(9, "chính"), (50, "HV"), (54, "NT1")]),
+    "705": (2, [(8, "chính"), (55, "NT1")]),
     "706": (2, [(8, "chính"), (43, "NT")]),
-    "711": (2, [(10, "chính")]),
-    "712": (2, [(10, "chính"), (48, "NT")]),
+    "711": (2, [(10, "chính"), (56, "NT1")]),
+    "712": (2, [(10, "chính"), (56, "NT1")]),
     "712A": (2, [(6, "chính"), (48, "NT")]),
     "719": (2, [(6, "chính"), (48, "NT")]),
     "708": (3, [(4, "chính"), (44, "NT")]),
@@ -222,11 +222,12 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
             ("webkit", 390, 844, True, "dark"),
         ]
         expected_card_names = {
-            "718": "Hoàng Bá Sang",
-            "707": "Đặng Cẩm Tú",
-            "705": "Giao Hữu Trường Quy",
+            "718": "Nguyễn Duy Lý Đức Hiếu",
+            "707": "Đoàn Lê Khánh Duy",
+            "705": "Nông Đức Tình",
             "706": "Nguyễn Đức Thiên Phú",
-            "712": "Lê Minh Thành",
+            "711": "Huỳnh Hoàng Dân Anh Phương",
+            "712": "Huỳnh Hoàng Dân Anh Phương",
             "712A": "Lê Minh Thành",
             "719": "Lê Minh Thành",
             "708": "Phùng Bùi Tuấn Kiệt",

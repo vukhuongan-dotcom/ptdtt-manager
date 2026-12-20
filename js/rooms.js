@@ -4,7 +4,7 @@ const ROOM_ROTATION_CYCLE = {
     label: 'Kỳ luân chuyển 10 tuần',
     startDate: '14/12/2026',
     endDate: '21/02/2027',
-    shortText: 'Kỳ luân chuyển: 14/12/2026 – 21/02/2027 (10 tuần · Điều chỉnh POD 2 từ 21/12/2026)'
+    shortText: 'Kỳ luân chuyển: 14/12/2026 – 21/02/2027 (10 tuần · Điều chỉnh POD 2 & tiếp nhận 4 BSNT năm 1 từ 21/12/2026)'
 };
 
 const POD_CONFIG = [
@@ -35,15 +35,15 @@ const POD_CONFIG = [
 ];
 
 const ROOM_DATA = [
-    // POD 1 (Màu Đỏ) — BSNT Sang (P718), BS. HV Tú (P707)
-    { room: '718',  pod: 1, doctors: [{ id: 2,  role: 'chính' }, { id: 12, role: 'chính' }, { id: 47, role: 'NT' }] },
-    { room: '707',  pod: 1, doctors: [{ id: 9,  role: 'chính' }, { id: 50, role: 'HV' }] },
+    // POD 1 (Màu Đỏ) — BSNT Sang + BSNT1 Hiếu (P718), BS. HV Tú + BSNT1 Duy (P707)
+    { room: '718',  pod: 1, doctors: [{ id: 2,  role: 'chính' }, { id: 12, role: 'chính' }, { id: 47, role: 'NT' }, { id: 53, role: 'NT1' }] },
+    { room: '707',  pod: 1, doctors: [{ id: 9,  role: 'chính' }, { id: 50, role: 'HV' }, { id: 54, role: 'NT1' }] },
 
-    // POD 2 (Màu Vàng) — Điều chỉnh từ 21/12/2026 (PA-1 tinh chỉnh): BS Quy tự giữ P705 + hỗ trợ P706 (BSNT Phú); BSNT Thành thay BS Phương tại P712A/P719 + hỗ trợ thêm P712 (2 giường) khi đông bệnh
-    { room: '705',  pod: 2, doctors: [{ id: 8,  role: 'chính' }] },
+    // POD 2 (Màu Vàng) — Từ 21/12/2026: BS Quy + BSNT1 Tình (P705), BS Quy + BSNT Phú (P706), BS Như Đức + BSNT1 Phương (P711–P712), BS Nguyện + BSNT Thành (P712A–P719)
+    { room: '705',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 55, role: 'NT1' }] },
     { room: '706',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 43, role: 'NT' }] },
-    { room: '711',  pod: 2, doctors: [{ id: 10, role: 'chính' }] },
-    { room: '712',  pod: 2, doctors: [{ id: 10, role: 'chính' }, { id: 48, role: 'NT' }] },
+    { room: '711',  pod: 2, doctors: [{ id: 10, role: 'chính' }, { id: 56, role: 'NT1' }] },
+    { room: '712',  pod: 2, doctors: [{ id: 10, role: 'chính' }, { id: 56, role: 'NT1' }] },
     { room: '712A', pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 48, role: 'NT' }] },
     { room: '719',  pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 48, role: 'NT' }] },
 
@@ -251,8 +251,8 @@ const RoomsPage = {
                                         const staff = Store.getById('staff', d.id);
                                         if (!staff) return '';
                                         const fullName = `${staff.title ? staff.title + ' ' : ''}${staff.name}`;
-                                        const roleLabel = d.role === 'NT' ? 'Nội trú' : d.role === 'HV' ? 'Học viên' : d.role === 'CH' ? 'Cử nhân' : 'BS điều trị';
-                                        const roleBadge = d.role === 'NT' ? 'room-role-nt' : d.role === 'HV' ? 'room-role-hv' : d.role === 'CH' ? 'room-role-ch' : 'room-role-bs';
+                                        const roleLabel = d.role === 'NT1' ? 'Nội trú 1' : d.role === 'NT' ? 'Nội trú' : d.role === 'HV' ? 'Học viên' : d.role === 'CH' ? 'Cử nhân' : 'BS điều trị';
+                                        const roleBadge = d.role === 'NT1' ? 'room-role-nt1' : d.role === 'NT' ? 'room-role-nt' : d.role === 'HV' ? 'room-role-hv' : d.role === 'CH' ? 'room-role-ch' : 'room-role-bs';
                                         const eff = this._getDoctorStatusToday(staff);
                                         const isAbsent = eff.status !== 'active';
                                         const stInfo = isAbsent ? this._getStatusInfo(eff.status) : null;
@@ -295,8 +295,8 @@ const RoomsPage = {
             const staff = Store.getById('staff', d.id);
             if (!staff) return '';
             const fullName = `${staff.title ? staff.title + ' ' : ''}${staff.name}`;
-            const roleLabel = d.role === 'NT' ? 'BS Nội trú (phụ)' : d.role === 'HV' ? 'BS Học viên (phụ)' : d.role === 'CH' ? 'Cử nhân' : 'BS Điều trị (chính)';
-            const roleBadge = d.role === 'NT' ? 'room-role-nt' : d.role === 'HV' ? 'room-role-hv' : d.role === 'CH' ? 'room-role-ch' : 'room-role-bs';
+            const roleLabel = d.role === 'NT1' ? 'BS Nội trú năm 1 (đi kèm)' : d.role === 'NT' ? 'BS Nội trú (phụ)' : d.role === 'HV' ? 'BS Học viên (phụ)' : d.role === 'CH' ? 'Cử nhân' : 'BS Điều trị (chính)';
+            const roleBadge = d.role === 'NT1' ? 'room-role-nt1' : d.role === 'NT' ? 'room-role-nt' : d.role === 'HV' ? 'room-role-hv' : d.role === 'CH' ? 'room-role-ch' : 'room-role-bs';
             const eff = this._getDoctorStatusToday(staff);
             const stInfo = this._getStatusInfo(eff.status);
             const digits = this._sanitizePhone(staff.phone);
@@ -375,7 +375,7 @@ const RoomsPage = {
 
             <div id="rooms-rotation-cycle-banner" class="rm-cycle-banner" role="status" aria-label="Kỳ luân chuyển phòng bệnh hiện tại">
                 <span class="rm-cycle-icon" aria-hidden="true">${this._ico('refresh', 15)}</span>
-                <span class="rm-cycle-text"><strong>${this._esc(ROOM_ROTATION_CYCLE.label)}:</strong> ${this._esc(ROOM_ROTATION_CYCLE.startDate)} – ${this._esc(ROOM_ROTATION_CYCLE.endDate)} · Điều chỉnh POD 2 từ 21/12/2026</span>
+                <span class="rm-cycle-text"><strong>${this._esc(ROOM_ROTATION_CYCLE.label)}:</strong> ${this._esc(ROOM_ROTATION_CYCLE.startDate)} – ${this._esc(ROOM_ROTATION_CYCLE.endDate)} · Tiếp nhận 4 BSNT năm 1 (NT1) từ 21/12/2026</span>
             </div>
 
             <div class="rm-toolbar">
@@ -401,6 +401,7 @@ const RoomsPage = {
                     <div class="rooms-legend-items" style="margin-top:10px;border-top:1px dashed var(--border);padding-top:10px">
                         <span class="rooms-legend-item"><span class="room-legend-dot room-role-bs"></span> BS điều trị (chính)</span>
                         <span class="rooms-legend-item"><span class="room-legend-dot room-role-nt"></span> BS nội trú (phụ)</span>
+                        <span class="rooms-legend-item"><span class="room-legend-dot room-role-nt1"></span> BS nội trú năm 1 (đi kèm)</span>
                         <span class="rooms-legend-item"><span class="room-legend-dot room-role-hv" style="background:#f97316"></span> BS học viên (phụ)</span>
                     </div>
                 </div>
@@ -617,6 +618,7 @@ const RoomsPage = {
                     }
                     .room-role-bs { background: var(--primary-soft); color: var(--accent); }
                     .room-role-nt { background: #fef3c7; color: #b45309; }
+                    .room-role-nt1 { background: #ede9fe; color: #5b21b6; }
                     .room-role-hv { background: #ffedd5; color: #c2410c; }
                     .room-role-ch { background: #f3e8ff; color: #6b21a8; }
 
@@ -709,8 +711,8 @@ const RoomsPage = {
                                                 const staff = Store.getById('staff', d.id);
                                                 if (!staff) return '';
                                                 const fullName = staff.title + ' ' + staff.name;
-                                                const roleLabel = d.role === 'NT' ? 'Nội trú' : d.role === 'HV' ? 'Học viên' : d.role === 'CH' ? 'Cử nhân' : 'BS điều trị';
-                                                const roleBadge = d.role === 'NT' ? 'room-role-nt' : d.role === 'HV' ? 'room-role-hv' : d.role === 'CH' ? 'room-role-ch' : 'room-role-bs';
+                                                const roleLabel = d.role === 'NT1' ? 'Nội trú 1' : d.role === 'NT' ? 'Nội trú' : d.role === 'HV' ? 'Học viên' : d.role === 'CH' ? 'Cử nhân' : 'BS điều trị';
+                                                const roleBadge = d.role === 'NT1' ? 'room-role-nt1' : d.role === 'NT' ? 'room-role-nt' : d.role === 'HV' ? 'room-role-hv' : d.role === 'CH' ? 'room-role-ch' : 'room-role-bs';
                                                 return `
                                                 <div class="room-doctor">
                                                     ${Utils.renderAvatar(staff, 'sm', { extraClass: 'room-doc-avatar' })}
@@ -738,6 +740,7 @@ const RoomsPage = {
                         <div class="legend-items" style="margin-top:10px;border-top:1px dashed #cbd5e1;padding-top:10px">
                             <div class="legend-item"><span class="legend-dot" style="background:var(--accent)"></span> BS điều trị (chính)</div>
                             <div class="legend-item"><span class="legend-dot" style="background:#b45309"></span> BS nội trú (phụ)</div>
+                            <div class="legend-item"><span class="legend-dot" style="background:#7c3aed"></span> BS nội trú năm 1 (đi kèm)</div>
                             <div class="legend-item"><span class="legend-dot" style="background:#f97316"></span> BS học viên (phụ)</div>
                         </div>
                     </div>
