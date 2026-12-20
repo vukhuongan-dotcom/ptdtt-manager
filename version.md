@@ -91,7 +91,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Cấp quyền canEditSchedule cho BS. Minh (pttminh, staffId=12) và khôi phục bộ chọn thứ tự Ca 1/2/3 cho ca Robot đồng bộ 3 tab (`[FEAT-350]`).
+- Cấp quyền canEditSchedule cho BS. Minh (pttminh, staffId=12) và khôi phục bộ chọn thứ tự Ca 1/2/3 cho ca Robot đồng bộ 3 tab (`[FEAT-350]`, commit `0066640`).
 - Đóng FEAT-349 (v2612201737): Backfill giới tính 3 tầng, 2 API Admin, modal rà soát nhanh & nạp Excel HIS/EMR, sửa Modal.open footer & sàn chữ 12px (`[FEAT-349]`, commit `858502a`, build `v2612201737`).
 - Đóng FEAT-348 (v2612201731): BS. Minh Khôi (46) mở cả Phụ 2 & Phụ 3 Robot; chuyển đổi PP ca Robot sau mổ đồng bộ 2 chiều Lịch mổ tuần <-> Điều phối Robot <-> Thống kê (`[FEAT-348]`, commit `3fcb256`, build `v2612201731`).
 - Đóng FEAT-347 (v2612201647): Zero-Teal 100%, 0 lỗi tương phản & 0 nút mobile < 44px trên 16 màn hình, gỡ code chết 338 dòng, 16/16 TC surgery-stats & full pytest PASS (`[FEAT-347]`, commit `f4e8fc6`, build `v2612201647`).
