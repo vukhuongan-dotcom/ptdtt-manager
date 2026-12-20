@@ -4,8 +4,8 @@
     position: fixed;
     left: 0;
     top: 0;
-    background: var(--surface-1, var(--bg-secondary));
-    border-right: 1px solid var(--border-default, var(--border));
+    background: var(--ds-bg-surface);
+    border-right: 1px solid var(--ds-border-hairline);
     display: flex;
     flex-direction: column;
     z-index: 100;
@@ -16,15 +16,15 @@
     align-items: center;
     gap: 12px;
     padding: 16px 16px 14px;
-    border-bottom: 1px solid var(--border-default, var(--border));
+    border-bottom: 1px solid var(--ds-border-hairline);
 }
 
 .logo-icon {
     width: 44px;
     height: 44px;
-    background: #FFFFFF;
-    border-radius: 10px;
-    box-shadow: 0 0 0 1px var(--border-default, var(--border));
+    background: var(--ds-text-inverse);
+    border-radius: var(--ds-radius-md);
+    box-shadow: 0 0 0 1px var(--ds-border-hairline);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -63,7 +63,7 @@
 
 .sidebar-nav-divider {
     height: 1px;
-    background: var(--border-subtle, var(--border));
+    background: var(--ds-border-subtle);
     margin: 6px 12px;
     flex-shrink: 0;
 }
@@ -98,10 +98,10 @@
     top: 0;
     width: 3px;
     height: 100%;
-    background: var(--brand-leaf, #54A83C);
+    background: var(--brand-leaf);
     border-radius: 0 4px 4px 0;
     opacity: 0;
-    transition: opacity var(--transition-fast);
+    transition: opacity var(--ds-motion-fast);
 }
 
 .nav-item:hover {
@@ -162,13 +162,13 @@
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    background: var(--primary-fill, #1D2357);
+    background: var(--ds-accent-primary);
     display: flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
     font-size: 0.8rem;
-    color: var(--on-primary, #FFFFFF);
+    color: var(--ds-text-inverse);
     flex-shrink: 0;
 }
 
@@ -217,8 +217,9 @@
 }
 /* Ẩn trên mobile bottom nav (không có sidebar-footer) */
 @media (max-width: 768px) {
-    .theme-toggle-btn { display: none; }
-    .sidebar-nav-divider { display: none !important; }
+    .theme-toggle-btn,
+    .sidebar-theme-area { display: none; }
+    .sidebar-nav-divider { display: none; }
 }
 
 /* ===== U2: Sidebar theme area wrapper (icon + label) ===== */
@@ -241,10 +242,6 @@
 /* Sidebar collapsed: ẩn label */
 @media (max-width: 1024px) {
     .theme-toggle-label { display: none; }
-}
-/* Mobile: ẩn toàn bộ khu vực (bottom nav không có footer) */
-@media (max-width: 768px) {
-    .sidebar-theme-area { display: none; }
 }
 
 /* BUG-174: Tablet & Split-Screen (769px – 1024px) — Khóa cứng sidebar thu gọn 72px */

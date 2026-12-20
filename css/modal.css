@@ -1,29 +1,28 @@
 .modal-overlay {
     position: fixed;
-    top: 0; left: 0; right: 0; bottom: 0;
-    background: rgba(0, 0, 0, 0.6);
+    inset: 0;
+    background: var(--ds-bg-backdrop);
     backdrop-filter: blur(4px);
     display: none;
     justify-content: center;
     align-items: center;
     z-index: 1100;
-    animation: fadeIn 0.2s ease;
+    animation: fadeIn var(--ds-motion-normal);
 }
 .modal-overlay.active { display: flex; }
 .modal-overlay.active::before {
     content: '';
     position: fixed;
     inset: -50vh -50vw;
-    background: rgba(0, 0, 0, 0.6);
+    background: var(--ds-bg-backdrop);
     z-index: -1;
     pointer-events: auto;
 }
 
 .modal {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-light);
-    border-radius: var(--border-radius-lg);
-    /* U3: 780px → 860px + accent top border */
+    background: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-lg);
     border-top: 3px solid var(--primary);
     width: 90%;
     max-width: 860px;
@@ -31,11 +30,9 @@
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    /* U3: shadow-float cho modal nổi bật hơn (blur <= 20px) */
-    box-shadow: var(--shadow-float);
-    animation: slideUp 180ms var(--ease-clinical);
+    box-shadow: var(--ds-shadow-sheet);
+    animation: slideUp var(--ds-motion-normal);
 }
-/* U3: Size variants */
 .modal.modal-sm { max-width: 480px; }
 .modal.modal-lg { max-width: 1000px; }
 
@@ -44,23 +41,22 @@
     justify-content: space-between;
     align-items: center;
     padding: 18px 24px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--ds-border-hairline);
     flex-shrink: 0;
-    background: var(--bg-secondary);
+    background: var(--ds-bg-surface);
     z-index: 2;
-    border-radius: var(--border-radius-lg) var(--border-radius-lg) 0 0;
+    border-radius: var(--ds-radius-lg) var(--ds-radius-lg) 0 0;
 }
 .modal-title { font-size: 1.1rem; font-weight: 600; }
 .modal-close {
-    /* U0: 32px → 44×44px (WCAG 2.5.5 touch target) */
     width: 44px; height: 44px;
     display: flex; align-items: center; justify-content: center;
-    border: none; background: var(--bg-tertiary);
-    border-radius: 50%; color: var(--text-muted);
+    border: none; background: var(--ds-bg-subtle);
+    border-radius: 50%; color: var(--ds-text-muted);
     cursor: pointer; font-size: 1.2rem;
-    transition: background var(--transition-fast), color var(--transition-fast);
+    transition: background-color var(--ds-motion-fast), color var(--ds-motion-fast);
 }
-.modal-close:hover { background: var(--danger-fill, var(--state-danger-fill)); color: #FFFFFF; }
+.modal-close:hover { background: var(--danger-fill, var(--state-danger-fill)); color: var(--ds-text-inverse); }
 .modal-body {
     flex: 1;
     min-height: 0;
@@ -72,8 +68,8 @@
 }
 .modal-footer {
     display: flex; justify-content: flex-end; gap: 10px;
-    padding: 16px 24px; border-top: 1px solid var(--border);
+    padding: 16px 24px; border-top: 1px solid var(--ds-border-hairline);
     flex-shrink: 0;
-    background: var(--bg-secondary);
+    background: var(--ds-bg-surface);
     z-index: 2;
 }

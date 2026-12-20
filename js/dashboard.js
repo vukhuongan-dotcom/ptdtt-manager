@@ -428,7 +428,7 @@ const DashboardPage = {
 
             <div class="widget-card slide-up">
                 <h3 class="widget-title">${this._ico('ambulance', 17)} Trực cấp cứu hôm nay</h3>
-                ${todayDutyCapCuu.length > 0 ? (() => { const _c = ['#ef4444','#3b82f6','#14b8a6','#f97316','#a855f7','#10b981']; return todayDutyCapCuu.map((item, i) => {
+                ${todayDutyCapCuu.length > 0 ? (() => { const _c = ['#ef4444','#3b82f6','#1878B4','#f97316','#a855f7','#10b981']; return todayDutyCapCuu.map((item, i) => {
                     const eff = StaffPage.getEffectiveStatus(item.staff, today);
                     const statusInfo = STAFF_STATUSES[eff.status] || STAFF_STATUSES.active;
                     return `
@@ -1038,19 +1038,19 @@ const DashboardPage = {
                 </div>
                 <div class="trend-tooltip-breakdown">
                     <div class="trend-tooltip-row">
-                        <span><span class="trend-legend-dot" style="background:var(--stype-yeucau)"></span> PT Yêu cầu</span>
+                        <span><span class="trend-legend-dot trend-dot-yeucau"></span> PT Yêu cầu</span>
                         <strong>${m.byType.yeucau} <small>(${m.total > 0 ? (m.byType.yeucau/m.total*100).toFixed(1) : 0}%)</small></strong>
                     </div>
                     <div class="trend-tooltip-row">
-                        <span><span class="trend-legend-dot" style="background:var(--stype-chuongtrinh)"></span> PT Chương trình</span>
+                        <span><span class="trend-legend-dot trend-dot-chuongtrinh"></span> PT Chương trình</span>
                         <strong>${m.byType.chuongtrinh} <small>(${m.total > 0 ? (m.byType.chuongtrinh/m.total*100).toFixed(1) : 0}%)</small></strong>
                     </div>
                     <div class="trend-tooltip-row">
-                        <span><span class="trend-legend-dot" style="background:var(--stype-robot)"></span> PT Robot</span>
+                        <span><span class="trend-legend-dot trend-dot-robot"></span> PT Robot</span>
                         <strong>${m.byType.robot} <small>(${m.total > 0 ? (m.byType.robot/m.total*100).toFixed(1) : 0}%)</small></strong>
                     </div>
                     <div class="trend-tooltip-row">
-                        <span><span class="trend-legend-dot" style="background:var(--stype-bankhan)"></span> Bán khẩn</span>
+                        <span><span class="trend-legend-dot trend-dot-bankhan"></span> Bán khẩn</span>
                         <strong>${m.byType.bankhan} <small>(${m.total > 0 ? (m.byType.bankhan/m.total*100).toFixed(1) : 0}%)</small></strong>
                     </div>
                 </div>

@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612191701`
+> 📌 **Current Build Stamp:** `2612200947`
 
 ---
 
@@ -83,6 +83,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Nâng cấp & tinh gọn Làn 1 (Khung ứng dụng, Đăng nhập & Tổng quan) theo Design System v2 (Kết hợp A + B) (`[FEAT-336]`, build `v2612200947`).
 - Nền tảng Design System v2 (Kết hợp A + B) cô lập bằng @layer và tiền tố .ds-* (build v2612191701) (`[FEAT-335]`, commit `b89b3e0`, build `v2612191701`).
 - Nén gọn AGENTS.md dưới trần 24 KB (<= 21.500 B), sửa hướng dẫn CACHE_VERSION và đồng bộ chuẩn PTDTT 19/12/2026 (/learn) (`[FEAT-334]`, commit `5695cc6`).
 - Áp dụng animation chuyển Sáng/Tối lan tỏa vòng tròn 750ms (View Transitions API) cho PTDTT Manager (`[FEAT-332]`, commit `7354d4f`, build `v2612190903`).

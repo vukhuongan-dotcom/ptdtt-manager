@@ -631,7 +631,7 @@ const Auth = {
         const closeBtn = document.getElementById('modal-close');
         if (closeBtn) closeBtn.style.display = mandatory ? 'none' : '';
         Modal.open(mandatory ? 'Đổi mật khẩu bắt buộc lần đầu' : 'Đổi mật khẩu cá nhân', `
-            ${mandatory ? `<div class="sap-banner-info" style="margin-bottom:12px;padding:10px 12px;border-radius:8px;background:rgba(24,120,180,0.1);border-left:4px solid #1878B4;font-size:0.86rem;line-height:1.45;">
+            ${mandatory ? `<div class="sap-banner-info callout-bar callout-bar--info" style="margin-bottom:12px;display:block;">
                 Tài khoản <strong>${Utils.escapeHtml(session.title ? session.title + ' ' + session.name : session.name)}</strong> đang dùng mật khẩu mặc định trùng tên đăng nhập. Vui lòng đặt mật khẩu cá nhân mới (tối thiểu ${this.PASSWORD_MIN_LENGTH} ký tự, gồm chữ cái và chữ số) để ghi nhận trách nhiệm chuẩn bị / duyệt mổ chính xác.
             </div>` : ''}
             <form onsubmit="Auth.handleChangePassword(event)">

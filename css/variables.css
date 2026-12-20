@@ -23,7 +23,7 @@
     /* Thương hiệu */
     --primary: var(--navy-900);              /* 14,68:1 trên trắng — dùng làm chữ được */
     --primary-fill: var(--navy-900);
-    --on-primary: #FFFFFF;
+    --on-primary: var(--ds-text-inverse);
     --primary-light: var(--navy-700);
     --primary-dark: var(--navy-950);
     --primary-soft: var(--navy-50);          /* nền mục menu đang chọn, chip */
@@ -124,7 +124,7 @@
     --z-dropdown: 100; --z-sidebar: 200; --z-overlay: 300; --z-modal: 400; --z-toast: 500;
 
     /* Surface (MD3) */
-    --surface:           #FFFFFF;
+    --surface:           var(--ds-bg-surface);
     --surface-variant:   var(--slate-100);
     --surface-container: var(--slate-50);
     --on-surface:        var(--text-primary);
@@ -137,9 +137,9 @@
     --bg-primary:    var(--surface-2);   /* #0C1022 */
     --bg-secondary:  var(--surface-1);   /* #13192E */
     --bg-tertiary:   var(--surface-3);   /* #1A223D */
-    --bg-hover:      #202A4B;
+    --bg-hover:      var(--navy-800);
     --card-bg:       var(--surface-card);
-    --hover-bg:      #202A4B;
+    --hover-bg:      var(--navy-800);
 
     --border:        var(--border-default);
     --border-light:  var(--border-subtle);
@@ -148,15 +148,15 @@
     --glass-border:  var(--border-default);
     --glass-shadow:  var(--shadow-card);
 
-    --text-dark:      #6E7791;   /* chỉ trang trí */
-    --text-subtle:    #6E7791;
+    --text-dark:      var(--slate-500);   /* chỉ trang trí */
+    --text-subtle:    var(--slate-500);
 
     --primary:        var(--navy-300);   /* chữ/icon: 9,78:1 trên #141A30 */
     --primary-fill:   var(--navy-600);   /* nền nút: chữ trắng 5,10:1 */
-    --on-primary:     #FFFFFF;
+    --on-primary:     var(--ds-text-inverse);
     --primary-light:  var(--navy-200);
     --primary-dark:   var(--navy-700);
-    --primary-soft:   #1E2547;
+    --primary-soft:   var(--ds-accent-primary-soft);
     --primary-a10:    rgba(178, 193, 253, 0.10);
     --primary-a20:    rgba(178, 193, 253, 0.20);
     --accent:         var(--ocean-300);

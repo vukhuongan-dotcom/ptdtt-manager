@@ -17,15 +17,15 @@
     padding: 14px 18px;
     min-width: 320px;
     max-width: 420px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border-default, var(--border));
-    border-radius: var(--border-radius-sm);
-    box-shadow: var(--shadow-float);
+    background: var(--ds-bg-surface);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-sm);
+    box-shadow: var(--ds-shadow-sheet);
     border-left: 4px solid var(--primary);
     pointer-events: auto;
     transform: translateX(120%);
     opacity: 0;
-    transition: transform var(--transition-normal), opacity var(--transition-normal);
+    transition: transform var(--ds-motion-normal), opacity var(--ds-motion-normal);
 }
 
 .toast.show {
@@ -36,7 +36,7 @@
 .toast.hide {
     transform: translateX(120%);
     opacity: 0;
-    pointer-events: none !important;
+    pointer-events: none;
 }
 
 .toast-icon {
@@ -111,33 +111,33 @@
 
 /* Toast types */
 .toast--success { border-left-color: var(--success); }
-.toast--success .toast-icon { background: var(--state-success-bg, #F0FAED); color: var(--success); }
+.toast--success .toast-icon { background: var(--ds-ok-bg); color: var(--success); }
 .toast--success .toast-progress-bar { background: var(--success); }
 
 .toast--error { border-left-color: var(--danger); }
-.toast--error .toast-icon { background: var(--state-danger-bg, #FFF4F3); color: var(--danger); }
+.toast--error .toast-icon { background: var(--ds-danger-bg); color: var(--danger); }
 .toast--error .toast-progress-bar { background: var(--danger); }
 
 .toast--warning { border-left-color: var(--warning); }
-.toast--warning .toast-icon { background: var(--state-warning-bg, #FFF5EA); color: var(--warning); }
+.toast--warning .toast-icon { background: var(--ds-warn-bg); color: var(--warning); }
 .toast--warning .toast-progress-bar { background: var(--warning); }
 
 .toast--info { border-left-color: var(--info); }
-.toast--info .toast-icon { background: var(--state-info-bg, #F0F8FF); color: var(--info); }
+.toast--info .toast-icon { background: var(--ds-info-bg); color: var(--info); }
 .toast--info .toast-progress-bar { background: var(--info); }
 
 /* ===== CONFIRM DIALOG ===== */
 .confirm-overlay {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.4);
+    background: var(--ds-bg-backdrop);
     backdrop-filter: blur(4px);
-    z-index: 10001;
+    z-index: var(--ds-z-toast);
     display: flex;
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.25s ease;
+    transition: opacity var(--ds-motion-normal);
 }
 
 .confirm-overlay.show {
@@ -171,9 +171,9 @@
     font-size: 24px;
 }
 
-.confirm-icon--danger { background: var(--state-danger-bg, #FFF4F3); color: var(--danger); }
-.confirm-icon--warning { background: var(--state-warning-bg, #FFF5EA); color: var(--warning); }
-.confirm-icon--info { background: var(--state-info-bg, #F0F8FF); color: var(--info); }
+.confirm-icon--danger { background: var(--ds-danger-bg); color: var(--danger); }
+.confirm-icon--warning { background: var(--ds-warn-bg); color: var(--warning); }
+.confirm-icon--info { background: var(--ds-info-bg); color: var(--info); }
 
 .confirm-title {
     text-align: center;
@@ -220,7 +220,7 @@
 .confirm-btn-danger {
     background: var(--danger-fill, var(--state-danger-fill));
     border: 1px solid var(--danger-fill, var(--state-danger-fill));
-    color: #FFFFFF;
+    color: var(--ds-text-inverse);
 }
 
 .confirm-btn-danger:hover {
@@ -268,38 +268,10 @@
     font-size: 0.85rem;
 }
 
-/* Skeleton loading */
-.skeleton {
-    background: var(--surface-3, var(--bg-tertiary));
-    animation: uiSkeletonPulse 1.4s ease-in-out infinite;
-    border-radius: var(--border-radius-sm);
-}
-
-@keyframes skeleton-shimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
-
-.skeleton-card {
-    height: 120px;
-    border-radius: var(--border-radius);
-}
-
+/* Skeleton row helper (base .skeleton defined in components.css) */
 .skeleton-row {
     height: 48px;
     margin-bottom: 8px;
-}
-
-.skeleton-text {
-    height: 14px;
-    width: 60%;
-    margin-bottom: 8px;
-}
-
-.skeleton-title {
-    height: 20px;
-    width: 40%;
-    margin-bottom: 16px;
 }
 
 /* ===== Mobile adjustments ===== */

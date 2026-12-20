@@ -23,9 +23,9 @@
 .badge-danger  { background: rgba(220,38,38,0.12);    color: var(--danger); }
 .badge-neutral { background: var(--bg-tertiary);       color: var(--text-muted); }
 /* Solid variants */
-.badge-solid-primary { background: var(--primary-fill); color: var(--on-primary); }
-.badge-solid-success { background: var(--success); color: #fff; }
-.badge-solid-danger  { background: var(--danger);  color: #fff; }
+.badge-solid-primary { background: var(--ds-accent-primary); color: var(--ds-text-inverse); }
+.badge-solid-success { background: var(--success-fill); color: var(--ds-text-inverse); }
+.badge-solid-danger  { background: var(--danger-fill);  color: var(--ds-text-inverse); }
 
 /* ── Avatar ── */
 .avatar {
@@ -34,9 +34,9 @@
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    color: #fff;
+    color: var(--ds-text-inverse);
     flex-shrink: 0;
-    background: var(--gradient-accent);
+    background: var(--accent);
     font-size: var(--text-xs, 0.8rem);
     overflow: hidden;
 }
@@ -103,8 +103,8 @@
 .chip-remove {
     width: 16px; height: 16px;
     border-radius: 50%;
-    background: var(--text-muted);
-    color: #fff;
+    background: var(--ds-text-muted);
+    color: var(--ds-text-inverse);
     font-size: 12px;
     display: inline-flex;
     align-items: center;
@@ -344,9 +344,9 @@
     flex-wrap: wrap;
     gap: 3px;
     padding: 3px;
-    background: var(--surface-3, #F1F5F9);
-    border: 1px solid var(--border-default, #E2E8F0);
-    border-radius: var(--border-radius-sm, 8px);
+    background: var(--ds-bg-subtle);
+    border: 1px solid var(--ds-border-hairline);
+    border-radius: var(--ds-radius-sm);
 }
 .segmented-btn {
     display: inline-flex;
@@ -358,32 +358,28 @@
     border: 1px solid transparent;
     border-radius: 6px;
     background: transparent;
-    color: var(--text-secondary, #475569);
+    color: var(--ds-text-secondary);
     font-family: inherit;
     font-size: var(--text-sm, 0.8667rem);
     font-weight: 500;
     cursor: pointer;
     white-space: nowrap;
-    transition: background-color var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast), box-shadow var(--transition-fast);
+    transition: background-color var(--ds-motion-fast), color var(--ds-motion-fast), border-color var(--ds-motion-fast), box-shadow var(--ds-motion-fast);
 }
 .segmented-btn:hover {
-    color: var(--text-primary);
+    color: var(--ds-text-primary);
 }
 .segmented-btn.active {
-    background: var(--surface-1, #FFFFFF);
-    color: var(--text-heading, #1D2357);
-    border-color: var(--border-default, #E2E8F0);
+    background: var(--ds-bg-surface);
+    color: var(--ds-text-heading);
+    border-color: var(--ds-border-hairline);
     font-weight: 600;
-    box-shadow: var(--shadow-card);
-}
-[data-theme="dark"] .segmented-control {
-    background: var(--surface-3, #1A223D);
-    border-color: var(--border-default, #242E4F);
+    box-shadow: var(--ds-shadow-card);
 }
 [data-theme="dark"] .segmented-btn.active {
-    background: #1F2947;
-    color: #FFFFFF;
-    border-color: var(--border-strong, #3B4975);
+    background: var(--ds-bg-elevated);
+    color: var(--ds-text-inverse);
+    border-color: var(--ds-border-strong);
 }
 
 .callout-bar {
@@ -393,31 +389,31 @@
     padding: 10px 14px;
     border: none;
     border-left: 3px solid var(--callout-accent, var(--accent));
-    border-radius: 0 8px 8px 0;
-    background: var(--callout-bg, var(--primary-soft));
-    color: var(--callout-text, var(--text-primary));
+    border-radius: 0 var(--ds-radius-sm) var(--ds-radius-sm) 0;
+    background: var(--callout-bg, var(--ds-accent-primary-soft));
+    color: var(--callout-text, var(--ds-text-primary));
     font-size: var(--text-sm, 0.8667rem);
     line-height: 1.45;
 }
 .callout-bar--info {
-    border-left-color: var(--state-info, #006095);
-    background: var(--state-info-bg, #F0F8FF);
-    color: var(--text-primary);
+    border-left-color: var(--ds-info-border);
+    background: var(--ds-info-bg);
+    color: var(--ds-text-primary);
 }
 .callout-bar--success {
-    border-left-color: var(--state-success, #316A20);
-    background: var(--state-success-bg, #F0FAED);
-    color: var(--text-primary);
+    border-left-color: var(--ds-ok-border);
+    background: var(--ds-ok-bg);
+    color: var(--ds-text-primary);
 }
 .callout-bar--warning {
-    border-left-color: var(--state-warning-fill, #BF7900);
-    background: var(--state-warning-bg, #FFF5EA);
-    color: var(--text-primary);
+    border-left-color: var(--ds-warn-border);
+    background: var(--ds-warn-bg);
+    color: var(--ds-text-primary);
 }
 .callout-bar--danger {
-    border-left-color: var(--state-danger, #CB242D);
-    background: var(--state-danger-bg, #FFF4F3);
-    color: var(--text-primary);
+    border-left-color: var(--ds-danger-border);
+    background: var(--ds-danger-bg);
+    color: var(--ds-text-primary);
 }
 
 .ui-skeleton {
@@ -429,9 +425,9 @@
 }
 .ui-skeleton-row {
     width: 100%;
-    border-radius: var(--border-radius-sm, 8px);
-    background: var(--surface-3, #F1F5F9);
-    border: 1px solid var(--border-subtle, #EDF2F7);
+    border-radius: var(--ds-radius-sm);
+    background: var(--ds-bg-subtle);
+    border: 1px solid var(--ds-border-subtle);
     animation: uiSkeletonPulse 1.4s ease-in-out infinite;
 }
 
@@ -443,32 +439,32 @@
     justify-content: center;
     text-align: center;
     padding: 36px 20px;
-    border-radius: var(--border-radius, 12px);
-    background: var(--surface-1, #FFFFFF);
-    border: 1px dashed var(--border-strong, #CBD5E1);
-    color: var(--text-secondary);
+    border-radius: var(--ds-radius-lg);
+    background: var(--ds-bg-surface);
+    border: 1px dashed var(--ds-border-strong);
+    color: var(--ds-text-secondary);
     gap: 8px;
 }
 .ui-error-state {
     border-style: solid;
-    border-color: var(--border-default, #E2E8F0);
-    border-left: 3px solid var(--state-danger, #CB242D);
+    border-color: var(--ds-border-hairline);
+    border-left: 3px solid var(--ds-danger-border);
 }
 .ui-empty-icon,
 .ui-error-icon {
     width: 48px;
     height: 48px;
-    border-radius: 10px;
+    border-radius: var(--ds-radius-md);
     display: flex;
     align-items: center;
     justify-content: center;
-    background: var(--surface-3, #F1F5F9);
-    color: var(--text-muted);
+    background: var(--ds-bg-subtle);
+    color: var(--ds-text-muted);
     margin-bottom: 4px;
 }
 .ui-error-icon {
-    background: var(--state-danger-bg, #FFF4F3);
-    color: var(--state-danger, #CB242D);
+    background: var(--ds-danger-bg);
+    color: var(--ds-danger-text);
 }
 .ui-empty-title,
 .ui-error-title {
