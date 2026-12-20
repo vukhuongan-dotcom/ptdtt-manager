@@ -198,7 +198,7 @@
 .pln-month-events-hdr{display:flex;align-items:center;justify-content:space-between;padding:6px 10px;border-radius:10px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);font-size:0.82rem;font-weight:700;color:var(--ds-text-primary)}
 .pln-month-empty{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;border-radius:12px;border:1px dashed var(--ds-border-hairline);background:var(--ds-bg-subtle);font-size:0.82rem;color:var(--ds-text-muted)}
 #plans-page .pln-columns-scroll{width:100%;max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-[data-theme="dark"] #plans-page > .page-header{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #plans-page > .page-header{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
 [data-theme="dark"] #plans-page .pln-mini-cal-cell{background:var(--ds-bg-surface)}
 [data-theme="dark"] #plans-page .pln-mini-cal-cell.is-selected{background:var(--ds-accent-primary);color:var(--ds-text-inverse)}
 [data-theme="dark"] #plans-page .pln-shcm-badge{background:rgba(16,185,129,0.18);color:#6EE7B7;border-color:rgba(110,231,183,0.35)}

@@ -152,8 +152,8 @@ const ReportsPage = {
         return `
         <div class="card rpt-empty-card" style="background:var(--state-warning-bg, #FFF5EA);border:1px solid var(--border-default, #E2E8F0)">
             <div class="rpt-weekend-icon">${this._ico('calendar', 28)}</div>
-            <p style="font-size:1rem;font-weight:700;color:#92400e;margin-bottom:6px">${this.getDayOfWeek(this.selectedDate)} — Không trực khoa thường quy</p>
-            <p style="font-size:0.85rem;color:#a16207;margin-bottom:12px">Thứ bảy và Chủ nhật thường quy không có báo cáo trực khoa 16h</p>
+            <p style="font-size:1rem;font-weight:700;color:var(--ds-warn-text);margin-bottom:6px">${this.getDayOfWeek(this.selectedDate)} — Không trực khoa thường quy</p>
+            <p style="font-size:0.85rem;color:var(--ds-warn-text);margin-bottom:12px">Thứ bảy và Chủ nhật thường quy không có báo cáo trực khoa 16h</p>
             <div>
                 <button class="btn btn-primary btn-sm" onclick="ReportsPage.openReport16hForm('${this.selectedDate}')">
                     ${this._ico('file-text', 15)} Tạo báo cáo ngày làm bù / trực đặc biệt
@@ -336,8 +336,8 @@ const ReportsPage = {
         return items.map(r => `<tr onclick="ReportsPage.viewDate('${r.date}')" class="rpt-tr-clickable ${r.date === this.selectedDate ? 'report-row-active' : ''}">
             <td><strong>${this.formatDateShort(r.date)}</strong><br><span class="rpt-td-date-muted">${this.getDayOfWeek(r.date)}</span></td>
             <td class="rpt-td-center-bold">${r.totalPatients || '—'}</td>
-            <td style="text-align:center;color:#22c55e">${r.admissions || '0'}</td>
-            <td style="text-align:center;color:#f59e0b">${r.discharges || '0'}</td>
+            <td style="text-align:center;color:var(--ds-ok-text)">${r.admissions || '0'}</td>
+            <td style="text-align:center;color:var(--ds-warn-text)">${r.discharges || '0'}</td>
             <td class="rpt-td-center">${r.surgeryTotal || '0'}</td>
             <td class="rpt-td-secondary">${r.reporterName || '—'}</td>
             <td><button class="btn-icon" onclick="event.stopPropagation();ReportsPage.viewDate('${r.date}')" title="Xem" aria-label="Xem báo cáo">${this._ico('eye', 15)}</button></td>
@@ -348,10 +348,10 @@ const ReportsPage = {
         return items.map(r => `<tr onclick="ReportsPage.viewDate('${r.date}', 'report7h')" class="rpt-tr-clickable ${r.date === this.selectedDate ? 'report-row-active' : ''}">
             <td><strong>${this.formatDateShort(r.date)}</strong><br><span class="rpt-td-date-muted">${this.getDayOfWeek(r.date)}</span></td>
             <td class="rpt-td-center-bold">${r.totalPatients || '—'}</td>
-            <td style="text-align:center;color:#ef4444">${r.fromHSCC || '—'}</td>
-            <td style="text-align:center;color:#3b82f6">${r.fromHoiTinh || '—'}</td>
-            <td style="text-align:center;color:#7c3aed">${r.fromICU || '—'}</td>
-            <td style="text-align:center;color:#22c55e">${r.fromGiaiAp || '—'}</td>
+            <td style="text-align:center;color:var(--ds-danger-text)">${r.fromHSCC || '—'}</td>
+            <td style="text-align:center;color:var(--ds-info-text)">${r.fromHoiTinh || '—'}</td>
+            <td style="text-align:center;color:var(--ds-ap-nsth-soft-fg)">${r.fromICU || '—'}</td>
+            <td style="text-align:center;color:var(--ds-ok-text)">${r.fromGiaiAp || '—'}</td>
             <td class="rpt-td-secondary">${r.reporterName || '—'}</td>
             <td><button class="btn-icon" onclick="event.stopPropagation();ReportsPage.viewDate('${r.date}', 'report7h')" title="Xem" aria-label="Xem báo cáo 7h">${this._ico('eye', 15)}</button></td>
         </tr>`).join('');

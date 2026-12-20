@@ -175,7 +175,8 @@
 .rpt-hc-chip.is-purple{background:var(--ds-ap-nsth-soft-bg);color:var(--ds-ap-nsth-soft-fg)}
 [data-theme="dark"] .rpt-hc-chip.is-op{background:rgba(56,189,248,.16);color:#7dd3fc}
 [data-theme="dark"] .rpt-hc-chip.is-purple{background:rgba(167,139,250,.16);color:#d8b4fe}
-[data-theme="dark"] #reports-page>.page-header.rpt-header-row{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #reports-page>.page-header.rpt-header-row{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
+.rpt-empty-card .btn{min-height:44px;padding:10px 16px}
 .rpt-mobile-form .rpt-form-2col,.rpt-mobile-form .rpt-form-3col,.rpt-mobile-form .rpt-form-4col-surgery,.rpt-mobile-form .rpt-form-4col-surgery-mb{display:grid;grid-template-columns:1fr !important;gap:10px !important}
 .rpt-mobile-form .rpt-summary-cell,.rpt-mobile-form .rpt-7h-source-cell{display:flex !important;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px !important;text-align:left !important}
 .rpt-mobile-form .rpt-summary-label,.rpt-mobile-form .rpt-7h-source-lbl{font-size:.95rem !important;font-weight:700;margin-bottom:0 !important;text-align:left}

@@ -788,7 +788,8 @@ const App = {
         const staffRec = (typeof Store !== 'undefined' && Store.getById)
             ? (Store.getById('staff', Number(session.staffId)) || null)
             : null;
-        const avatarColor = (staffRec && staffRec.color) || session.color || 'var(--primary-fill)';
+        const rawAvatarColor = (staffRec && staffRec.color) || session.color || 'var(--primary-fill)';
+        const avatarColor = (typeof Utils !== 'undefined' && Utils.safeAvatarColor) ? Utils.safeAvatarColor(rawAvatarColor) : rawAvatarColor;
         const displayName = session.name || session.username || 'Tài khoản';
         const initials = (typeof Utils !== 'undefined' && Utils.getInitials) ? Utils.getInitials(displayName) : 'NV';
         const hasPhoto = session.staffId && (typeof STAFF_PHOTO_IDS !== 'undefined') && STAFF_PHOTO_IDS.has(Number(session.staffId));

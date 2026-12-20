@@ -57,16 +57,18 @@ global.Utils = {
             '--chart-3': '#41822E',
             '--chart-4': '#D97706',
             '--chart-5': '#EC3E6D',
-            '--chart-6': '#0D9488',
+            '--chart-6': '#4E5568',
             '--border': '#cbd5e1',
             '--text-primary': '#0f172a',
             '--text-secondary': '#475569',
-            '--text-muted': '#64748b'
+            '--text-muted': '#525B6E'
         };
         return vars[name] || '#000000';
     },
     formatDate: (d) => d,
-    getStaffName: (id) => `BS #${id}`
+    getStaffName: (id) => `BS #${id}`,
+    escapeHtml: (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'),
+    normalizePatientName: (s) => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase()
 };
 global.Auth = {
     getSession: () => ({ isAdmin: true, staffId: 2, name: 'BS. Quản trị' })
@@ -425,9 +427,9 @@ runTest('TC-11', 'Đồng nhất số liệu giữa DOM UI, Xuất Excel (3 Shee
         SurgeryStatsPage.summaryCohortFilter = 'all';
         const tab2Html = SurgeryStatsPage._renderSummaryTable(inRangeSurgeries, eligibleDocs);
         assert(tab2Html.includes('Tất cả có ca (38) / Danh bạ (45)'), 'Tab 2 phải hiển thị thanh lọc Cohort chuẩn 38/45');
-        assert(tab2Html.includes('🏥 BS Cơ hữu Khoa (11/11)'), 'Tab 2 phải hiển thị 11/11 BS cơ hữu có ca');
-        assert(tab2Html.includes('🎓 BS Học viên (2/8)'), 'Tab 2 phải hiển thị 2/8 BS học viên');
-        assert(tab2Html.includes('🤝 BS Phối hợp ngoài khoa (25/26)'), 'Tab 2 phải hiển thị 25/26 BS ngoài khoa');
+        assert(tab2Html.includes('BS Cơ hữu Khoa (11/11)'), 'Tab 2 phải hiển thị 11/11 BS cơ hữu có ca');
+        assert(tab2Html.includes('BS Học viên (2/8)'), 'Tab 2 phải hiển thị 2/8 BS học viên');
+        assert(tab2Html.includes('BS Phối hợp ngoài khoa (25/26)'), 'Tab 2 phải hiển thị 25/26 BS ngoài khoa');
         assert(tab2Html.includes('>117</div>'), 'Tab 2 phải hiển thị thẻ Đường mổ Robot: 117');
         assert(tab2Html.includes('>116</div>'), 'Tab 2 phải hiển thị thẻ Loại mổ Robot: 116');
 
@@ -445,7 +447,9 @@ runTest('TC-11', 'Đồng nhất số liệu giữa DOM UI, Xuất Excel (3 Shee
 
         const sheet2 = exportedSheets['Chi tiet'];
         assert.strictEqual(sheet2.length - 1, 2749, 'Sheet 2 Chi tiet phải có đúng 2.749 dòng dữ liệu');
-        const sheet2SubAxes = sheet2.slice(1).map(r => r[7]);
+        const subAxisColIdx = sheet2[0].findIndex(h => String(h).includes('Phân nhóm con'));
+        assert(subAxisColIdx >= 0, 'Sheet 2 phải có cột Phân nhóm con');
+        const sheet2SubAxes = sheet2.slice(1).map(r => r[subAxisColIdx]);
         assert(sheet2SubAxes.includes('Cắt ĐT Sigma'), 'Sheet 2 cột Phân nhóm con phải có nhãn tiếng Việt chuẩn');
 
         // Check 2-page Doctor Profile Export & KPI 1 for BS. Phạm Vĩnh Phú (id = 7)
@@ -539,10 +543,13 @@ runTest('TC-15', '100% Tiếng Việt thuần túy trên 6 trục và 19 phân n
 });
 
 // =========================================================================
-// TC-16: CSS Bundle & Synchronous Versioning (2611060526)
+// TC-16: CSS Bundle & Synchronous Versioning (dynamic from index.html)
 // =========================================================================
-runTest('TC-16', 'Đồng bộ CSS Bundle (css/app.bundle.css), ảnh avatar BS (gồm BS Phương ID 16) + 19 ĐD/HL/TK (gồm ĐD Trưởng Thùy ID 3, ĐD Oanh ID 49, ĐD Bích Châu ID 51, ĐD Thanh Trúc ID 52) và phiên bản 2611060526 trên toàn hệ thống', () => {
-    const EXPECTED_VER = '2611060526';
+runTest('TC-16', 'Đồng bộ CSS Bundle (css/app.bundle.css), ảnh avatar BS (gồm BS Phương ID 16) + 19 ĐD/HL/TK (gồm ĐD Trưởng Thùy ID 3, ĐD Oanh ID 49, ĐD Bích Châu ID 51, ĐD Thanh Trúc ID 52) và phiên bản build động trên toàn hệ thống', () => {
+    const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
+    const verMatch = indexHtml.match(/SW_BUILD_VER\s*=\s*'(\d+)'/);
+    assert(verMatch, 'index.html phải khai báo SW_BUILD_VER');
+    const EXPECTED_VER = verMatch[1];
     const bundlePath = path.join(ROOT_DIR, 'css/app.bundle.css');
     assert(fs.existsSync(bundlePath), 'css/app.bundle.css phải tồn tại');
     const bundleContent = fs.readFileSync(bundlePath, 'utf8');
@@ -550,14 +557,14 @@ runTest('TC-16', 'Đồng bộ CSS Bundle (css/app.bundle.css), ảnh avatar BS 
         assert(bundleContent.includes(sel), `css/app.bundle.css phải chứa ${sel}`);
     });
 
-    const indexHtml = fs.readFileSync(path.join(ROOT_DIR, 'index.html'), 'utf8');
     assert(indexHtml.includes(`SW_BUILD_VER = '${EXPECTED_VER}'`), 'index.html SW_BUILD_VER phải khớp');
     assert(indexHtml.includes(`REQUIRED_VER = '${EXPECTED_VER}'`), 'index.html REQUIRED_VER phải khớp');
     assert(indexHtml.includes(`css/app.bundle.css?v=${EXPECTED_VER}`), 'index.html css bundle link phải khớp');
-    assert(indexHtml.includes(`js/surgery-stats.js?v=${EXPECTED_VER}`), 'index.html surgery-stats.js link phải khớp');
 
     const swJs = fs.readFileSync(path.join(ROOT_DIR, 'sw.js'), 'utf8');
-    assert(swJs.includes(`const CACHE_NAME = 'ptdtt-v${EXPECTED_VER}';`), 'sw.js CACHE_NAME phải khớp');
+    assert(swJs.includes(`const CACHE_VERSION = '${EXPECTED_VER}';`), 'sw.js CACHE_VERSION phải khớp');
+    assert(swJs.includes(`const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;`), 'sw.js CACHE_NAME phải nối từ CACHE_VERSION');
+    assert(swJs.includes("'/js/surgery-stats.js'"), 'sw.js phải khai báo /js/surgery-stats.js (lazy module)');
 
     const storeJs = fs.readFileSync(path.join(ROOT_DIR, 'js/store.js'), 'utf8');
     assert(storeJs.includes(`const CLIENT_BUILD = ${EXPECTED_VER};`), 'store.js CLIENT_BUILD phải khớp');

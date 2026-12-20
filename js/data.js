@@ -84,7 +84,7 @@ const SAMPLE_STAFF = [
         "gender": "Nam"
     },
     {
-        "color": "#14b8a6",
+        "color": "#1878B4",
         "cơHữu": false,
         "email": "chinguyenvo@outlook.com",
         "id": 6,
@@ -209,7 +209,7 @@ const SAMPLE_STAFF = [
         "gender": "Nam"
     },
     {
-        "color": "#14b8a6",
+        "color": "#1878B4",
         "cơHữu": true,
         "email": "phamthaot84@gmail.com",
         "id": 24,
@@ -362,7 +362,7 @@ const SAMPLE_STAFF = [
         "gender": "Nữ"
     },
     {
-        "color": "#14b8a6",
+        "color": "#1878B4",
         "cơHữu": true,
         "email": "thutranglee1102@gmail.com",
         "id": 33,

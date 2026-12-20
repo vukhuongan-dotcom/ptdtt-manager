@@ -425,7 +425,11 @@ class TestFeat255SurgicalColumnsAndWarning(unittest.TestCase):
         )
         page.goto(INDEX_URL, wait_until="load")
         page.evaluate(
-            f"""() => {{
+            f"""async () => {{
+                if (typeof window.__ptdttEnsureClinicalScripts === 'function') {{
+                    await window.__ptdttEnsureClinicalScripts();
+                    if (typeof App !== 'undefined' && App._syncCorePages) App._syncCorePages();
+                }}
                 const style = document.createElement('style');
                 style.textContent = '#modal, #modal-overlay {{ transition: none !important; animation: none !important; transform: none !important; }}';
                 document.head.appendChild(style);

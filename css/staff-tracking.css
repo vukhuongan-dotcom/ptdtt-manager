@@ -91,7 +91,7 @@
 @media (max-width:768px){
 #staff-tracking-page.st-page{display:flex;flex-direction:column;gap:10px;width:100%;max-width:100%;min-width:0;overflow-x:clip}
 #staff-tracking-page>.page-header{flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;padding:10px 12px;margin-bottom:0;border-radius:var(--ds-radius-lg);background:var(--ds-accent-primary);color:#fff;box-shadow:var(--ds-shadow-card)}
-[data-theme="dark"] #staff-tracking-page>.page-header{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #staff-tracking-page>.page-header{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
 .st-header-title-wrap{flex:1 1 auto;min-width:0}
 #staff-tracking-page>.page-header .page-title{font-size:1rem;font-weight:700;background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#fff;color:#fff;margin:0;display:flex;align-items:center;gap:6px;white-space:nowrap}
 #staff-tracking-page>.page-header .page-subtitle{display:none}
@@ -120,6 +120,7 @@
 .st-day-pill-badge{font-size:.8rem;font-weight:700;padding:1px 6px;border-radius:var(--ds-radius-pill);background:var(--ds-ok-bg);color:var(--ds-ok-text)}
 .st-day-pill-badge.has-absent{background:var(--ds-danger-bg);color:var(--ds-danger-text)}
 .st-day-pill.is-active .st-day-pill-badge{background:rgba(255,255,255,.22);color:#fff}
+[data-theme="dark"] .st-day-pill.is-active .st-day-pill-badge{background:rgba(12,16,34,.45);color:#FFFFFF}
 .st-mobile-filter-strip .filter-btn{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:8px 12px;border-radius:var(--ds-radius-pill);font-size:.8rem;font-weight:600;touch-action:manipulation}
 .st-mobile-search-bar{display:flex;align-items:center;gap:8px}
 .st-mobile-search-input{flex:1 1 auto;min-width:0;min-height:44px;font-size:16px !important}

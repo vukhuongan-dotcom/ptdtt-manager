@@ -2168,7 +2168,7 @@ const SurgeryApprovalPage = {
             <p style="color:var(--text-secondary);font-size:14px;margin-bottom:12px;">
                 ${baseList.length > 0 && this._filters.status !== 'all'
                     ? `Hiện có tổng cộng <strong>${baseList.length} ca</strong> trong danh sách mở của khoa.`
-                    : (App.isSuperAdmin() ? 'Bấm nút <strong>"Tạo 16 ca TEST"</strong> phía trên để khởi tạo dữ liệu mẫu đủ các tình huống lâm sàng.' : 'Các ca mổ dự kiến trên Lịch mổ tuần sẽ tự động hiển thị tại đây.')}
+                    : 'Các ca mổ dự kiến trên Lịch mổ tuần sẽ tự động hiển thị tại đây.'}
             </p>
             ${baseList.length > 0 && this._filters.status !== 'all' ? `
             <button type="button" class="sap-btn sap-btn--primary" onclick="SurgeryApprovalPage.setFilter('status', 'all')">

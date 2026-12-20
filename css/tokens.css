@@ -16,7 +16,7 @@
   --leaf-50: #F0FAED; --leaf-200: #C6E8BD; --leaf-300: #A0D593; --leaf-400: #73BC61; --leaf-500: #54A83C;
   --leaf-600: #41822E; --leaf-700: #316A20; --leaf-800: #1F520E; /* Xanh nõn chuối logo (#90C03C = 400) — trang trí, KHÔNG làm chữ */
   /* Trung tính ngả navy — nền, viền, chữ */
-  --slate-50: #F4F7FD; --slate-100: #E9EDF5; --slate-200: #D8DCE7; --slate-600: #697082; --slate-700: #535A6E; /* Cảnh báo / Mổ yêu cầu */
+  --slate-50: #F4F7FD; --slate-100: #E9EDF5; --slate-200: #D8DCE7; --slate-600: #525B6E; --slate-700: #535A6E; /* Cảnh báo / Mổ yêu cầu */
   --amber-50: #FFF5EA; --amber-100: #FDE9D4; --amber-200: #F8D6AF; --amber-300: #EEB97C; --amber-400: #DC9536; --amber-500: #BF7900;
   --amber-600: #9B6200; --amber-700: #7E4F00; --amber-800: #613B00; /* Nguy hiểm / Bán khẩn */
   --red-50: #FFF4F3; --red-200: #FFCFCA; --red-500: #EB4848;
@@ -48,7 +48,7 @@
   --text-primary: #262D40;
   --text-heading: #1D2357;
   --text-secondary: #535A6E;
-  --text-muted: #697082;
+  --text-muted: #525B6E;
   --text-link: #006095;
   --text-on-brand: #FFFFFF;
   /* Thương hiệu */
@@ -109,11 +109,11 @@
   --stype-robot-on: #FFFFFF;
   /* Biểu đồ — thứ tự series */
   --chart-1: #333C83;
-  --chart-2: #3492D3;
-  --chart-3: #41822E;
+  --chart-2: #006095;
+  --chart-3: #316A20;
   --chart-4: #613B00;
-  --chart-5: #EC3E6D;
-  --chart-6: #848A9B;
+  --chart-5: #B01247;
+  --chart-6: #4E5568;
   --shadow-card: 0 1px 2px rgba(17, 21, 66, 0.05);
   --shadow-float: 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06);
   --shadow-sm: var(--shadow-card);
@@ -196,10 +196,10 @@
   --stype-bankhan-on: #FFFFFF;
   --stype-robot-on: #111542;
   /* Biểu đồ — thứ tự series */
-  --chart-1: #7182DF;
+  --chart-1: #9BB0FF;
   --chart-2: #96CBF5;
   --chart-3: #C6E8BD;
-  --chart-4: #BF7900;
+  --chart-4: #F0B342;
   --chart-5: #FF708D;
   --chart-6: #A0A6B5;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);

@@ -126,7 +126,7 @@ const StaffTrackingPage = {
                     <div class="st-summary-date">${new Date().toLocaleDateString('vi-VN', {weekday:'long', day:'numeric', month:'numeric', year:'numeric'})}</div>
                 </div>
                 <div class="st-summary-ratio-right">
-                    <div style="font-size:1.4rem;font-weight:800;color:${isLow ? '#ef4444' : '#22c55e'}">${present}/${allStaff.length}</div>
+                    <div style="font-size:1.4rem;font-weight:800;color:${isLow ? 'var(--ds-danger-text)' : 'var(--ds-ok-text)'}">${present}/${allStaff.length}</div>
                     <div class="st-summary-pct">có mặt (${pct}%)</div>
                 </div>
             </div>

@@ -224,7 +224,7 @@ const RoomsPage = {
             return `
                 <div class="pod-section" data-pod-section="${pod.id}">
                     <div class="pod-section-header ${pod.classSuffix}">
-                        <div class="pod-section-title" style="color:${pod.color}">
+                        <div class="pod-section-title">
                             <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:${pod.color}"></span>
                             <span>${pod.title}</span>
                             <span style="font-size:0.8rem;font-weight:500;color:var(--text-secondary)">(${pod.desc})</span>

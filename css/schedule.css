@@ -216,7 +216,8 @@ tr[data-group] .schedule-pos-label{background:rgba(0,0,0,0.02)}
 .sched-picker-select{-webkit-appearance:none;appearance:none;height:44px;padding:10px 34px 10px 12px;background-color:var(--ds-bg-subtle);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px;color:var(--ds-text-primary)}
 .sched-picker-footer{position:sticky;bottom:0;background:var(--ds-bg-subtle);padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px)) !important;margin-top:4px}
 .sched-picker-footer .btn{min-height:44px;flex:1 1 auto}
-[data-theme="dark"] #schedule-page > .page-header{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #schedule-page > .page-header{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] .sched-view-btn.active,[data-theme="dark"] .schedule-day-pill.today .sched-pill-name{color:var(--ds-info-text)}
 [data-theme="dark"] .schedule-duty-pill.sched-pill-self{background:rgba(56,189,248,0.18);border-color:var(--ds-info-border);color:#E0F2FE}
 .schedule-nav{flex-wrap:wrap;gap:8px}
 .schedule-nav .schedule-week-label{flex:1 1 150px;min-width:0}

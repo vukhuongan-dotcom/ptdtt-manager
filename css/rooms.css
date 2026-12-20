@@ -60,7 +60,7 @@
 .room-role-bs{background:var(--ds-accent-primary-soft);color:var(--ds-text-heading)}
 .room-role-nt{background:var(--ds-warn-bg);color:var(--ds-warn-text)}
 .room-role-ch{background:var(--ds-ap-nsth-soft-bg);color:var(--ds-ap-nsth-soft-fg)}
-.room-role-hv{background:rgba(249,115,22,.14);color:#c2410c}
+.room-role-hv{background:rgba(249,115,22,.14);color:#9A3412}
 [data-theme="dark"] .room-role-ch{background:rgba(167,139,250,.18);color:#d8b4fe}
 [data-theme="dark"] .room-role-hv{background:rgba(251,146,60,.18);color:#fdba74}
 .rooms-legend{padding:14px 20px}
@@ -74,13 +74,19 @@
 .room-card-pod1{border-top:3px solid #dc2626}.room-card-pod1 .room-card-header{background:#b91c1c}
 .room-card-pod2{border-top:3px solid #d97706}.room-card-pod2 .room-card-header{background:#b45309}
 .room-card-pod3{border-top:3px solid #059669}.room-card-pod3 .room-card-header{background:#047857}
-.pod-badge{font-size:.8rem;font-weight:800;padding:2px 8px;border-radius:var(--ds-radius-md);background:rgba(255,255,255,.28);color:#fff;letter-spacing:.03em;margin-right:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.pod-badge{font-size:.8rem;font-weight:800;padding:2px 8px;border-radius:var(--ds-radius-md);background:rgba(12,16,34,0.42);color:#fff;letter-spacing:.03em;margin-right:6px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
 .pod-section{margin-bottom:24px}
 .pod-section-header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;border-radius:var(--ds-radius-lg);margin-bottom:14px}
 .pod-section-header.pod1{background:rgba(239,68,68,.08);border-left:4px solid #ef4444}
 .pod-section-header.pod2{background:rgba(245,158,11,.08);border-left:4px solid #f59e0b}
 .pod-section-header.pod3{background:rgba(16,185,129,.08);border-left:4px solid #10b981}
 .pod-section-title{font-size:1.05rem;font-weight:700;display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:var(--ds-text-heading)}
+.pod-section-header.pod1 .pod-section-title{color:#B91C1C}
+.pod-section-header.pod2 .pod-section-title{color:#92400E}
+.pod-section-header.pod3 .pod-section-title{color:#047857}
+[data-theme="dark"] .pod-section-header.pod1 .pod-section-title{color:#FCA5A5}
+[data-theme="dark"] .pod-section-header.pod2 .pod-section-title{color:#FCD34D}
+[data-theme="dark"] .pod-section-header.pod3 .pod-section-title{color:#6EE7B7}
 #rooms-search-clear[hidden]{display:none !important}
 @media (max-width:768px){
 #rooms-page-container.rm-page{display:flex;flex-direction:column;gap:10px;width:100%;max-width:100%;min-width:0;overflow-x:clip}

@@ -117,7 +117,7 @@
 .rsch-card-more-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-size:1.2rem;font-weight:800;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation}
 .rsch-msettings-footer{position:sticky;bottom:0;background:var(--ds-bg-subtle);padding:10px 0 calc(8px + env(safe-area-inset-bottom,0px)) !important}
 .rsch-msettings-footer .btn{min-height:44px;flex:1 1 auto}
-[data-theme="dark"] #research-page > .page-header{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #research-page > .page-header{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
 [data-theme="dark"] .rsch-mobile-next-card,[data-theme="dark"] .rsch-card-more-btn,[data-theme="dark"] .rsch-sheet-btn{background:var(--ds-bg-surface);color:var(--ds-text-primary)}
 [data-theme="dark"] .rsch-mnext-kicker{color:#38BDF8}
 [data-theme="dark"] .rsch-mnext-badge{background:rgba(56,189,248,0.18);color:#7DD3FC}

@@ -63,7 +63,7 @@ const Utils = {
         const hasPhoto = !isDeparted && sid && (typeof STAFF_PHOTO_IDS !== 'undefined') && STAFF_PHOTO_IDS.has(Number(sid));
         const name = (staff && staff.name) || options.name || '';
         const initials = Utils.getInitials(name || 'NV');
-        const color = (staff && staff.color) || options.color || '#1D2357';
+        const color = Utils.safeAvatarColor((staff && staff.color) || options.color || '#1D2357');
         const extraClass = options.extraClass ? ' ' + options.extraClass : '';
         const extraStyle = options.extraStyle ? options.extraStyle : '';
 
@@ -310,15 +310,47 @@ const Utils = {
         return ext ? ext.name : 'N/A';
     },
 
+    safeAvatarColor(color) {
+        const raw = String(color || '').trim();
+        if (!raw) return '#1D2357';
+        const m = raw.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+        if (!m) return raw;
+        let hex = m[1];
+        if (hex.length === 3) hex = hex[0] + hex[0] + hex[1] + hex[1] + hex[2] + hex[2];
+        let r = parseInt(hex.slice(0, 2), 16);
+        let g = parseInt(hex.slice(2, 4), 16);
+        let b = parseInt(hex.slice(4, 6), 16);
+        const lum = (rr, gg, bb) => {
+            const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+            return 0.2126 * f(rr) + 0.7152 * f(gg) + 0.0722 * f(bb);
+        };
+        const ratio = (rr, gg, bb) => (1.05) / (lum(rr, gg, bb) + 0.05);
+        // Darken bright custom/legacy avatar colors iteratively until WCAG AA (>= 4.7:1 vs #FFFFFF)
+        if (ratio(r, g, b) < 4.7) {
+            let factor = 0.92;
+            for (let i = 0; i < 12; i++) {
+                const nr = Math.round(r * factor);
+                const ng = Math.round(g * factor);
+                const nb = Math.round(b * factor);
+                if (ratio(nr, ng, nb) >= 4.7) {
+                    return '#' + [nr, ng, nb].map(v => v.toString(16).padStart(2, '0')).join('');
+                }
+                factor -= 0.06;
+            }
+            return '#1D2357';
+        }
+        return '#' + hex.toLowerCase();
+    },
+
     getStaffColor(id) {
         const s = Store.getById('staff', id);
-        if (s) return s.color;
+        if (s) return Utils.safeAvatarColor(s.color);
         const ext = (Store.getAll('externalDoctors') || []).find(d => d.id === id);
-        return ext ? ext.color : '#64748b';
+        return ext ? Utils.safeAvatarColor(ext.color) : '#475569';
     },
 
     randomColor() {
-        const colors = ['#1878B4','#8b5cf6','#10b981','#f59e0b','#ec4899','#3b82f6','#14b8a6','#f97316','#a855f7'];
+        const colors = ['#1D2357','#006095','#316A20','#92400E','#A90042','#4F2494','#1878B4','#9A3412','#4338CA'];
         return colors[Math.floor(Math.random() * colors.length)];
     },
 

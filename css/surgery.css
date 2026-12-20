@@ -34,3 +34,4 @@
 
 
 @media (max-width:768px){.surg-day-focus-header .btn-sm{min-height:var(--ds-touch-sm);padding:0 12px;display:inline-flex;align-items:center}}
+[data-theme="dark"] .surgery-day-pill.today .surg-pill-name,[data-theme="dark"] .surg-view-btn.active{color:var(--ds-info-text)}

@@ -39,7 +39,7 @@
     --ds-text-primary: var(--text-primary, #262D40);
     --ds-text-heading: var(--text-heading, #1D2357);
     --ds-text-secondary: var(--text-secondary, #535A6E);
-    --ds-text-muted: var(--text-muted, #697082);
+    --ds-text-muted: var(--text-muted, #525B6E);
     --ds-text-inverse: #FFFFFF;
 
     /* Brand Interactive Accents */

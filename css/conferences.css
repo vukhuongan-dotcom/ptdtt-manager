@@ -38,7 +38,7 @@
 .cp-stat-pres .cp-stat-num{color:var(--primary)}
 .cp-stat-person .cp-stat-num{color:#7c3aed}
 .cp-stat-lang .cp-stat-num{color:#2563eb}
-.cp-stat-lang-vi .cp-stat-num{color:#059669}
+.cp-stat-lang-vi .cp-stat-num{color:#047857}
 .cp-stat-unit{font-size:0.8rem;color:var(--ds-text-muted);font-weight:500}
 .cp-pres-list{border-top:1px solid var(--ds-border-subtle);border-bottom:1px solid var(--ds-border-subtle);margin-bottom:14px}
 .cp-day-block{border-bottom:1px solid var(--ds-border-subtle)}
@@ -145,7 +145,7 @@
 #conferences-page .cp-footer-mobile{width:100%;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 #conferences-page .cp-mobile-add-pres-btn{min-height:44px;padding:8px 14px}
 #conferences-page .cp-card-more-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-size:1.25rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
-[data-theme="dark"] #conferences-page > .page-header{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #conferences-page > .page-header{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
 [data-theme="dark"] #conferences-page .cp-card{background:var(--ds-bg-surface);border-color:var(--ds-border-hairline)}
 [data-theme="dark"] #conferences-page .cp-mobile-pres-toggle,[data-theme="dark"] #conferences-page .cp-pres-mobile-more,[data-theme="dark"] #conferences-page .cp-card-more-btn,[data-theme="dark"] .conf-sheet-btn,[data-theme="dark"] .conf-sheet-meta{background:var(--ds-bg-surface);color:var(--ds-text-primary)}
 .cp-stat-person-btn,.cp-empty-add-btn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
