@@ -443,4 +443,14 @@
     align-items: center;
     gap: 6px;
   }
+
+  .ds-doc-box[hidden],
+  .ds-doc-grid[hidden],
+  .ds-tab-pair[hidden],
+  .ds-field[hidden],
+  .ds-help[hidden],
+  .ds-chip-row[hidden],
+  #usf-sheet [hidden] {
+    display: none;
+  }
 }

@@ -537,7 +537,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'bot',
                 title: 'Bước 3: PTV Chính, Robot Hinotori & Lưu Lịch',
-                desc: 'Ca thường chọn PTV Trong/Ngoài khoa; ca Robot chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng và khóa cứng Trực Khoa. Lưu xong không tự mở in P.CTXH (A5); dùng nút "Lưu & Sang Duyệt mổ" khi cần duyệt vượt cột.',
+                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng và khóa cứng Trực Khoa. Lưu xong không tự mở in P.CTXH (A5); dùng nút "Lưu & Sang Duyệt mổ" khi cần duyệt vượt cột.',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];

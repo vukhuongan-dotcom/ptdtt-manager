@@ -317,6 +317,36 @@ class TestUnifiedSurgeryFormLane2(unittest.TestCase):
                 self.assertEqual(pools["p2"], [11, 12, 10, 46])
                 self.assertTrue(set(pools["p2"]).isdisjoint(set(pools["p3"])))
 
+                # BUG-342: Robot hides standard BS phu 1 wrap completely; non-Robot always opens BS phu 1 & requires it
+                rbt_vis = page.evaluate("""() => ({
+                    stdDisplay: getComputedStyle(document.getElementById('usf-std-assist-wrap')).display,
+                    rbtDisplay: getComputedStyle(document.getElementById('usf-robot-assist-wrap')).display,
+                    stdEmpty: document.getElementById('usf-std-assist-grid').innerHTML.trim() === ''
+                })""")
+                self.assertEqual(rbt_vis["stdDisplay"], "none", f"Standard BS phu 1 leaked on Robot: {rbt_vis}")
+                self.assertNotEqual(rbt_vis["rbtDisplay"], "none", f"Robot assist wrap hidden on Robot: {rbt_vis}")
+                self.assertTrue(rbt_vis["stdEmpty"])
+
+                for stype in ("chuongtrinh", "yeucau", "bankhan"):
+                    std_check = page.evaluate(f"""() => {{
+                        UnifiedSurgeryForm._setSurgeryType({json.dumps(stype)});
+                        UnifiedSurgeryForm.state.assist1 = null;
+                        UnifiedSurgeryForm.state.step = 3;
+                        UnifiedSurgeryForm._renderAll();
+                        return {{
+                            stdDisplay: getComputedStyle(document.getElementById('usf-std-assist-wrap')).display,
+                            gridDisplay: getComputedStyle(document.getElementById('usf-std-assist-grid')).display,
+                            rbtDisplay: getComputedStyle(document.getElementById('usf-robot-assist-wrap')).display,
+                            tileCount: document.querySelectorAll('#usf-std-assist-grid [data-usf-a1]').length,
+                            errs: UnifiedSurgeryForm.validateStep(3)
+                        }};
+                    }}""")
+                    self.assertNotEqual(std_check["stdDisplay"], "none", f"{stype}: {std_check}")
+                    self.assertNotEqual(std_check["gridDisplay"], "none", f"{stype}: {std_check}")
+                    self.assertEqual(std_check["rbtDisplay"], "none", f"{stype}: {std_check}")
+                    self.assertGreater(std_check["tileCount"], 0, f"{stype}: {std_check}")
+                    self.assertIn("Chọn bác sĩ phụ 1", std_check["errs"], f"{stype}: {std_check}")
+
                 # Edit mode: ALL 3 tab steps unlocked & missing field auto-jumps back to step 1
                 page.evaluate(f"() => {{ UnifiedSurgeryForm.close(); SurgeryPage.openForm({srv.edit_id}); }}")
                 page.wait_for_selector("#usf-overlay", timeout=5000)

@@ -351,7 +351,7 @@
             assist1: null,
             assist2: null,
             assist3: null,
-            stdAssistOpen: false,
+            a1Search: '',
             notes: '',
             dupOverrideMode: '', // '' | 'different_patient' | 'staged_procedure'
             dupMatchedIds: [],
@@ -865,7 +865,7 @@
             st.assist1 = rec.assistSurgeon1 != null ? Number(rec.assistSurgeon1) : (rec.assist1 != null ? Number(rec.assist1) : null);
             st.assist2 = rec.assistSurgeon2 != null ? Number(rec.assistSurgeon2) : (rec.assist2 != null ? Number(rec.assist2) : null);
             st.assist3 = rec.assistSurgeon3 != null ? Number(rec.assistSurgeon3) : (rec.assist3 != null ? Number(rec.assist3) : null);
-            st.stdAssistOpen = Boolean(st.assist1);
+            st.a1Search = '';
             st.notes = rec.notes || '';
             st.legacyRobotSystem = (isRobot && rec.robotSystem === 'D') ? 'D' : '';
 
@@ -1169,10 +1169,10 @@
                 '  <div id="usf-duty-banner" class="ds-banner ds-banner-warn" role="status" hidden></div>' +
                 '  <div id="usf-std-assist-wrap" class="ds-doc-box">' +
                 '    <div class="ds-doc-toolbar">' +
-                '      <span class="ds-label">Bác sĩ phụ 1 (tùy chọn điền sau)</span>' +
-                '      <button type="button" class="ds-chip" id="usf-btn-std-assist" aria-expanded="false">Chọn BS phụ 1</button>' +
+                '      <span class="ds-label">Bác sĩ phụ 1 <span class="ds-req">*</span></span>' +
                 '    </div>' +
-                '    <div id="usf-std-assist-grid" class="ds-doc-grid" hidden></div>' +
+                '    <input id="usf-inp-a1-search" type="search" class="ds-input" placeholder="Tìm nhanh bác sĩ phụ 1..." aria-label="Tìm nhanh bác sĩ phụ 1" />' +
+                '    <div id="usf-std-assist-grid" class="ds-doc-grid" role="group" aria-label="Danh sách bác sĩ phụ 1"></div>' +
                 '  </div>' +
                 '  <div id="usf-robot-assist-wrap" class="ds-doc-box" hidden>' +
                 '    <div class="ds-doc-toolbar">' +
@@ -1395,8 +1395,8 @@
                 self.state.mainSearch = ev.target.value;
                 self._renderStep3();
             });
-            this._q('usf-btn-std-assist').addEventListener('click', function () {
-                self.state.stdAssistOpen = !self.state.stdAssistOpen;
+            this._q('usf-inp-a1-search').addEventListener('input', function (ev) {
+                self.state.a1Search = ev.target.value;
                 self._renderStep3();
             });
             this._q('usf-inp-notes').addEventListener('input', function (ev) {
@@ -1926,45 +1926,50 @@
                 });
             });
 
-            // Standard Assistant 1 vs Robot Assistants 1-3
-            this._q('usf-std-assist-wrap').hidden = isRobot;
-            this._q('usf-robot-assist-wrap').hidden = !isRobot;
+            // Standard Assistant 1 (always open & required for non-Robot) vs Robot Assistants 1-3
+            var stdWrap = this._q('usf-std-assist-wrap');
+            var robotWrap = this._q('usf-robot-assist-wrap');
+            var stdGrid = this._q('usf-std-assist-grid');
+            var a1SearchInp = this._q('usf-inp-a1-search');
+            var slotsHost = this._q('usf-robot-assist-slots');
+            stdWrap.hidden = isRobot;
+            robotWrap.hidden = !isRobot;
 
             if (!isRobot) {
-                var toggleBtn = this._q('usf-btn-std-assist');
-                var stdGrid = this._q('usf-std-assist-grid');
-                toggleBtn.setAttribute('aria-expanded', this.state.stdAssistOpen ? 'true' : 'false');
-                var pickedStd = this.state.assist1 ? this._getDoctorById(this.state.assist1) : null;
-                toggleBtn.textContent = this.state.stdAssistOpen
-                    ? 'Thu gọn'
-                    : (pickedStd ? 'BS phụ 1: ' + pickedStd.short : 'Chọn BS phụ 1');
-                stdGrid.hidden = !this.state.stdAssistOpen;
-                if (this.state.stdAssistOpen) {
-                    var assists = this._getInternalDoctors().filter(function (d) {
-                        return d.id !== Number(self.state.mainSurgeonId);
-                    });
-                    stdGrid.innerHTML = assists.map(function (a) {
-                        var isTK = conflicts.trucKhoa.has(a.id);
-                        var isTB = conflicts.trucBV.has(a.id);
-                        var active = Number(self.state.assist1) === a.id;
-                        var meta = a.role + (isTK ? ' · Khóa: Trực Khoa' : (isTB ? ' · Cảnh báo: Trực BV' : ''));
-                        return '<button type="button" class="ds-doc-tile' + (isTB ? ' is-warn' : '') + '" data-usf-a1="' + a.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (isTK ? ' disabled' : '') + '>' +
-                            '<span class="ds-doc-name">' + esc(a.name) + '</span>' +
-                            '<span class="ds-doc-meta">' + esc(meta) + '</span>' +
-                            '</button>';
-                    }).join('');
-                    stdGrid.querySelectorAll('[data-usf-a1]').forEach(function (btn) {
-                        btn.addEventListener('click', function () {
-                            var aid = Number(btn.getAttribute('data-usf-a1'));
-                            self.state.assist1 = (Number(self.state.assist1) === aid) ? null : aid;
-                            self._renderStep3();
-                        });
-                    });
+                if (slotsHost) slotsHost.innerHTML = '';
+                if (a1SearchInp && a1SearchInp.value !== this.state.a1Search) {
+                    a1SearchInp.value = this.state.a1Search || '';
                 }
+                var a1q = norm(this.state.a1Search || '');
+                var assists = this._getInternalDoctors().filter(function (d) {
+                    return d.id !== Number(self.state.mainSurgeonId) && (!a1q || norm(d.name).indexOf(a1q) >= 0);
+                });
+                stdGrid.hidden = false;
+                stdGrid.innerHTML = assists.map(function (a) {
+                    var isTK = conflicts.trucKhoa.has(a.id);
+                    var isTB = conflicts.trucBV.has(a.id);
+                    var active = Number(self.state.assist1) === a.id;
+                    var meta = a.role + (isTK ? ' · Khóa: Trực Khoa' : (isTB ? ' · Cảnh báo: Trực BV' : ''));
+                    return '<button type="button" class="ds-doc-tile' + (isTB ? ' is-warn' : '') + '" data-usf-a1="' + a.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (isTK ? ' disabled' : '') + '>' +
+                        '<span class="ds-doc-name">' + esc(a.name) + '</span>' +
+                        '<span class="ds-doc-meta">' + esc(meta) + '</span>' +
+                        '</button>';
+                }).join('') || '<p class="ds-help">Không tìm thấy bác sĩ phụ 1 phù hợp.</p>';
+                stdGrid.querySelectorAll('[data-usf-a1]').forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        var aid = Number(btn.getAttribute('data-usf-a1'));
+                        self.state.assist1 = (Number(self.state.assist1) === aid) ? null : aid;
+                        self._renderStep3();
+                        self._renderFooter();
+                        self._renderStepperHeader();
+                    });
+                });
             } else {
+                if (stdGrid) stdGrid.innerHTML = '';
+                this.state.a1Search = '';
+                if (a1SearchInp) a1SearchInp.value = '';
                 var canEditRA = this._canEditRobotAssistants();
                 this._q('usf-robot-assist-locked').hidden = canEditRA;
-                var slotsHost = this._q('usf-robot-assist-slots');
                 slotsHost.hidden = !canEditRA;
                 if (canEditRA) {
                     var slotLabels = {
@@ -2156,31 +2161,32 @@
                 var d = parseInt(this.state.duration, 10);
                 if (!(d >= 10 && d <= 720)) errs.push('Chọn hoặc nhập thời gian dự kiến (10–720 phút)');
             } else if (stepNum === 3) {
-                if (!this.state.mainSurgeonId) {
+                var conflicts = this._getDutyConflicts(this.state.date);
+                var mainId = Number(this.state.mainSurgeonId || 0);
+                if (!mainId) {
                     errs.push('Chọn bác sĩ mổ chính');
-                } else {
-                    var conflicts = this._getDutyConflicts(this.state.date);
-                    var mainId = Number(this.state.mainSurgeonId);
-                    if (conflicts.trucKhoa.has(mainId)) {
-                        errs.push('BS mổ chính đang có lịch Trực Khoa ngày ' + fmtDateVi(this.state.date));
+                } else if (conflicts.trucKhoa.has(mainId)) {
+                    errs.push('BS mổ chính đang có lịch Trực Khoa ngày ' + fmtDateVi(this.state.date));
+                }
+                if (!isRobot && !this.state.assist1) {
+                    errs.push('Chọn bác sĩ phụ 1');
+                }
+                var chosen = [this.state.assist1, this.state.assist2, this.state.assist3]
+                    .map(function (x) { return Number(x || 0); })
+                    .filter(Boolean);
+                if (mainId && chosen.indexOf(mainId) >= 0) {
+                    errs.push('PTV chính và BS phụ không được trùng nhau');
+                }
+                var uniq = {};
+                for (var i = 0; i < chosen.length; i++) {
+                    if (uniq[chosen[i]]) {
+                        errs.push('Các BS phụ 1–3 không được trùng nhau');
+                        break;
                     }
-                    var chosen = [this.state.assist1, this.state.assist2, this.state.assist3]
-                        .map(function (x) { return Number(x || 0); })
-                        .filter(Boolean);
-                    if (chosen.indexOf(mainId) >= 0) {
-                        errs.push('PTV chính và BS phụ không được trùng nhau');
-                    }
-                    var uniq = {};
-                    for (var i = 0; i < chosen.length; i++) {
-                        if (uniq[chosen[i]]) {
-                            errs.push('Các BS phụ 1–3 không được trùng nhau');
-                            break;
-                        }
-                        uniq[chosen[i]] = true;
-                        if (conflicts.trucKhoa.has(chosen[i])) {
-                            var aDoc = this._getDoctorById(chosen[i]);
-                            errs.push((aDoc ? aDoc.name : 'BS #' + chosen[i]) + ' đang Trực Khoa ngày ' + fmtDateVi(this.state.date));
-                        }
+                    uniq[chosen[i]] = true;
+                    if (conflicts.trucKhoa.has(chosen[i])) {
+                        var aDoc = this._getDoctorById(chosen[i]);
+                        errs.push((aDoc ? aDoc.name : 'BS #' + chosen[i]) + ' đang Trực Khoa ngày ' + fmtDateVi(this.state.date));
                     }
                 }
             }

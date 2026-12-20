@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612201233`
+> 📌 **Current Build Stamp:** `2612201237`
 
 ---
 
@@ -56,6 +56,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Ẩn khối BS phụ 1 thường khi chọn Robot & mở sẵn bắt buộc chọn BS phụ 1 cho ca không phải Robot (`[BUG-342]`, build `v2612201237`).
 - Ô mật khẩu (autofill Chrome/Safari) vẫn nền sáng #E8F0FE khi chuyển sang Dark Mode (`[BUG-333]`, commit `65c2a8e`, build `v2612190920`).
 - BUG-325 (v2612131637): Sửa lỗi khóa chọn BS Quy phụ mổ Robot Thứ 5 (mã chết lịch trực T5/T6) và lỗi sao chép, hiển thị rỗng, cản click vị trí BS trên Lịch phân công tuần (`[BUG-325]`, commit `90f9e1f`, build `v2612131637`).
 - BUG-322 (v2612131332): Khắc phục lỗi đồng hồ #live-clock chữ trắng nền trắng trên Mobile chế độ Sáng và bổ sung kiểm thử tương phản WCAG >= 4.5:1 trên Sáng/Tối #0C1022 (`[BUG-322]`, commit `61877d7`, build `v2612131332`).
@@ -83,7 +84,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Ẩn nhãn trạng thái duyệt mổ khỏi mặt thẻ Lịch mổ tuần (chỉ hiện trong chi tiết) (`[FEAT-341]`, build `v2612201233`).
+- Ẩn nhãn trạng thái duyệt mổ khỏi mặt thẻ Lịch mổ tuần (chỉ hiện trong chi tiết) (`[FEAT-341]`, commit `2e0524c`, build `v2612201233`).
 - Chuyển 5 tab cuối sang DS v2 (Kết hợp A+B), đồng bộ hướng dẫn & tỉa CSS chết/trùng lặp toàn cục (`[FEAT-340]`, commit `d27c7ad`, build `v2612201150`).
 - Chuyển & tinh gọn CSS/giao diện reports, staff-tracking, staff, rooms, notifications sang DS v2 (Kết hợp A+B) và dọn 3 ghi chú nhỏ từ @verifier #96 (`[FEAT-339]`, commit `8e6fa18`, build `v2612201130`).
 - Hợp nhất luồng tạo/sửa ca lịch mổ Robot & Phụ mổ về UnifiedSurgeryForm, gỡ sạch UI [TEST]/P.CTXH auto-print/admissionId và chuyển robot-schedule.css + schedule.css sang DS v2 (Kết hợp A + B) (`[FEAT-338]`, commit `0b18823`, build `v2612201107`).
