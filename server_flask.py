@@ -2177,17 +2177,34 @@ def preview_gender_backfill_import():
     if len(rows) > 25000:
         return jsonify({'error': 'Tối đa 25.000 dòng mỗi lần đối chiếu.'}), 400
 
+    id_sets = {}
     lookup_sets = {}
     for row in rows:
         if not isinstance(row, dict):
             continue
+        g = _norm_gender_val(row.get('gender'))
+        if not g:
+            continue
+        raw_id = row.get('id') if row.get('id') is not None else row.get('surgeryId')
+        parsed_sid = None
+        if raw_id is not None and not isinstance(raw_id, bool):
+            try:
+                cand = int(str(raw_id).strip())
+                if cand > 0:
+                    parsed_sid = cand
+            except (TypeError, ValueError):
+                parsed_sid = None
+        if parsed_sid is not None:
+            id_sets.setdefault(parsed_sid, set()).add(g)
+            continue
         fn = _fold_name_vi_gender(row.get('patientName'))
         by = _norm_birth_year_gender(row.get('birthYear'))
-        g = _norm_gender_val(row.get('gender'))
-        if not fn or not by or not g:
+        if not fn or not by:
             continue
         lookup_sets.setdefault((fn, by), set()).add(g)
 
+    id_conflict_set = {sid for sid, vs in id_sets.items() if len(vs) > 1}
+    id_clean_map = {sid: next(iter(vs)) for sid, vs in id_sets.items() if len(vs) == 1}
     conflict_keys = {k for k, vs in lookup_sets.items() if len(vs) > 1}
     clean_map = {k: next(iter(vs)) for k, vs in lookup_sets.items() if len(vs) == 1}
 
@@ -2202,10 +2219,26 @@ def preview_gender_backfill_import():
     already_has = 0
     conflict_skipped = 0
     unmatched = 0
+    matched_by_id = 0
+    matched_by_name_year = 0
     for s in surgs:
         cur_g = _norm_gender_val(s.get('gender'))
         if cur_g:
             already_has += 1
+            continue
+        sid = s.get('id')
+        if sid in id_conflict_set:
+            conflict_skipped += 1
+            continue
+        if sid in id_clean_map:
+            preview_updates.append({
+                'id': sid,
+                'date': str(s.get('date') or '')[:10],
+                'patientName': s.get('patientName') or '',
+                'birthYear': s.get('birthYear') or '',
+                'gender': id_clean_map[sid],
+            })
+            matched_by_id += 1
             continue
         fn = _fold_name_vi_gender(s.get('patientName'))
         by = _norm_birth_year_gender(s.get('birthYear'))
@@ -2215,12 +2248,13 @@ def preview_gender_backfill_import():
             continue
         if key in clean_map:
             preview_updates.append({
-                'id': s.get('id'),
+                'id': sid,
                 'date': str(s.get('date') or '')[:10],
                 'patientName': s.get('patientName') or '',
                 'birthYear': s.get('birthYear') or '',
                 'gender': clean_map[key],
             })
+            matched_by_name_year += 1
         else:
             unmatched += 1
 
@@ -2229,6 +2263,8 @@ def preview_gender_backfill_import():
         'stats': {
             'totalInputRows': len(rows),
             'matchedMissingCount': len(preview_updates),
+            'matchedByIdCount': matched_by_id,
+            'matchedByNameYearCount': matched_by_name_year,
             'alreadyHasGenderCount': already_has,
             'conflictSkippedCount': conflict_skipped,
             'unmatchedCount': unmatched,

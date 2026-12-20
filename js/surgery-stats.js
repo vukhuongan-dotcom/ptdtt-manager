@@ -5579,9 +5579,9 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 </div>
                 <div id="gb-panel-import" hidden>
                     <div class="sstats-gb-import-box">
-                        <label class="form-label" for="gb-file-input">Chọn file Excel (.xlsx, .xls) hoặc CSV xuất từ HIS/EMR</label>
-                        <input id="gb-file-input" type="file" accept=".xlsx,.xls,.csv" class="form-input" />
-                        <p class="sstats-gb-shortcut">Tự nhận diện cột: Họ tên, Năm sinh / Ngày sinh, Giới tính. Đọc hoàn toàn trên trình duyệt, bỏ qua các ca xung đột.</p>
+                        <label class="form-label" for="gb-file-input">Chọn 1 hoặc nhiều file Excel (.xlsx, .xls) / CSV (có thể chọn cùng lúc cả 4 file của 4 BSNT hoặc file HIS/EMR)</label>
+                        <input id="gb-file-input" type="file" accept=".xlsx,.xls,.csv" multiple class="form-input" />
+                        <p class="sstats-gb-shortcut">Tự nhận diện cột <strong>Mã ca</strong> (khớp 1-1 chính xác kể cả trùng tên hoặc thiếu năm sinh) hoặc <strong>Họ tên + Năm sinh + Giới tính</strong>. Đọc hoàn toàn trên trình duyệt, tự bỏ qua ca xung đột.</p>
                     </div>
                     <div id="gb-import-result"></div>
                 </div>
@@ -5763,6 +5763,8 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 } else {
                     const ir = document.getElementById('gb-import-result');
                     if (ir && state.tab === 'import') ir.innerHTML = `<div class="sstats-gb-empty">✅ Đã áp dụng đối chiếu thành công (${upCnt} ca).</div>`;
+                    const fi = document.getElementById('gb-file-input');
+                    if (fi && state.tab === 'import') fi.value = '';
                     renderList({ scrollToFocus: true });
                 }
             } catch (err) {
@@ -5791,33 +5793,75 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
         if (fileInp) {
             fileInp.onchange = async () => {
                 showErr('');
-                const f = fileInp.files && fileInp.files[0];
-                if (!f) return;
+                const files = Array.from(fileInp.files || []);
+                if (!files.length) return;
+                if (typeof XLSX === 'undefined' && typeof Utils !== 'undefined' && typeof Utils.loadScript === 'function') {
+                    try { await Utils.loadScript('xlsx'); } catch (_) {}
+                }
                 if (typeof XLSX === 'undefined') return showErr('Thư viện đọc Excel chưa sẵn sàng. Vui lòng tải lại trang.');
-                try {
-                    const buf = await f.arrayBuffer();
-                    const wb = XLSX.read(buf, { type: 'array' });
-                    const ws = wb.Sheets[wb.SheetNames[0]];
-                    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
-                    if (!aoa.length) return showErr('File trống.');
-                    const hdr = aoa[0].map(h => fold(h));
-                    const findCol = (pats) => hdr.findIndex(h => pats.some(p => h.includes(p)));
-                    const cName = findCol(['ho ten', 'ho va ten', 'ten benh nhan', 'patient', 'name']);
-                    const cYear = findCol(['nam sinh', 'ngay sinh', 'dob', 'birth']);
-                    const cGen = findCol(['gioi tinh', 'phai', 'gender', 'sex']);
-                    if (cName < 0 || cYear < 0 || cGen < 0) {
-                        return showErr('Không tự nhận diện đủ 3 cột: Họ tên, Năm sinh/Ngày sinh, Giới tính.');
+                const findHeaderCols = (aoa) => {
+                    const maxScan = Math.min(aoa.length, 5);
+                    for (let rIdx = 0; rIdx < maxScan; rIdx++) {
+                        const hdr = (aoa[rIdx] || []).map(h => fold(h).replace(/\s+/g, ' ').trim());
+                        const cId = hdr.findIndex(h => h === 'id' || h === 'ma ca' || h === 'id ca' || h === 'surgeryid' || h === 'surgery_id' || h.includes('ma ca') || h.includes('id ca'));
+                        const cName = hdr.findIndex(h => ['ho ten', 'ho va ten', 'ten benh nhan', 'patient', 'name'].some(p => h.includes(p)));
+                        const cYear = hdr.findIndex(h => ['nam sinh', 'ngay sinh', 'dob', 'birth'].some(p => h.includes(p)));
+                        const cGen = hdr.findIndex(h => ['gioi tinh', 'phai', 'gender', 'sex'].some(p => h.includes(p)));
+                        if (cGen >= 0 && (cId >= 0 || (cName >= 0 && cYear >= 0))) {
+                            return { rIdx, cId, cName, cYear, cGen };
+                        }
                     }
-                    const rows = aoa.slice(1).map(r => ({
-                        patientName: String(r[cName] || '').trim(),
-                        birthYear: String(r[cYear] || '').trim(),
-                        gender: String(r[cGen] || '').trim()
-                    })).filter(r => r.patientName && r.birthYear && r.gender);
+                    return null;
+                };
+                try {
+                    const allRows = [];
+                    const badFiles = [];
+                    for (const f of files) {
+                        const buf = await f.arrayBuffer();
+                        const wb = XLSX.read(buf, { type: 'array' });
+                        const sheetOrder = [...wb.SheetNames].sort((a, b) => (a === 'Danh_sach_300_ca' ? -1 : (b === 'Danh_sach_300_ca' ? 1 : 0)));
+                        let foundSheet = null;
+                        for (const sname of sheetOrder) {
+                            const ws = wb.Sheets[sname];
+                            if (!ws) continue;
+                            const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                            const cols = findHeaderCols(aoa);
+                            if (cols) {
+                                foundSheet = { aoa, cols };
+                                break;
+                            }
+                        }
+                        if (!foundSheet) {
+                            badFiles.push(f.name);
+                            continue;
+                        }
+                        const { aoa, cols } = foundSheet;
+                        for (let i = cols.rIdx + 1; i < aoa.length; i++) {
+                            const r = aoa[i] || [];
+                            const gender = String(r[cols.cGen] || '').trim();
+                            if (!gender) continue;
+                            const rawId = cols.cId >= 0 ? String(r[cols.cId] || '').trim() : '';
+                            const parsedId = /^\d+$/.test(rawId) ? Number(rawId) : 0;
+                            const patientName = cols.cName >= 0 ? String(r[cols.cName] || '').trim() : '';
+                            const birthYear = cols.cYear >= 0 ? String(r[cols.cYear] || '').trim() : '';
+                            if (parsedId > 0) {
+                                allRows.push({ id: parsedId, patientName, birthYear, gender });
+                            } else if (patientName && birthYear) {
+                                allRows.push({ patientName, birthYear, gender });
+                            }
+                        }
+                    }
+                    if (badFiles.length && !allRows.length) {
+                        return showErr(`Không nhận diện được cột (Mã ca hoặc Họ tên + Năm sinh, Giới tính) trong: ${badFiles.join(', ')}`);
+                    }
+                    if (!allRows.length) {
+                        return showErr('Không tìm thấy dòng nào đã điền Giới tính (Nam/Nữ) trong các file đã chọn.');
+                    }
                     const tok = (typeof Auth !== 'undefined' && Auth.getToken) ? Auth.getToken() : '';
                     const resp = await fetch('/api/surgeries/gender-backfill/preview-import', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
-                        body: JSON.stringify({ rows })
+                        body: JSON.stringify({ rows: allRows })
                     });
                     const data = await resp.json().catch(() => ({}));
                     if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
@@ -5826,13 +5870,17 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                     const ir = document.getElementById('gb-import-result');
                     if (ir) {
                         const st = data.stats;
-                        ir.innerHTML = `<div class="sstats-gb-stat-grid">
+                        const modeHint = (st.matchedByIdCount || 0) > 0
+                            ? ` · Khớp theo Mã ca: <strong>${st.matchedByIdCount}</strong>${(st.matchedByNameYearCount || 0) > 0 ? ` · Theo Tên+NS: <strong>${st.matchedByNameYearCount}</strong>` : ''}`
+                            : '';
+                        const badWarn = badFiles.length ? `<div class="sstats-gb-shortcut">⚠️ Bỏ qua file sai cấu trúc: ${esc(badFiles.join(', '))}</div>` : '';
+                        ir.innerHTML = `<div class="sstats-gb-shortcut">Đã đọc <strong>${files.length} file</strong> · <strong>${allRows.length} dòng</strong> đã điền giới tính${modeHint}.</div>${badWarn}<div class="sstats-gb-stat-grid">
                             <div><strong>${st.matchedMissingCount}</strong><span>Khớp mới</span></div>
                             <div><strong>${st.alreadyHasGenderCount}</strong><span>Đã có sẵn</span></div>
                             <div><strong>${st.conflictSkippedCount}</strong><span>Xung đột (bỏ qua)</span></div>
                             <div><strong>${st.unmatchedCount}</strong><span>Không khớp</span></div>
                         </div>
-                        <div class="sstats-gb-preview">${state.importUpdates.slice(0, 15).map(u => `<div>${esc(u.date)} · <strong>${esc(u.patientName)}</strong> (${esc(u.birthYear)}) → <strong>${esc(u.gender)}</strong></div>`).join('')}${state.importUpdates.length > 15 ? `<div>… và ${state.importUpdates.length - 15} ca khác</div>` : ''}</div>`;
+                        <div class="sstats-gb-preview">${state.importUpdates.slice(0, 15).map(u => `<div>${esc(u.date)} · <strong>${esc(u.patientName)}</strong> (${esc(u.birthYear || '—')}) → <strong>${esc(u.gender)}</strong></div>`).join('')}${state.importUpdates.length > 15 ? `<div>… và ${state.importUpdates.length - 15} ca khác</div>` : ''}</div>`;
                     }
                     renderProgress();
                 } catch (err) {
