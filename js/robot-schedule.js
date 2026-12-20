@@ -2254,12 +2254,13 @@
                         <tbody>
                             ${visibleDone.length ? visibleDone.map(c => {
                                 const code = c.robotCaseCode || c.soNV;
+                                const isConvertedNs = (c.status === 'da_xep_noisoi' || c.scheduledApproach === 'noisoi' || c.consultOutcome === 'noisoi');
                                 return `<tr>
                                     <td class="rbt-col-code">${esc(code)}</td>
-                                    <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br>${c.robotSystem ? `<span class="rbt-sys-inline">${esc(c.robotSystem)} · ${esc(c.caseSlot || '—')}</span>` : `<small>${esc(c.caseSlot || '—')}</small>`}</td>
+                                    <td class="rbt-col-date">${fmtViDate(c.surgeryDate)}<br>${isConvertedNs ? `<span class="rbt-badge rbt-badge--ocean">🔬 Chuyển Nội soi</span>` : (c.robotSystem ? `<span class="rbt-sys-inline">${esc(c.robotSystem)} · ${esc(c.caseSlot || '—')}</span>` : `<small>${esc(c.caseSlot || '—')}</small>`)}</td>
                                     <td class="rbt-col-patient">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</td>
                                     <td>${esc(roomLabel(c.wardRoom))}</td>
-                                    <td>${esc(c.robotProcedure || c.diagnosis || '—')}${c.status !== 'da_xep_noisoi' && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</td>
+                                    <td>${esc(c.robotProcedure || c.diagnosis || '—')}${!isConvertedNs && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</td>
                                     <td class="rbt-col-surgeon">${esc(this._surgeonDisplay(c))}</td>
                                     <td class="rbt-col-actions">
                                         <div class="rbt-card-actions">
@@ -2277,13 +2278,14 @@
                     ${visibleDone.length
                         ? `<div class="rbt-cards-stack">${visibleDone.map(c => {
                             const code = c.robotCaseCode || c.soNV;
+                            const isConvertedNs = (c.status === 'da_xep_noisoi' || c.scheduledApproach === 'noisoi' || c.consultOutcome === 'noisoi');
                             return `<article class="rbt-case-card rbt-case-card--da_mo">
                                 <div class="rbt-case-top">
                                     <span class="rbt-case-code">${esc(code)}</span>
-                                    ${this._formatSystemSlotBadge(c.robotSystem, `${fmtViDate(c.surgeryDate)}${c.caseSlot ? ` · ${c.caseSlot}` : ''}`)}
+                                    ${isConvertedNs ? `<span class="rbt-badge rbt-badge--ocean">🔬 Chuyển Nội soi · ${fmtViDate(c.surgeryDate)}</span>` : this._formatSystemSlotBadge(c.robotSystem, `${fmtViDate(c.surgeryDate)}${c.caseSlot ? ` · ${c.caseSlot}` : ''}`)}
                                 </div>
                                 <div class="rbt-case-name">${escUpper(c.patientName)}</div>
-                                <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}${c.status !== 'da_xep_noisoi' && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</div>
+                                <div class="rbt-case-meta">${esc(c.robotProcedure || c.diagnosis || '')} · ${esc(this._surgeonDisplay(c))}${!isConvertedNs && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? `<div>${SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure })}</div>` : ''}</div>
                                 <div class="rbt-card-actions">
                                     <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
                                 </div>
