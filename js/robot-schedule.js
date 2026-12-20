@@ -2639,7 +2639,6 @@
             }
 
             let firstCaseWarn = '';
-            const sbxChecked = Boolean(document.getElementById('rbt-inp-sandbox')?.checked);
             const allSurgeries = (typeof Store !== 'undefined' && typeof Store.getAll === 'function')
                 ? (Store.getAll('surgeries') || [])
                 : [];
@@ -2647,7 +2646,7 @@
                 const nonRobotFirst = allSurgeries.find(s =>
                     s
                     && s.date === dateIso
-                    && Boolean(s.isTestSandboxCase) === sbxChecked
+                    && !s.isTestSandboxCase
                     && s.approachType !== 'robot'
                     && s.surgeryType !== 'robot'
                     && s.isFirstCase === true

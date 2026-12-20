@@ -6,7 +6,7 @@ const SCHEDULE_POSITIONS = [
     { key: 'pkB020', label: 'P. Khám B020', slots: 2, slotLabels: ['Sáng', 'Chiều'], staffFilter: 'bs', color: '#ec4899' },
     { key: 'pkK001', label: 'P. Khám K001', slots: 2, slotLabels: ['Sáng', 'Chiều'], staffFilter: 'bs', color: '#10b981' },
     { key: 'mo', label: 'Mổ', slots: 9, staffFilter: 'bs', color: '#ef4444' },
-    { key: 'trucBCN', label: 'Trực BCN khoa', slots: 1, staffFilter: 'bcn', color: '#14b8a6' },
+    { key: 'trucBCN', label: 'Trực BCN khoa', slots: 1, staffFilter: 'bcn', color: '#1878B4' },
     { key: 'trucBV', label: 'Trực BV', slots: 3, staffFilter: 'bs', color: '#3b82f6' },
     { key: 'trucDD', label: 'Trực Đ.D', slots: 3, staffFilter: 'dd', color: '#f97316' },
     { key: 'trucHL', label: 'Trực Hộ lý', slots: 1, staffFilter: 'hl', color: '#84cc16' },

@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612201107`
+> 📌 **Current Build Stamp:** `2612201130`
 
 ---
 
@@ -83,6 +83,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Chuyển & tinh gọn CSS/giao diện reports, staff-tracking, staff, rooms, notifications sang DS v2 (Kết hợp A+B) và dọn 3 ghi chú nhỏ từ @verifier #96 (`[FEAT-339]`, build `v2612201130`).
 - Hợp nhất luồng tạo/sửa ca lịch mổ Robot & Phụ mổ về UnifiedSurgeryForm, gỡ sạch UI [TEST]/P.CTXH auto-print/admissionId và chuyển robot-schedule.css + schedule.css sang DS v2 (Kết hợp A + B) (`[FEAT-338]`, commit `0b18823`, build `v2612201107`).
 - Tích hợp UnifiedSurgeryForm 3 bước, nâng cấp Lịch mổ tuần & Duyệt mổ khoa sang DS v2 (Kết hợp A + B) và gỡ giao diện ca [TEST] (`[FEAT-337]`, commit `9a8d16d`, build `v2612201039`).
 - Nâng cấp & tinh gọn Làn 1 (Khung ứng dụng, Đăng nhập & Tổng quan) theo Design System v2 (Kết hợp A + B) (`[FEAT-336]`, commit `58f15a3`, build `v2612200947`).

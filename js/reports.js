@@ -238,9 +238,9 @@ const ReportsPage = {
                 </div>` : ''}
 
                 ${r.notes ? `
-                <div style="background:#f8fafc;border-left:4px solid #94a3b8;padding:10px 14px;border-radius:0 8px 8px 0;margin-bottom:10px">
-                    <div style="font-weight:700;color:#475569;font-size:0.82rem;margin-bottom:3px">GHI CHÚ</div>
-                    <div style="font-size:0.88rem;color:#334155;line-height:1.5">${r.notes}</div>
+                <div class="rpt-block-slate">
+                    <div class="rpt-info-title-slate">GHI CHÚ</div>
+                    <div class="rpt-info-detail">${r.notes}</div>
                 </div>` : ''}
             </div>
 
@@ -538,16 +538,15 @@ const ReportsPage = {
 
                 <!-- Row 1: Tổng BN + Mổ chưa về -->
                 <div class="rpt-form-2col">
-                    <div class="rpt-hero-total-box" style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#1D2357;border-radius:10px">
-                        <div style="flex:1;color:#fff">
-                            <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.04em;color:#cbd5e1;font-weight:700">TỔNG BN</div>
+                    <div class="rpt-hero-total-box">
+                        <div class="rpt-hero-total-meta">
+                            <div class="rpt-hero-total-lbl">TỔNG BN</div>
                         </div>
-                        <input type="number" class="rpt-stepper-input-lg" inputmode="numeric" pattern="[0-9]*" name="totalPatients" value="${defaultPatients}" required min="0"
-                            style="width:72px;text-align:center;font-size:1.5rem;font-weight:800;border:none;border-radius:8px;padding:4px;background:rgba(255,255,255,0.14);color:#fff">
+                        <input type="number" class="rpt-stepper-input-lg rpt-hero-total-input" inputmode="numeric" pattern="[0-9]*" name="totalPatients" value="${defaultPatients}" required min="0">
                     </div>
-                    <div class="rpt-postop-box" style="flex:1;display:flex;align-items:center;gap:10px;padding:10px 12px;background:#fef3c7;border-radius:10px;border:1px solid #fbbf24">
+                    <div class="rpt-postop-box">
                         <div class="rpt-form-half">
-                            <div style="font-size:0.8rem;text-transform:uppercase;letter-spacing:0.6px;color:#92400e;font-weight:700">MỔ CHƯA VỀ</div>
+                            <div class="rpt-postop-lbl">MỔ CHƯA VỀ</div>
                         </div>
                         <input type="number" inputmode="numeric" pattern="[0-9]*" name="postOpNotReturned" value="${valPostOp}" min="0"
                             class="rpt-input-amber">
@@ -569,23 +568,23 @@ const ReportsPage = {
 
                 <!-- Row 3: Surgery next day -->
                 <div class="rpt-stepper-blue">
-                    <div style="font-size:0.85rem;font-weight:700;color:#1d4ed8;margin-bottom:6px">🔪 Bệnh mổ ${nextDayLabel}</div>
+                    <div class="rpt-stepper-sec-title is-blue">🔪 Bệnh mổ ${nextDayLabel}</div>
                     <div class="rpt-form-4col-surgery" oninput="${autoSumSurgery('surgery')}">
                         ${readonlyTotal('surgeryTotal', valCT + valYC + valRobot, '#1d4ed8', 'Tổng')}
                         ${stepper16('surgeryCT', valCT, '#1878B4', 'CT')}
                         ${stepper16('surgeryYC', valYC, '#6366f1', 'Yêu cầu')}
-                        ${stepper16('surgeryRobot', valRobot, '#0d9488', 'Robot')}
+                        ${stepper16('surgeryRobot', valRobot, '#5867C0', 'Robot')}
                     </div>
                 </div>
 
                 ${isFri ? `
                 <div class="rpt-stepper-green2">
-                    <div style="font-size:0.85rem;font-weight:700;color:#15803d;margin-bottom:6px">🔪 Bệnh mổ ${this.getDayOfWeek(this._getNextDay(date, 3))} (${this.formatDateShort(this._getNextDay(date, 3))})</div>
+                    <div class="rpt-stepper-sec-title is-green">🔪 Bệnh mổ ${this.getDayOfWeek(this._getNextDay(date, 3))} (${this.formatDateShort(this._getNextDay(date, 3))})</div>
                     <div class="rpt-form-4col-surgery" oninput="${autoSumSurgery('surgery2')}">
                         ${readonlyTotal('surgery2Total', val2CT + val2YC + val2Robot, '#15803d', 'Tổng')}
                         ${stepper16('surgery2CT', val2CT, '#059669', 'CT')}
-                        ${stepper16('surgery2YC', val2YC, '#10b981', 'Yêu cầu')}
-                        ${stepper16('surgery2Robot', val2Robot, '#0d9488', 'Robot')}
+                        ${stepper16('surgery2YC', val2YC, '#16a34a', 'Yêu cầu')}
+                        ${stepper16('surgery2Robot', val2Robot, '#5867C0', 'Robot')}
                     </div>
                 </div>` : ''}
 
@@ -1013,37 +1012,37 @@ const ReportsPage = {
                 ${r.fromHSCC > 0 ? `
                 <div class="rpt-info-red">
                     <div class="rpt-info-title-red">🚑 NHẬN TỪ HSCC: ${r.fromHSCC} ca</div>
-                    ${r.fromHSCCDetail ? `<div style="font-size:0.85rem;color:#991b1b;line-height:1.5">${r.fromHSCCDetail}</div>` : ''}
+                    ${r.fromHSCCDetail ? `<div class="rpt-info-detail is-red">${r.fromHSCCDetail}</div>` : ''}
                 </div>` : ''}
 
                 ${r.fromHoiTinh > 0 ? `
                 <div class="rpt-info-blue">
-                    <div style="font-weight:700;color:#2563eb;font-size:0.82rem;margin-bottom:3px">🏥 NHẬN TỪ HỒI TỈNH: ${r.fromHoiTinh} ca</div>
-                    ${r.fromHoiTinhDetail ? `<div style="font-size:0.85rem;color:#1e40af;line-height:1.5">${r.fromHoiTinhDetail}</div>` : ''}
+                    <div class="rpt-info-title-blue">🏥 NHẬN TỪ HỒI TỈNH: ${r.fromHoiTinh} ca</div>
+                    ${r.fromHoiTinhDetail ? `<div class="rpt-info-detail is-blue">${r.fromHoiTinhDetail}</div>` : ''}
                 </div>` : ''}
 
                 ${r.fromICU > 0 ? `
                 <div class="rpt-info-purple">
                     <div class="rpt-info-title-purple">🏨 NHẬN TỪ ICU: ${r.fromICU} ca</div>
-                    ${r.fromICUDetail ? `<div style="font-size:0.85rem;color:#5b21b6;line-height:1.5">${r.fromICUDetail}</div>` : ''}
+                    ${r.fromICUDetail ? `<div class="rpt-info-detail is-purple">${r.fromICUDetail}</div>` : ''}
                 </div>` : ''}
 
                 ${r.fromGiaiAp > 0 ? `
                 <div class="rpt-info-green">
-                    <div style="font-weight:700;color:#16a34a;font-size:0.82rem;margin-bottom:3px">🔄 NHẬN GIẢI ÁP KHOA: ${r.fromGiaiAp} ca</div>
-                    ${r.fromGiaiApDetail ? `<div style="font-size:0.85rem;color:#166534;line-height:1.5">${r.fromGiaiApDetail}</div>` : ''}
+                    <div class="rpt-info-title-green">🔄 NHẬN GIẢI ÁP KHOA: ${r.fromGiaiAp} ca</div>
+                    ${r.fromGiaiApDetail ? `<div class="rpt-info-detail is-green">${r.fromGiaiApDetail}</div>` : ''}
                 </div>` : ''}
 
                 ${r.notes ? `
-                <div style="background:#f8fafc;border-left:4px solid #94a3b8;padding:10px 14px;border-radius:0 8px 8px 0;margin-bottom:10px">
-                    <div style="font-weight:700;color:#475569;font-size:0.82rem;margin-bottom:3px">GHI CHÚ</div>
-                    <div style="font-size:0.88rem;color:#334155;line-height:1.5">${r.notes}</div>
+                <div class="rpt-block-slate">
+                    <div class="rpt-info-title-slate">GHI CHÚ</div>
+                    <div class="rpt-info-detail">${r.notes}</div>
                 </div>` : ''}
             </div>
 
             <!-- Footer -->
-            <div style="padding:10px 22px;background:var(--navy-50,#EBF0F9);border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;font-size:0.8rem;color:var(--accent,#1878B4)">
-                <span>👩‍⚕️ ĐD báo cáo: <strong style="color:var(--primary,#1D2357)">${r.reporterName || r.createdBy || 'Chưa rõ'}</strong></span>
+            <div class="rpt-card-footer-7h">
+                <span>👩‍⚕️ ĐD báo cáo: <strong class="rpt-footer-strong">${r.reporterName || r.createdBy || 'Chưa rõ'}</strong></span>
                 <span>🕐 Báo cáo lúc: <strong>${(r.updatedAt || r.createdAt) ? new Date(r.updatedAt || r.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '07:00'}</strong></span>
             </div>
         </div>
@@ -1155,8 +1154,7 @@ const ReportsPage = {
 
                 <!-- Row 3: Auto-expand detail fields (hidden by default when count=0) -->
                 <div id="detail-fromHSCC" style="display:${(valHSCC > 0 || detHSCC) ? 'block' : 'none'};margin-bottom:6px">
-                    <input type="text" class="rpt-form-detail-input" name="fromHSCCDetail" value="${detHSCC}" autocorrect="off" autocapitalize="words" placeholder="🚑 Chi tiết HSCC: tên BN / phòng..."
-                        style="width:100%;padding:8px 10px;border:1px solid #fca5a5;border-radius:6px;font-size:0.88rem;background:#fff5f5">
+                    <input type="text" class="rpt-form-detail-input rpt-detail-input-red" name="fromHSCCDetail" value="${detHSCC}" autocorrect="off" autocapitalize="words" placeholder="🚑 Chi tiết HSCC: tên BN / phòng...">
                 </div>
                 <div id="detail-fromHoiTinh" style="display:${(valHT > 0 || detHT) ? 'block' : 'none'};margin-bottom:6px">
                     <input type="text" class="rpt-form-detail-input" name="fromHoiTinhDetail" value="${detHT}" autocorrect="off" autocapitalize="words" placeholder="🏥 Chi tiết Hồi tỉnh: tên BN / phòng..."
@@ -1558,31 +1556,31 @@ const ReportsPage = {
     showGuide() {
         const guideHTML = `
         <div class="rpt-guide-content">
-            <div style="text-align:center;padding-bottom:12px;border-bottom:3px solid #1D2357;margin-bottom:18px">
-                <div style="font-size:1.3rem;font-weight:800;color:#1D2357;margin-bottom:4px">📋 HƯỚNG DẪN SỬ DỤNG MODULE BÁO CÁO</div>
-                <div style="font-size:0.85rem;color:#475569;font-weight:600">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</div>
-                <div style="font-size:0.75rem;color:#94a3b8;margin-top:4px">Phiên bản v02042353 · Cập nhật: 02/04/2026</div>
+            <div class="rpt-guide-hero">
+                <div class="rpt-guide-hero-title">📋 HƯỚNG DẪN SỬ DỤNG MODULE BÁO CÁO</div>
+                <div class="rpt-guide-hero-sub">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</div>
+                <div class="rpt-guide-hero-ver">Phiên bản v02042353 · Cập nhật: 02/04/2026</div>
             </div>
 
-            <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:16px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">1. Tổng quan</h2>
+            <h2 class="rpt-guide-h2">1. Tổng quan</h2>
             <p>Module Báo cáo giúp nhân viên Khoa PTĐTT nhập liệu nhanh chóng, chính xác. Hệ thống có <strong>2 loại báo cáo</strong>:</p>
-            <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin:8px 0 14px">
-                <tr style="background:#1D2357;color:#fff"><th style="padding:8px;text-align:left">Loại</th><th style="padding:8px">Đối tượng</th><th style="padding:8px">Thời điểm</th><th style="padding:8px">Tab</th></tr>
-                <tr><td style="padding:7px;border-bottom:1px solid #e2e8f0"><strong>Báo cáo 16g</strong></td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center">BS trực khoa</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center">16:00</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center">🩺 BS trực khoa</td></tr>
-                <tr style="background:#f8fafc"><td style="padding:7px;border-bottom:1px solid #e2e8f0"><strong>Báo cáo 7g</strong></td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center">ĐD trực BV</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center">07:00</td><td style="padding:7px;border-bottom:1px solid #e2e8f0;text-align:center">👩‍⚕️ ĐD trực BV</td></tr>
+            <table class="rpt-guide-table">
+                <tr><th>Loại</th><th class="rpt-guide-center">Đối tượng</th><th class="rpt-guide-center">Thời điểm</th><th class="rpt-guide-center">Tab</th></tr>
+                <tr><td><strong>Báo cáo 16g</strong></td><td class="rpt-guide-center">BS trực khoa</td><td class="rpt-guide-center">16:00</td><td class="rpt-guide-center">🩺 BS trực khoa</td></tr>
+                <tr><td><strong>Báo cáo 7g</strong></td><td class="rpt-guide-center">ĐD trực BV</td><td class="rpt-guide-center">07:00</td><td class="rpt-guide-center">👩‍⚕️ ĐD trực BV</td></tr>
             </table>
 
-            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #1878B4;border-radius:6px;padding:10px 14px;margin:8px 0">
+            <div class="rpt-guide-callout">
                 <strong>Cách truy cập:</strong><br>
                 ① Đăng nhập tại <strong>khoaptdtt.info.vn</strong> →
                 ② Nhấn <strong>"📊 Báo cáo"</strong> ở menu bên trái →
                 ③ Chọn tab tương ứng
             </div>
 
-            <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">2. Báo cáo trực khoa lúc 16g (Bác sĩ)</h2>
+            <h2 class="rpt-guide-h2">2. Báo cáo trực khoa lúc 16g (Bác sĩ)</h2>
             <p>Vào tab <strong>"BS trực khoa"</strong> → Nhấn <strong>"+ Tạo báo cáo 16h"</strong></p>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 1: Tổng BN & Mổ chưa về</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 1: Tổng BN & Mổ chưa về</h3>
             <div class="rpt-guide-box-white">
                 <strong>TỔNG BN</strong> (nền xanh đậm): Tổng BN trong khoa · <strong>MỔ CHƯA VỀ</strong> (nền vàng): BN đã mổ chưa về khoa
             </div>
@@ -1590,22 +1588,22 @@ const ReportsPage = {
                 💡 <strong>MẸO:</strong> Nếu hệ thống EMR có dữ liệu, số BN sẽ được <strong>tự động điền</strong> sẵn.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 2: Nhập viện – Xuất viện – BN nặng</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 2: Nhập viện – Xuất viện – BN nặng</h3>
             <div class="rpt-guide-box-white">
                 Gồm <strong>3 ô stepper</strong> (nút [−] [+]):<br>
                 🏥 <strong>Nhập viện</strong> · 📤 <strong>Xuất viện</strong> · ⚠️ <strong>BN nặng</strong><br>
                 <em>Nhấn [+] tăng 1, [−] giảm 1, hoặc nhập số trực tiếp.</em>
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 3: Bệnh mổ ngày mai</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 3: Bệnh mổ ngày mai</h3>
             <div class="rpt-guide-box-white">
                 <strong>4 stepper</strong> cho ca mổ dự kiến ngày hôm sau:
-                <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin:6px 0">
-                    <tr style="background:#1D2357;color:#fff"><th style="padding:6px 8px;text-align:left">Ô</th><th style="padding:6px 8px;text-align:left">Ý nghĩa</th></tr>
-                    <tr><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0"><strong>Tổng</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">Tổng ca mổ (<strong>tự động cộng</strong> = CT + YC + Robot)</td></tr>
-                    <tr style="background:#f8fafc"><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0"><strong>CT</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">Ca mổ chương trình</td></tr>
-                    <tr><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0"><strong>Yêu cầu</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">Ca mổ yêu cầu</td></tr>
-                    <tr style="background:#f8fafc"><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0"><strong>Robot</strong> 🤖</td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">Ca mổ robot</td></tr>
+                <table class="rpt-guide-table">
+                    <tr><th>Ô</th><th>Ý nghĩa</th></tr>
+                    <tr><td><strong>Tổng</strong></td><td>Tổng ca mổ (<strong>tự động cộng</strong> = CT + YC + Robot)</td></tr>
+                    <tr><td><strong>CT</strong></td><td>Ca mổ chương trình</td></tr>
+                    <tr><td><strong>Yêu cầu</strong></td><td>Ca mổ yêu cầu</td></tr>
+                    <tr><td><strong>Robot</strong> 🤖</td><td>Ca mổ robot</td></tr>
                 </table>
             </div>
             <div class="rpt-guide-box-green">
@@ -1615,37 +1613,37 @@ const ReportsPage = {
                 ℹ️ Nếu hôm nay là <strong>Thứ Sáu</strong>, form hiển thị thêm bệnh mổ <strong>Thứ Hai</strong> tuần sau (cũng 4 stepper).
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 4: Chọn BS trực khoa</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 4: Chọn BS trực khoa</h3>
             <div class="rpt-guide-box-white">
-                Danh sách BS dạng <strong>chips</strong>. Nhấn vào tên → chip chuyển <strong>màu đen</strong> (đã chọn).
+                Danh sách BS dạng <strong>chips</strong>. Nhấn vào tên → chip chuyển <strong>màu đậm</strong> (đã chọn).
             </div>
-            <div style="background:#fef3c7;border:1px solid #fbbf24;border-radius:6px;padding:8px 12px;font-size:0.85rem;color:#92400e;margin:6px 0">
+            <div class="rpt-guide-box-warn">
                 ⚠️ Danh sách chỉ gồm BS trực khoa. Trưởng/Phó khoa <strong>không nằm</strong> trong danh sách.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 5: Ghi chú & Lưu</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 5: Ghi chú & Lưu</h3>
             <div class="rpt-guide-box-white">
                 • <strong>Ghi chú:</strong> Thu gọn mặc định, nhấn "📝 Ghi chú thêm" để mở.<br>
                 • <strong>Lưu:</strong> Nhấn <strong>"💾 Lưu báo cáo"</strong>. Giờ lưu = thời điểm nhấn nút.
             </div>
 
-            <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">3. Báo cáo 7g sáng (Điều dưỡng)</h2>
+            <h2 class="rpt-guide-h2">3. Báo cáo 7g sáng (Điều dưỡng)</h2>
             <p>Vào tab <strong>"ĐD trực BV"</strong> → Nhấn <strong>"+ Tạo báo cáo 7h"</strong></p>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 1: Tổng số bệnh nhân</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 1: Tổng số bệnh nhân</h3>
             <div class="rpt-guide-box-white">
                 Ô lớn nền <strong>xanh Navy</strong> hiển thị ngày tháng. Nhập tổng BN vào ô bên phải.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 2: Nguồn BN nhận (HSCC – Hồi tỉnh – ICU – Giải áp)</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 2: Nguồn BN nhận (HSCC – Hồi tỉnh – ICU – Giải áp)</h3>
             <div class="rpt-guide-box-white">
                 <strong>4 stepper</strong> nằm ngang:
-                <table style="width:100%;border-collapse:collapse;font-size:0.85rem;margin:6px 0">
-                    <tr style="background:#1D2357;color:#fff"><th style="padding:6px 8px;text-align:left">Ô</th><th style="padding:6px 8px;text-align:left">Ý nghĩa</th><th style="padding:6px 8px">Màu</th></tr>
-                    <tr><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">🚑 <strong>HSCC</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">BN từ Hồi sức cấp cứu</td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;color:#dc2626">Đỏ</td></tr>
-                    <tr style="background:#f8fafc"><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">🏥 <strong>Hồi tỉnh</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">BN từ phòng Hồi tỉnh</td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;color:#2563eb">Xanh dương</td></tr>
-                    <tr><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">🏨 <strong>ICU</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">BN từ khoa ICU</td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;color:#7c3aed">Tím</td></tr>
-                    <tr style="background:#f8fafc"><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">🔄 <strong>Giải áp</strong></td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0">BN từ ca giải áp</td><td style="padding:5px 8px;border-bottom:1px solid #e2e8f0;text-align:center;color:#16a34a">Xanh lá</td></tr>
+                <table class="rpt-guide-table">
+                    <tr><th>Ô</th><th>Ý nghĩa</th><th class="rpt-guide-center">Màu</th></tr>
+                    <tr><td>🚑 <strong>HSCC</strong></td><td>BN từ Hồi sức cấp cứu</td><td class="rpt-guide-center is-red">Đỏ</td></tr>
+                    <tr><td>🏥 <strong>Hồi tỉnh</strong></td><td>BN từ phòng Hồi tỉnh</td><td class="rpt-guide-center is-blue">Xanh dương</td></tr>
+                    <tr><td>🏨 <strong>ICU</strong></td><td>BN từ khoa ICU</td><td class="rpt-guide-center is-purple">Tím</td></tr>
+                    <tr><td>🔄 <strong>Giải áp</strong></td><td>BN từ ca giải áp</td><td class="rpt-guide-center is-green">Xanh lá</td></tr>
                 </table>
                 <p style="margin:6px 0 0"><strong>Tổng nhận BN đêm qua</strong> = HSCC + Hồi tỉnh + ICU + Giải áp (tự động cộng).</p>
             </div>
@@ -1653,42 +1651,42 @@ const ReportsPage = {
                 💡 <strong>Auto-expand:</strong> Khi số > 0, ô chi tiết <strong>tự hiện</strong> bên dưới để nhập tên BN/phòng. Khi = 0, tự ẩn.
             </div>
 
-            <h3 style="font-size:0.95rem;font-weight:700;color:#1e40af;margin:12px 0 6px">${this._ico('chevron-right', 14)} Khu vực 3–4: Chọn ĐD & Ghi chú</h3>
+            <h3 class="rpt-guide-h3">${this._ico('chevron-right', 14)} Khu vực 3–4: Chọn ĐD & Ghi chú</h3>
             <div class="rpt-guide-box-white">
                 • <strong>Chọn ĐD:</strong> Nhấn tên mình trong danh sách chips → chuyển <strong>màu xanh</strong>.<br>
                 • <strong>Ghi chú:</strong> Thu gọn mặc định, nhấn để mở nhập tình huống đêm trực.<br>
                 • Nhấn <strong>"💾 Lưu báo cáo"</strong> để hoàn tất.
             </div>
 
-            <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">4. Xuất hình ảnh (JPEG)</h2>
+            <h2 class="rpt-guide-h2">4. Xuất hình ảnh (JPEG)</h2>
             <div class="rpt-guide-box-white">
                 Trên thẻ báo cáo đã lưu → nhấn <strong>"📸 Xuất ảnh"</strong> → Hệ thống tạo file ảnh và <strong>tải về thiết bị</strong>.<br>
                 Ảnh bao gồm: Header khoa · Dữ liệu đầy đủ · Watermark chống giả mạo · Thời gian xuất.
             </div>
 
-            <h2 style="font-size:1.1rem;font-weight:800;color:#1D2357;margin:20px 0 8px;padding-bottom:4px;border-bottom:2px solid #e2e8f0">5. Câu hỏi thường gặp</h2>
-            <div style="margin:6px 0;padding:8px 0;border-bottom:1px solid #f1f5f9">
-                <div style="font-weight:700;color:#1D2357;font-size:0.88rem">❓ Không thấy tên mình trong danh sách?</div>
-                <div style="color:#475569;font-size:0.85rem;padding-left:20px">→ Liên hệ quản trị viên để bổ sung vào module "Nhân viên".</div>
+            <h2 class="rpt-guide-h2">5. Câu hỏi thường gặp</h2>
+            <div class="rpt-guide-faq">
+                <div class="rpt-guide-faq-q">❓ Không thấy tên mình trong danh sách?</div>
+                <div class="rpt-guide-faq-a">→ Liên hệ quản trị viên để bổ sung vào module "Nhân viên".</div>
             </div>
-            <div style="margin:6px 0;padding:8px 0;border-bottom:1px solid #f1f5f9">
-                <div style="font-weight:700;color:#1D2357;font-size:0.88rem">❓ Sửa báo cáo ngày hôm qua được không?</div>
-                <div style="color:#475569;font-size:0.85rem;padding-left:20px">→ Chỉ cho phép sửa <strong>trong ngày</strong>. Cần sửa cũ → liên hệ quản trị viên.</div>
+            <div class="rpt-guide-faq">
+                <div class="rpt-guide-faq-q">❓ Sửa báo cáo ngày hôm qua được không?</div>
+                <div class="rpt-guide-faq-a">→ Chỉ cho phép sửa <strong>trong ngày</strong>. Cần sửa cũ → liên hệ quản trị viên.</div>
             </div>
-            <div style="margin:6px 0;padding:8px 0;border-bottom:1px solid #f1f5f9">
-                <div style="font-weight:700;color:#1D2357;font-size:0.88rem">❓ Nút [+]/[−] và nhập trực tiếp khác gì?</div>
-                <div style="color:#475569;font-size:0.85rem;padding-left:20px">→ Kết quả giống nhau. [+]/[−] tiện trên điện thoại, nhập trực tiếp phù hợp máy tính.</div>
+            <div class="rpt-guide-faq">
+                <div class="rpt-guide-faq-q">❓ Nút [+]/[−] và nhập trực tiếp khác gì?</div>
+                <div class="rpt-guide-faq-a">→ Kết quả giống nhau. [+]/[−] tiện trên điện thoại, nhập trực tiếp phù hợp máy tính.</div>
             </div>
-            <div style="margin:6px 0;padding:8px 0;border-bottom:1px solid #f1f5f9">
-                <div style="font-weight:700;color:#1D2357;font-size:0.88rem">❓ Tại sao Thứ Sáu form dài hơn?</div>
-                <div style="color:#475569;font-size:0.85rem;padding-left:20px">→ Cần báo cáo thêm bệnh mổ <strong>Thứ Hai</strong> tuần sau (T7-CN không mổ chương trình).</div>
+            <div class="rpt-guide-faq">
+                <div class="rpt-guide-faq-q">❓ Tại sao Thứ Sáu form dài hơn?</div>
+                <div class="rpt-guide-faq-a">→ Cần báo cáo thêm bệnh mổ <strong>Thứ Hai</strong> tuần sau (T7-CN không mổ chương trình).</div>
             </div>
-            <div style="margin:6px 0;padding:8px 0;border-bottom:1px solid #f1f5f9">
-                <div style="font-weight:700;color:#1D2357;font-size:0.88rem">❓ Tổng BN tự động điền từ đâu?</div>
-                <div style="color:#475569;font-size:0.85rem;padding-left:20px">→ Từ hệ thống EMR (nếu đã tích hợp). Có thể chỉnh sửa nếu chưa đúng.</div>
+            <div class="rpt-guide-faq">
+                <div class="rpt-guide-faq-q">❓ Tổng BN tự động điền từ đâu?</div>
+                <div class="rpt-guide-faq-a">→ Từ hệ thống EMR (nếu đã tích hợp). Có thể chỉnh sửa nếu chưa đúng.</div>
             </div>
 
-            <div style="text-align:center;padding-top:14px;border-top:2px solid #e2e8f0;margin-top:16px;font-size:0.8rem;color:#64748b">
+            <div class="rpt-guide-footer">
                 📞 <strong>Hỗ trợ kỹ thuật:</strong> BS. Vũ Khương An — Quản trị viên hệ thống<br>
                 🌐 <strong>Website:</strong> khoaptdtt.info.vn
             </div>

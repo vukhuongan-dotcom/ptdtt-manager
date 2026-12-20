@@ -25,6 +25,7 @@
 [data-theme="dark"] .schedule-select{border-color:rgba(148,163,184,0.25)}
 [data-theme="dark"] .schedule-select.has-value{border-color:transparent}
 .schedule-lead-slot .schedule-select.has-value,.schedule-lead-slot .schedule-name{font-weight:700;color:var(--ds-accent-primary)}
+[data-theme="dark"] .schedule-lead-slot .schedule-select.has-value,[data-theme="dark"] .schedule-lead-slot .schedule-name{color:var(--ds-info-text)}
 .schedule-lead-slot .schedule-select.has-value{background:var(--primary-a10)}
 .schedule-name{font-size:.8rem;color:var(--ds-text-secondary)}
 .schedule-notes{padding:16px 20px}
