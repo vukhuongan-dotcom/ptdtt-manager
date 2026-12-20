@@ -2749,7 +2749,7 @@ const SchedulePage = {
                 <div class="card p-12 mb-12" style="background:var(--bg-subtle);border:1px solid var(--border);border-radius:10px">
                     <div style="font-weight:700;font-size:0.95rem">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}${s.birthYear ? ` (${s.birthYear})` : ''}</div>
                     <div style="font-size:0.84rem;color:var(--text-secondary);margin-top:4px">${Utils.escapeHtml(clinicalLine)}</div>
-                    <div style="font-size:0.84rem;margin-top:6px">📅 ${Utils.formatDate(s.date)} · <strong>${rSys}</strong> · PTV: <strong>${Utils.escapeHtml(mainName)}</strong></div>
+                    <div style="font-size:0.84rem;margin-top:6px">📅 ${Utils.formatDate(s.date)} · <strong>${rSys}${slotStr ? ` · ${Utils.escapeHtml(slotStr)}` : ''}</strong> · PTV: <strong>${Utils.escapeHtml(mainName)}</strong></div>
                 </div>
                 <div class="card p-12 bg-subtle mb-16" style="border:1px solid var(--border);border-radius:10px">
                     <div class="form-section-title mb-10" style="font-weight:700;font-size:0.88rem;color:var(--primary)">Phân công Ê-kíp Phụ 1–3 (chặn Trực khoa · cảnh báo Trực BV)</div>
@@ -3331,7 +3331,9 @@ const SchedulePage = {
                     const dayIdx = dates.findIndex(d => SchedulePage._localDateStr(d) === entry.day);
                     const dayLabel = dayIdx >= 0 ? DAY_LABELS[dayIdx] : '';
                     const docs = [0, 1, 2].map(slot => entry.doctors?.[slot] ? (this.getShortName(entry.doctors[slot]) || '—') : '—');
-                    const sysLabel = entry.robotSystem === 'D' ? 'Da Vinci (D · lịch sử)' : 'Hinotori (H)';
+                    const sysBase = entry.robotSystem === 'D' ? 'Da Vinci (D · lịch sử)' : 'Hinotori (H)';
+                    const slotTxt = entry.caseSlot || `Ca ${entry.session || 1}`;
+                    const sysLabel = `${sysBase} · ${slotTxt}`;
                     const sysBg = entry.robotSystem === 'D' ? '#FEF3C7' : '#DBEAFE';
                     const sysColor = entry.robotSystem === 'D' ? '#92400E' : '#1E40AF';
                     const patHtml = `<strong>${escH(Utils.normalizePatientName(entry.patientName || ''))}</strong>${entry.birthYear ? ` (${escH(entry.birthYear)})` : ''}`;
@@ -3363,7 +3365,7 @@ const SchedulePage = {
                     <table style="width:100%;border-collapse:collapse;font-size:12px">
                         <thead><tr>
                             <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px;text-align:left;width:105px">Ngày mổ</th>
-                            <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px 8px;text-align:center;width:135px">Hệ thống &amp; Ca</th>
+                            <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px 8px;text-align:center;width:155px">Hệ thống &amp; Ca</th>
                             <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px;text-align:left;width:175px">Bệnh nhân (NS)</th>
                             <th style="border:1.5px solid #94a3b8;background:#0C1022;color:#fff;padding:10px;text-align:left">Chẩn đoán / PP mổ</th>
                             <th style="border:1.5px solid #94a3b8;background:#1D2357;color:#fff;padding:10px 8px;text-align:center;width:90px">PTV chính</th>

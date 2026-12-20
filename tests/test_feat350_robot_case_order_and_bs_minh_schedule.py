@@ -538,6 +538,57 @@ class TestFeat350RobotCaseOrderAndBsMinhSchedule(unittest.TestCase):
                     page.evaluate("() => { const el = document.getElementById('schedule-tutorial-overlay'); if (el) el.remove(); }")
                     sched_txt = page.locator('tr[data-robot-entry-id="surg-9903"] .sched-rbt-sys-pill.is-clickable').inner_text()
                     self.assertIn("Ca 2", sched_txt)
+
+                    # BUG-351: Verify exportRobotImage() HTML includes Ca 1 / Ca 2 in 'Hệ thống & Ca' column
+                    export_html = page.evaluate("""async () => {
+                        let captured = '';
+                        const origAppend = document.body.appendChild.bind(document.body);
+                        const origRemove = document.body.removeChild.bind(document.body);
+                        const origLoad = Utils.loadScript;
+                        const origH2c = window.html2canvas;
+                        const origFetch = window.fetch;
+                        Utils.loadScript = async () => {};
+                        window.html2canvas = async () => {
+                            const c = document.createElement('canvas');
+                            c.width = 10; c.height = 10;
+                            return c;
+                        };
+                        window.fetch = async (url, opts) => {
+                            if (String(url).includes('/api/download-image')) {
+                                return new Response(new Blob(['ok']), { status: 200 });
+                            }
+                            return origFetch(url, opts);
+                        };
+                        document.body.appendChild = (el) => {
+                            const res = origAppend(el);
+                            if (el && el.tagName === 'IFRAME') {
+                                const desc = Object.getOwnPropertyDescriptor(HTMLIFrameElement.prototype, 'srcdoc');
+                                Object.defineProperty(el, 'srcdoc', {
+                                    configurable: true,
+                                    set(v) {
+                                        captured = String(v || '');
+                                        if (desc && desc.set) desc.set.call(this, v);
+                                    },
+                                    get() { return captured; }
+                                });
+                            }
+                            return res;
+                        };
+                        try {
+                            await SchedulePage.exportRobotImage();
+                        } finally {
+                            document.body.appendChild = origAppend;
+                            document.body.removeChild = origRemove;
+                            Utils.loadScript = origLoad;
+                            window.html2canvas = origH2c;
+                            window.fetch = origFetch;
+                        }
+                        return captured;
+                    }""")
+                    self.assertIn("Hinotori (H) · Ca 1", export_html)
+                    self.assertIn("Hinotori (H) · Ca 2", export_html)
+                    self.assertIn("width:155px", export_html)
+
                     page.click('tr[data-robot-entry-id="surg-9903"] .sched-rbt-sys-pill.is-clickable')
                     page.wait_for_selector('#usf-robot-slot-wrap:not([hidden])', timeout=6000)
                     self.assertEqual(page.get_attribute('#usf-robot-slot-grid [data-usf-rslot="Ca 2"]', "aria-pressed"), "true")

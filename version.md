@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612201848` (`BUG-351`, 2026-12-20): Bổ sung thứ tự ca **`Ca 1 / Ca 2 / Ca 3`** vào nhãn cột `Hệ thống & Ca` (ví dụ `Hinotori (H) · Ca 1`, nới cột lên `155px`) trên ảnh PNG xuất ra từ `SchedulePage.exportRobotImage()` và đồng bộ fallback `openRobotAssistModal()`.
 - `v2612201815` (`FEAT-350`, 2026-12-20): Cấp quyền `canEditSchedule` (& `canOverrideConflict`) cho BS. Minh (`pttminh`, `staffId=12`) mà không mở quyền quản trị/tư vấn khác; phơi bày `canEditRobotSchedule` qua `/api/auth/login`, `/api/auth/me` & `Auth.canEditRobotSchedule()`; sửa `_slot_to_session_int('', False) == 2`; khôi phục bộ chọn thứ tự ca Robot **`Ca 1 / Ca 2 / Ca 3`** (2 phòng Hinotori/ca, đồng bộ `isFirstCase = (Ca 1)`) ở Bước 1 `UnifiedSurgeryForm`; đồng bộ sắp xếp & hiển thị cả 3 tab (`Lịch mổ tuần`, `Điều phối Robot` mobile sorted, `Phân công tuần` badge `Hinotori (H) · Ca X` bấm mở Bước 1); cập nhật hướng dẫn (`onboarding.js`, `huong_dan_bao_cao.html`).
 - `v2612201737` (`FEAT-349`, 2026-12-20): Bổ sung giới tính 3 tầng cho `3,156` ca mổ cũ (`2025–2026`) — script `scripts/backfill_surgery_gender_2026.py` (Tầng 1A `robotCases` + Tầng 2 tên đệm 'Thị'/'Văn' an toàn, backup nguyên tử), 2 API Admin (`preview-import` chống xung đột & `batch`), nút `Bổ sung giới tính (còn X ca)` tự ẩn khi đạt `0` + modal 2 tab (rà soát 1 chạm phím tắt `1`/`2`/`↑/↓`/`Enter` + nạp Excel/CSV HIS/EMR) trong `Thống kê phẫu thuật`; đồng bộ `huong_dan_bao_cao.html`.
 - `v2612201731` (`FEAT-348`, 2026-12-20): Mở chọn BSNT Nguyễn Ngọc Minh Khôi (ID `46`) ở cả Phụ 2 & Phụ 3 Robot (chống trùng chéo slot); thêm API nguyên tử `POST /api/robot/convert-approach` & modal chuyển đổi phương pháp ca Robot sau mổ (`Robot → Nội soi / Mổ mở`) tại cả `Lịch mổ tuần` và `Điều phối Robot` (cửa sổ 14 ngày + ngoại lệ Admin, giữ `robotCaseId`, tính đúng sang Nội soi/Mổ mở trong Thống kê); đồng bộ hướng dẫn (`onboarding.js`, `huong_dan_bao_cao.html`).
@@ -60,6 +61,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Bổ sung thứ tự Ca 1 / Ca 2 / Ca 3 vào nhãn Hệ thống & Ca trên hình xuất Lịch mổ Robot (`[BUG-351]`).
 - Hiển thị đúng nhãn Chuyển Nội soi cho ca đã chuyển phương pháp trong bảng/thẻ Đã mổ (`[BUG-345]`, commit `60d631e`, build `v2612201255`).
 - Tắt hoàn toàn chức năng In P.CTXH (A5) trên tab Điều phối Robot (`[BUG-344]`, commit `24e31c9`, build `v2612201245`).
 - Tối ưu chiều rộng bảng Nhân sự để hiển thị đầy đủ các nút Thao tác trong 1 khung hình (`[BUG-343]`, commit `0ac60f1`, build `v2612201241`).
