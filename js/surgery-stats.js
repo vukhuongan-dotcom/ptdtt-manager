@@ -181,7 +181,7 @@ const SurgeryStatsPage = {
             id: 'upper_gi_combined',
             label: '6. Tiêu hóa trên, Gan mật & Phối hợp',
             sublabel: 'Dạ dày, Ruột non, Túi mật, Cấp cứu bụng',
-            get color() { return Utils.cssVar('--chart-6') || '#0D9488'; },
+            get color() { return Utils.cssVar('--chart-6') || '#1878B4'; },
             icon: '🔬',
             desc: 'Dạ dày, GIST, ruột non, cắt túi mật, đường mật, ruột thừa, cấp cứu bụng, thám sát phúc mạc'
         }
@@ -1636,9 +1636,9 @@ const SurgeryStatsPage = {
                                     <td class="sstats-matrix-axis-cell">
                                         <div class="sstats-axis-top-row ${hasCompare ? 'is-compare-row' : ''}">
                                             <div class="sstats-axis-name">
-                                                <span class="sstats-axis-icon" style="background:#fef3c7;color:#d97706">⚠️</span>
+                                                <span class="sstats-axis-icon" style="background:var(--ds-warn-bg);color:var(--ds-warn-text)">⚠️</span>
                                                 <div>
-                                                    <strong class="sstats-axis-title-strong" style="color:var(--amber-11, #d97706)">Chưa phân loại / Ngoại khoa khác ${isUnclassActive ? '🔍' : ''}</strong>
+                                                    <strong class="sstats-axis-title-strong" style="color:var(--ds-warn-text)">Chưa phân loại / Ngoại khoa khác ${isUnclassActive ? '🔍' : ''}</strong>
                                                     <div class="sstats-axis-sub">Cần rà soát chẩn đoán và phương pháp mổ</div>
                                                 </div>
                                             </div>
@@ -1658,7 +1658,7 @@ const SurgeryStatsPage = {
                                             ` : `
                                             <div class="sstats-axis-metrics-right">
                                                 <span class="sstats-matrix-num" style="color:var(--primary)"><strong>${u1}</strong> ca</span>
-                                                <span class="sstats-axis-pct-badge" style="background:#fef3c7;color:#b45309;border:1px solid #fde68a"><strong>${upct1.toFixed(1)}%</strong></span>
+                                                <span class="sstats-axis-pct-badge" style="background:var(--ds-warn-bg);color:var(--ds-warn-text);border:1px solid var(--ds-warn-border)"><strong>${upct1.toFixed(1)}%</strong></span>
                                             </div>
                                             `}
                                         </div>
@@ -2206,7 +2206,7 @@ const SurgeryStatsPage = {
                     <tbody>
                         ${displayedStats.map((docStat, idx) => {
                             const isExpanded = this.normId(this.expandedDoctor) === this.normId(docStat.doctor.id);
-                            const extBadge = docStat.doctor.isExternal ? `<span class="badge" style="background:#f1f5f9;color:#64748b;font-size:0.7rem;padding:2px 6px;margin-left:6px;border-radius:4px">Ngoài khoa</span>` : '';
+                            const extBadge = docStat.doctor.isExternal ? `<span class="badge" style="background:var(--ds-bg-subtle);color:var(--ds-text-secondary);font-size:0.7rem;padding:2px 6px;margin-left:6px;border-radius:4px">Ngoài khoa</span>` : '';
                             return `
                         <tr class="sstats-summary-row ${isExpanded ? 'sstats-row-active' : ''}" 
                             onclick="SurgeryStatsPage.toggleDoctor('${docStat.doctor.id}')">

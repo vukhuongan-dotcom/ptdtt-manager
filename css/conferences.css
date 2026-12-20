@@ -1,993 +1,152 @@
-/* ===== CONFERENCES PAGE — Báo cáo khoa học Khoa PTĐTT ===== */
-
-/* ── Summary stats row ── */
-.cp-stats-row {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 14px;
-    margin-bottom: 24px;
-}
-
-.cp-stat-card {
-    background: var(--surface-1, #FFFFFF);
-    border: 1px solid var(--border-default, #E2E8F0);
-    border-radius: 12px;
-    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
-    padding: 16px 18px;
-    text-align: center;
-    transition: transform var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease);
-}
-
-.cp-stat-card:hover { transform: translateY(-1px); border-color: var(--border-strong, #CBD5E1); }
-
-.cp-stat-card.cp-stat-highlight {
-    background: var(--primary-soft, #F4F6FF);
-    border-color: var(--border-default, #E2E8F0);
-}
-
-.cp-stat-card.cp-stat-upcoming {
-    background: var(--state-warning-bg, #FFF5EA);
-    border-color: rgba(217, 119, 6, 0.35);
-}
-
-.cp-stat-big {
-    display: block;
-    font-size: 2.1rem;
-    font-weight: 800;
-    color: var(--primary);
-    line-height: 1.1;
-    margin-bottom: 4px;
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
-}
-
-.cp-stat-highlight .cp-stat-big { color: var(--primary); }
-.cp-stat-upcoming .cp-stat-big  { color: var(--state-warning, #7E4F00); }
-
-.cp-stat-label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: var(--text-muted);
-    letter-spacing: 0.01em;
-}
-
-/* ── Year filter segmented control ── */
-.conf-time-tabs {
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    flex-wrap: wrap;
-    background: var(--surface-3, #F1F5F9);
-    border: 1px solid var(--border-default, #E2E8F0);
-    border-radius: 10px;
-    padding: 3px;
-}
-
-.conf-time-tab {
-    padding: 6px 14px;
-    border-radius: 8px;
-    font-size: 0.82rem;
-    font-weight: 600;
-    border: 1px solid transparent;
-    background: transparent;
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: background-color var(--transition-fast, 140ms ease), color var(--transition-fast, 140ms ease), border-color var(--transition-fast, 140ms ease);
-    font-family: inherit;
-}
-
-.conf-time-tab:hover { color: var(--text-heading, #1D2357); }
-
-.conf-time-tab.active {
-    background: var(--surface-1, #FFFFFF);
-    border-color: var(--border-default, #E2E8F0);
-    color: var(--text-heading, #1D2357);
-    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
-}
-
-/* ── Cards container ── */
-.cp-cards {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-}
-
-/* ── Conference card ── */
-.cp-card {
-    background: var(--surface-1, #FFFFFF);
-    border: 1px solid var(--border-default, #E2E8F0);
-    border-radius: 12px;
-    box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
-    padding: 20px 22px;
-    position: relative;
-    overflow: hidden;
-    transition: border-color var(--transition-fast, 140ms ease), box-shadow var(--transition-fast, 140ms ease);
-}
-
-.cp-card::before {
-    content: '';
-    position: absolute;
-    left: 0; top: 0; bottom: 0;
-    width: 3px;
-    background: var(--primary-fill, #1D2357);
-}
-
-.cp-card:hover { border-color: var(--border-strong, #CBD5E1); }
-
-.cp-card.cp-card-past   { opacity: 0.78; }
-.cp-card.cp-card-past::before { background: #94A3B8; }
-.cp-card.cp-card-soon::before { background: #D97706; }
-.cp-card.cp-card-now::before  { background: #059669; }
-
-/* Card header */
-.cp-card-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 16px;
-    margin-bottom: 12px;
-}
-
-.cp-conf-name {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    line-height: 1.3;
-}
-
-.cp-conf-name-vi {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    font-style: italic;
-    margin-top: 3px;
-    line-height: 1.4;
-}
-
-.cp-countdown {
-    font-size: 0.8rem;
-    font-weight: 700;
-    white-space: nowrap;
-    padding: 4px 12px;
-    border-radius: 20px;
-    flex-shrink: 0;
-}
-
-.cp-cd-past     { background: #f1f5f9; color: #475569; }
-.cp-cd-upcoming { background: var(--primary-a10); color: var(--primary); }
-.cp-cd-soon     { background: #fef3c7; color: #92400e; }
-.cp-cd-now      { background: #ecfdf5; color: #047857; animation: pulse-badge 2s infinite; }
-
-@keyframes pulse-badge { 0%,100%{opacity:1} 50%{opacity:0.7} }
-
-/* Info chips */
-.cp-card-info {
-    display: flex;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 14px;
-}
-
-.cp-info-chip {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border-light);
-    padding: 3px 10px;
-    border-radius: 20px;
-}
-
-/* Stat pills */
-.cp-stat-row {
-    display: flex;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-bottom: 12px;
-}
-
-.cp-stat-pill {
-    display: flex;
-    align-items: baseline;
-    gap: 4px;
-    padding: 5px 14px;
-    border-radius: 10px;
-    font-size: 0.8rem;
-}
-
-.cp-stat-pres    { background: var(--primary-a10); border: 1px solid var(--primary-a20); }
-.cp-stat-person  { background: rgba(124,58,237,0.07); border: 1px solid rgba(124,58,237,0.2); }
-.cp-stat-lang    { background: rgba(37,99,235,0.07);  border: 1px solid rgba(37,99,235,0.2); }
-.cp-stat-lang-vi { background: rgba(5,150,105,0.07);  border: 1px solid rgba(5,150,105,0.2); }
-
-.cp-stat-num {
-    font-size: 1.15rem;
-    font-weight: 800;
-    color: var(--text-primary);
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
-}
-
-.cp-stat-pres   .cp-stat-num { color: var(--primary); }
-.cp-stat-person .cp-stat-num { color: #7c3aed; }
-.cp-stat-lang   .cp-stat-num { color: #2563eb; }
-.cp-stat-lang-vi .cp-stat-num { color: #059669; }
-
-.cp-stat-unit {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    font-weight: 500;
-}
-
-/* Presenter chips */
-.cp-presenter-chips {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    margin-bottom: 16px;
-}
-
-.cp-presenter-chip {
-    font-size: 0.8rem;
-    font-weight: 600;
-    background: var(--bg-tertiary);
-    border: 1px solid var(--border);
-    color: var(--text-secondary);
-    padding: 3px 10px;
-    border-radius: 20px;
-}
-
-/* Presentations list (inline — flat 1px dividers, zero nested card box) */
-.cp-pres-list {
-    border-top: 1px solid var(--border-subtle, #EDF2F7);
-    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
-    margin-bottom: 14px;
-}
-
-.cp-day-block { border-bottom: 1px solid var(--border-subtle, #EDF2F7); }
-.cp-day-block:last-child { border-bottom: none; }
-
-.cp-day-label {
-    background: var(--surface-3, #F1F5F9);
-    padding: 6px 12px;
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--text-secondary);
-    letter-spacing: 0.02em;
-    border-bottom: 1px solid var(--border-subtle, #EDF2F7);
-}
-
-.cp-pres-row {
-    display: flex;
-    align-items: baseline;
-    gap: 8px;
-    padding: 8px 14px;
-    font-size: 0.8rem;
-    border-bottom: 1px solid var(--border-light);
-    transition: background 0.1s;
-}
-
-.cp-pres-row:last-child { border-bottom: none; }
-.cp-pres-row:hover { background: var(--bg-tertiary); }
-
-.cp-pres-time {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: var(--primary);
-    white-space: nowrap;
-    flex-shrink: 0;
-    min-width: 90px;
-    font-variant-numeric: tabular-nums;
-    font-feature-settings: "tnum" 1;
-}
-
-.cp-pres-lang {
-    font-size: 0.8rem;
-    font-weight: 800;
-    padding: 1px 6px;
-    border-radius: 6px;
-    flex-shrink: 0;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-}
-
-.cp-lang-en { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
-.cp-lang-vi { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
-
-.cp-pres-title {
-    flex: 1;
-    font-size: 0.8rem;
-    color: var(--text-primary);
-    line-height: 1.4;
-}
-
-.cp-pres-who {
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-    white-space: nowrap;
-    flex-shrink: 0;
-}
-
-.cp-pres-session {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    font-style: italic;
-    white-space: nowrap;
-    flex-shrink: 0;
-    max-width: 200px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.cp-pres-actions {
-    display: flex;
-    gap: 2px;
-    margin-left: 8px;
-    flex-shrink: 0;
-    opacity: 0.6;
-    transition: opacity 0.15s ease;
-}
-.cp-pres-row:hover .cp-pres-actions {
-    opacity: 1;
-}
-.btn-icon-sm {
-    background: transparent;
-    border: none;
-    cursor: pointer;
-    font-size: 0.8rem;
-    padding: 2px 4px;
-    border-radius: 4px;
-    transition: background 0.15s ease;
-}
-.btn-icon-sm:hover {
-    background: rgba(0,0,0,0.06);
-}
-[data-theme="dark"] .btn-icon-sm:hover {
-    background: rgba(255,255,255,0.1);
-}
-.cp-pres-empty {
-    padding: 14px 18px;
-    text-align: center;
-    color: var(--text-muted);
-    font-size: 0.83rem;
-    font-style: italic;
-    background: var(--bg-tertiary);
-    border-radius: 8px;
-}
-.cp-empty-add-btn {
-    background: transparent;
-    border: none;
-    color: var(--primary);
-    font-weight: 700;
-    font-family: inherit;
-    font-size: inherit;
-    font-style: normal;
-    cursor: pointer;
-    margin-left: 4px;
-    padding: 4px 8px;
-    border-radius: 6px;
-}
-.cp-empty-add-btn:hover {
-    text-decoration: underline;
-    background: var(--primary-a10);
-}
-
-/* Card footer */
-.cp-card-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 10px;
-    border-top: 1px solid var(--border-light);
-}
-
-.cp-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    font-size: 0.8rem;
-    color: var(--primary);
-    text-decoration: none;
-    font-weight: 500;
-}
-
-.cp-link:hover { text-decoration: underline; }
-
-/* Empty state */
-.conf-empty { text-align: center; padding: 60px 20px; color: var(--text-muted); }
-.conf-empty-icon { font-size: 3rem; margin-bottom: 12px; }
-.conf-empty-text { font-size: 1rem; font-weight: 500; }
-
-/* ── Presenter chips — leadership variant ── */
-.cp-presenter-chip.cp-presenter-leader {
-    background: #FEF3C7;
-    border-color: #F59E0B;
-    color: #78350F;
-    font-weight: 700;
-}
-
-.cp-chip-badge {
-    font-size: 0.8rem;
-    font-weight: 700;
-    color: #92400e;
-    background: rgba(255,255,255,0.7);
-    padding: 1px 5px;
-    border-radius: 6px;
-    margin-left: 2px;
-}
-
-/* ── Presenter modal list ── */
-.cp-pm-list {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    max-height: 70vh;
-    overflow-y: auto;
-    padding-right: 2px;
-}
-
-.cp-pm-row {
-    display: flex;
-    align-items: flex-start;
-    gap: 14px;
-    padding: 12px 14px;
-    border: 1px solid var(--border-light);
-    border-radius: var(--border-radius);
-    background: var(--bg-secondary);
-    transition: background 0.12s;
-}
-
-.cp-pm-row:hover { background: var(--bg-tertiary); }
-
-.cp-pm-row.cp-pm-leader {
-    background: var(--state-warning-bg, #FFF5EA);
-    border-color: rgba(245, 158, 11, 0.35);
-    border-left: 3px solid #D97706;
-}
-
-.cp-pm-avatar {
-    width: 40px;
-    height: 40px;
-    border-radius: 50%;
-    background: var(--primary-fill, #1D2357);
-    color: #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 1rem;
-    font-weight: 800;
-    flex-shrink: 0;
-}
-
-.cp-pm-leader .cp-pm-avatar {
-    background: #B45309;
-}
-
-.cp-pm-info { flex: 1; min-width: 0; }
-
-.cp-pm-name {
-    font-size: 0.9rem;
-    font-weight: 700;
-    color: var(--text-primary);
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    margin-bottom: 4px;
-}
-
-.cp-pm-badge {
-    font-size: 0.8rem;
-    font-weight: 700;
-    background: #B45309;
-    color: #fff;
-    padding: 2px 8px;
-    border-radius: 9999px;
-    letter-spacing: 0.02em;
-}
-
-.cp-pm-stats {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    margin-bottom: 6px;
-}
-
-.cp-pm-sessions { display: flex; flex-direction: column; gap: 4px; }
-
-.cp-pm-session {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.8rem;
-    flex-wrap: wrap;
-}
-
-/* Responsive */
-@media (max-width: 900px) {
-    .cp-stats-row { grid-template-columns: repeat(2, 1fr); }
-    .cp-pres-who  { display: none; }
-}
-
-@media (max-width: 768px) {
-    /* Card hội nghị: padding thu gọn */
-    .cp-card { padding: 14px 12px; }
-    .cp-card-head { flex-direction: column; gap: 10px; }
-
-    /* Danh sách báo cáo — wrap xuống dòng trên mobile */
-    .cp-pres-row {
-        flex-wrap: wrap;          /* time+lang dòng 1, title dòng 2, presenter dòng 3 */
-        gap: 2px 8px;
-        padding: 10px 12px;
-        align-items: flex-start;
-    }
-    .cp-pres-time {
-        min-width: 80px;
-        font-size: 0.8rem;
-        flex-shrink: 0;
-    }
-    .cp-pres-lang {
-        flex-shrink: 0;
-        margin-top: 1px;
-    }
-    .cp-pres-title {
-        flex-basis: 100%;         /* xuống dòng riêng, full width */
-        font-size: 0.82rem;
-        line-height: 1.5;
-        margin-top: 2px;
-    }
-    /* Tên báo cáo viên: hiện ở dòng riêng bên dưới tiêu đề */
-    .cp-pres-who {
-        display: block;           /* hiện lại (thay vì display:none) */
-        flex-basis: 100%;
-        white-space: normal;      /* cho phép wrap */
-        font-size: 0.8rem;
-        color: var(--text-muted);
-        margin-top: 1px;
-        padding-left: 2px;
-    }
-    .cp-pres-session { display: none; } /* vẫn ẩn session label */
-
-    /* Stats bar hội nghị */
-    .cp-stats-row { grid-template-columns: repeat(2, 1fr); }
-
-    /* Stat pills */
-    .cp-stat-pill { padding: 8px 10px; }
-    .cp-stat-num { font-size: 1.3rem; }
-
-    /* Header hội nghị (year tabs + title) */
-    .cp-year-tabs {
-        flex-wrap: wrap;
-        gap: 6px;
-    }
-    .cp-year-tab {
-        padding: 6px 12px;
-        font-size: 0.8rem;
-    }
-}
-
-@media (max-width: 600px) {
-    .cp-stats-row { grid-template-columns: repeat(2, 1fr); }
-    .cp-card      { padding: 12px 10px; }
-    .cp-card-head { flex-direction: column; }
-    .cp-pres-time { min-width: 72px; font-size: 0.8rem; }
-}
-
-/* ── Refactored from inline styles (Phase U5) ── */
-
-/* cp-lang-count: language count badges in presenter modal stats */
-.cp-lang-count {
-    font-size: 0.8rem;
-    padding: 1px 6px;
-    border-radius: 6px;
-}
-
-/* cp-pm-subtitle: modal presenter count subtitle */
-.cp-pm-subtitle {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    margin-bottom: 14px;
-}
-
-/* cp-stat-person-btn: clickable presenter stat pill */
-.cp-stat-person-btn {
-    cursor: pointer;
-    transition: opacity 0.15s, transform 0.1s;
-}
-.cp-stat-person-btn:hover { opacity: 0.8; transform: translateY(-1px); }
-
-/* cp-footer-left / cp-footer-actions: card footer flex groups */
-.cp-footer-left {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    flex-wrap: wrap;
-}
-.cp-footer-actions {
-    display: flex;
-    gap: 6px;
-}
-
-/* conf-time-tabs--spaced: year tabs with bottom margin */
-.conf-time-tabs--spaced {
-    margin-bottom: 20px;
-}
-
-/* form-textarea--short: short textarea (note field) */
-.form-textarea--short {
-    min-height: 50px;
-}
-
-/* ===== DARK MODE OVERRIDES ===== */
-/* Countdown badges */
-[data-theme="dark"] .cp-cd-past  { background: rgba(148,163,184,0.15); color: var(--text-muted); }
-[data-theme="dark"] .cp-cd-soon  { background: rgba(251,191,36,0.15);  color: #fbbf24; }
-[data-theme="dark"] .cp-cd-now   { background: rgba(52,211,153,0.15);  color: #34d399; }
-
-/* Language chips — dark readable */
-[data-theme="dark"] .cp-lang-en {
-    background: rgba(96,165,250,0.15);
-    color: #60a5fa;
-    border-color: rgba(96,165,250,0.35);
-}
-[data-theme="dark"] .cp-lang-vi {
-    background: rgba(52,211,153,0.15);
-    color: #34d399;
-    border-color: rgba(52,211,153,0.35);
-}
-
-/* Presenter leader chip — dark amber */
-[data-theme="dark"] .cp-presenter-chip.cp-presenter-leader {
-    background: rgba(251,191,36,0.15);
-    border-color: rgba(251,191,36,0.4);
-    color: #fbbf24;
-}
-[data-theme="dark"] .cp-chip-badge {
-    color: #fbbf24;
-    background: rgba(0,0,0,0.3);
-}
-
-/* Stat numbers */
-[data-theme="dark"] .cp-stat-person .cp-stat-num { color: #a78bfa; }
-[data-theme="dark"] .cp-stat-lang   .cp-stat-num { color: #60a5fa; }
-[data-theme="dark"] .cp-stat-lang-vi .cp-stat-num { color: #34d399; }
-[data-theme="dark"] .cp-stat-upcoming .cp-stat-big { color: #fbbf24; }
-
-/* ===== FEAT-241: BÁO CÁO KHOA HỌC MOBILE UX + BUG-240 WHITE TITLE ===== */
-.conf-mobile-hdr-tools,
-.cp-mobile-pres-toggle,
-.cp-pres-mobile-more,
-.cp-footer-mobile {
-    display: none;
-}
-
-.cp-footer-desktop {
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-}
-
-.conf-sheet-meta {
-    margin-bottom: 12px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--text-primary);
-}
-
-.conf-sheet-subnote {
-    margin-top: 4px;
-    font-size: 0.8rem;
-    font-weight: 500;
-    color: var(--text-secondary);
-}
-
-.conf-sheet-actions {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.conf-sheet-btn {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-    width: 100%;
-    min-height: 46px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    border: 1px solid var(--border);
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    font-size: 0.88rem;
-    font-weight: 600;
-    font-family: inherit;
-    text-decoration: none;
-    cursor: pointer;
-    text-align: left;
-    touch-action: manipulation;
-}
-
-.conf-sheet-btn span:last-child {
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-
-.conf-sheet-btn.is-danger {
-    color: #DC2626;
-    border-color: rgba(220, 38, 38, 0.25);
-}
-
-@media (min-width: 769px) {
-    .conf-mobile-hdr-tools,
-    .cp-mobile-pres-toggle,
-    .cp-pres-mobile-more,
-    .cp-footer-mobile {
-        display: none !important;
-    }
-}
-
-@media (max-width: 768px) {
-    #conferences-page {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        min-width: 0;
-        max-width: 100%;
-    }
-
-    #conferences-page > .page-header {
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: space-between;
-        gap: 8px;
-        padding: 8px 12px;
-        min-height: 58px;
-        border-radius: 12px;
-        background: var(--primary-fill, #1D2357);
-        color: #FFFFFF;
-        margin-bottom: 0;
-        box-shadow: var(--shadow-card, 0 1px 2px rgba(17, 21, 66, 0.05));
-    }
-
-    #conferences-page > .page-header > div:first-child {
-        min-width: 0;
-        flex: 1 1 auto;
-    }
-
-    #conferences-page > .page-header .page-title {
-        background: none;
-        -webkit-background-clip: border-box;
-        background-clip: border-box;
-        -webkit-text-fill-color: #FFFFFF;
-        color: #FFFFFF;
-        font-size: 1rem;
-        margin: 0;
-        line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #conferences-page > .page-header .page-subtitle {
-        color: rgba(255, 255, 255, 0.85);
-        font-size: 0.8rem;
-        margin: 2px 0 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    #conferences-page .conf-desktop-add-btn,
-    #conferences-page .cp-pres-desktop-actions,
-    #conferences-page .cp-footer-desktop {
-        display: none !important;
-    }
-
-    #conferences-page .conf-mobile-hdr-tools {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        flex-shrink: 0;
-    }
-
-    .conf-mobile-add-btn {
-        min-height: 44px;
-        padding: 0 12px;
-        border-radius: 10px;
-        border: none;
-        background: rgba(255, 255, 255, 0.94);
-        color: #1D2357;
-        font-size: 0.82rem;
-        font-weight: 700;
-        font-family: inherit;
-        cursor: pointer;
-        white-space: nowrap;
-        touch-action: manipulation;
-    }
-
-    #conferences-page .cp-stats-row {
-        display: flex !important;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        gap: 8px;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
-        margin-bottom: 0;
-        padding-bottom: 2px;
-    }
-
-    #conferences-page .cp-stats-row::-webkit-scrollbar,
-    #conferences-page .conf-time-tabs::-webkit-scrollbar {
-        display: none;
-    }
-
-    #conferences-page .cp-stat-card {
-        flex: 0 0 auto;
-        min-width: 132px;
-        padding: 10px 12px;
-        border-radius: 12px;
-    }
-
-    #conferences-page .cp-stat-big {
-        font-size: 1.3rem;
-    }
-
-    #conferences-page .conf-time-tabs {
-        display: flex;
-        width: 100%;
-        flex-wrap: nowrap;
-        overflow-x: auto;
-        scrollbar-width: none;
-        -webkit-overflow-scrolling: touch;
-        margin-bottom: 0 !important;
-        padding: 3px;
-    }
-
-    #conferences-page .conf-time-tab {
-        min-height: 44px;
-        padding: 8px 16px;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-
-    #conferences-page .cp-card {
-        padding: 12px;
-        border-radius: 14px;
-    }
-
-    #conferences-page .cp-conf-name,
-    #conferences-page .cp-conf-name-vi,
-    #conferences-page .cp-pres-title,
-    #conferences-page .cp-pres-who {
-        overflow-wrap: anywhere;
-        word-break: break-word;
-    }
-
-    #conferences-page .cp-mobile-pres-toggle {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 8px;
-        width: 100%;
-        min-height: 44px;
-        padding: 8px 12px;
-        margin: 8px 0 6px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--bg-primary);
-        color: var(--primary);
-        font-size: 0.84rem;
-        font-weight: 700;
-        font-family: inherit;
-        cursor: pointer;
-        touch-action: manipulation;
-    }
-
-    #conferences-page .cp-pres-list.is-mobile-collapsed {
-        display: none !important;
-    }
-
-    #conferences-page .cp-pres-row {
-        position: relative;
-        display: flex;
-        flex-wrap: wrap;
-        gap: 3px 8px;
-        padding: 10px 10px;
-        align-items: center;
-    }
-
-    #conferences-page .cp-pres-row:has(.cp-pres-mobile-more) {
-        padding-right: 54px;
-    }
-
-    #conferences-page .cp-pres-mobile-more {
-        position: absolute;
-        top: 8px;
-        right: 6px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 44px;
-        height: 44px;
-        min-width: 44px;
-        min-height: 44px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--bg-secondary);
-        color: var(--text-primary);
-        font-size: 1.2rem;
-        font-weight: 800;
-        cursor: pointer;
-        touch-action: manipulation;
-    }
-
-    #conferences-page .cp-footer-mobile {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 8px;
-    }
-
-    #conferences-page .cp-mobile-add-pres-btn {
-        min-height: 44px;
-        padding: 8px 14px;
-    }
-
-    #conferences-page .cp-card-more-btn {
-        width: 44px;
-        height: 44px;
-        min-width: 44px;
-        min-height: 44px;
-        border-radius: 10px;
-        border: 1px solid var(--border);
-        background: var(--bg-primary);
-        color: var(--text-primary);
-        font-size: 1.25rem;
-        font-weight: 800;
-        cursor: pointer;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        touch-action: manipulation;
-    }
-
-    [data-theme="dark"] #conferences-page > .page-header {
-        background: var(--primary-fill, #5867C0);
-        border: 1px solid var(--border-default, #242E4F);
-    }
-
-    [data-theme="dark"] #conferences-page .cp-card {
-        background: var(--surface-1, #13192E);
-        border-color: var(--border-default, #242E4F);
-    }
-
-    [data-theme="dark"] #conferences-page .cp-mobile-pres-toggle,
-    [data-theme="dark"] #conferences-page .cp-pres-mobile-more,
-    [data-theme="dark"] #conferences-page .cp-card-more-btn,
-    [data-theme="dark"] .conf-sheet-btn,
-    [data-theme="dark"] .conf-sheet-meta {
-        background: var(--surface-1, #13192E);
-        border-color: var(--border-default, #242E4F);
-        color: var(--text-primary, #EEF1FB);
-    }
-
-    /* BUG-274: Mobile touch targets >= 44x44px */
-    .cp-stat-person-btn,
-    .cp-empty-add-btn {
-        min-height: 44px;
-        min-width: 44px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-    }
+.cp-stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:24px}
+.cp-stat-card{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline);border-radius:12px;box-shadow:var(--ds-shadow-card);padding:16px 18px;text-align:center;transition:transform var(--ds-motion-fast),border-color var(--ds-motion-fast)}
+.cp-stat-card:hover{transform:translateY(-1px);border-color:var(--ds-border-strong)}
+.cp-stat-card.cp-stat-highlight{background:var(--ds-accent-primary-soft);border-color:var(--ds-border-hairline)}
+.cp-stat-card.cp-stat-upcoming{background:var(--ds-warn-bg);border-color:rgba(217,119,6,0.35)}
+.cp-stat-big{display:block;font-size:2.1rem;font-weight:800;color:var(--primary);line-height:1.1;margin-bottom:4px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.cp-stat-highlight .cp-stat-big{color:var(--primary)}
+.cp-stat-upcoming .cp-stat-big{color:var(--state-warning,#7E4F00)}
+.cp-stat-label{font-size:0.8rem;font-weight:600;color:var(--ds-text-muted);letter-spacing:0.01em}
+.conf-time-tabs{display:inline-flex;align-items:center;gap:2px;flex-wrap:wrap;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);border-radius:10px;padding:3px}
+.conf-time-tab{padding:6px 14px;border-radius:8px;font-size:0.82rem;font-weight:600;border:1px solid transparent;background:transparent;color:var(--ds-text-secondary);cursor:pointer;transition:background-color var(--ds-motion-fast),color var(--ds-motion-fast),border-color var(--ds-motion-fast);font-family:inherit}
+.conf-time-tab:hover{color:var(--ds-text-heading)}
+.conf-time-tab.active{background:var(--ds-bg-surface);border-color:var(--ds-border-hairline);color:var(--ds-text-heading);box-shadow:var(--ds-shadow-card)}
+.cp-cards{display:flex;flex-direction:column;gap:20px}
+.cp-card{background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline);border-radius:12px;box-shadow:var(--ds-shadow-card);padding:20px 22px;position:relative;overflow:hidden;transition:border-color var(--ds-motion-fast),box-shadow var(--ds-motion-fast)}
+.cp-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ds-accent-primary)}
+.cp-card:hover{border-color:var(--ds-border-strong)}
+.cp-card.cp-card-past{opacity:0.78}
+.cp-card.cp-card-past::before{background:#94A3B8}
+.cp-card.cp-card-soon::before{background:#D97706}
+.cp-card.cp-card-now::before{background:#059669}
+.cp-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:12px}
+.cp-conf-name{font-size:1.05rem;font-weight:700;color:var(--ds-text-primary);line-height:1.3}
+.cp-conf-name-vi{font-size:0.8rem;color:var(--ds-text-muted);font-style:italic;margin-top:3px;line-height:1.4}
+.cp-countdown{font-size:0.8rem;font-weight:700;white-space:nowrap;padding:4px 12px;border-radius:20px;flex-shrink:0}
+@keyframes pulse-badge{0%,100%{opacity:1}
+50%{opacity:0.7}
+}
+.cp-card-info{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.cp-info-chip{font-size:0.8rem;color:var(--ds-text-secondary);background:var(--ds-bg-subtle);border:1px solid var(--ds-border-subtle);padding:3px 10px;border-radius:20px}
+.cp-stat-row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.cp-stat-pill{display:flex;align-items:baseline;gap:4px;padding:5px 14px;border-radius:10px;font-size:0.8rem}
+.cp-stat-pres{background:var(--primary-a10);border:1px solid var(--primary-a20)}
+.cp-stat-person{background:rgba(124,58,237,0.07);border:1px solid rgba(124,58,237,0.2)}
+.cp-stat-lang{background:rgba(37,99,235,0.07);border:1px solid rgba(37,99,235,0.2)}
+.cp-stat-lang-vi{background:rgba(5,150,105,0.07);border:1px solid rgba(5,150,105,0.2)}
+.cp-stat-num{font-size:1.15rem;font-weight:800;color:var(--ds-text-primary);line-height:1;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.cp-stat-pres .cp-stat-num{color:var(--primary)}
+.cp-stat-person .cp-stat-num{color:#7c3aed}
+.cp-stat-lang .cp-stat-num{color:#2563eb}
+.cp-stat-lang-vi .cp-stat-num{color:#059669}
+.cp-stat-unit{font-size:0.8rem;color:var(--ds-text-muted);font-weight:500}
+.cp-pres-list{border-top:1px solid var(--ds-border-subtle);border-bottom:1px solid var(--ds-border-subtle);margin-bottom:14px}
+.cp-day-block{border-bottom:1px solid var(--ds-border-subtle)}
+.cp-day-block:last-child{border-bottom:none}
+.cp-day-label{background:var(--ds-bg-subtle);padding:6px 12px;font-size:0.8rem;font-weight:700;color:var(--ds-text-secondary);letter-spacing:0.02em;border-bottom:1px solid var(--ds-border-subtle)}
+.cp-pres-row{display:flex;align-items:baseline;gap:8px;padding:8px 14px;font-size:0.8rem;border-bottom:1px solid var(--ds-border-subtle);transition:background 0.1s}
+.cp-pres-row:last-child{border-bottom:none}
+.cp-pres-row:hover{background:var(--ds-bg-subtle)}
+.cp-pres-time{font-size:0.8rem;font-weight:700;color:var(--primary);white-space:nowrap;flex-shrink:0;min-width:90px;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.cp-pres-lang{font-size:0.8rem;font-weight:800;padding:1px 6px;border-radius:6px;flex-shrink:0;text-transform:uppercase;letter-spacing:0.3px}
+.cp-lang-en{background:var(--ds-info-bg);color:#1d4ed8;border:1px solid #bfdbfe}
+.cp-lang-vi{background:#ecfdf5;color:#047857;border:1px solid #a7f3d0}
+.cp-pres-title{flex:1;font-size:0.8rem;color:var(--ds-text-primary);line-height:1.4}
+.cp-pres-who{font-size:0.8rem;color:var(--ds-text-secondary);white-space:nowrap;flex-shrink:0}
+.cp-pres-actions{display:flex;gap:2px;margin-left:8px;flex-shrink:0;opacity:0.6;transition:opacity 0.15s ease}
+.cp-pres-row:hover .cp-pres-actions{opacity:1}
+.btn-icon-sm{background:transparent;border:none;cursor:pointer;font-size:0.8rem;padding:2px 4px;border-radius:4px;transition:background 0.15s ease}
+.btn-icon-sm:hover{background:rgba(0,0,0,0.06)}
+[data-theme="dark"] .btn-icon-sm:hover{background:rgba(255,255,255,0.1)}
+.cp-pres-empty{padding:14px 18px;text-align:center;color:var(--ds-text-muted);font-size:0.83rem;font-style:italic;background:var(--ds-bg-subtle);border-radius:8px}
+.cp-empty-add-btn{background:transparent;border:none;color:var(--primary);font-weight:700;font-family:inherit;font-size:inherit;font-style:normal;cursor:pointer;margin-left:4px;padding:4px 8px;border-radius:6px}
+.cp-empty-add-btn:hover{text-decoration:underline;background:var(--primary-a10)}
+.cp-card-footer{display:flex;justify-content:space-between;align-items:center;padding-top:10px;border-top:1px solid var(--ds-border-subtle)}
+.cp-link{display:inline-flex;align-items:center;gap:5px;font-size:0.8rem;color:var(--primary);text-decoration:none;font-weight:500}
+.cp-link:hover{text-decoration:underline}
+.conf-empty{text-align:center;padding:60px 20px;color:var(--ds-text-muted)}
+.conf-empty-icon{font-size:3rem;margin-bottom:12px}
+.conf-empty-text{font-size:1rem;font-weight:500}
+.cp-pm-list{display:flex;flex-direction:column;gap:10px;max-height:70vh;overflow-y:auto;padding-right:2px}
+.cp-pm-row{display:flex;align-items:flex-start;gap:14px;padding:12px 14px;border:1px solid var(--ds-border-subtle);border-radius:var(--ds-radius-md);background:var(--ds-bg-subtle);transition:background 0.12s}
+.cp-pm-row:hover{background:var(--ds-bg-subtle)}
+.cp-pm-row.cp-pm-leader{background:var(--ds-warn-bg);border-color:rgba(245,158,11,0.35);border-left:3px solid #D97706}
+.cp-pm-avatar{width:40px;height:40px;border-radius:50%;background:var(--ds-accent-primary);color:var(--ds-text-inverse);display:flex;align-items:center;justify-content:center;font-size:1rem;font-weight:800;flex-shrink:0}
+.cp-pm-leader .cp-pm-avatar{background:#B45309}
+.cp-pm-info{flex:1;min-width:0}
+.cp-pm-name{font-size:0.9rem;font-weight:700;color:var(--ds-text-primary);display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px}
+.cp-pm-stats{display:flex;align-items:center;gap:8px;font-size:0.8rem;color:var(--ds-text-muted);margin-bottom:6px}
+.cp-pm-sessions{display:flex;flex-direction:column;gap:4px}
+.cp-pm-session{display:flex;align-items:center;gap:8px;font-size:0.8rem;flex-wrap:wrap}
+@media (max-width:900px){.cp-stats-row{grid-template-columns:repeat(2,1fr)}
+.cp-pres-who{display:none}
+}
+@media (max-width:768px){.cp-card{padding:14px 12px}
+.cp-card-head{flex-direction:column;gap:10px}
+.cp-pres-row{flex-wrap:wrap;gap:2px 8px;padding:10px 12px;align-items:flex-start}
+.cp-pres-time{min-width:80px;font-size:0.8rem;flex-shrink:0}
+.cp-pres-lang{flex-shrink:0;margin-top:1px}
+.cp-pres-title{flex-basis:100%;font-size:0.82rem;line-height:1.5;margin-top:2px}
+.cp-pres-who{display:block;flex-basis:100%;white-space:normal;font-size:0.8rem;color:var(--ds-text-muted);margin-top:1px;padding-left:2px}
+.cp-stats-row{grid-template-columns:repeat(2,1fr)}
+.cp-stat-pill{padding:8px 10px}
+.cp-stat-num{font-size:1.3rem}
+}
+@media (max-width:600px){.cp-stats-row{grid-template-columns:repeat(2,1fr)}
+.cp-card{padding:12px 10px}
+.cp-card-head{flex-direction:column}
+.cp-pres-time{min-width:72px;font-size:0.8rem}
+}
+.cp-lang-count{font-size:0.8rem;padding:1px 6px;border-radius:6px}
+.cp-pm-subtitle{font-size:0.8rem;color:var(--ds-text-muted);margin-bottom:14px}
+.cp-stat-person-btn{cursor:pointer;transition:opacity 0.15s,transform 0.1s}
+.cp-stat-person-btn:hover{opacity:0.8;transform:translateY(-1px)}
+.cp-footer-left{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.cp-footer-actions{display:flex;gap:6px}
+.conf-time-tabs--spaced{margin-bottom:20px}
+.form-textarea--short{min-height:50px}
+[data-theme="dark"] .cp-lang-en{background:rgba(96,165,250,0.15);color:#60a5fa;border-color:rgba(96,165,250,0.35)}
+[data-theme="dark"] .cp-lang-vi{background:rgba(52,211,153,0.15);color:#34d399;border-color:rgba(52,211,153,0.35)}
+[data-theme="dark"] .cp-stat-person .cp-stat-num{color:#a78bfa}
+[data-theme="dark"] .cp-stat-lang .cp-stat-num{color:#60a5fa}
+[data-theme="dark"] .cp-stat-lang-vi .cp-stat-num{color:#34d399}
+[data-theme="dark"] .cp-stat-upcoming .cp-stat-big{color:#fbbf24}
+.conf-mobile-hdr-tools,.cp-mobile-pres-toggle,.cp-pres-mobile-more,.cp-footer-mobile{display:none}
+.cp-footer-desktop{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.conf-sheet-meta{margin-bottom:12px;padding:10px 12px;border-radius:12px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);font-size:0.84rem;font-weight:600;color:var(--ds-text-primary)}
+.conf-sheet-subnote{margin-top:4px;font-size:0.8rem;font-weight:500;color:var(--ds-text-secondary)}
+.conf-sheet-actions{display:flex;flex-direction:column;gap:8px}
+.conf-sheet-btn{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:46px;padding:10px 14px;border-radius:12px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-size:0.88rem;font-weight:600;font-family:inherit;text-decoration:none;cursor:pointer;text-align:left;touch-action:manipulation}
+.conf-sheet-btn span:last-child{font-size:0.8rem;color:var(--ds-text-muted);flex-shrink:0}
+.conf-sheet-btn.is-danger{color:#DC2626;border-color:rgba(220,38,38,0.25)}
+@media (min-width:769px){.conf-mobile-hdr-tools,.cp-mobile-pres-toggle,.cp-pres-mobile-more,.cp-footer-mobile{display:none !important}
+}
+@media (max-width:768px){#conferences-page{display:flex;flex-direction:column;gap:10px;min-width:0;max-width:100%}
+#conferences-page > .page-header{flex-direction:row !important;align-items:center !important;justify-content:space-between;gap:8px;padding:8px 12px;min-height:58px;border-radius:12px;background:var(--ds-accent-primary);color:var(--ds-text-inverse);margin-bottom:0;box-shadow:var(--ds-shadow-card)}
+#conferences-page > .page-header > div:first-child{min-width:0;flex:1 1 auto}
+#conferences-page > .page-header .page-title{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:#FFFFFF;color:var(--ds-text-inverse);font-size:1rem;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conferences-page > .page-header .page-subtitle{color:rgba(255,255,255,0.85);font-size:0.8rem;margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#conferences-page .conf-desktop-add-btn,#conferences-page .cp-pres-desktop-actions,#conferences-page .cp-footer-desktop{display:none !important}
+#conferences-page .conf-mobile-hdr-tools{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.conf-mobile-add-btn{min-height:44px;padding:0 12px;border-radius:10px;border:none;background:rgba(255,255,255,0.94);color:var(--ds-navy-800);font-size:0.82rem;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+#conferences-page .cp-stats-row{display:flex !important;flex-wrap:nowrap;overflow-x:auto;gap:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-bottom:0;padding-bottom:2px}
+#conferences-page .cp-stats-row::-webkit-scrollbar,#conferences-page .conf-time-tabs::-webkit-scrollbar{display:none}
+#conferences-page .cp-stat-card{flex:0 0 auto;min-width:132px;padding:10px 12px;border-radius:12px}
+#conferences-page .cp-stat-big{font-size:1.3rem}
+#conferences-page .conf-time-tabs{display:flex;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-bottom:0 !important;padding:3px}
+#conferences-page .conf-time-tab{min-height:44px;padding:8px 16px;white-space:nowrap;flex-shrink:0}
+#conferences-page .cp-card{padding:12px;border-radius:14px}
+#conferences-page .cp-conf-name,#conferences-page .cp-conf-name-vi,#conferences-page .cp-pres-title,#conferences-page .cp-pres-who{overflow-wrap:anywhere;word-break:break-word}
+#conferences-page .cp-mobile-pres-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:44px;padding:8px 12px;margin:8px 0 6px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--primary);font-size:0.84rem;font-weight:700;font-family:inherit;cursor:pointer;touch-action:manipulation}
+#conferences-page .cp-pres-list.is-mobile-collapsed{display:none !important}
+#conferences-page .cp-pres-row{position:relative;display:flex;flex-wrap:wrap;gap:3px 8px;padding:10px 10px;align-items:center}
+#conferences-page .cp-pres-row:has(.cp-pres-mobile-more){padding-right:54px}
+#conferences-page .cp-pres-mobile-more{position:absolute;top:8px;right:6px;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-subtle);color:var(--ds-text-primary);font-size:1.2rem;font-weight:800;cursor:pointer;touch-action:manipulation}
+#conferences-page .cp-footer-mobile{width:100%;display:flex;align-items:center;justify-content:flex-end;gap:8px}
+#conferences-page .cp-mobile-add-pres-btn{min-height:44px;padding:8px 14px}
+#conferences-page .cp-card-more-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-size:1.25rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
+[data-theme="dark"] #conferences-page > .page-header{border:1px solid var(--ds-border-hairline)}
+[data-theme="dark"] #conferences-page .cp-card{background:var(--ds-bg-surface);border-color:var(--ds-border-hairline)}
+[data-theme="dark"] #conferences-page .cp-mobile-pres-toggle,[data-theme="dark"] #conferences-page .cp-pres-mobile-more,[data-theme="dark"] #conferences-page .cp-card-more-btn,[data-theme="dark"] .conf-sheet-btn,[data-theme="dark"] .conf-sheet-meta{background:var(--ds-bg-surface);color:var(--ds-text-primary)}
+.cp-stat-person-btn,.cp-empty-add-btn{min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center}
 }

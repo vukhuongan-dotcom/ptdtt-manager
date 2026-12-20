@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="vi" data-theme="light">
+<html lang="vi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
@@ -53,10 +53,10 @@
     --text-heading: #1D2357;
     --text-secondary: #535A6E;
     --text-muted: #697082;
-    --primary: #1D2357;
-    --primary-fill: #1D2357;
+    --primary: #1B2A7B;
+    --primary-fill: #1B2A7B;
     --on-primary: #FFFFFF;
-    --primary-soft: rgba(29, 35, 87, 0.08);
+    --primary-soft: rgba(27, 42, 123, 0.08);
     --accent: #1878B4;
     --focus-ring: #1878B4;
     --state-success: #316A20;
@@ -105,6 +105,38 @@
     --state-info-border: #1878B4;
     --state-danger: #FFABA3;
     --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --surface-canvas: #0C1022;
+      --surface-card: #13192E;
+      --surface-subtle: #1A223D;
+      --border-default: #242E4F;
+      --border-subtle: #1B2340;
+      --border-strong: #3B4975;
+      --text-primary: #EEF1FB;
+      --text-heading: #FFFFFF;
+      --text-secondary: #C3C9DA;
+      --text-muted: #97A0B7;
+      --primary: #B2C1FD;
+      --primary-fill: #5867C0;
+      --on-primary: #FFFFFF;
+      --primary-soft: rgba(178, 193, 253, 0.12);
+      --accent: #96CBF5;
+      --focus-ring: #96CBF5;
+      --state-success: #A0D593;
+      --state-success-bg: #13261A;
+      --state-success-border: #2E6B20;
+      --state-warning: #EEB97C;
+      --state-warning-bg: #2B200F;
+      --state-warning-border: #9B6200;
+      --state-info: #96CBF5;
+      --state-info-bg: #0F2236;
+      --state-info-border: #1878B4;
+      --state-danger: #FFABA3;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+    }
   }
 
   *, *::before, *::after { box-sizing: border-box; }
@@ -562,8 +594,8 @@
       </h1>
       <div class="doc-sub">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</div>
       <div class="doc-meta tnum">
-        <span class="doc-meta-item">Phiên bản <span class="mono">v02042353</span></span>
-        <span class="doc-meta-item">Cập nhật: 02/04/2026</span>
+        <span class="doc-meta-item">Phiên bản <span class="mono">v2612201150</span></span>
+        <span class="doc-meta-item">Cập nhật: 20/12/2026</span>
         <span class="doc-meta-item">
           <svg class="ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
           <span>khoaptdtt.info.vn</span>
@@ -854,6 +886,34 @@
       </div>
     </div>
 
+    <h2>6. Quy trình hợp nhất Xếp lịch mổ 3 bước &amp; Điều phối Robot</h2>
+    <p>Lịch mổ tuần và Điều phối Robot dùng chung <strong>biểu mẫu 3 bước thống nhất</strong> nhằm rút ngắn thao tác, đồng bộ số liệu báo cáo và tuân thủ nguyên tắc bảo mật dữ liệu bệnh nhân:</p>
+
+    <div class="callout note">
+      <svg class="ico callout-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+      <div><strong>Chế độ mở biểu mẫu:</strong> <strong>Tạo mới</strong> đi tuần tự Bước 1 → Bước 2 → Bước 3 để kiểm soát đủ dữ liệu bắt buộc. <strong>Sửa ca</strong> (kể cả bấm "Phụ 1–3" để nhảy thẳng Bước 3) mở khóa đủ cả 3 tab để chuyển tự do.</div>
+    </div>
+
+    <div class="step-list">
+      <div class="step-box">
+        <span class="step-num">1</span>
+        <div><strong>Bước 1 — Ngày mổ &amp; Bệnh nhân (Zero-PHI):</strong> Chọn đủ <strong>7 ngày Thứ 2–Chủ nhật</strong>. Nhập <strong>Năm sinh</strong> để hệ thống tự tính <strong>Tuổi</strong> (Họ tên tự chuẩn hóa IN HOA tiếng Việt). Đã bỏ trường Số nhập viện, bỏ nhãn ca thử nghiệm cũ và bỏ chọn thứ tự ca mổ cũ. Đánh dấu suất <strong>Ca đầu tiên</strong> độc lập theo nhóm (tối đa 2 ca Robot/ngày, tối đa 1 ca nhóm thường/ngày).</div>
+      </div>
+      <div class="step-box">
+        <span class="step-num">2</span>
+        <div><strong>Bước 2 — Chẩn đoán, Phương pháp &amp; Mã DVKT:</strong> Đi theo luồng thuận <strong>Chẩn đoán → Phương pháp → Top-5 gợi ý mã DVKT BVBD</strong> (đã bỏ bước Chi tiết kỹ thuật 1 chạm). Ca nội soi tiêu hóa tự ẩn ô DVKT; trường hợp ngoài danh mục cần ghi lý do tối thiểu 5 ký tự.</div>
+      </div>
+      <div class="step-box green">
+        <span class="step-num">3</span>
+        <div><strong>Bước 3 — PTV chính, Robot Hinotori &amp; Phụ 1–3:</strong> Ngưng xếp ca mới trên hệ thống Da Vinci (giữ nguyên nhãn lịch sử cho ca cũ). Chỉ xếp mới trên <strong>2 phòng Robot Hinotori</strong> (tối đa <strong>6 ca/ngày</strong>). Phẫu thuật viên chính Robot hiện hành là <strong>TS. BSCKII. Nguyễn Phú Hữu</strong> (dự kiến mở rộng sau cho BSCKII. Vũ Khương An và BSCKII. Bùi Hồng Minh Hậu). Phân công <strong>Phụ 1–3</strong> theo tầng: hệ thống <strong>chặn cứng</strong> bác sĩ trùng Trực khoa và <strong>cảnh báo vàng</strong> khi trùng Trực bệnh viện.</div>
+      </div>
+    </div>
+
+    <div class="callout warning">
+      <svg class="ico callout-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div><strong>In giấy giới thiệu P.CTXH (A5):</strong> Hệ thống đã <strong>tắt tự động mở/in giấy P.CTXH (A5) sau khi lưu ca</strong>. Khi cần sử dụng, bác sĩ phòng chủ động bấm nút <em>"In P.CTXH (A5)"</em> trực tiếp trên thẻ ca bệnh (mẫu in đã bỏ Số nhập viện).</div>
+    </div>
+
     <div class="doc-footer">
       <span class="doc-footer-item">
         <svg class="ico" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
@@ -876,6 +936,10 @@
     const saved = localStorage.getItem('ptdtt_theme');
     if (saved === 'dark' || saved === 'light') {
       root.setAttribute('data-theme', saved);
+    } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      root.setAttribute('data-theme', 'dark');
+    } else {
+      root.setAttribute('data-theme', 'light');
     }
   } catch (e) {}
 

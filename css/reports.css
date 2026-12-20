@@ -1,4 +1,3 @@
-/* PTDTT Manager — Reports (DS v2 Combo A+B, FEAT-339) */
 .rpt-header-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px}
 .rpt-date-controls,.rpt-export-btns,.rpt-stats-nav{display:flex;gap:8px;align-items:center}
 .rpt-stats-nav{gap:6px}
@@ -47,8 +46,6 @@
 .rpt-card-footer,.rpt-card-footer-7h{padding:10px 22px;background:var(--ds-bg-subtle);border-top:1px solid var(--ds-border-hairline);display:flex;justify-content:space-between;align-items:center;font-size:.8rem;color:var(--ds-text-secondary)}
 .rpt-card-footer-7h{background:var(--ds-info-bg);color:var(--ds-info-text)}
 .rpt-footer-strong{color:var(--ds-text-heading)}
-.rpt-weekend-title{font-size:1rem;font-weight:700;color:var(--ds-warn-text);margin-bottom:6px}
-.rpt-weekend-sub{font-size:.85rem;color:var(--ds-warn-text);opacity:.9}
 .report-row-active{background:var(--ds-bg-subtle) !important;border-left:3px solid var(--ds-accent-primary)}
 .report-chips-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
 .report-chip{white-space:nowrap}
@@ -133,8 +130,7 @@
 .rpt-prefill-actions{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .rpt-prefill-action-btn{min-height:36px;padding:4px 10px;border-radius:var(--ds-radius-sm);border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-family:inherit;font-size:.82rem;font-weight:700;cursor:pointer;white-space:nowrap}
 [data-theme="dark"] .rpt-stepper-btn,[data-theme="dark"] .rpt-stepper-input{filter:brightness(1.18)}
-@media (max-width:768px){
-.report-chips-grid{grid-template-columns:repeat(2,1fr);gap:5px}
+@media (max-width:768px){.report-chips-grid{grid-template-columns:repeat(2,1fr);gap:5px}
 .report-chip{white-space:normal !important;word-break:keep-all;padding:8px 4px !important;font-size:.8rem !important;line-height:1.3}
 #reports-page{display:flex;flex-direction:column;gap:10px;min-width:0;max-width:100%}
 #reports-page>.page-header.rpt-header-row{flex-direction:row !important;flex-wrap:nowrap !important;align-items:center !important;justify-content:space-between;gap:8px;padding:10px 12px;min-height:58px;border-radius:var(--ds-radius-lg);background:var(--ds-accent-primary);color:#fff;margin-bottom:0;box-shadow:var(--ds-shadow-card)}

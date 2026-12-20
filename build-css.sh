@@ -32,9 +32,7 @@ cat \
   css/dashboard.css \
   css/staff.css \
   css/staff-tracking.css \
-  css/tasks.css \
   css/plans.css \
-  css/patients.css \
   css/schedule.css \
   css/surgery.css \
   css/surgery-approval.css \
@@ -125,6 +123,8 @@ def minify_css(css: str) -> str:
 
         if ch in ('{', '}', ';', ','):
             _trim_prev_space()
+            if ch == '}' and out and out[-1] == ';':
+                out.pop()
             out.append(ch)
             last_space = False
             i += 1

@@ -11,40 +11,20 @@
   --navy-50: #F4F6FF; --navy-100: #E7ECFF; --navy-200: #D1DBFF; --navy-300: #B2C1FD; --navy-400: #8FA0F1; --navy-500: #7182DF;
   --navy-600: #5867C0; --navy-700: #4551A4; --navy-800: #333C83; --navy-900: #1D2357; --navy-950: #111542;
   /* Xanh dương logo (#1878B4 = 600) — nhấn, liên kết, thông tin */
-  --ocean-50: #F0F8FF; --ocean-100: #DDF0FF; --ocean-200: #C0E1FD; --ocean-300: #96CBF5; --ocean-400: #64AEE6; --ocean-500: #3492D3;
-  --ocean-600: #1878B4; --ocean-700: #006095; --ocean-800: #004973; --ocean-900: #00314F; --ocean-950: #001E33;
-  /* Xanh lá logo (#54A83C = 500) — thành công, điểm nhấn */
-  --leaf-50: #F0FAED; --leaf-100: #E0F3DC; --leaf-200: #C6E8BD; --leaf-300: #A0D593; --leaf-400: #73BC61; --leaf-500: #54A83C;
-  --leaf-600: #41822E; --leaf-700: #316A20; --leaf-800: #1F520E; --leaf-900: #0D3800; --leaf-950: #062300;
-  /* Xanh nõn chuối logo (#90C03C = 400) — trang trí, KHÔNG làm chữ */
-  --lime-50: #F3FAEB; --lime-100: #E6F2D7; --lime-200: #D0E5B5; --lime-300: #B1D186; --lime-400: #90C03C; --lime-500: #6F9C00;
-  --lime-600: #597E00; --lime-700: #476600; --lime-800: #364E00; --lime-900: #233400; --lime-950: #142000;
+  --ocean-50: #F0F8FF; --ocean-200: #C0E1FD; --ocean-300: #96CBF5; --ocean-400: #64AEE6; --ocean-500: #3492D3;
+  --ocean-600: #1878B4; --ocean-700: #006095; --ocean-800: #004973; /* Xanh lá logo (#54A83C = 500) — thành công, điểm nhấn */
+  --leaf-50: #F0FAED; --leaf-200: #C6E8BD; --leaf-300: #A0D593; --leaf-400: #73BC61; --leaf-500: #54A83C;
+  --leaf-600: #41822E; --leaf-700: #316A20; --leaf-800: #1F520E; /* Xanh nõn chuối logo (#90C03C = 400) — trang trí, KHÔNG làm chữ */
   /* Trung tính ngả navy — nền, viền, chữ */
-  --slate-50: #F4F7FD; --slate-100: #E9EDF5; --slate-200: #D8DCE7; --slate-300: #BFC4D1; --slate-400: #A0A6B5; --slate-500: #848A9B;
-  --slate-600: #697082; --slate-700: #535A6E; --slate-800: #3D4558; --slate-900: #262D40; --slate-950: #151B2C;
-  /* Cảnh báo / Mổ yêu cầu */
+  --slate-50: #F4F7FD; --slate-100: #E9EDF5; --slate-200: #D8DCE7; --slate-600: #697082; --slate-700: #535A6E; /* Cảnh báo / Mổ yêu cầu */
   --amber-50: #FFF5EA; --amber-100: #FDE9D4; --amber-200: #F8D6AF; --amber-300: #EEB97C; --amber-400: #DC9536; --amber-500: #BF7900;
-  --amber-600: #9B6200; --amber-700: #7E4F00; --amber-800: #613B00; --amber-900: #422700; --amber-950: #2A1700;
-  /* Nguy hiểm / Bán khẩn */
-  --red-50: #FFF4F3; --red-100: #FFE6E4; --red-200: #FFCFCA; --red-300: #FFABA3; --red-400: #FF756E; --red-500: #EB4848;
-  --red-600: #CB242D; --red-700: #AC011A; --red-800: #860011; --red-900: #5C0009; --red-950: #3C0004;
+  --amber-600: #9B6200; --amber-700: #7E4F00; --amber-800: #613B00; /* Nguy hiểm / Bán khẩn */
+  --red-50: #FFF4F3; --red-200: #FFCFCA; --red-500: #EB4848;
   /* Mổ mở */
   --rose-50: #FFF4F5; --rose-100: #FFE6E8; --rose-200: #FFCED4; --rose-300: #FFA8B5; --rose-400: #FF708D; --rose-500: #EC3E6D;
-  --rose-600: #CC1354; --rose-700: #A90042; --rose-800: #830031; --rose-900: #5A0020; --rose-950: #3B0012;
-  /* Nội soi tiêu hoá */
-  --violet-50: #F7F5FF; --violet-100: #EEE9FF; --violet-200: #DED6FF; --violet-300: #C8B7FF; --violet-400: #AE8FFF; --violet-500: #9669F4;
-  --violet-600: #7C4CD5; --violet-700: #6737B7; --violet-800: #4F2494; --violet-900: #370C6F; --violet-950: #23024C;
-  /* Nội soi */
-  --green-50: #EFFAF0; --green-100: #DEF4E1; --green-200: #C1E8C8; --green-300: #98D6A4; --green-400: #66BC7B; --green-500: #34A357;
-  --green-600: #00873C; --green-700: #006E30; --green-800: #005423; --green-900: #003915; --green-950: #00230B;
-
-  /* Bí danh tương thích ngược — mã cũ còn gọi --teal-* / --gray-*  */
-  --teal-50: var(--navy-50); --teal-100: var(--navy-100); --teal-200: var(--navy-200); --teal-300: var(--navy-300);
-  --teal-400: var(--navy-400); --teal-500: var(--navy-900); --teal-600: var(--navy-700); --teal-700: var(--navy-800);
-  --teal-800: var(--navy-900); --teal-900: var(--navy-950); --teal-950: var(--navy-950);
-  --gray-50: var(--slate-50); --gray-100: var(--slate-100); --gray-200: var(--slate-200); --gray-300: var(--slate-300);
-  --gray-400: var(--slate-400); --gray-500: var(--slate-500); --gray-600: var(--slate-600); --gray-700: var(--slate-700);
-  --gray-800: var(--slate-800); --gray-900: var(--slate-900);
+  --rose-600: #CC1354; --rose-800: #830031; --rose-900: #5A0020; /* Nội soi tiêu hoá */
+  --violet-50: #F7F5FF; --violet-200: #DED6FF; --violet-300: #C8B7FF; --violet-400: #AE8FFF; --violet-600: #7C4CD5; --violet-700: #6737B7; --violet-800: #4F2494; /* Nội soi */
+  --green-600: #00873C; --green-700: #006E30; --green-800: #005423; --green-900: #003915; /* Bí danh tương thích ngược — mã cũ còn gọi --teal-* / --gray-*  */
 
   /* Chữ */
   --font-display: 'Be Vietnam Pro', 'Noto Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -77,11 +57,8 @@
   --brand-hover: #333C83;
   --brand-soft: rgba(29, 35, 87, 0.08);
   --brand-soft-strong: #E7ECFF;
-  --brand-accent: #006095;
   --accent-hover: var(--ocean-800);
   --brand-leaf: #54A83C;
-  --brand-lime: #90C03C;
-  --gradient-brand: #1D2357;
   /* Callout & Birthday */
   --callout-bg: #EFF6FF;
   --callout-accent: #1878B4;
@@ -141,7 +118,6 @@
   --shadow-float: 0 10px 20px -4px rgba(17, 21, 66, 0.12), 0 2px 6px -1px rgba(17, 21, 66, 0.06);
   --shadow-sm: var(--shadow-card);
   --shadow-md: 0 2px 6px -1px rgba(17, 21, 66, 0.08);
-  --shadow-lg: var(--shadow-float);
   --radius-sm: 8px;
   --radius-md: 10px;
   --radius-lg: 12px;
@@ -169,11 +145,8 @@
   --brand-hover: #4551A4;
   --brand-soft: rgba(178, 193, 253, 0.12);
   --brand-soft-strong: #28315E;
-  --brand-accent: #96CBF5;
   --accent-hover: var(--ocean-400);
   --brand-leaf: #73BC61;
-  --brand-lime: #90C03C;
-  --gradient-brand: #5867C0;
   /* Callout */
   --callout-bg: #15213D;
   --callout-accent: #5FAEE8;
@@ -233,5 +206,4 @@
   --shadow-float: 0 10px 20px -4px rgba(0, 0, 0, 0.55), 0 2px 6px -1px rgba(0, 0, 0, 0.35);
   --shadow-sm: var(--shadow-card);
   --shadow-md: 0 2px 6px -1px rgba(0, 0, 0, 0.35);
-  --shadow-lg: var(--shadow-float);
 }

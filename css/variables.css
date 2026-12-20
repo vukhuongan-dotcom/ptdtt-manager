@@ -17,8 +17,6 @@
     --bg-secondary: var(--surface-1);        /* thẻ, sidebar #FFFFFF */
     --bg-tertiary: var(--surface-3);         /* ô xám, tab nền #E9EDF5 */
     --bg-hover: var(--navy-50);
-    --card-bg: var(--surface-card);
-    --hover-bg: var(--navy-50);
 
     /* Thương hiệu */
     --primary: var(--navy-900);              /* 14,68:1 trên trắng — dùng làm chữ được */
@@ -32,10 +30,7 @@
     --accent: var(--ocean-700);              /* 6,76:1 — liên kết, nhấn phụ */
     --accent-light: var(--ocean-500);
     --accent-hover: var(--ocean-800);
-    --bg-card: var(--surface-card);
     --text: var(--text-primary);
-    --primary-color: var(--primary);
-    --border-color: var(--border);
     --success: var(--state-success);
     --success-fill: var(--state-success-fill);
     --success-light: var(--leaf-500);
@@ -48,23 +43,14 @@
     --info: var(--state-info);
 
     /* Chữ: --text-primary/-secondary/-muted lấy từ tokens.css */
-    --text-dark: var(--text-muted);
-    --text-subtle: var(--text-muted);
 
     /* Viền */
     --border: var(--border-default);
     --border-light: var(--border-subtle);
 
     /* Bề mặt phẳng Swiss Clinical (giữ tên biến tương thích) */
-    --glass-bg: var(--surface-1);
-    --glass-border: var(--border-default);
-    --glass-shadow: var(--shadow-card);
 
     /* Nền đặc thay thế gradient trang trí (giữ tên biến cho tương thích) */
-    --gradient-primary: var(--primary-fill);
-    --gradient-success: var(--state-success-fill);
-    --gradient-warning: var(--state-warning-fill);
-    --gradient-accent: var(--accent);
 
     /* Kích thước */
     --sidebar-width: 260px;
@@ -76,14 +62,11 @@
     --safe-right: env(safe-area-inset-right, 0px);
     --border-radius: 12px;
     --border-radius-sm: 8px;
-    --border-radius-lg: 12px;
 
     /* Chuyển động Swiss Clinical (140ms / 180ms cubic-bezier) */
     --ease-clinical: cubic-bezier(0.22, 1, 0.36, 1);
     --transition-fast: 140ms cubic-bezier(0.22, 1, 0.36, 1);
     --transition-normal: 180ms cubic-bezier(0.22, 1, 0.36, 1);
-    --transition-slow: 180ms cubic-bezier(0.22, 1, 0.36, 1);
-    --transition-expressive: 180ms cubic-bezier(0.22, 1, 0.36, 1);
 
     /* Chuyển cảnh Sáng/Tối View Transitions (FEAT-332: lan tỏa vòng tròn chậm êm 750ms) */
     --theme-vt-x: 50%;
@@ -93,42 +76,22 @@
     --theme-vt-ease: cubic-bezier(0.4, 0, 0.2, 1);
 
     /* Bóng (giới hạn blur <= 20px, zero glow) */
-    --shadow-xl: var(--shadow-float);
-    --shadow-glow-primary: none;
-    --shadow-glow-accent: none;
 
     /* Thang chữ (base 15px) — tối thiểu 11px; 10px chỉ cho nhãn IN HOA */
     --text-xxs:  0.8rem;    /* 12px (at 15px root) */
     --text-xs:   0.8rem;    /* 12px (at 15px root) */
     --text-sm:   0.8667rem; /* 13px */
     --text-base: 0.9333rem; /* 14px */
-    --text-lg:   1.0667rem; /* 16px */
-    --text-xl:   1.3333rem; /* 20px */
-    --text-2xl:  1.6rem;    /* 24px */
-    --text-3xl:  2rem;      /* 30px */
-    --font-weight-normal: 400;
-    --font-weight-medium: 500;
-    --font-weight-semi:   600;
-    --font-weight-bold:   700;
-    --font-weight-black:  700;   /* chỉ tự host tới 700 */
-    --line-height-tight:  1.25;
-    --line-height-normal: 1.5;
-    --line-height-loose:  1.75;
 
     /* Khoảng cách (4px) */
     --space-1: 4px;  --space-2: 8px;  --space-3: 12px; --space-4: 16px;
     --space-5: 20px; --space-6: 24px; --space-8: 32px; --space-10: 40px;
-    --space-12: 48px; --space-16: 64px;
 
     /* Z-index */
-    --z-dropdown: 100; --z-sidebar: 200; --z-overlay: 300; --z-modal: 400; --z-toast: 500;
 
     /* Surface (MD3) */
     --surface:           var(--ds-bg-surface);
     --surface-variant:   var(--slate-100);
-    --surface-container: var(--slate-50);
-    --on-surface:        var(--text-primary);
-    --on-surface-muted:  var(--text-muted);
 }
 
 /* ===== DARK MODE ===== */
@@ -138,18 +101,11 @@
     --bg-secondary:  var(--surface-1);   /* #13192E */
     --bg-tertiary:   var(--surface-3);   /* #1A223D */
     --bg-hover:      var(--navy-800);
-    --card-bg:       var(--surface-card);
-    --hover-bg:      var(--navy-800);
 
     --border:        var(--border-default);
     --border-light:  var(--border-subtle);
 
-    --glass-bg:      var(--surface-1);
-    --glass-border:  var(--border-default);
-    --glass-shadow:  var(--shadow-card);
 
-    --text-dark:      var(--slate-500);   /* chỉ trang trí */
-    --text-subtle:    var(--slate-500);
 
     --primary:        var(--navy-300);   /* chữ/icon: 9,78:1 trên #141A30 */
     --primary-fill:   var(--navy-600);   /* nền nút: chữ trắng 5,10:1 */
@@ -162,10 +118,7 @@
     --accent:         var(--ocean-300);
     --accent-light:   var(--ocean-200);
     --accent-hover:   var(--ocean-400);
-    --bg-card:        var(--surface-card);
     --text:           var(--text-primary);
-    --primary-color:  var(--primary);
-    --border-color:   var(--border);
     --success:        var(--state-success);
     --success-fill:   var(--state-success-fill);
     --success-light:  var(--leaf-200);
@@ -177,20 +130,10 @@
     --danger-light:   var(--red-200);
     --info:           var(--state-info);
 
-    --shadow-xl: var(--shadow-float);
-    --shadow-glow-primary: none;
-    --shadow-glow-accent: none;
 
-    --gradient-primary: var(--primary-fill);
-    --gradient-success: var(--state-success-fill);
-    --gradient-warning: var(--state-warning-fill);
-    --gradient-accent:  var(--ocean-600);
 
     --surface:           var(--surface-1);
     --surface-variant:   var(--surface-3);
-    --surface-container: var(--surface-2);
-    --on-surface:        var(--text-primary);
-    --on-surface-muted:  var(--text-muted);
 }
 
 /* iOS standalone PWA: thêm khoảng thở tránh vùng kính mờ tràn viền của iOS 26 */
