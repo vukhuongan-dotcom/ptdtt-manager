@@ -382,7 +382,7 @@ body.printing-robot-pctxh .rbt-a5-sheet{border-radius:0 !important;page-break-in
 .rbt-conv-dvkt-item.is-selected{background:var(--ds-accent-primary-soft);border-color:var(--ds-accent-primary);color:var(--ds-text-heading)}
 .rbt-conv-dvkt-code{font-family:var(--ds-font-mono);font-weight:700;flex-shrink:0}
 .rbt-conv-dvkt-name{flex:1 1 auto;min-width:0}
-.rbt-conv-dvkt-cls{font-size:.75rem;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--ds-bg-subtle);color:var(--ds-text-secondary);flex-shrink:0}
+.rbt-conv-dvkt-cls{font-size:.8rem;font-weight:700;padding:2px 6px;border-radius:6px;background:var(--ds-bg-subtle);color:var(--ds-text-secondary);flex-shrink:0}
 .rbt-conv-outside-chk{display:flex;align-items:center;gap:8px;font-size:.84rem;min-height:36px;color:var(--ds-text-primary);cursor:pointer}
 .rbt-conv-presets{display:flex;flex-wrap:wrap;gap:6px}
 .rbt-conv-preset{min-height:38px;padding:6px 10px;border-radius:999px;border:1px solid var(--ds-border-strong);background:var(--ds-bg-subtle);color:var(--ds-text-primary);font-size:.8rem;font-weight:600;cursor:pointer}

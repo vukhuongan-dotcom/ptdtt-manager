@@ -1,12 +1,13 @@
 # Changelog — PTDTT Manager
 
+- `v2612201737` (`FEAT-349`, 2026-12-20): Bổ sung giới tính 3 tầng cho `3,156` ca mổ cũ (`2025–2026`) — script `scripts/backfill_surgery_gender_2026.py` (Tầng 1A `robotCases` + Tầng 2 tên đệm 'Thị'/'Văn' an toàn, backup nguyên tử), 2 API Admin (`preview-import` chống xung đột & `batch`), nút `Bổ sung giới tính (còn X ca)` tự ẩn khi đạt `0` + modal 2 tab (rà soát 1 chạm phím tắt `1`/`2`/`↑/↓`/`Enter` + nạp Excel/CSV HIS/EMR) trong `Thống kê phẫu thuật`; đồng bộ `huong_dan_bao_cao.html`.
 - `v2612201731` (`FEAT-348`, 2026-12-20): Mở chọn BSNT Nguyễn Ngọc Minh Khôi (ID `46`) ở cả Phụ 2 & Phụ 3 Robot (chống trùng chéo slot); thêm API nguyên tử `POST /api/robot/convert-approach` & modal chuyển đổi phương pháp ca Robot sau mổ (`Robot → Nội soi / Mổ mở`) tại cả `Lịch mổ tuần` và `Điều phối Robot` (cửa sổ 14 ngày + ngoại lệ Admin, giữ `robotCaseId`, tính đúng sang Nội soi/Mổ mở trong Thống kê); đồng bộ hướng dẫn (`onboarding.js`, `huong_dan_bao_cao.html`).
 - `v2612201647` (`FEAT-347`, 2026-12-20): Dọn 4 literal `#14b8a6` cũ + `Utils.safeAvatarColor()` AA (Zero-Teal 100%), đóng toàn bộ tương phản `< 4.5:1` & vùng chạm mobile `< 44×44px` trên 16 màn hình (Light & Dark `#0C1022`), gỡ `_legacyOpenFormDisabled` (338 dòng) + gợi ý TEST cũ, nâng cấp `scripts/test_surgery_stats_tc.cjs` (`TC-11`, `TC-16` động → `16/16 PASS`).
 Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghiệp vụ và bảo mật của hệ thống **PTDTT Manager** (Hệ thống Quản lý Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân) đều được ghi nhận tại tài liệu này.
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612201731`
+> 📌 **Current Build Stamp:** `2612201737`
 
 ---
 
@@ -89,7 +90,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Đóng FEAT-348 (v2612201731): BS. Minh Khôi (46) mở cả Phụ 2 & Phụ 3 Robot; chuyển đổi PP ca Robot sau mổ đồng bộ 2 chiều Lịch mổ tuần <-> Điều phối Robot <-> Thống kê (`[FEAT-348]`, build `v2612201731`).
+- Đóng FEAT-349 (v2612201737): Backfill giới tính 3 tầng, 2 API Admin, modal rà soát nhanh & nạp Excel HIS/EMR, sửa Modal.open footer & sàn chữ 12px (`[FEAT-349]`, build `v2612201737`).
+- Đóng FEAT-348 (v2612201731): BS. Minh Khôi (46) mở cả Phụ 2 & Phụ 3 Robot; chuyển đổi PP ca Robot sau mổ đồng bộ 2 chiều Lịch mổ tuần <-> Điều phối Robot <-> Thống kê (`[FEAT-348]`, commit `3fcb256`, build `v2612201731`).
 - Đóng FEAT-347 (v2612201647): Zero-Teal 100%, 0 lỗi tương phản & 0 nút mobile < 44px trên 16 màn hình, gỡ code chết 338 dòng, 16/16 TC surgery-stats & full pytest PASS (`[FEAT-347]`, commit `f4e8fc6`, build `v2612201647`).
 - Đóng FEAT-346 (v2612201630): Critical Login CSS inline, font/logo preload, non-blocking bundle trên Login, Auth-Gated Loader 13 module, static gzip -9 sidecars (`[FEAT-346]`, commit `50872de`, build `v2612201630`).
 - Ẩn nhãn trạng thái duyệt mổ khỏi mặt thẻ Lịch mổ tuần (chỉ hiện trong chi tiết) (`[FEAT-341]`, commit `2e0524c`, build `v2612201233`).

@@ -537,7 +537,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'bot',
                 title: 'Bước 3: PTV Chính, Robot Hinotori & Lưu Lịch',
-                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng (BSNT Minh Khôi hỗ trợ cả Phụ 2 & Phụ 3, chặn chọn trùng) và khóa cứng Trực Khoa. Khi lên phòng mổ không làm được Robot, dùng nút "Chuyển đổi PP sau mổ" ngay trong Chi tiết ca / Điều phối Robot (cửa sổ 14 ngày; Ban Chủ nhiệm Khoa có ngoại lệ đối soát ca cũ).',
+                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng (BSNT Minh Khôi hỗ trợ cả Phụ 2 & Phụ 3, chặn chọn trùng) và khóa cứng Trực Khoa. Đã tắt chức năng in giấy giới thiệu P.CTXH (A5). Khi lên phòng mổ không làm được Robot, dùng nút "Chuyển đổi PP sau mổ" ngay trong Chi tiết ca / Điều phối Robot (cửa sổ 14 ngày; Ban Chủ nhiệm Khoa có ngoại lệ đối soát ca cũ).',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];

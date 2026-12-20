@@ -1128,6 +1128,11 @@ const SurgeryStatsPage = {
                 <p class="page-subtitle">Phân tích năng lực lâm sàng & Cơ cấu phẫu thuật 6 trục — ${this.getPeriodLabel()}</p>
             </div>
             <div class="sstats-header-actions">
+                ${(() => {
+                    const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+                    const missCnt = (sess && sess.isAdmin) ? this._getMissingGenderSurgeries().length : 0;
+                    return missCnt > 0 ? `<button id="sstats-gender-backfill-btn" type="button" class="export-btn sstats-gender-btn" onclick="SurgeryStatsPage.openGenderBackfillModal()" title="Bổ sung giới tính cho các ca mổ cũ (2025–2026)">👤 Bổ sung giới tính (còn ${missCnt} ca)</button>` : '';
+                })()}
                 ${this.activeTab === 'radar' ? `
                 <button id="sstats-export-profile-btn" class="export-btn btn-export-profile" onclick="SurgeryStatsPage.exportProfileImage()" title="Xuất hình ảnh hồ sơ năng lực phẫu thuật viên (2K/Retina)">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
@@ -5141,8 +5146,13 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
         const s = Auth.getSession();
         const isAdmin = s && s.isAdmin;
         const canExportProfile = this.activeTab === 'radar';
+        const missCnt = isAdmin ? this._getMissingGenderSurgeries().length : 0;
         Modal.open('Tiện ích Thống kê PT', `
             <div class="sstats-sheet-actions">
+                ${missCnt > 0 ? `
+                <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.openGenderBackfillModal()">
+                    <span>👤 Bổ sung giới tính</span><span>Còn ${missCnt} ca</span>
+                </button>` : ''}
                 <button type="button" class="sstats-sheet-btn ${this.activeTab === 'radar' ? 'is-active' : ''}" onclick="Modal.close();SurgeryStatsPage.setActiveTab('radar')">
                     <span>${this._ico('target', 15)} Hồ sơ &amp; Radar 6 trục</span><span>${this.activeTab === 'radar' ? 'Đang xem' : 'Chuyển'}</span>
                 </button>
@@ -5344,6 +5354,358 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
         }
+    },
+
+    // ===== FEAT-349: 3-TIER GENDER BACKFILL MODAL (ADMIN ONLY) =====
+    _getMissingGenderSurgeries() {
+        const all = (typeof Store !== 'undefined' && Store.getAll) ? (Store.getAll('surgeries') || []) : [];
+        return all.filter(s => s && s.isTestSandboxCase !== true && !String(s.gender || '').trim());
+    },
+
+    _suggestGenderSoft(patientName) {
+        const fold = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().replace(/\s+/g, ' ').trim();
+        const toks = fold(patientName).split(' ').filter(Boolean);
+        if (!toks.length) return '';
+        const mid = toks.length >= 3 ? toks.slice(1, -1) : [];
+        const given = toks[toks.length - 1];
+        if (mid.includes('thi')) return 'Nữ';
+        if (mid.includes('van')) return 'Nam';
+        const femGiven = new Set(['hoa','lan','mai','hue','cuc','hong','dao','thuy','thao','nga','ngoc','yen','nhung','tram','trang','vy','nhi','ly','thu','ha','hanh','hien','huong','loan','lien','oanh','dung','huyen','diep','van','quynh','tuyet','suong','duyen','my','chi','thuong','phuong','trinh','nhu','uyen','tuoi','tham','gam','luyen','be','nu','tien','kieu','xuan','cam']);
+        const maleGiven = new Set(['hung','dung','tuan','minh','nam','phong','quan','duc','huy','hoang','long','hai','son','tung','viet','dat','khoa','khoi','tri','trung','cuong','kien','thang','thinh','loc','phat','tai','tien','toan','nghia','hieu','thanh','phu','quy','nguyen','vinh','tinh','tai','tan','lap','hiep','thai','sang','vu','phuc','duy','khanh','khang','bao','binh','duc','cong','cuong','dai','giang','ha','hau','hoa','huu','lam','loi','luc','manh','quang','quoc','thien','thuan','truong','tuan','tung','tu']);
+        const femMid = new Set(['ngoc','thu','thanh','bich','kim','my','phuong','tuyet','hong','thuy','nhu','hoai','kieu','thien','truc','ngan','diem','le','xuan']);
+        const maleMid = new Set(['dinh','quoc','huu','duc','xuan','manh','trong','tien','cong','tuan','minh','quang','gia','hoang','anh','hai','sy','the','tan','dac','duy','nhat','phuoc','khac','viet','ngoc']);
+        if (femGiven.has(given) && !maleGiven.has(given)) return 'Nữ';
+        if (maleGiven.has(given) && !femGiven.has(given)) return 'Nam';
+        if (mid.some(m => femMid.has(m)) && !mid.some(m => maleMid.has(m))) return 'Nữ';
+        if (mid.some(m => maleMid.has(m)) && !mid.some(m => femMid.has(m))) return 'Nam';
+        return '';
+    },
+
+    _cleanupGenderKeyHandler() {
+        if (this._gbKeyHandler && typeof document !== 'undefined') {
+            document.removeEventListener('keydown', this._gbKeyHandler);
+            this._gbKeyHandler = null;
+        }
+    },
+
+    openGenderBackfillModal() {
+        const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+        if (!sess || !sess.isAdmin) {
+            if (typeof Toast !== 'undefined') Toast.warning('Chỉ Admin / Ban Chủ nhiệm Khoa mới có quyền bổ sung giới tính hàng loạt.');
+            return;
+        }
+        this._cleanupGenderKeyHandler();
+
+        const esc = (v) => (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(v) : String(v == null ? '' : v);
+        const fold = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase().trim();
+        const state = {
+            tab: 'quick',
+            year: '2026',
+            hintFilter: 'all',
+            search: '',
+            drafts: new Map(),
+            focusIdx: 0,
+            importStats: null,
+            importUpdates: [],
+            limit: 60
+        };
+
+        const getAllReal = () => ((typeof Store !== 'undefined' && Store.getAll) ? (Store.getAll('surgeries') || []) : []).filter(s => s && s.isTestSandboxCase !== true);
+        const getFiltered = () => {
+            const miss = this._getMissingGenderSurgeries();
+            const q = fold(state.search);
+            return miss.filter(s => {
+                if (state.year !== 'all' && String(s.date || '').slice(0, 4) !== state.year) return false;
+                const hint = this._suggestGenderSoft(s.patientName);
+                if (state.hintFilter === 'hinted' && !hint) return false;
+                if (state.hintFilter === 'neutral' && hint) return false;
+                if (q && !fold([s.patientName, s.birthYear, s.diagnosis, s.method].join(' ')).includes(q)) return false;
+                return true;
+            }).sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+        };
+
+        Modal.open('👤 Bổ sung giới tính cho các ca mổ cũ (2025–2026)', `
+            <div id="gb-modal-root" class="sstats-gb-root">
+                <div class="sstats-gb-tabs" role="tablist">
+                    <button type="button" role="tab" class="sstats-gb-tab is-active" id="gb-tab-quick">Rà soát nhanh 1 chạm</button>
+                    <button type="button" role="tab" class="sstats-gb-tab" id="gb-tab-import">Nạp Excel / CSV HIS</button>
+                </div>
+                <div id="gb-progress" class="sstats-gb-progress"></div>
+                <div id="gb-panel-quick">
+                    <div class="sstats-gb-filters">
+                        <select id="gb-year" class="form-select" aria-label="Lọc theo năm">
+                            <option value="2026">Năm 2026</option>
+                            <option value="2025">Năm 2025</option>
+                            <option value="all">Tất cả năm</option>
+                        </select>
+                        <select id="gb-hint" class="form-select" aria-label="Lọc theo gợi ý">
+                            <option value="all">Tất cả ca thiếu</option>
+                            <option value="hinted">Có gợi ý rõ</option>
+                            <option value="neutral">Tên trung tính</option>
+                        </select>
+                        <input id="gb-search" type="search" class="form-input" placeholder="Tìm họ tên, năm sinh, chẩn đoán..." />
+                    </div>
+                    <p class="sstats-gb-shortcut">Phím tắt: <strong>1</strong> = Nam · <strong>2</strong> = Nữ · <strong>↑/↓</strong> chuyển dòng · <strong>Enter</strong> chấp nhận gợi ý (không tự lưu khi chưa bấm Lưu đợt).</p>
+                    <div id="gb-list" class="sstats-gb-list"></div>
+                </div>
+                <div id="gb-panel-import" hidden>
+                    <div class="sstats-gb-import-box">
+                        <label class="form-label" for="gb-file-input">Chọn file Excel (.xlsx, .xls) hoặc CSV xuất từ HIS/EMR</label>
+                        <input id="gb-file-input" type="file" accept=".xlsx,.xls,.csv" class="form-input" />
+                        <p class="sstats-gb-shortcut">Tự nhận diện cột: Họ tên, Năm sinh / Ngày sinh, Giới tính. Đọc hoàn toàn trên trình duyệt, bỏ qua các ca xung đột.</p>
+                    </div>
+                    <div id="gb-import-result"></div>
+                </div>
+                <div id="gb-error" class="sstats-gb-err" role="alert" hidden></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" id="gb-close-btn">Đóng</button>
+                <button type="button" class="btn btn-primary" id="gb-save-btn">Lưu đợt (0 ca)</button>
+            </div>
+        `);
+
+        const renderProgress = () => {
+            const all = getAllReal();
+            const miss = all.filter(s => !String(s.gender || '').trim()).length;
+            const done = all.length - miss;
+            const pct = all.length ? Math.round((done / all.length) * 100) : 100;
+            const el = document.getElementById('gb-progress');
+            if (el) {
+                el.innerHTML = `<div class="sstats-gb-prog-top"><span>Đã có giới tính: <strong>${done}/${all.length} ca</strong> (${pct}%)</span><span id="gb-rem-label">Còn thiếu: <strong>${miss} ca</strong></span></div><div class="sstats-gb-prog-bar"><span style="width:${pct}%"></span></div>`;
+            }
+            const saveBtn = document.getElementById('gb-save-btn');
+            if (saveBtn) {
+                if (state.tab === 'quick') {
+                    saveBtn.textContent = `Lưu đợt (${state.drafts.size} ca)`;
+                    saveBtn.disabled = state.drafts.size === 0;
+                } else {
+                    saveBtn.textContent = `Áp dụng đối chiếu (${state.importUpdates.length} ca)`;
+                    saveBtn.disabled = state.importUpdates.length === 0;
+                }
+            }
+        };
+
+        const renderList = () => {
+            const listEl = document.getElementById('gb-list');
+            if (!listEl) return;
+            const rows = getFiltered();
+            if (!rows.length) {
+                listEl.innerHTML = `<div class="sstats-gb-empty">🎉 Không còn ca nào thiếu giới tính theo bộ lọc hiện tại.</div>`;
+                renderProgress();
+                return;
+            }
+            if (state.focusIdx >= rows.length) state.focusIdx = rows.length - 1;
+            if (state.focusIdx < 0) state.focusIdx = 0;
+            const visible = rows.slice(0, state.limit);
+            listEl.innerHTML = visible.map((s, idx) => {
+                const hint = this._suggestGenderSoft(s.patientName);
+                const draft = state.drafts.get(Number(s.id)) || '';
+                const isFocus = idx === state.focusIdx;
+                return `<div class="sstats-gb-row ${isFocus ? 'is-focus' : ''} ${draft ? 'is-drafted' : ''}" data-gb-idx="${idx}" data-gb-id="${s.id}">
+                    <div class="sstats-gb-row-main">
+                        <div class="sstats-gb-row-name"><strong>${esc(s.patientName || '')}</strong> ${s.birthYear ? `(${esc(s.birthYear)})` : ''} <span class="sstats-gb-date">${esc(String(s.date || '').slice(0, 10))}</span></div>
+                        <div class="sstats-gb-row-sub">${esc([s.diagnosis, s.method].filter(Boolean).join(' · ') || '—')}${hint ? ` <span class="sstats-gb-hint">Gợi ý: ${hint}</span>` : ''}</div>
+                    </div>
+                    <div class="sstats-gb-row-btns">
+                        <button type="button" class="sstats-gb-choice ${draft === 'Nam' ? 'is-selected' : ''}" data-gb-pick="Nam" data-gb-id="${s.id}">Nam (1)</button>
+                        <button type="button" class="sstats-gb-choice is-nu ${draft === 'Nữ' ? 'is-selected' : ''}" data-gb-pick="Nữ" data-gb-id="${s.id}">Nữ (2)</button>
+                    </div>
+                </div>`;
+            }).join('') + (rows.length > visible.length ? `<button type="button" class="btn btn-secondary sstats-gb-more" id="gb-more-btn">Xem thêm (${rows.length - visible.length} ca nữa)</button>` : '');
+
+            listEl.querySelectorAll('.sstats-gb-row').forEach(r => {
+                r.onclick = (ev) => {
+                    if (ev.target.closest('button')) return;
+                    state.focusIdx = Number(r.dataset.gbIdx || 0);
+                    renderList();
+                };
+            });
+            listEl.querySelectorAll('[data-gb-pick]').forEach(btn => {
+                btn.onclick = () => {
+                    const id = Number(btn.dataset.gbId);
+                    const g = btn.dataset.gbPick;
+                    if (state.drafts.get(id) === g) state.drafts.delete(id);
+                    else state.drafts.set(id, g);
+                    const idx = visible.findIndex(x => Number(x.id) === id);
+                    if (idx >= 0) state.focusIdx = Math.min(idx + 1, visible.length - 1);
+                    renderList();
+                };
+            });
+            const moreBtn = document.getElementById('gb-more-btn');
+            if (moreBtn) moreBtn.onclick = () => { state.limit += 60; renderList(); };
+            renderProgress();
+        };
+
+        const setTab = (tab) => {
+            state.tab = tab;
+            document.getElementById('gb-tab-quick')?.classList.toggle('is-active', tab === 'quick');
+            document.getElementById('gb-tab-import')?.classList.toggle('is-active', tab === 'import');
+            const pq = document.getElementById('gb-panel-quick');
+            const pi = document.getElementById('gb-panel-import');
+            if (pq) pq.hidden = tab !== 'quick';
+            if (pi) pi.hidden = tab !== 'import';
+            renderProgress();
+        };
+
+        const showErr = (msg) => {
+            const el = document.getElementById('gb-error');
+            if (!el) return;
+            el.textContent = msg || '';
+            el.hidden = !msg;
+        };
+
+        const submitBatch = async (updates, source) => {
+            showErr('');
+            const saveBtn = document.getElementById('gb-save-btn');
+            if (saveBtn) saveBtn.disabled = true;
+            try {
+                const tok = (typeof Auth !== 'undefined' && Auth.getToken) ? Auth.getToken() : '';
+                const resp = await fetch('/api/surgeries/gender-backfill/batch', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
+                    body: JSON.stringify({ updates: updates.map(u => ({ id: u.id, gender: u.gender, source: u.source || source })), createBackup: true })
+                });
+                const data = await resp.json().catch(() => ({}));
+                if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+                const mapUp = new Map(updates.map(u => [Number(u.id), u.gender]));
+                if (typeof Store !== 'undefined' && Store._data && Array.isArray(Store._data.surgeries)) {
+                    Store._data.surgeries.forEach(s => {
+                        if (s && mapUp.has(Number(s.id))) {
+                            s.gender = mapUp.get(Number(s.id));
+                            s.genderSource = source;
+                        }
+                    });
+                }
+                state.drafts.clear();
+                state.importUpdates = [];
+                state.importStats = null;
+                if (typeof Toast !== 'undefined') Toast.success(`Đã cập nhật giới tính cho ${data.updatedCount} ca mổ (còn ${data.remainingMissingCount} ca thiếu).`);
+                if (typeof App !== 'undefined' && App.renderCurrentPage) App.renderCurrentPage();
+                if (data.remainingMissingCount === 0) {
+                    this._cleanupGenderKeyHandler();
+                    Modal.close();
+                } else {
+                    const ir = document.getElementById('gb-import-result');
+                    if (ir && state.tab === 'import') ir.innerHTML = `<div class="sstats-gb-empty">✅ Đã áp dụng đối chiếu thành công (${data.updatedCount} ca).</div>`;
+                    renderList();
+                }
+            } catch (err) {
+                showErr(err.message || 'Không thể lưu giới tính.');
+                if (saveBtn) saveBtn.disabled = false;
+            }
+        };
+
+        document.getElementById('gb-tab-quick')?.addEventListener('click', () => setTab('quick'));
+        document.getElementById('gb-tab-import')?.addEventListener('click', () => setTab('import'));
+        document.getElementById('gb-year')?.addEventListener('change', (e) => { state.year = e.target.value; state.focusIdx = 0; renderList(); });
+        document.getElementById('gb-hint')?.addEventListener('change', (e) => { state.hintFilter = e.target.value; state.focusIdx = 0; renderList(); });
+        document.getElementById('gb-search')?.addEventListener('input', (e) => { state.search = e.target.value; state.focusIdx = 0; renderList(); });
+        document.getElementById('gb-close-btn')?.addEventListener('click', () => { this._cleanupGenderKeyHandler(); Modal.close(); });
+        document.getElementById('gb-save-btn')?.addEventListener('click', () => {
+            if (state.tab === 'quick') {
+                const updates = Array.from(state.drafts.entries()).map(([id, gender]) => ({ id, gender, source: 'manual_review' }));
+                if (updates.length) submitBatch(updates, 'manual_review');
+            } else if (state.importUpdates.length) {
+                submitBatch(state.importUpdates, 'his_import');
+            }
+        });
+
+        const fileInp = document.getElementById('gb-file-input');
+        if (fileInp) {
+            fileInp.onchange = async () => {
+                showErr('');
+                const f = fileInp.files && fileInp.files[0];
+                if (!f) return;
+                if (typeof XLSX === 'undefined') return showErr('Thư viện đọc Excel chưa sẵn sàng. Vui lòng tải lại trang.');
+                try {
+                    const buf = await f.arrayBuffer();
+                    const wb = XLSX.read(buf, { type: 'array' });
+                    const ws = wb.Sheets[wb.SheetNames[0]];
+                    const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+                    if (!aoa.length) return showErr('File trống.');
+                    const hdr = aoa[0].map(h => fold(h));
+                    const findCol = (pats) => hdr.findIndex(h => pats.some(p => h.includes(p)));
+                    const cName = findCol(['ho ten', 'ho va ten', 'ten benh nhan', 'patient', 'name']);
+                    const cYear = findCol(['nam sinh', 'ngay sinh', 'dob', 'birth']);
+                    const cGen = findCol(['gioi tinh', 'phai', 'gender', 'sex']);
+                    if (cName < 0 || cYear < 0 || cGen < 0) {
+                        return showErr('Không tự nhận diện đủ 3 cột: Họ tên, Năm sinh/Ngày sinh, Giới tính.');
+                    }
+                    const rows = aoa.slice(1).map(r => ({
+                        patientName: String(r[cName] || '').trim(),
+                        birthYear: String(r[cYear] || '').trim(),
+                        gender: String(r[cGen] || '').trim()
+                    })).filter(r => r.patientName && r.birthYear && r.gender);
+                    const tok = (typeof Auth !== 'undefined' && Auth.getToken) ? Auth.getToken() : '';
+                    const resp = await fetch('/api/surgeries/gender-backfill/preview-import', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: `Bearer ${tok}` } : {}) },
+                        body: JSON.stringify({ rows })
+                    });
+                    const data = await resp.json().catch(() => ({}));
+                    if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+                    state.importStats = data.stats;
+                    state.importUpdates = data.previewUpdates || [];
+                    const ir = document.getElementById('gb-import-result');
+                    if (ir) {
+                        const st = data.stats;
+                        ir.innerHTML = `<div class="sstats-gb-stat-grid">
+                            <div><strong>${st.matchedMissingCount}</strong><span>Khớp mới</span></div>
+                            <div><strong>${st.alreadyHasGenderCount}</strong><span>Đã có sẵn</span></div>
+                            <div><strong>${st.conflictSkippedCount}</strong><span>Xung đột (bỏ qua)</span></div>
+                            <div><strong>${st.unmatchedCount}</strong><span>Không khớp</span></div>
+                        </div>
+                        <div class="sstats-gb-preview">${state.importUpdates.slice(0, 15).map(u => `<div>${esc(u.date)} · <strong>${esc(u.patientName)}</strong> (${esc(u.birthYear)}) → <strong>${esc(u.gender)}</strong></div>`).join('')}${state.importUpdates.length > 15 ? `<div>… và ${state.importUpdates.length - 15} ca khác</div>` : ''}</div>`;
+                    }
+                    renderProgress();
+                } catch (err) {
+                    showErr(err.message || 'Không thể đọc hoặc đối chiếu file Excel.');
+                }
+            };
+        }
+
+        this._gbKeyHandler = (e) => {
+            if (!document.getElementById('gb-modal-root')) {
+                this._cleanupGenderKeyHandler();
+                return;
+            }
+            if (state.tab !== 'quick') return;
+            const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+            if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+            const rows = getFiltered();
+            if (!rows.length) return;
+            const cur = rows[Math.min(state.focusIdx, rows.length - 1)];
+            if (e.key === '1') {
+                e.preventDefault();
+                state.drafts.set(Number(cur.id), 'Nam');
+                state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
+                renderList();
+            } else if (e.key === '2') {
+                e.preventDefault();
+                state.drafts.set(Number(cur.id), 'Nữ');
+                state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
+                renderList();
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
+                renderList();
+            } else if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                state.focusIdx = Math.max(state.focusIdx - 1, 0);
+                renderList();
+            } else if (e.key === 'Enter') {
+                const hint = this._suggestGenderSoft(cur.patientName);
+                if (hint) {
+                    e.preventDefault();
+                    state.drafts.set(Number(cur.id), hint);
+                    state.focusIdx = Math.min(state.focusIdx + 1, rows.length - 1);
+                    renderList();
+                }
+            }
+        };
+        document.addEventListener('keydown', this._gbKeyHandler);
+
+        renderList();
     }
 };
 

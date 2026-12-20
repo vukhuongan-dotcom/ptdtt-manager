@@ -223,18 +223,20 @@ class TestFeat311ExportAttendingSummaryImage(unittest.TestCase):
                 metrics = page.evaluate("""() => {
                     const btn = document.getElementById('sstats-export-attending-btn');
                     const btns = Array.from(document.querySelectorAll('.sstats-header-actions button'));
+                    const hasGenderBtn = Boolean(document.getElementById('sstats-gender-backfill-btn'));
                     const r1 = btns[0].getBoundingClientRect();
                     const r2 = btns[1] ? btns[1].getBoundingClientRect() : null;
                     const overlap = r2 ? !(r1.right <= r2.left || r2.right <= r1.left || r1.bottom <= r2.top || r2.bottom <= r1.top) : false;
                     return {
                         btnHeight: btn.getBoundingClientRect().height,
                         btnCount: btns.length,
+                        hasGenderBtn,
                         overlap,
                         overflowX: document.documentElement.scrollWidth > window.innerWidth,
                     };
                 }""")
                 self.assertGreaterEqual(metrics["btnHeight"], 44.0, f"Button height too small in {theme}")
-                self.assertEqual(metrics["btnCount"], 2)
+                self.assertEqual(metrics["btnCount"], 3 if metrics["hasGenderBtn"] else 2)
                 self.assertFalse(metrics["overlap"], f"Header action buttons overlapped in {theme}")
                 self.assertFalse(metrics["overflowX"])
 

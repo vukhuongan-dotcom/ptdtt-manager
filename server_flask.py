@@ -2101,6 +2101,203 @@ def get_surgeries_filtered():
 
     return jsonify(surgeries)
 
+
+def _fold_name_vi_gender(raw):
+    import unicodedata as _ud
+    s = str(raw or '').strip()
+    if not s:
+        return ''
+    s = _ud.normalize('NFD', s)
+    s = ''.join(ch for ch in s if _ud.category(ch) != 'Mn')
+    s = s.replace('đ', 'd').replace('Đ', 'D').lower()
+    return re.sub(r'\s+', ' ', s).strip()
+
+
+def _norm_birth_year_gender(raw):
+    m = re.search(r'\b(19\d{2}|20\d{2})\b', str(raw or ''))
+    return m.group(1) if m else ''
+
+
+def _norm_gender_val(raw):
+    v = _fold_name_vi_gender(raw)
+    if v in ('nam', 'male', 'm', '1'):
+        return 'Nam'
+    if v in ('nu', 'female', 'f', '0', '2'):
+        return 'Nữ'
+    return ''
+
+
+@app.route('/api/surgeries/gender-backfill/preview-import', methods=['POST'])
+@require_admin
+def preview_gender_backfill_import():
+    """FEAT-349: Preview HIS/EMR Excel/CSV gender matches (conflict-safe, Zero-PHI logs)."""
+    body = request.get_json(force=True, silent=True) or {}
+    rows = body.get('rows')
+    if not isinstance(rows, list):
+        return jsonify({'error': 'Dữ liệu rows phải là mảng.'}), 400
+    if len(rows) > 25000:
+        return jsonify({'error': 'Tối đa 25.000 dòng mỗi lần đối chiếu.'}), 400
+
+    lookup_sets = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        fn = _fold_name_vi_gender(row.get('patientName'))
+        by = _norm_birth_year_gender(row.get('birthYear'))
+        g = _norm_gender_val(row.get('gender'))
+        if not fn or not by or not g:
+            continue
+        lookup_sets.setdefault((fn, by), set()).add(g)
+
+    conflict_keys = {k for k, vs in lookup_sets.items() if len(vs) > 1}
+    clean_map = {k: next(iter(vs)) for k, vs in lookup_sets.items() if len(vs) == 1}
+
+    data = load_data()
+    is_super = bool((getattr(request, '_user', None) or {}).get('isSuperAdmin'))
+    surgs = [
+        s for s in (data.get('surgeries') or [])
+        if isinstance(s, dict) and (is_super or s.get('isTestSandboxCase') is not True)
+    ]
+
+    preview_updates = []
+    already_has = 0
+    conflict_skipped = 0
+    unmatched = 0
+    for s in surgs:
+        cur_g = _norm_gender_val(s.get('gender'))
+        if cur_g:
+            already_has += 1
+            continue
+        fn = _fold_name_vi_gender(s.get('patientName'))
+        by = _norm_birth_year_gender(s.get('birthYear'))
+        key = (fn, by)
+        if key in conflict_keys:
+            conflict_skipped += 1
+            continue
+        if key in clean_map:
+            preview_updates.append({
+                'id': s.get('id'),
+                'date': str(s.get('date') or '')[:10],
+                'patientName': s.get('patientName') or '',
+                'birthYear': s.get('birthYear') or '',
+                'gender': clean_map[key],
+            })
+        else:
+            unmatched += 1
+
+    return jsonify({
+        'ok': True,
+        'stats': {
+            'totalInputRows': len(rows),
+            'matchedMissingCount': len(preview_updates),
+            'alreadyHasGenderCount': already_has,
+            'conflictSkippedCount': conflict_skipped,
+            'unmatchedCount': unmatched,
+        },
+        'previewUpdates': preview_updates,
+    })
+
+
+@app.route('/api/surgeries/gender-backfill/batch', methods=['POST'])
+@require_admin
+def apply_gender_backfill_batch():
+    """FEAT-349: Atomically apply a validated batch of surgery gender updates with automatic backup."""
+    body = request.get_json(force=True, silent=True) or {}
+    updates = body.get('updates')
+    create_backup = bool(body.get('createBackup', True))
+    overwrite = bool(body.get('overwrite', False))
+    if not isinstance(updates, list) or not updates:
+        return jsonify({'error': 'Danh sách updates không hợp lệ.'}), 400
+    if len(updates) > 5000:
+        return jsonify({'error': 'Tối đa 5.000 bản ghi mỗi lần lưu.'}), 400
+
+    allowed_sources = {'his_import', 'manual_review', 'robot_sync', 'name_rule_high'}
+    clean_updates = {}
+    for item in updates:
+        if not isinstance(item, dict):
+            continue
+        try:
+            sid = int(item.get('id'))
+        except (TypeError, ValueError):
+            continue
+        g = _norm_gender_val(item.get('gender'))
+        src = str(item.get('source') or 'manual_review').strip()
+        if sid <= 0 or g not in ('Nam', 'Nữ') or src not in allowed_sources:
+            continue
+        clean_updates[sid] = (g, src)
+
+    if not clean_updates:
+        return jsonify({'error': 'Không có bản ghi hợp lệ để cập nhật.'}), 422
+
+    _ensure_data_dir()
+    with _data_lock:
+        with open(DATA_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        surgs = data.get('surgeries') or []
+
+        to_modify = 0
+        for s in surgs:
+            if not isinstance(s, dict):
+                continue
+            sid = s.get('id')
+            if sid in clean_updates:
+                new_g, _ = clean_updates[sid]
+                cur_g = _norm_gender_val(s.get('gender'))
+                if not cur_g or (overwrite and cur_g != new_g):
+                    to_modify += 1
+
+        if to_modify > 0 and (create_backup or to_modify >= 50):
+            bdir = os.path.join(DATA_DIR, 'backups')
+            os.makedirs(bdir, exist_ok=True)
+            ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+            bpath = os.path.join(bdir, f'db_before_gender_batch_{ts}.json')
+            tmp_b = bpath + '.tmp'
+            with open(tmp_b, 'w', encoding='utf-8') as bf:
+                json.dump(data, bf, ensure_ascii=False, separators=(',', ':'))
+                bf.flush()
+                os.fsync(bf.fileno())
+            os.replace(tmp_b, bpath)
+
+        updated_count = 0
+        skipped_count = 0
+        remaining_missing = 0
+        for s in surgs:
+            if not isinstance(s, dict):
+                continue
+            sid = s.get('id')
+            cur_g = _norm_gender_val(s.get('gender'))
+            if sid in clean_updates:
+                new_g, new_src = clean_updates[sid]
+                if not cur_g or (overwrite and cur_g != new_g):
+                    s['gender'] = new_g
+                    s['genderSource'] = new_src
+                    updated_count += 1
+                    cur_g = new_g
+                else:
+                    skipped_count += 1
+            if not cur_g and s.get('isTestSandboxCase') is not True:
+                remaining_missing += 1
+
+        revs = data.setdefault('_revisions', {})
+        if updated_count > 0:
+            revs['surgeries'] = int(revs.get('surgeries', 1) or 1) + 1
+            data['_lastModified'] = datetime.now().isoformat()
+            tmp = DATA_FILE + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as wf:
+                json.dump(data, wf, ensure_ascii=False, separators=(',', ':'))
+                wf.flush()
+                os.fsync(wf.fileno())
+            os.replace(tmp, DATA_FILE)
+
+    return jsonify({
+        'ok': True,
+        'updatedCount': updated_count,
+        'skippedCount': skipped_count,
+        'remainingMissingCount': remaining_missing,
+        'surgeriesRevision': int(revs.get('surgeries', 1) or 1),
+    })
+
+
 @app.route('/api/data/delta', methods=['GET'])
 @require_auth
 def get_data_delta():

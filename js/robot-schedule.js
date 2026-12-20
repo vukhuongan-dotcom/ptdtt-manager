@@ -4703,9 +4703,10 @@
                     </details>
                     <div id="rbt-conv-err" class="rbt-conv-err" role="alert" hidden></div>
                 </div>
-            `, `
-                <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                <button type="button" class="btn btn-primary" id="rbt-conv-submit-btn">Xác nhận chuyển đổi</button>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
+                    <button type="button" class="btn btn-primary" id="rbt-conv-submit-btn">Xác nhận chuyển đổi</button>
+                </div>
             `);
 
             const renderDvkt = () => {
