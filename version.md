@@ -4,7 +4,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612201241`
+> 📌 **Current Build Stamp:** `2612201245`
 
 ---
 
@@ -56,7 +56,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Tối ưu chiều rộng bảng Nhân sự để hiển thị đầy đủ các nút Thao tác trong 1 khung hình (`[BUG-343]`, build `v2612201241`).
+- Tắt hoàn toàn chức năng In P.CTXH (A5) trên tab Điều phối Robot (`[BUG-344]`, build `v2612201245`).
+- Tối ưu chiều rộng bảng Nhân sự để hiển thị đầy đủ các nút Thao tác trong 1 khung hình (`[BUG-343]`, commit `0ac60f1`, build `v2612201241`).
 - Ẩn khối BS phụ 1 thường khi chọn Robot & mở sẵn bắt buộc chọn BS phụ 1 cho ca không phải Robot (`[BUG-342]`, commit `4d94d7f`, build `v2612201237`).
 - Ô mật khẩu (autofill Chrome/Safari) vẫn nền sáng #E8F0FE khi chuyển sang Dark Mode (`[BUG-333]`, commit `65c2a8e`, build `v2612190920`).
 - BUG-325 (v2612131637): Sửa lỗi khóa chọn BS Quy phụ mổ Robot Thứ 5 (mã chết lịch trực T5/T6) và lỗi sao chép, hiển thị rỗng, cản click vị trí BS trên Lịch phân công tuần (`[BUG-325]`, commit `90f9e1f`, build `v2612131637`).

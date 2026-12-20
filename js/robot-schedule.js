@@ -1418,12 +1418,8 @@
                 this.openLinkSurgeryModal(extra || code);
                 return;
             }
-            if (action === 'open_print_modal') {
-                this.openPrintPctxhModal(code || '');
-                return;
-            }
-            if (action === 'open_print_single') {
-                this.openPrintPctxhModal(code);
+            if (action === 'open_print_modal' || action === 'open_print_single') {
+                notifyToast('Chức năng in giấy giới thiệu P.CTXH (A5) đã tắt.', 'info');
                 return;
             }
             if (action === 'execute_print_pctxh') {
@@ -1538,7 +1534,7 @@
             const countCompleted = cases.filter(c => c.status === 'da_mo').length;
             const countWait = cases.filter(c => ['da_xep_robot', 'da_xep_noisoi'].includes(c.status) && c.inpatientState === 'xuat_vien_cho').length;
 
-            let roleLabel = 'Chỉ xem & In P.CTXH';
+            let roleLabel = 'Chỉ xem lịch Robot';
             if (p.isBcn) roleLabel = 'BCN · Toàn quyền';
             else if (p.isCoordinator) roleLabel = 'Điều phối viên Robot';
             else if (p.isConsultant) roleLabel = 'BS Tư vấn Robot';
@@ -1596,7 +1592,6 @@
                     <div class="rbt-header__actions rbt-desktop-only-flex">
                         <button type="button" id="rbt-tutorial-btn" class="btn rbt-btn-outline-light" data-rbt-action="open_tutorial" title="Xem hướng dẫn 8 bước">${_ico('help-circle', 15)} Hướng dẫn</button>
                         <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="copy_zalo_consult">${_ico('clipboard', 15)} Copy lịch TV Zalo</button>
-                        <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="open_print_modal">${_ico('printer', 15)} In P.CTXH (A5)</button>
                         ${p.canCreateConsult ? `<button type="button" class="btn rbt-btn-light" data-rbt-action="open_create_consult">${_ico('plus', 15)} Gửi ca tư vấn</button>` : ''}
                         <button type="button" class="btn rbt-btn-outline-light" data-rbt-action="refresh" title="Tải lại" aria-label="Tải lại">${_ico('refresh', 15)}</button>
                     </div>
@@ -1998,7 +1993,6 @@
                             <option value="D" ${this._weekSystemFilter === 'D' ? 'selected' : ''}>Da Vinci</option>
                             <option value="unset" ${this._weekSystemFilter === 'unset' ? 'selected' : ''}>Chưa chọn máy</option>
                         </select>
-                        <button type="button" class="btn btn-secondary" data-rbt-action="open_print_modal">${_ico('printer', 15)} In P.CTXH</button>
                     </div>
                     ${this._renderSearchBarHtml()}
                 </div>
@@ -2072,7 +2066,6 @@
                     </div>
                     <div class="rbt-card-actions">
                         <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
-                        ${c.status === 'da_xep_robot' ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 13)} In A5 CTXH</button>` : ''}
                         ${isSched && p.canManageInpatientWait && c.inpatientState !== 'xuat_vien_cho'
                             ? `<button type="button" class="btn btn-primary rbt-btn-xs" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 13)} Cho XV chờ &amp; Hẹn nhập lại</button>`
                             : ''}
@@ -2387,7 +2380,7 @@
                         </div>
                     </div>
                     <div>
-                        <label class="form-label" for="rbt-cfg-scheduler">Người lập phiếu mặc định (P.CTXH A5)</label>
+                        <label class="form-label" for="rbt-cfg-scheduler">Người điều phối lịch mặc định</label>
                         <input id="rbt-cfg-scheduler" type="text" class="form-input" value="${esc(cfg.defaultSchedulerName || 'BSCKII. Võ Chí Nguyện')}">
                     </div>
                     <div>
@@ -3330,7 +3323,7 @@
                 <button type="button" class="rbt-decision-card ${defDec === 'robot' ? 'is-selected' : ''}" data-rbt-pick-decision="robot">
                     <span class="rbt-decision-card__icon">${_ico('bot', 22)}</span>
                     <strong>Mổ Robot</strong>
-                    <small>Đồng bộ Lịch tuần + P.CTXH A5</small>
+                    <small>Đồng bộ trực tiếp Lịch mổ tuần</small>
                 </button>
                 <button type="button" class="rbt-decision-card ${defDec === 'noisoi' ? 'is-selected' : ''}" data-rbt-pick-decision="noisoi">
                     <span class="rbt-decision-card__icon">${_ico('activity', 22)}</span>
@@ -3454,7 +3447,6 @@
                 consultNote: document.getElementById('rbt-inp-dec-note')?.value?.trim() || ''
             };
 
-            let printAfter = false;
             if (decision === 'robot') {
                 const pickedSys = normRobotSystem(document.getElementById('rbt-inp-system')?.value || 'H') || 'H';
                 const { hardMsg } = this._evaluateModalScheduleConflicts();
@@ -3471,7 +3463,6 @@
                     Object.assign(body, SurgeryPage.readRobotDvktPayload('rbt-dec-dvkt-select', body.robotProcedure, rc.diagnosis || ''));
                 }
                 this._attachConflictOverride(body);
-                printAfter = false;
             } else if (decision === 'noisoi') {
                 body.surgeryDate = document.getElementById('rbt-inp-ns-date')?.value || '';
                 body.mainSurgeonId = Number(document.getElementById('rbt-inp-dec-surgeon-ns')?.value || 1);
@@ -3480,10 +3471,7 @@
                 body.refusalReason = document.getElementById('rbt-inp-refusal-reason')?.value || 'ly_do_khac';
             }
 
-            const ok = await this._sendPatch(code, body, 'Đã chốt kết quả tư vấn & đồng bộ lịch!', btnEl);
-            if (ok && decision === 'robot' && printAfter) {
-                this.openPrintPctxhModal(code);
-            }
+            await this._sendPatch(code, body, 'Đã chốt kết quả tư vấn & đồng bộ lịch!', btnEl);
         },
 
         openDischargeWaitModal(code) {
@@ -4005,7 +3993,6 @@
                 `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>`
             ];
             if (rc.status === 'da_xep_robot') {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 14)} In P.CTXH A5</button>`);
                 if (this._canEditRobotAssistants()) {
                     footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–3</button>`);
                 }
@@ -4055,10 +4042,6 @@
                 <button type="button" class="rbt-sheet-item" data-rbt-action="copy_zalo_consult">
                     <span>${_ico('clipboard', 15)} Copy lịch tư vấn gửi Zalo</span>
                     <small>Không kèm SĐT (Zero-PHI)</small>
-                </button>
-                <button type="button" class="rbt-sheet-item" data-rbt-action="open_print_modal">
-                    <span>${_ico('printer', 15)} In Giấy giới thiệu P.CTXH (A5)</span>
-                    <small>Mẫu Màu / Laser Trắng Đen</small>
                 </button>
                 ${p.canDirectCreateCase ? `<button type="button" class="rbt-sheet-item rbt-sheet-item--primary" data-rbt-action="open_create_case">
                     <span>${_ico('zap', 15)} Tạo thẳng ca Lịch mổ Robot</span>

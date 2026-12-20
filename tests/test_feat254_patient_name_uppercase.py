@@ -504,6 +504,8 @@ class TestFeat254PatientNameUppercase(unittest.TestCase):
                                 UnifiedSurgeryForm.state.diagnosis = 'Trĩ hỗn hợp độ III';
                                 UnifiedSurgeryForm.state.method = 'Nội soi can thiệp';
                                 UnifiedSurgeryForm.state.mainSurgeonId = 2;
+                                const _tk = UnifiedSurgeryForm._getDutyConflicts(UnifiedSurgeryForm.state.date).trucKhoa;
+                                UnifiedSurgeryForm.state.assist1 = (UnifiedSurgeryForm._getInternalDoctors().find(d => d.id !== 2 && !_tk.has(d.id)) || {}).id || 16;
                                 UnifiedSurgeryForm.state.duration = 45;
                                 await UnifiedSurgeryForm.save();
                             }"""

@@ -469,7 +469,7 @@ class TestFeat242RobotTutorial(unittest.TestCase):
             ("vkan", "Ban Chủ nhiệm"),
             ("vnatuan", "Bác sĩ khu vực"),
             ("pttminh", "BS. Tuyết Minh"),
-            ("dieu_duong_xem", "Chỉ xem & In P.CTXH"),
+            ("dieu_duong_xem", "Chỉ xem lịch Robot"),
         ):
             ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username=uname)
             try:

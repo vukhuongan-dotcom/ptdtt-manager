@@ -956,17 +956,14 @@ class TestFeat231RobotSchedule(unittest.TestCase):
                 self.assertIn("\n\n", zalo_txt)
                 self.assertNotIn(CANARY_PHONE, zalo_txt)
 
-                # Single & Weekly A5 P.CTXH Print (Color + B&W)
-                page.evaluate("() => { window.print = () => { window.__printedA5 = document.body.classList.contains('printing-robot-pctxh') && document.getElementById('robot-pctxh-print-root').innerHTML.length > 50; }; }")
-                page.click('[data-rbt-action="open_print_modal"]')
-                page.wait_for_selector("#rbt-print-preview-host .rbt-a5-sheet", timeout=5000)
-                sheet_html = page.inner_html("#rbt-print-preview-host")
-                self.assertIn("img/logo-khoa.jpg", sheet_html)
-                self.assertNotIn(CANARY_PHONE, sheet_html)
-                page.select_option("#rbt-inp-print-mode", "bw")
-                self.assertEqual(page.locator("#rbt-print-preview-host .rbt-a5-sheet.rbt-a5-sheet--bw").count(), 1)
-                page.click('[data-rbt-action="execute_print_pctxh"]')
-                self.assertTrue(page.evaluate("() => window.__printedA5 === true"))
+                # BUG-344: P.CTXH (A5) print UI removed completely from Robot Schedule tab
+                self.assertEqual(page.locator('[data-rbt-action="open_print_modal"]').count(), 0)
+                self.assertEqual(page.locator('[data-rbt-action="open_print_single"]').count(), 0)
+                self.assertNotIn("In P.CTXH", page.inner_text("#robot-schedule-page"))
+                page.evaluate("() => RobotSchedulePage.openMobileMenuModal()")
+                page.wait_for_selector(".rbt-sheet-list", timeout=5000)
+                self.assertEqual(page.locator('.rbt-sheet-list [data-rbt-action="open_print_modal"]').count(), 0)
+                page.evaluate("() => Modal.close()")
             finally:
                 ctx_desk.close()
 

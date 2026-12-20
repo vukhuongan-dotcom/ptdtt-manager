@@ -560,13 +560,10 @@ class TestFeat256RobotConsultants(unittest.TestCase):
                         page_hau.click('[data-rbt-action="submit_decide_consult"]')
                         page_hau.wait_for_timeout(600)
                         self.assertEqual(page_hau.locator("#rbt-print-preview-host .rbt-a5-sheet").count(), 0)
-                        # Open manual A5 print modal via card/header button to verify consultant & head signatures + Zero-PHI (no admissionId)
-                        page_hau.locator('[data-rbt-action="open_print_modal"]').first.click()
-                        page_hau.wait_for_selector("#rbt-print-preview-host .rbt-a5-sheet", timeout=8000)
-                        a5_text = page_hau.locator("#rbt-print-preview-host .rbt-a5-sheet").inner_text()
-                        self.assertNotIn("Số nhập viện", a5_text)
-                        footer_text = page_hau.locator("#rbt-print-preview-host .rbt-a5-sheet__footer").inner_text()
-                        self.assertIn("Nguyễn Phú Hữu", footer_text)
+                        # BUG-344: P.CTXH (A5) print buttons removed completely from Robot Schedule tab
+                        self.assertEqual(page_hau.locator('[data-rbt-action="open_print_modal"]').count(), 0)
+                        self.assertEqual(page_hau.locator('[data-rbt-action="open_print_single"]').count(), 0)
+                        self.assertNotIn("In P.CTXH", page_hau.inner_text("#robot-schedule-page"))
 
                         self.assertEqual(cerr2, [])
                         self.assertEqual(perr2, [])

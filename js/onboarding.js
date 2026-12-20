@@ -62,7 +62,7 @@ const Onboarding = {
                 : {
                     iconName: 'bar-chart',
                     title: 'Theo Dõi Lịch Mổ & Công Tác Khoa',
-                    desc: 'Xem Tổng quan hằng ngày, Lịch mổ tuần, Lịch sinh hoạt chuyên môn và in giấy giới thiệu bệnh nhân khi cần.',
+                    desc: 'Xem Tổng quan hằng ngày, Lịch mổ tuần và Lịch sinh hoạt chuyên môn.',
                     target: '[data-page="dashboard"]',
                     position: 'right'
                 });
@@ -537,7 +537,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'bot',
                 title: 'Bước 3: PTV Chính, Robot Hinotori & Lưu Lịch',
-                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng và khóa cứng Trực Khoa. Lưu xong không tự mở in P.CTXH (A5); dùng nút "Lưu & Sang Duyệt mổ" khi cần duyệt vượt cột.',
+                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng và khóa cứng Trực Khoa. Đã tắt chức năng in giấy giới thiệu P.CTXH (A5); dùng nút "Lưu & Sang Duyệt mổ" khi cần duyệt vượt cột.',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];
@@ -911,7 +911,7 @@ const RobotTutorial = {
         const p = perms || (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.permissions) || {};
         const sid = Number(typeof Auth !== 'undefined' && typeof Auth.getSession === 'function' ? Auth.getSession()?.staffId : 0);
         const roleSummary = p.isBcn
-            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–3, lưu trữ & in P.CTXH A5)'
+            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–3 & lưu trữ)'
             : (p.isConsultant
                 ? 'Bác sĩ tư vấn Robot (TS. Hữu / BS. An / BS. Hậu — Xếp lịch & chốt KQ: Mổ Robot / Chuyển Nội soi / Cân nhắc / Không mổ)'
                 : (p.isCoordinator
@@ -919,12 +919,12 @@ const RobotTutorial = {
                     : (sid === 12
                         ? 'Bác sĩ phân công Phụ 1–3 Robot (BS. Tuyết Minh — Gán Phụ 1–3 và gửi ca tư vấn)'
                         : (p.canCreateConsult
-                            ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ xét nghiệm + Phòng, theo dõi KQ sau TV, cho Xuất viện hẹn nhập lại & in A5)'
-                            : 'Chỉ xem & In P.CTXH (Theo dõi lịch mổ tuần và in giấy giới thiệu A5; SĐT bệnh nhân tự động ẩn)'))));
+                            ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ xét nghiệm + Phòng, theo dõi KQ sau TV & cho Xuất viện hẹn nhập lại)'
+                            : 'Chỉ xem lịch Robot (Theo dõi lịch mổ tuần; SĐT bệnh nhân tự động ẩn)'))));
 
         const consultCopy = p.canCreateConsult
             ? 'Bấm "+ Gửi ca tư vấn", chọn nguồn BN (Cấp cứu / Phòng khám — chọn BS hoặc nhập tay), chạm chọn Phòng bệnh, SĐT không bắt buộc và điền đủ xét nghiệm.'
-            : 'Chỉ Bác sĩ trong khoa gửi hồ sơ tư vấn mới; ĐD Trưởng và nhân sự khác theo dõi tiến độ & in giấy giới thiệu P.CTXH.';
+            : 'Chỉ Bác sĩ trong khoa gửi hồ sơ tư vấn mới; ĐD Trưởng và nhân sự khác theo dõi tiến độ.';
 
         return [
             {
@@ -940,10 +940,10 @@ const RobotTutorial = {
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {
-                iconName: 'printer',
-                title: 'Theo Dõi Phòng, Hẹn Nhập Lại & In Giấy P.CTXH (A5)',
-                desc: 'Hệ thống không tự mở/in A5 sau khi lưu — BS phòng chủ động bấm "In P.CTXH (A5)" khi cần (bản in đã bỏ Số nhập viện). Có thể cho xuất viện hẹn nhập lại mà vẫn giữ lịch mổ, hoặc "Copy lịch TV Zalo"; bấm nút Trợ giúp (?) bất kỳ lúc nào để xem lại.',
-                targets: ['#robot-schedule-page [data-rbt-action="open_print_modal"]', '#robot-schedule-page [data-rbt-action="open_mobile_menu"]', '#robot-schedule-page .rbt-header']
+                iconName: 'clipboard',
+                title: 'Theo Dõi Phòng, Hẹn Nhập Lại & Copy Lịch Zalo',
+                desc: 'Chức năng in giấy giới thiệu P.CTXH (A5) trên tab Điều phối Robot đã tắt. Có thể cho xuất viện hẹn nhập lại mà vẫn giữ lịch mổ, hoặc "Copy lịch TV Zalo" (không kèm SĐT); bấm nút Trợ giúp (?) bất kỳ lúc nào để xem lại.',
+                targets: ['#robot-schedule-page [data-rbt-action="copy_zalo_consult"]', '#robot-schedule-page [data-rbt-action="open_mobile_menu"]', '#robot-schedule-page .rbt-header']
             }
         ];
     },
