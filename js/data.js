@@ -590,20 +590,6 @@ const SAMPLE_STAFF = [
         "gender": "Nam"
     },
     {
-        "color": "#f97316",
-        "cơHữu": false,
-        "email": "tudang2806@gmail.com",
-        "id": 50,
-        "name": "Đặng Cẩm Tú",
-        "phone": "0836629554",
-        "role": "Bác sĩ học viên",
-        "startDate": "2026-07-31",
-        "status": "active",
-        "title": "BS. Học viên",
-        "dob": "1998-06-28",
-        "gender": "Nữ"
-    },
-    {
         "color": "#3b82f6",
         "email": "bichchaudo1989@gmail.com",
         "id": 51,

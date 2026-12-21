@@ -1,6 +1,7 @@
 # Changelog — PTDTT Manager
 
-- `v2612202234` (`FEAT-357`, 2026-12-20): Nâng cấp tab **Nạp Excel / CSV HIS** hỗ trợ chọn nạp cùng lúc nhiều file Excel/CSV và ưu tiên khớp **1-1 theo cột `Mã ca` (`id`)** (giải quyết `105` cặp trùng Họ tên + Năm sinh và `1` ca thiếu năm sinh; giữ fallback `(Họ tên + Năm sinh)` cho file HIS cũ); thêm script `scripts/export_gender_backfill_4_bsnt.py` xuất `4` file Excel (`300` ca/file = `1.200` ca) cho 4 BSNT năm 1 (gom bệnh nhân trùng, 7 cột tối giản, cột `Giới tính` trống 100% + dropdown khóa `Nam / Nữ`, khóa cột A–F, Sheet 2 `Huong_dan_Tien_do` công thức sống); đồng bộ `huong_dan_bao_cao.html`.
+- `v2612210722` (`FEAT-359`, 2026-12-21): Điều chỉnh Sơ đồ 3 POD Phương án 2 (`3–4–3` = 10 phụ/11 phòng) khi **BS. HV Đặng Cẩm Tú (`id=50`)** rời khoa từ `21/12/2026`: `B718` (BS An, BS Minh, **BSNT1 Hiếu `53`**), `B707` (BS Minh Đức, **BSNT Sang `47`**, **BSNT1 Tình `55`**), `B705` (BS Quy, **BSNT Thành `48`**), `B712A–B719` (BS Nguyện, **BSNT1 Khánh Duy `54`**); gỡ `id=50` khỏi `SAMPLE_STAFF`, nâng `DATA_VERSION=13`, đồng bộ `test_feat319` & `test_feat354`, chuyển `id=50` sang `departedStaff` và khóa `dctu` trên VPS.
+- `v2612210722` (`FEAT-357`, 2026-12-20): Nâng cấp tab **Nạp Excel / CSV HIS** hỗ trợ chọn nạp cùng lúc nhiều file Excel/CSV và ưu tiên khớp **1-1 theo cột `Mã ca` (`id`)** (giải quyết `105` cặp trùng Họ tên + Năm sinh và `1` ca thiếu năm sinh; giữ fallback `(Họ tên + Năm sinh)` cho file HIS cũ); thêm script `scripts/export_gender_backfill_4_bsnt.py` xuất `4` file Excel (`300` ca/file = `1.200` ca) cho 4 BSNT năm 1 (gom bệnh nhân trùng, 7 cột tối giản, cột `Giới tính` trống 100% + dropdown khóa `Nam / Nữ`, khóa cột A–F, Sheet 2 `Huong_dan_Tien_do` công thức sống); đồng bộ `huong_dan_bao_cao.html`.
 - `v2612202157` (`FEAT-356`, 2026-12-20): Khắc phục lỗi tự sửa ngày SHCM của BS. Trịnh Hoàng Minh Đức (gỡ bỏ `_cascadeFrom` sắp theo ID, `_shiftSubsequentDates` ngầm và `_autoDedupDates`); tái thiết kế form nhập đa báo cáo viên dạng chip + nhóm (`BCN Khoa`/`Khoa PTĐTT`) + khách mời, phân loại sự kiện (`SHCM Khoa`/`SHCM BV`/`CLB & Hội nghị`), Thứ 2 định kỳ, 3 chế độ lưu tường minh kèm bảng xem trước (`single`/`insert_shift`/`swap`), nút *Chèn bài tại ngày này*, *Dời lịch hàng loạt*, *Đánh dấu Đã trình 1 chạm* & thanh *Hoàn tác (Undo)*; cấp quyền quản trị SHCM (`canManageShcm`) cho **BS. Trịnh Hoàng Minh Đức (`staffId=9`)** cùng BCN Khoa; viết `scripts/sync_shcm_2026_12_pdf.py` đồng bộ 41 mục SHCM khớp PDF (`26 done + 15 pending` `21/12/2026` → `05/07/2027`) và cập nhật hướng dẫn (`huong_dan_bao_cao.html`, `js/onboarding.js`).
 - `v2612201851` (`FEAT-352`, 2026-12-20): Bổ sung 3 BS (**Phạm Thị Tuyết Minh `12`**, **Trần Như Đức `10`**, **Lê Văn Hoan `11`**) vào danh sách chọn **Phụ 1 Robot** (`ROBOT_ASSIST_SLOT_POOLS[1]` & fallback `robot-schedule.js`, giữ lọc chống trùng chéo với Phụ 2); đồng bộ `onboarding.js`, `huong_dan_bao_cao.html` và `test_unified_surgery_form_lane2.py`.
 - `v2612201848` (`BUG-351`, 2026-12-20): Bổ sung thứ tự ca **`Ca 1 / Ca 2 / Ca 3`** vào nhãn cột `Hệ thống & Ca` (ví dụ `Hinotori (H) · Ca 1`, nới cột lên `155px`) trên ảnh PNG xuất ra từ `SchedulePage.exportRobotImage()` và đồng bộ fallback `openRobotAssistModal()`.
@@ -12,7 +13,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612202234`
+> 📌 **Current Build Stamp:** `2612210722`
 
 ---
 
@@ -97,6 +98,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Điều chỉnh Sơ đồ 3 POD từ 21/12/2026 (PA-2: Khánh Duy về khu BS Nguyện, Thành về B705, Sang kèm Tình tại B707) & chuyển BS. HV Đặng Cẩm Tú rời khoa (`[FEAT-359]`).
 - Nâng cấp nạp Excel bổ sung giới tính đa file khớp 1-1 theo Mã ca và xuất 4 file Excel (300 ca/file) cho 4 BSNT năm 1 (`[FEAT-357]`, commit `4da64e5`).
 - Cập nhật lịch SHCM 2025-2027, sửa lỗi tự dời ngày theo ID, tái thiết kế form nhập đa báo cáo viên có xem trước & Undo, cấp quyền quản trị SHCM cho BS. Minh Đức (`[FEAT-356]`, commit `24e6f40`).
 - FEAT-355: Hộp thoại Bổ sung giới tính thêm điều hướng ↑/↓ tự cuộn theo dòng, phím M mở thêm +60 ca, nút/phím 3 'Không chắc' đẩy xuống cuối danh sách khi lưu đợt (v2612202116) (`[FEAT-355]`, commit `cf17264`, build `v2612202116`).

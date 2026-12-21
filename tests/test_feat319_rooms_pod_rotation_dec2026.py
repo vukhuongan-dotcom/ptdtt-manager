@@ -40,14 +40,14 @@ def _find_free_port() -> int:
 
 
 EXPECTED_ROTATION = {
-    "718": (1, [(2, "chính"), (12, "chính"), (47, "NT"), (53, "NT1")]),
-    "707": (1, [(9, "chính"), (50, "HV"), (54, "NT1")]),
-    "705": (2, [(8, "chính"), (55, "NT1")]),
+    "718": (1, [(2, "chính"), (12, "chính"), (53, "NT1")]),
+    "707": (1, [(9, "chính"), (47, "NT"), (55, "NT1")]),
+    "705": (2, [(8, "chính"), (48, "NT")]),
     "706": (2, [(8, "chính"), (43, "NT")]),
     "711": (2, [(10, "chính"), (56, "NT1")]),
     "712": (2, [(10, "chính"), (56, "NT1")]),
-    "712A": (2, [(6, "chính"), (48, "NT")]),
-    "719": (2, [(6, "chính"), (48, "NT")]),
+    "712A": (2, [(6, "chính"), (54, "NT1")]),
+    "719": (2, [(6, "chính"), (54, "NT1")]),
     "708": (3, [(4, "chính"), (44, "NT")]),
     "709": (3, [(11, "chính"), (45, "NT")]),
     "710": (3, [(7, "chính"), (46, "NT")]),
@@ -223,13 +223,13 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
         ]
         expected_card_names = {
             "718": "Nguyễn Duy Lý Đức Hiếu",
-            "707": "Đoàn Lê Khánh Duy",
-            "705": "Nông Đức Tình",
+            "707": "Nông Đức Tình",
+            "705": "Lê Minh Thành",
             "706": "Nguyễn Đức Thiên Phú",
             "711": "Huỳnh Hoàng Dân Anh Phương",
             "712": "Huỳnh Hoàng Dân Anh Phương",
-            "712A": "Lê Minh Thành",
-            "719": "Lê Minh Thành",
+            "712A": "Đoàn Lê Khánh Duy",
+            "719": "Đoàn Lê Khánh Duy",
             "708": "Phùng Bùi Tuấn Kiệt",
             "709": "Nguyễn Đức Luân",
             "710": "Nguyễn Ngọc Minh Khôi",
@@ -307,19 +307,23 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
                         card_text = page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text()
                         self.assertIn(exp_name, card_text, f"Room {rm} missing {exp_name}: {card_text}")
                     p705_txt = page.locator('#rooms-page-container .room-card[data-room="705"]').inner_text()
-                    self.assertNotIn("Lê Minh Thành", p705_txt)
+                    self.assertIn("Lê Minh Thành", p705_txt)
+                    for rm in ("712A", "719"):
+                        self.assertNotIn("Lê Minh Thành", page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text())
                     for rm in ("705", "712", "712A", "719"):
                         self.assertNotIn(
                             "Nguyễn Minh Nguyên Phương",
                             page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text(),
                         )
 
-                    # Open modal detail on P707 -> verify Đặng Cẩm Tú + BS Minh Đức
+                    # Open modal detail on P707 -> verify BS Minh Đức + BSNT Sang + BSNT1 Tình (BS Tú departed 21/12)
                     page.click('#rooms-page-container .room-card[data-room="707"]')
                     page.wait_for_selector("#rm-detail-modal", state="visible", timeout=5000)
                     modal_txt = page.locator("#rm-detail-modal").inner_text()
-                    self.assertIn("Đặng Cẩm Tú", modal_txt)
+                    self.assertNotIn("Đặng Cẩm Tú", modal_txt)
                     self.assertIn("Trịnh Hoàng Minh Đức", modal_txt)
+                    self.assertIn("Hoàng Bá Sang", modal_txt)
+                    self.assertIn("Nông Đức Tình", modal_txt)
                     page.evaluate("() => Modal.close(true)")
 
                     # Verify _buildExportHtml contains cycle string, 21/12 POD 2 note & all 11 rooms

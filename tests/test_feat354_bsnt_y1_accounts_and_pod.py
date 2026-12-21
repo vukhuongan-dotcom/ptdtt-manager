@@ -300,10 +300,11 @@ class TestFeat354BsntY1AccountsAndPod(unittest.TestCase):
 
                                 expected_nt1 = {
                                     "718": "Nguyễn Duy Lý Đức Hiếu",
-                                    "707": "Đoàn Lê Khánh Duy",
-                                    "705": "Nông Đức Tình",
+                                    "707": "Nông Đức Tình",
                                     "711": "Huỳnh Hoàng Dân Anh Phương",
                                     "712": "Huỳnh Hoàng Dân Anh Phương",
+                                    "712A": "Đoàn Lê Khánh Duy",
+                                    "719": "Đoàn Lê Khánh Duy",
                                 }
                                 for rm, nm in expected_nt1.items():
                                     card = page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]')
@@ -312,8 +313,11 @@ class TestFeat354BsntY1AccountsAndPod(unittest.TestCase):
                                     self.assertEqual(badge.count(), 1)
                                     self.assertEqual(badge.inner_text().strip(), "Nội trú 1")
 
-                                # BSNT Thành moved off B712
-                                self.assertNotIn("Lê Minh Thành", page.locator('#rooms-page-container .room-card[data-room="712"]').inner_text())
+                                # BSNT Thành moved to B705; BS Tú departed from B707
+                                self.assertIn("Lê Minh Thành", page.locator('#rooms-page-container .room-card[data-room="705"]').inner_text())
+                                for rm in ("712", "712A", "719"):
+                                    self.assertNotIn("Lê Minh Thành", page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text())
+                                self.assertNotIn("Đặng Cẩm Tú", page.locator('#rooms-page-container .room-card[data-room="707"]').inner_text())
 
                                 # WCAG AA >= 4.5 on .room-role-nt1
                                 ratio = page.evaluate("""() => {
