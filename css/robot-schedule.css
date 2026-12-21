@@ -228,6 +228,10 @@ body.printing-robot-pctxh .rbt-a5-sheet{border-radius:0 !important;page-break-in
 .rbt-unlinked-box{margin-bottom:12px;padding:10px 12px;border-radius:10px;background:rgba(217,119,6,0.1);border:1px solid rgba(217,119,6,0.35);font-size:.85rem}
 .rbt-unlinked-list{display:flex;flex-direction:column;gap:6px;margin-top:8px}
 .rbt-unlinked-item{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.rbt-modal-root[data-rbt-form-mode="detail"] .rbt-modal-footer{display:flex;flex-direction:column;align-items:stretch;gap:8px;background:var(--ds-bg-surface);border-top:1px solid var(--ds-border-hairline)}
+.rbt-modal-root[data-rbt-form-mode="detail"] .rbt-modal-footer .cdm-footer-secondary,.rbt-modal-root[data-rbt-form-mode="detail"] .rbt-modal-footer .cdm-footer-primary{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rbt-modal-root[data-rbt-form-mode="detail"] .rbt-modal-footer .cdm-footer-primary{justify-content:flex-end}
+.rbt-modal-root[data-rbt-form-mode="detail"] .rbt-modal-footer .btn{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
 .rbt-a5-referral-card{display:flex;flex-direction:column;gap:7px;padding:12px 14px;border:1.5px solid #1D2357;border-radius:6px;font-size:.9rem;line-height:1.5;margin:10px 0}
 .rbt-a5-ref-patient-row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;word-break:normal;overflow-wrap:break-word;hyphens:none}
 .rbt-a5-sheet--bw .rbt-a5-referral-card{border-color:#000000;color:#000000}

@@ -1359,6 +1359,10 @@
                 this.openDetailModal(code);
                 return;
             }
+            if (action === 'copy_case_summary') {
+                this.copyCaseSummary(code);
+                return;
+            }
             if (action === 'open_schedule_consult') {
                 this.openScheduleConsultModal(code);
                 return;
@@ -4025,6 +4029,116 @@
             this.openDetailModal(code);
         },
 
+        _formatActorStamp(name, username, rawAt) {
+            const label = String(name || username || '').trim();
+            let timeStr = '';
+            if (rawAt) {
+                const dt = new Date(rawAt);
+                if (!Number.isNaN(dt.getTime())) {
+                    const pad = n => String(n).padStart(2, '0');
+                    timeStr = `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+                }
+            }
+            if (!label && !timeStr) return '—';
+            if (label && timeStr) return `${esc(label)} · <span class="cdm-tabular">${timeStr}</span>`;
+            return esc(label || timeStr);
+        },
+
+        _formatAdmissionSourceLabel(src, docName) {
+            const key = String(src || '').trim().toLowerCase();
+            if (!key) return 'Chưa ghi nhận';
+            if (key === 'tai_khoa') return 'Tại khoa';
+            if (key === 'cap_cuu') return '🚨 Cấp cứu';
+            if (key === 'phong_kham') {
+                const d = String(docName || '').trim();
+                return d ? `🏥 Phòng khám — BS cho nhập: ${esc(d)}` : '🏥 Phòng khám';
+            }
+            return esc(String(src));
+        },
+
+        _findLinkedSurgery(rc) {
+            if (!rc || typeof Store === 'undefined' || typeof Store.getAll !== 'function') return null;
+            const list = Store.getAll('surgeries') || [];
+            const code = String(rc.robotCaseCode || '').trim();
+            if (rc.linkedSurgeryId != null) {
+                const byId = list.find(s => String(s.id) === String(rc.linkedSurgeryId));
+                if (byId) return byId;
+            }
+            if (code) {
+                return list.find(s => String(s.robotCaseId || '') === code) || null;
+            }
+            return null;
+        },
+
+        buildCaseSummaryText(rc, linkedSurg = null) {
+            if (!rc) return '';
+            const code = String(rc.robotCaseCode || '').trim();
+            const sm = STATUS_META[rc.status] || { label: rc.status || '' };
+            const gender = String(rc.gender || (linkedSurg && (linkedSurg.gender || linkedSurg.patientGender)) || '').trim();
+            const dur = rc.duration || (linkedSurg && linkedSurg.duration) || '';
+            const isNsOnly = rc.status === 'da_xep_noisoi' || rc.scheduledApproach === 'noisoi';
+            let dvktLine = '';
+            if (!isNsOnly && typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.resolveRobotDvktForCase === 'function') {
+                const rDvkt = SurgeryPage.resolveRobotDvktForCase({ ...rc, approachType: 'robot', method: rc.robotProcedure });
+                if (rDvkt && rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG') {
+                    const codeStr = (linkedSurg && linkedSurg.dvktCode) || rDvkt.dvktCode || (Array.isArray(rDvkt.dvktCodes) && rDvkt.dvktCodes[0]) || '';
+                    dvktLine = [codeStr, rDvkt.dvktOfficialName || ''].filter(Boolean).join(' — ');
+                } else if (linkedSurg && (linkedSurg.dvktCode || linkedSurg.dvktOfficialName)) {
+                    dvktLine = [linkedSurg.dvktCode || '', linkedSurg.dvktOfficialName || ''].filter(Boolean).join(' — ');
+                }
+            }
+            const assists = [
+                rc.assistSurgeon1 || (linkedSurg && linkedSurg.assistSurgeon1),
+                rc.assistSurgeon2 || (linkedSurg && linkedSurg.assistSurgeon2),
+                rc.assistSurgeon3 || (linkedSurg && linkedSurg.assistSurgeon3),
+                rc.assistSurgeon4 || (linkedSurg && linkedSurg.assistSurgeon4),
+            ];
+            const assistNames = assists
+                .map((sid, i) => sid ? `Phụ ${i + 1}: ${(typeof Utils !== 'undefined' && Utils.getStaffName) ? (Utils.getStaffName(sid) || '—') : sid}` : '')
+                .filter(Boolean);
+
+            // Strict Zero-PHI allowlist: NEVER include phone
+            const lines = [
+                `TÓM TẮT HỒ SƠ ROBOT ${code}${sm.label ? ` (${sm.label})` : ''}`,
+                `BN: ${String(rc.patientName || '').toUpperCase()}${rc.birthYear ? ` (${rc.birthYear})` : ''}${gender ? ` · ${gender}` : ''}`,
+                `Phòng: ${roomLabel(rc.wardRoom)}${rc.surgeryDate ? ` · Ngày mổ: ${fmtViDate(rc.surgeryDate)}` : ''}${dur ? ` · ${dur} phút` : ''}`,
+                `Chẩn đoán: ${String(rc.diagnosis || '—').trim()}`,
+                `Phương pháp PT: ${String(rc.robotProcedure || '—').trim()}`,
+            ];
+            if (dvktLine) lines.push(`DVKT: ${dvktLine}`);
+            if (rc.surgeryDate || rc.mainSurgeon || rc.mainSurgeonName) {
+                lines.push(`PTV chính: ${this._surgeonDisplay(rc) || '—'}`);
+            }
+            if (assistNames.length) lines.push(`Phụ mổ: ${assistNames.join(', ')}`);
+            const noteStr = String(rc.note || (linkedSurg && linkedSurg.notes) || '').trim();
+            if (noteStr) lines.push(`Ghi chú: ${noteStr}`);
+            return lines.join('\n');
+        },
+
+        async copyCaseSummary(code) {
+            const rc = this._findCase(code);
+            if (!rc) return;
+            const linkedSurg = this._findLinkedSurgery(rc);
+            const text = this.buildCaseSummaryText(rc, linkedSurg);
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                    await navigator.clipboard.writeText(text);
+                } else {
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                }
+                notifyToast('Đã sao chép tóm tắt hồ sơ (không kèm SĐT).', 'success');
+            } catch (err) {
+                notifyToast('Không thể sao chép tự động. Vui lòng thử lại.', 'error');
+            }
+        },
+
         openDetailModal(code) {
             const rc = this._findCase(code);
             if (!rc) return;
@@ -4033,86 +4147,238 @@
             const tel = cleanTelHref(rc);
             const isSched = rc.status === 'da_xep_robot' || rc.status === 'da_xep_noisoi';
             const canReopen = ['khong_dong_y_mo', 'hoan_mo', 'can_nhac'].includes(rc.status) && (p.canScheduleConsult || p.canDecideConsult);
+            const linkedSurg = this._findLinkedSurgery(rc);
+            const genderRaw = String(rc.gender || (linkedSurg && (linkedSurg.gender || linkedSurg.patientGender)) || '').trim();
+            const genderLabel = genderRaw || 'Chưa rõ';
+            const genderCls = genderRaw.toLowerCase() === 'nam' ? 'is-male' : (genderRaw.toLowerCase() === 'nữ' ? 'is-female' : 'is-unknown');
+            const durVal = rc.duration || (linkedSurg && linkedSurg.duration) || '';
+            const surgDateVal = rc.surgeryDate || (linkedSurg && linkedSurg.date) || '';
+            const isNsOnly = rc.status === 'da_xep_noisoi' || rc.scheduledApproach === 'noisoi';
 
-            const html = `<div class="rbt-sheet-summary">
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
-                    <strong>${esc(code)}</strong>
-                    <div>
+            let dvktHtml = '—';
+            if (isNsOnly) {
+                dvktHtml = '<span class="cdm-muted">Đã chuyển xếp lịch Nội soi</span>';
+            } else if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.resolveRobotDvktForCase === 'function') {
+                const rDvkt = SurgeryPage.resolveRobotDvktForCase({ ...rc, approachType: 'robot', method: rc.robotProcedure });
+                if (rDvkt && rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG') {
+                    const idx = (typeof SurgeryPage._getProcedureCatalogIndex === 'function') ? SurgeryPage._getProcedureCatalogIndex() : null;
+                    const entry = (idx && rDvkt.dvktEntryId) ? idx.byId.get(rDvkt.dvktEntryId) : null;
+                    const codeStr = String((linkedSurg && linkedSurg.dvktCode) || rDvkt.dvktCode || (entry && Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '').trim();
+                    const codeBadge = codeStr ? `<code class="cdm-code-pill">${esc(codeStr)}</code> ` : '';
+                    dvktHtml = `${codeBadge}${esc(rDvkt.dvktOfficialName || '')} (${esc(rDvkt.procedureClass || 'PT-ĐB')})`;
+                } else if (linkedSurg && (linkedSurg.dvktCode || linkedSurg.dvktOfficialName)) {
+                    const codeStr = String(linkedSurg.dvktCode || '').trim();
+                    const codeBadge = codeStr ? `<code class="cdm-code-pill">${esc(codeStr)}</code> ` : '';
+                    dvktHtml = `${codeBadge}${esc(linkedSurg.dvktOfficialName || '')} (${esc(linkedSurg.procedureClass || 'PT-ĐB')})`;
+                } else {
+                    dvktHtml = '<span class="surg-rbt-dvkt-pill is-pending">Ngoài 8 mã Hinotori · BCN duyệt sau</span>';
+                }
+            }
+
+            const assistVal = (slotIdx) => {
+                const key = `assistSurgeon${slotIdx}`;
+                const sid = rc[key] || (linkedSurg && linkedSurg[key]) || null;
+                if (!sid) return '—';
+                if (typeof Utils !== 'undefined' && typeof Utils.getStaffName === 'function') {
+                    return esc(Utils.getStaffName(sid) || '—');
+                }
+                return esc(String(sid));
+            };
+            const createdByHtml = this._formatActorStamp(
+                rc.createdByName || (linkedSurg && linkedSurg.createdBy && linkedSurg.createdBy.name),
+                rc.createdByUsername || (linkedSurg && linkedSurg.createdBy && linkedSurg.createdBy.username),
+                rc.createdAt || (linkedSurg && linkedSurg.createdBy && linkedSurg.createdBy.at)
+            );
+            const updatedByHtml = this._formatActorStamp(
+                rc.updatedByName || (linkedSurg && linkedSurg.updatedBy && linkedSurg.updatedBy.name),
+                rc.updatedByUsername || (linkedSurg && linkedSurg.updatedBy && linkedSurg.updatedBy.username),
+                rc.updatedAt || (linkedSurg && linkedSurg.updatedBy && linkedSurg.updatedBy.at)
+            );
+            const otherNote = String(rc.note || (linkedSurg && linkedSurg.notes) || '').trim();
+
+            const html = `<div class="cdm-root">
+                <div class="rbt-sheet-summary cdm-hero">
+                    <div class="cdm-hero-top">
+                        <div class="cdm-hero-name">${escUpper(rc.patientName)}</div>
+                        <div class="cdm-hero-meta-inline">
+                            <span class="cdm-pill cdm-tabular">NS: ${rc.birthYear ? esc(rc.birthYear) : '—'}</span>
+                            <span class="cdm-pill cdm-gender-pill ${genderCls}">${esc(genderLabel)}</span>
+                        </div>
+                    </div>
+                    <div class="cdm-hero-pills">
+                        <code class="cdm-code-pill">${esc(code)}</code>
                         <span class="rbt-badge ${sm.badge}">${esc(sm.label)}</span>
                         <span class="rbt-badge rbt-badge--navy">🏥 ${esc(roomLabel(rc.wardRoom))}</span>
                         ${rc.inpatientState === 'xuat_vien_cho' ? `<span class="rbt-badge rbt-badge--amber">🏠 XV chờ · Nhập lại ${fmtViDate(rc.plannedReadmitDate)}</span>` : ''}
                     </div>
+                    <div class="cdm-quick-meta">
+                        <div class="cdm-quick-item">
+                            <span class="cdm-quick-lbl">Ngày mổ</span>
+                            <span class="cdm-quick-val cdm-tabular">${surgDateVal ? fmtViDate(surgDateVal) : 'Chưa xếp'}</span>
+                        </div>
+                        <div class="cdm-quick-item">
+                            <span class="cdm-quick-lbl">Thời lượng dự kiến</span>
+                            <span class="cdm-quick-val cdm-tabular">${durVal ? `${esc(durVal)} phút` : '—'}</span>
+                        </div>
+                    </div>
                 </div>
-                <div style="font-size:1.05rem;font-weight:700;">${escUpper(rc.patientName)} ${rc.birthYear ? `(${esc(rc.birthYear)})` : ''} ${rc.gender ? `· ${esc(rc.gender)}` : ''}</div>
-            </div>
-            <div class="rbt-detail-list">
-                <div><strong>Nguồn tiếp nhận:</strong> ${rc.admissionSource ? (rc.admissionSource === 'cap_cuu' ? '🚨 Cấp cứu' : `🏥 Phòng khám${rc.admittingDoctorName ? ` — BS cho nhập: ${esc(rc.admittingDoctorName)}` : ''}`) : 'Chưa ghi nhận'}</div>
-                <div><strong>SĐT:</strong> ${esc(rc.phone || '—')} ${tel ? `<a href="${esc(tel)}">(Gọi ngay)</a>` : ''}</div>
-                <div><strong>Chẩn đoán:</strong> ${esc(rc.diagnosis || '—')}</div>
-                <div><strong>Phương pháp phẫu thuật:</strong> ${esc(rc.robotProcedure || '—')}</div>
-                ${(rc.status !== 'da_xep_noisoi' && rc.scheduledApproach !== 'noisoi' && typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.resolveRobotDvktForCase === 'function') ? (() => {
-                    const rDvkt = SurgeryPage.resolveRobotDvktForCase({ ...rc, approachType: 'robot', method: rc.robotProcedure });
-                    const txt = (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG')
-                        ? `${esc(rDvkt.dvktOfficialName || '')} (${esc(rDvkt.procedureClass || 'PT-ĐB')})`
-                        : 'Ngoài 8 mã Hinotori · BCN duyệt sau';
-                    return `<div><strong>Mã DVKT Robot BVBD:</strong> ${txt}</div>`;
-                })() : ''}
-                <div><strong>BS khu vực gửi:</strong> ${esc(rc.createdByName || rc.createdByUsername || '—')} · ${rc.labsReadyConfirmed ? '✅ Đủ XN tiền phẫu' : 'Chưa xác nhận XN'}</div>
-                <div><strong>Lịch tư vấn:</strong> ${rc.consultDate ? `${rc.consultSession === 'sang' ? 'Sáng' : 'Chiều'} ${fmtViDate(rc.consultDate)}` : 'Chưa xếp'}</div>
-                <div><strong>Bác sĩ tư vấn / Người nhập KQ:</strong> ${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}${rc.consultDecidedByName ? ` (Nhập KQ: ${esc(rc.consultDecidedByName)})` : ''}</div>
-                ${rc.consultNote ? `<div><strong>Ghi chú tư vấn:</strong> ${esc(rc.consultNote)}</div>` : ''}
-                ${rc.refusalReason ? `<div><strong>Lý do không mổ:</strong> ${esc(this._refusalReasons()[rc.refusalReason] || rc.refusalReason)}</div>` : ''}
-                ${(rc.status === 'da_xep_robot' || rc.robotSystem) ? `<div><strong>Hệ thống &amp; Ca Robot:</strong> ${this._formatSystemSlotBadge(rc.robotSystem, rc.caseSlot || 'Chưa rõ ca', { full: true })}</div>` : ''}
-                ${rc.surgeryDate ? `<div><strong>Lịch phẫu thuật:</strong> ${fmtViDate(rc.surgeryDate)} ${rc.robotSystem ? `· ${esc(fmtSystemFullName(rc.robotSystem, this._robotSystems()))}` : ''} ${rc.caseSlot ? `· ${esc(rc.caseSlot)}` : ''} · PTV: ${esc(this._surgeonDisplay(rc))}</div>` : ''}
-                ${rc.status === 'da_xep_robot' ? `<div><strong>Ê-kíp phụ 1–3:</strong> ${esc(this._assistSummaryText(rc) || 'Chưa phân công')} ${this._renderRobotTrucBvBadgeHtml(rc)}</div>` : ''}
-                ${rc.intraopConversion ? `<div><strong>Chuyển đổi sau mổ:</strong> <span class="rbt-badge ${rc.intraopConversion.to === 'mo' ? 'rbt-badge--red' : 'rbt-badge--ocean'}">${rc.intraopConversion.to === 'mo' ? '🔪 Chuyển Mổ mở' : '🔬 Chuyển Nội soi'}</span> · ${esc(rc.intraopConversion.reason || '')}${rc.intraopConversion.convertedByName ? ` (${esc(rc.intraopConversion.convertedByName)})` : ''}</div>` : ''}
-                ${rc.note ? `<div><strong>Ghi chú khác:</strong> ${esc(rc.note)}</div>` : ''}
+
+                <div class="rbt-detail-list cdm-sections">
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">1. Lâm sàng &amp; Mã DVKT BVBD</h4>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Chẩn đoán</div>
+                            <div class="cdm-value">${esc(rc.diagnosis || '—')}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Phương pháp phẫu thuật</div>
+                            <div class="cdm-value">${esc(rc.robotProcedure || '—')}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Mã DVKT Robot BVBD</div>
+                            <div class="cdm-value">${dvktHtml}</div>
+                        </div>
+                    </section>
+
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">2. Lịch mổ &amp; Ê-kíp phẫu thuật (Phụ 1–4)</h4>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Hệ thống &amp; Ca Robot</div>
+                            <div class="cdm-value">${(rc.status === 'da_xep_robot' || rc.robotSystem) ? this._formatSystemSlotBadge(rc.robotSystem, rc.caseSlot || 'Chưa rõ ca', { full: true }) : '—'}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">PTV chính</div>
+                            <div class="cdm-value">${esc(this._surgeonDisplay(rc) || '—')}</div>
+                        </div>
+                        <div class="cdm-team-grid">
+                            <div class="cdm-row cdm-team-cell">
+                                <div class="cdm-label">Phụ 1</div>
+                                <div class="cdm-value">${assistVal(1)}</div>
+                            </div>
+                            <div class="cdm-row cdm-team-cell">
+                                <div class="cdm-label">Phụ 2</div>
+                                <div class="cdm-value">${assistVal(2)}</div>
+                            </div>
+                            <div class="cdm-row cdm-team-cell">
+                                <div class="cdm-label">Phụ 3</div>
+                                <div class="cdm-value">${assistVal(3)}</div>
+                            </div>
+                            <div class="cdm-row cdm-team-cell">
+                                <div class="cdm-label">Phụ 4</div>
+                                <div class="cdm-value">${assistVal(4)}</div>
+                            </div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Ê-kíp phụ 1–4</div>
+                            <div class="cdm-value">${esc(this._assistSummaryText(rc) || 'Chưa phân công')} ${this._renderRobotTrucBvBadgeHtml(rc)}</div>
+                        </div>
+                    </section>
+
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">3. Tiếp nhận, Phòng bệnh &amp; Tư vấn Robot</h4>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Phòng bệnh</div>
+                            <div class="cdm-value">${esc(roomLabel(rc.wardRoom))}${rc.inpatientState === 'xuat_vien_cho' ? ` <span class="rbt-badge rbt-badge--amber">XV chờ · Nhập lại ${fmtViDate(rc.plannedReadmitDate)}</span>` : ''}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Nguồn tiếp nhận</div>
+                            <div class="cdm-value">${this._formatAdmissionSourceLabel(rc.admissionSource, rc.admittingDoctorName)}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">SĐT liên hệ</div>
+                            <div class="cdm-value cdm-tabular">${rc.phone ? `${esc(rc.phone)} ${tel ? `<a class="cdm-tel-link" href="${esc(tel)}">Gọi ngay</a>` : ''}` : '—'}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">BS khu vực gửi</div>
+                            <div class="cdm-value">${esc(rc.createdByName || rc.createdByUsername || '—')} · ${rc.labsReadyConfirmed ? '✅ Đủ XN tiền phẫu' : 'Chưa xác nhận XN'}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Lịch tư vấn</div>
+                            <div class="cdm-value">${rc.consultDate ? `${rc.consultSession === 'sang' ? 'Sáng' : 'Chiều'} ${fmtViDate(rc.consultDate)}` : 'Chưa xếp'}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">BS tư vấn / Nhập KQ</div>
+                            <div class="cdm-value">${esc(rc.consultedByName || 'TS. BSCKII. Nguyễn Phú Hữu')}${rc.consultDecidedByName ? ` <span class="cdm-submeta">(Nhập KQ: ${esc(rc.consultDecidedByName)})</span>` : ''}</div>
+                        </div>
+                        ${rc.consultNote ? `<div class="cdm-row">
+                            <div class="cdm-label">Ghi chú tư vấn</div>
+                            <div class="cdm-value"><div class="cdm-note-box">${esc(rc.consultNote)}</div></div>
+                        </div>` : ''}
+                        ${rc.refusalReason ? `<div class="cdm-row">
+                            <div class="cdm-label">Lý do không mổ</div>
+                            <div class="cdm-value">${esc(this._refusalReasons()[rc.refusalReason] || rc.refusalReason)}</div>
+                        </div>` : ''}
+                    </section>
+
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">4. Ghi chú, Chuyển đổi PP &amp; Lịch sử</h4>
+                        ${rc.intraopConversion ? `<div class="cdm-row">
+                            <div class="cdm-label">Chuyển đổi sau mổ</div>
+                            <div class="cdm-value"><span class="rbt-badge ${rc.intraopConversion.to === 'mo' ? 'rbt-badge--red' : 'rbt-badge--ocean'}">${rc.intraopConversion.to === 'mo' ? '🔪 Chuyển Mổ mở' : '🔬 Chuyển Nội soi'}</span> · ${esc(rc.intraopConversion.reason || '')}${rc.intraopConversion.convertedByName ? ` <span class="cdm-submeta">(${esc(rc.intraopConversion.convertedByName)})</span>` : ''}</div>
+                        </div>` : ''}
+                        <div class="cdm-row">
+                            <div class="cdm-label">Ghi chú khác</div>
+                            <div class="cdm-value">${otherNote ? `<div class="cdm-note-box">${esc(otherNote)}</div>` : '—'}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Người tạo</div>
+                            <div class="cdm-value">${createdByHtml}</div>
+                        </div>
+                        <div class="cdm-row">
+                            <div class="cdm-label">Cập nhật cuối</div>
+                            <div class="cdm-value">${updatedByHtml}</div>
+                        </div>
+                    </section>
+                </div>
             </div>`;
 
-            const footerBtns = [
-                `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>`
+            const secondaryBtns = [
+                `<button type="button" class="btn btn-secondary" data-rbt-action="copy_case_summary" data-rbt-code="${esc(code)}">${_ico('clipboard', 14)} Sao chép tóm tắt</button>`
             ];
+            const primaryBtns = [];
+
             if (this.canConvertRobotCase(rc)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>`);
-            }
-            if (rc.status === 'da_xep_robot') {
-                if (this._canEditRobotAssistants()) {
-                    footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–4</button>`);
-                }
-            }
-            if (p.canScheduleConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">${_ico('calendar', 14)} Xếp lịch TV</button>`);
-            }
-            if (p.canDecideConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_decide_consult" data-rbt-code="${esc(code)}">${_ico('stethoscope', 14)} Nhập KQ tư vấn</button>`);
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>`);
             }
             if (isSched && p.canEditSchedule) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">${_ico('calendar', 14)} Sửa lịch mổ</button>`);
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">${_ico('calendar', 14)} Sửa lịch mổ</button>`);
             }
             if (isSched && p.canManageInpatientWait && rc.inpatientState !== 'xuat_vien_cho') {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 14)} XV chờ</button>`);
-            }
-            if (isSched && p.canManageInpatientWait && rc.inpatientState === 'xuat_vien_cho') {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">${_ico('check-circle', 14)} Nhập lại</button>`);
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_discharge_wait" data-rbt-code="${esc(code)}">${_ico('bed', 14)} XV chờ</button>`);
             }
             if (isSched && (p.canEditSchedule || p.canManageInpatientWait)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_postpone" data-rbt-code="${esc(code)}">${_ico('clock', 14)} Hoãn mổ</button>`);
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_postpone" data-rbt-code="${esc(code)}">${_ico('clock', 14)} Hoãn mổ</button>`);
             }
-            if (isSched && p.canEditSchedule) {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="mark_completed" data-rbt-code="${esc(code)}">${_ico('check-circle', 14)} Đã mổ</button>`);
-            }
-            if (canReopen) {
-                footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="reopen_consult" data-rbt-code="${esc(code)}">${_ico('refresh', 14)} Mở lại TV</button>`);
+            if (p.canScheduleConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_schedule_consult" data-rbt-code="${esc(code)}">${_ico('calendar', 14)} Xếp lịch TV</button>`);
             }
             if (p.canManageRobot || p.canCreateConsult) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_info" data-rbt-code="${esc(code)}">${_ico('edit', 14)} Sửa thông tin</button>`);
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary" data-rbt-action="open_edit_info" data-rbt-code="${esc(code)}">${_ico('edit', 14)} Sửa thông tin</button>`);
             }
             if (rc.status !== 'da_xoa' && this._canSoftDeleteCase(rc)) {
-                footerBtns.push(`<button type="button" class="btn btn-secondary rbt-btn-danger-outline" data-rbt-action="open_confirm_delete" data-rbt-code="${esc(code)}">${_ico('trash', 14)} Xóa</button>`);
+                secondaryBtns.push(`<button type="button" class="btn btn-secondary rbt-btn-danger-outline" data-rbt-action="open_confirm_delete" data-rbt-code="${esc(code)}">${_ico('trash', 14)} Xóa</button>`);
             }
 
+            if (rc.status === 'da_xep_robot' && this._canEditRobotAssistants()) {
+                primaryBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–4</button>`);
+            }
+            if (p.canDecideConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
+                primaryBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_decide_consult" data-rbt-code="${esc(code)}">${_ico('stethoscope', 14)} Nhập KQ tư vấn</button>`);
+            }
+            if (isSched && p.canManageInpatientWait && rc.inpatientState === 'xuat_vien_cho') {
+                primaryBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="confirm_readmit" data-rbt-code="${esc(code)}">${_ico('check-circle', 14)} Nhập lại</button>`);
+            }
+            if (isSched && p.canEditSchedule) {
+                primaryBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="mark_completed" data-rbt-code="${esc(code)}">${_ico('check-circle', 14)} Đã mổ</button>`);
+            }
+            if (canReopen) {
+                primaryBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="reopen_consult" data-rbt-code="${esc(code)}">${_ico('refresh', 14)} Mở lại TV</button>`);
+            }
+            primaryBtns.push(`<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>`);
+
+            const footerHtml = `<div class="cdm-footer-secondary">${secondaryBtns.join('')}</div><div class="cdm-footer-primary">${primaryBtns.join('')}</div>`;
             this._markModalOpen('detail', code);
-            openRobotModal(`Chi tiết hồ sơ ${code}`, html, footerBtns.join(''), { size: 'md', mode: 'detail' });
+            openRobotModal(`Chi tiết hồ sơ ${code}`, html, footerHtml, { size: 'wide', mode: 'detail' });
         },
 
         openMobileMenuModal() {

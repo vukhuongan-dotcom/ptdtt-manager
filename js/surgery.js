@@ -761,181 +761,390 @@ const SurgeryPage = {
         return stats;
     },
 
+    _formatDetailTimestamp(actor) {
+        if (!actor) return '—';
+        if (typeof actor === 'string') return Utils.escapeHtml(actor.trim() || '—');
+        if (typeof actor !== 'object') return '—';
+        const name = String(actor.name || actor.username || '').trim();
+        const rawAt = actor.at || actor.timestamp || actor.date || '';
+        let timeStr = '';
+        if (rawAt) {
+            const dt = new Date(rawAt);
+            if (!Number.isNaN(dt.getTime())) {
+                const pad = n => String(n).padStart(2, '0');
+                timeStr = `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}/${dt.getFullYear()} ${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+            }
+        }
+        if (!name && !timeStr) return '—';
+        if (name && timeStr) return `${Utils.escapeHtml(name)} · <span class="cdm-tabular">${timeStr}</span>`;
+        return Utils.escapeHtml(name || timeStr);
+    },
+
+    _formatAdmissionSource(src, docName) {
+        const key = String(src || '').trim().toLowerCase();
+        if (!key) return '—';
+        if (key === 'tai_khoa') return 'Tại khoa';
+        if (key === 'cap_cuu') return 'Cấp cứu';
+        if (key === 'phong_kham') {
+            const d = String(docName || '').trim();
+            return d ? `Phòng khám · BS cho nhập: ${Utils.escapeHtml(d)}` : 'Phòng khám';
+        }
+        return Utils.escapeHtml(String(src));
+    },
+
+    _formatWardRoom(room) {
+        const r = String(room || '').trim();
+        if (!r) return '—';
+        if (r === 'ngoai_tru' || r.toLowerCase() === 'ngoại trú') return 'Ngoại trú';
+        return /^p/i.test(r) ? Utils.escapeHtml(r) : `P.${Utils.escapeHtml(r)}`;
+    },
+
+    _buildCaseSummaryText(s, linkedRc = null) {
+        if (!s) return '';
+        const isRobot = s.approachType === 'robot' || s.surgeryType === 'robot';
+        const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
+        const approachMap = { mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'Nội soi tiêu hoá', robot: 'Robot' };
+        const approachLabel = approachMap[s.approachType] || '—';
+        const gender = String(s.gender || s.patientGender || (linkedRc && linkedRc.gender) || '').trim();
+        const rInfo = isRobot ? this._getRobotSystemSlotInfo(s) : null;
+        const slotTag = isRobot
+            ? (rInfo && rInfo.sys ? `${rInfo.sysLabel || (rInfo.sys === 'H' ? 'Hinotori' : 'Da Vinci')}${rInfo.slot ? ' · ' + rInfo.slot : ''}` : (s.robotCaseSlot || 'Robot'))
+            : (s.isFirstCase ? 'Ca 1 (Đầu giờ)' : '');
+
+        // Resolve DVKT code + official name
+        let dvktLine = '';
+        if (isRobot) {
+            const rDvkt = this.resolveRobotDvktForCase(s);
+            if (rDvkt && rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG') {
+                const codeStr = rDvkt.dvktCode || (Array.isArray(rDvkt.dvktCodes) && rDvkt.dvktCodes[0]) || s.dvktCode || '';
+                dvktLine = [codeStr, rDvkt.dvktOfficialName || ''].filter(Boolean).join(' — ');
+            } else if (s.dvktEntryId && String(s.dvktEntryId).toUpperCase() !== 'OUTSIDE_CATALOG' && (s.dvktCode || s.dvktOfficialName)) {
+                dvktLine = [s.dvktCode || '', s.dvktOfficialName || s.dvktEntryId].filter(Boolean).join(' — ');
+            }
+        } else if (s.approachType === 'mo' || s.approachType === 'noisoi') {
+            const eidRaw = String(s.dvktEntryId || '').trim();
+            if (eidRaw && eidRaw.toUpperCase() !== 'OUTSIDE_CATALOG') {
+                const idx = this._getProcedureCatalogIndex();
+                const entry = (idx && eidRaw) ? idx.byId.get(eidRaw) : null;
+                const codeStr = String(s.dvktCode || (entry && Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '').trim();
+                const offName = String(s.dvktOfficialName || (entry && entry.officialName) || '').trim();
+                dvktLine = [codeStr, offName].filter(Boolean).join(' — ');
+            }
+        }
+
+        const assists = [s.assistSurgeon1];
+        if (isRobot) assists.push(s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4);
+        const assistNames = assists
+            .map((sid, i) => sid ? `Phụ ${i + 1}: ${Utils.getStaffName(sid) || '—'}` : '')
+            .filter(Boolean);
+
+        // Strict Zero-PHI allowlist: NEVER include phone
+        const lines = [
+            `TÓM TẮT CA MỔ — ${Utils.formatDate(s.date)}`,
+            `BN: ${Utils.normalizePatientName(s.patientName || '')}${s.birthYear ? ` (${s.birthYear})` : ''}${gender ? ` · ${gender}` : ''}`,
+            `Loại: ${typeInfo.label} · Đường mổ: ${approachLabel}${slotTag ? ` · ${slotTag}` : ''}${s.duration ? ` · ${s.duration} phút` : ''}`,
+            `Chẩn đoán: ${String(s.diagnosis || '—').trim()}`,
+            `Phương pháp PT: ${String(s.method || '—').trim()}`,
+        ];
+        if (dvktLine) lines.push(`DVKT: ${dvktLine}`);
+        lines.push(`PTV chính: ${s.mainSurgeon ? (Utils.getStaffName(s.mainSurgeon) || '—') : '—'}`);
+        if (assistNames.length) lines.push(`Phụ mổ: ${assistNames.join(', ')}`);
+        if (s.notes && String(s.notes).trim()) lines.push(`Ghi chú: ${String(s.notes).trim()}`);
+        return lines.join('\n');
+    },
+
+    async copyCaseSummary(id) {
+        const s = this.getAllSurgeries().find(x => String(x.id) === String(id));
+        if (!s) return;
+        const linkedRc = (s.robotCaseId && typeof RobotSchedulePage !== 'undefined' && typeof RobotSchedulePage._findCase === 'function')
+            ? RobotSchedulePage._findCase(s.robotCaseId)
+            : null;
+        const text = this._buildCaseSummaryText(s, linkedRc);
+        try {
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(text);
+            } else {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.opacity = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+            Toast.success('Đã sao chép tóm tắt ca (không kèm SĐT)');
+        } catch (err) {
+            Toast.error('Không thể sao chép tự động. Vui lòng thử lại.');
+        }
+    },
+
     // View detail / edit
     viewDetail(id) {
         const all = this.getAllSurgeries();
         const s = all.find(x => String(x.id) === String(id));
         if (!s) return;
-        const canEdit = canEditSurgery(s.date ? s.date.substring(0,10) : this.getWeekKey());
+        const canEdit = canEditSurgery(s.date ? s.date.substring(0, 10) : this.getWeekKey());
         const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
         const colEval = this.evaluateCaseColumnStatus(s);
+        const isRobot = s.approachType === 'robot' || s.surgeryType === 'robot';
+        const approachLabel = ({ mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'Nội soi tiêu hoá', robot: 'Robot' })[s.approachType] || '—';
+        const linkedRc = (s.robotCaseId && typeof RobotSchedulePage !== 'undefined' && typeof RobotSchedulePage._findCase === 'function')
+            ? RobotSchedulePage._findCase(s.robotCaseId)
+            : null;
+
+        const genderRaw = String(s.gender || s.patientGender || (linkedRc && linkedRc.gender) || '').trim();
+        const genderLabel = genderRaw || 'Chưa rõ';
+        const genderCls = genderRaw.toLowerCase() === 'nam' ? 'is-male' : (genderRaw.toLowerCase() === 'nữ' ? 'is-female' : 'is-unknown');
+        const rInfo = this._getRobotSystemSlotInfo(s);
+        const rSysTxt = rInfo.isRobot
+            ? (rInfo.sys ? (rInfo.sysLabel || (rInfo.sys === 'H' ? 'Hinotori' : 'Da Vinci')) : 'Chưa chọn máy')
+            : '';
+        const rFullTxt = rInfo.isRobot ? (rInfo.slot ? `${rSysTxt} · ${rInfo.slot}` : rSysTxt) : '';
+        const rCls = rInfo.sys ? `surg-robot-sys-badge--${rInfo.sys.toLowerCase()}` : 'surg-robot-sys-badge--unset';
+
+        const wardRoomVal = s.wardRoom || (linkedRc && linkedRc.wardRoom) || '';
+        const admSrcVal = s.admissionSource || (linkedRc && linkedRc.admissionSource) || '';
+        const admDocVal = s.admittingDoctorName || (linkedRc && linkedRc.admittingDoctorName) || '';
+        const phoneVal = String(s.phone || (linkedRc && linkedRc.phone) || '').trim();
+        const safeTel = phoneVal.replace(/[^0-9+]/g, '');
+
+        // Resolve DVKT (with monospace code + official name)
+        let dvktLabel = 'Mã DVKT BVBD';
+        let dvktValueHtml = '—';
+        if (isRobot) {
+            dvktLabel = 'Mã DVKT Robot BVBD';
+            const rDvkt = this.resolveRobotDvktForCase(s);
+            if (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG') {
+                const idx = this._getProcedureCatalogIndex();
+                const entry = (idx && rDvkt.dvktEntryId) ? idx.byId.get(rDvkt.dvktEntryId) : null;
+                const codeStr = String(s.dvktCode || rDvkt.dvktCode || (entry && Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '').trim();
+                const codeBadge = codeStr ? `<code class="cdm-code-pill">${Utils.escapeHtml(codeStr)}</code> ` : '';
+                dvktValueHtml = `${codeBadge}${Utils.escapeHtml(rDvkt.dvktOfficialName || '')} (${Utils.escapeHtml(rDvkt.procedureClass || 'PT-ĐB')})`;
+            } else if (s.dvktEntryId && String(s.dvktEntryId).toUpperCase() !== 'OUTSIDE_CATALOG' && (s.dvktCode || s.dvktOfficialName)) {
+                const codeStr = String(s.dvktCode || '').trim();
+                const codeBadge = codeStr ? `<code class="cdm-code-pill">${Utils.escapeHtml(codeStr)}</code> ` : '';
+                dvktValueHtml = `${codeBadge}${Utils.escapeHtml(s.dvktOfficialName || s.dvktEntryId)} (${Utils.escapeHtml(s.procedureClass || 'PT-ĐB')})`;
+            } else {
+                dvktValueHtml = '<span class="surg-rbt-dvkt-pill is-pending">Ngoài 8 mã Hinotori · BCN duyệt sau</span>';
+            }
+        } else if (s.approachType === 'nsth') {
+            dvktValueHtml = '<span class="cdm-muted">Nội soi tiêu hóa — không áp dụng danh mục PT</span>';
+        } else if ((s.approachType === 'mo' || s.approachType === 'noisoi') && (s.dvktEntryId || s.dvktOfficialName || s.dvktCode)) {
+            const eidRaw = String(s.dvktEntryId || '').trim();
+            const isOut = eidRaw.toUpperCase() === 'OUTSIDE_CATALOG';
+            const idx = this._getProcedureCatalogIndex();
+            const entry = (!isOut && idx && eidRaw) ? idx.byId.get(eidRaw) : null;
+            const codeStr = String(s.dvktCode || (entry && Array.isArray(entry.dvktCodes) && entry.dvktCodes[0]) || '').trim();
+            const offName = String(s.dvktOfficialName || (entry && entry.officialName) || '').trim();
+            const cls = String(s.procedureClass || (entry && entry.procedureClass) || '').trim();
+            const clsClean = (cls && cls !== 'unclassified') ? cls : '';
+            const outReason = String(s.dvktOutsideReason || '').trim();
+            if (isOut) {
+                dvktValueHtml = `<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục BVBD · BCN duyệt sau</span>${outReason ? `<div class="surg-outside-reason-note">Lý do: ${Utils.escapeHtml(outReason)}</div>` : ''}`;
+            } else if (offName || codeStr) {
+                const codeBadge = codeStr ? `<code class="cdm-code-pill">${Utils.escapeHtml(codeStr)}</code> ` : '';
+                dvktValueHtml = `${codeBadge}${Utils.escapeHtml(offName)}${clsClean ? ` (${Utils.escapeHtml(clsClean)})` : ''}`;
+            }
+        }
+
+        const isApprovalEnabled = (typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isCaseApprovalEnabled(s));
+        const hasRobotLink = Boolean(s.robotCaseId);
+        const isNsSync = (s.robotSyncMeta && s.robotSyncMeta.scheduledApproach === 'noisoi') || s.approachType === 'noisoi';
+        const isXvWait = s.robotSyncMeta && s.robotSyncMeta.inpatientState === 'xuat_vien_cho';
+        const rd = (s.robotSyncMeta && s.robotSyncMeta.plannedReadmitDate) ? `${s.robotSyncMeta.plannedReadmitDate.slice(8, 10)}/${s.robotSyncMeta.plannedReadmitDate.slice(5, 7)}` : '';
+
+        // Group 3: robot always shows full block; standard shows only when relevant
+        const showGroup3 = isRobot || Boolean(s.isFirstCase) || hasRobotLink || isApprovalEnabled;
+
+        // Assist rows (preserve surgery-detail-label compatibility + 2x2 visual grid for Robot)
+        const assistRowsHtml = isRobot ? `
+            <div class="cdm-team-grid">
+                <div class="cdm-row surgery-detail-row cdm-team-cell">
+                    <div class="cdm-label surgery-detail-label">BS phụ 1</div>
+                    <div class="cdm-value surgery-detail-value">${s.assistSurgeon1 ? Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon1)) : '—'}</div>
+                </div>
+                <div class="cdm-row surgery-detail-row cdm-team-cell">
+                    <div class="cdm-label surgery-detail-label">BS phụ 2</div>
+                    <div class="cdm-value surgery-detail-value">${s.assistSurgeon2 ? Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon2)) : '—'}</div>
+                </div>
+                <div class="cdm-row surgery-detail-row cdm-team-cell">
+                    <div class="cdm-label surgery-detail-label">BS phụ 3</div>
+                    <div class="cdm-value surgery-detail-value">${s.assistSurgeon3 ? Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon3)) : '—'}</div>
+                </div>
+                <div class="cdm-row surgery-detail-row cdm-team-cell">
+                    <div class="cdm-label surgery-detail-label">BS phụ 4</div>
+                    <div class="cdm-value surgery-detail-value">${s.assistSurgeon4 ? Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon4)) : '—'}</div>
+                </div>
+            </div>
+            ${(() => {
+                const rSlot = String(s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : '')).trim();
+                const bvWarns = SurgeryPage._getRobotAssistTrucBvWarnings(s.date, rSlot, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]);
+                if (!bvWarns.length) return '';
+                const txt = bvWarns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
+                return `<div class="cdm-row surgery-detail-row surgery-detail-row--warn">
+                    <div class="cdm-label surgery-detail-label">Cảnh báo Trực BV</div>
+                    <div class="cdm-value surgery-detail-value"><span class="surg-robot-trucbv-badge">⚠️ Trực BV${rSlot ? ` (${Utils.escapeHtml(rSlot)})` : ''}</span> <span style="margin-left:6px;">${Utils.escapeHtml(txt)} đang có lịch Trực BV cùng ngày.</span></div>
+                </div>`;
+            })()}
+        ` : `
+            <div class="cdm-row surgery-detail-row">
+                <div class="cdm-label surgery-detail-label">BS phụ 1</div>
+                <div class="cdm-value surgery-detail-value">${s.assistSurgeon1 ? Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon1)) : '—'}</div>
+            </div>
+        `;
+
+        // Duplicate override fix: support .resolution || .type || .mode
+        const dupHtml = s.duplicateOverride ? (() => {
+            const ov = s.duplicateOverride;
+            const ovType = ov.resolution || ov.type || ov.mode || '';
+            const isSamePatient = ['new_episode_same_patient', 'same_admission_multistage', 'same_patient_multicase', 'staged_procedure'].includes(ovType);
+            const ovBadge = ovType === 'new_episode_same_patient'
+                ? '<span class="badge-duplicate-patient">🔄 Đợt mới (Cùng bệnh nhân — tái nhập viện / đóng HMNT)</span>'
+                : isSamePatient
+                    ? '<span class="badge-duplicate-patient">⚡ Cùng bệnh nhân (Đợt mới / Mổ nhiều thì)</span>'
+                    : '<span class="badge-different-patient">👥 Khác bệnh nhân (Trùng tên)</span>';
+            const byName = ov.confirmedBy || (s.createdBy && (s.createdBy.name || s.createdBy.username)) || 'BS';
+            return `<div class="cdm-row surgery-detail-row">
+                <div class="cdm-label surgery-detail-label">Ghi nhận trùng</div>
+                <div class="cdm-value surgery-detail-value">${ovBadge} <span class="cdm-submeta">(Xác nhận bởi ${Utils.escapeHtml(byName)})</span></div>
+            </div>`;
+        })() : '';
 
         Modal.open('Chi tiết ca mổ', `
-            <div class="surgery-detail">
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Bệnh nhân</div>
-                    <div class="surgery-detail-value"><strong>${Utils.normalizePatientName(s.patientName)}</strong> — NS: ${s.birthYear || '—'}</div>
+            <div class="surgery-detail cdm-root">
+                <div class="cdm-hero">
+                    <div class="cdm-hero-top">
+                        <div class="cdm-hero-name">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</div>
+                        <div class="cdm-hero-meta-inline">
+                            <span class="cdm-pill cdm-tabular">NS: ${s.birthYear || '—'}</span>
+                            <span class="cdm-pill cdm-gender-pill ${genderCls}">${Utils.escapeHtml(genderLabel)}</span>
+                        </div>
+                    </div>
+                    <div class="cdm-hero-pills">
+                        <span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
+                        <span class="cdm-pill">${Utils.escapeHtml(approachLabel)}</span>
+                        ${(!isRobot && s.isFirstCase) ? '<span class="cdm-pill is-accent">Ca 1 · Đầu giờ</span>' : ''}
+                        ${rInfo.isRobot ? `<span class="surg-robot-sys-badge ${rCls}">🤖 ${Utils.escapeHtml(rFullTxt)}</span>` : ''}
+                        ${(isRobot && wardRoomVal) ? `<span class="cdm-pill">🏥 ${this._formatWardRoom(wardRoomVal)}</span>` : ''}
+                    </div>
+                    <div class="cdm-quick-meta">
+                        <div class="cdm-quick-item">
+                            <span class="cdm-quick-lbl">Ngày mổ</span>
+                            <span class="cdm-quick-val cdm-tabular">${Utils.formatDate(s.date)}</span>
+                        </div>
+                        <div class="cdm-quick-item">
+                            <span class="cdm-quick-lbl">Thời gian cuộc mổ</span>
+                            <span class="cdm-quick-val cdm-tabular">${s.duration ? `${s.duration} phút` : '—'}</span>
+                        </div>
+                    </div>
                 </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Ngày mổ</div>
-                    <div class="surgery-detail-value">${Utils.formatDate(s.date)}</div>
+
+                <div class="cdm-sections">
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">1. Lâm sàng &amp; Mã DVKT BVBD</h4>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Chẩn đoán</div>
+                            <div class="cdm-value surgery-detail-value">${Utils.escapeHtml(s.diagnosis || '—')}</div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Phương pháp PT</div>
+                            <div class="cdm-value surgery-detail-value">${Utils.escapeHtml(s.method || '—')}</div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Xếp loại phẫu thuật</div>
+                            <div class="cdm-value surgery-detail-value">${colEval.procClassHtml}</div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">${dvktLabel}</div>
+                            <div class="cdm-value surgery-detail-value">${dvktValueHtml}</div>
+                        </div>
+                    </section>
+
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">2. Ê-kíp phẫu thuật &amp; Kiểm soát cột</h4>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">BS mổ chính</div>
+                            <div class="cdm-value surgery-detail-value"><span class="surgery-detail-doc-line">${Utils.escapeHtml(Utils.getStaffName(s.mainSurgeon) || '—')}${colEval.surgeonColBadgeHtml}</span></div>
+                        </div>
+                        ${colEval.isOverColumn ? `<div class="cdm-row surgery-detail-row surgery-detail-row--alert">
+                            <div class="cdm-label surgery-detail-label">Cảnh báo vượt cột</div>
+                            <div class="cdm-value surgery-detail-value"><div class="surgery-detail-overcol-alert"><span class="surg-overcol-badge" aria-hidden="true">!</span> <span>${Utils.escapeHtml(colEval.reason)}</span></div></div>
+                        </div>` : ''}
+                        ${assistRowsHtml}
+                    </section>
+
+                    ${showGroup3 ? `<section class="cdm-card">
+                        <h4 class="cdm-card-title">3. Điều phối, Phòng bệnh &amp; Hành chính</h4>
+                        ${(!isRobot && s.isFirstCase) ? `<div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Ca 1 đầu giờ</div>
+                            <div class="cdm-value surgery-detail-value"><span class="cdm-pill is-accent">Có · Xếp ưu tiên đầu giờ</span></div>
+                        </div>` : ''}
+                        ${isRobot ? `
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Hệ thống &amp; Ca Robot</div>
+                            <div class="cdm-value surgery-detail-value"><span class="surg-robot-sys-badge ${rCls}">🤖 ${Utils.escapeHtml(rFullTxt)}</span></div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Phòng bệnh</div>
+                            <div class="cdm-value surgery-detail-value">${this._formatWardRoom(wardRoomVal)}</div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Nguồn vào viện</div>
+                            <div class="cdm-value surgery-detail-value">${this._formatAdmissionSource(admSrcVal, admDocVal)}</div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Số điện thoại</div>
+                            <div class="cdm-value surgery-detail-value cdm-tabular">${phoneVal ? `${Utils.escapeHtml(phoneVal)}${safeTel ? ` <a class="cdm-tel-link" href="tel:${Utils.escapeHtml(safeTel)}">Gọi</a>` : ''}` : '—'}</div>
+                        </div>` : ''}
+                        ${hasRobotLink ? `<div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Điều phối Robot / Nội soi</div>
+                            <div class="cdm-value surgery-detail-value"><button type="button" class="rbt-weekly-link-badge" onclick="Modal.close();RobotSchedulePage.openFromWeeklySchedule('${Utils.escapeHtml(s.robotCaseId)}')">${isNsSync ? this._ico('activity', 14) + ' ĐP Nội soi' : this._ico('bot', 14)} ${Utils.escapeHtml(s.robotCaseId)}${s.robotSyncMeta?.caseSlot ? ` · ${Utils.escapeHtml(s.robotSyncMeta.caseSlot)}` : ''}</button>${isXvWait ? ` <span class="rbt-badge rbt-badge--amber">${this._ico('bed', 13)} XV chờ${rd ? ` · Nhập ${rd}` : ''}</span>` : ''}</div>
+                        </div>` : ''}
+                        ${isApprovalEnabled ? `<div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Duyệt mổ tại khoa</div>
+                            <div class="cdm-value surgery-detail-value">${SurgeryApprovalPage.renderBadge(s) || 'Miễn trừ dữ liệu lịch sử'}</div>
+                        </div>` : ''}
+                    </section>` : ''}
+
+                    <section class="cdm-card">
+                        <h4 class="cdm-card-title">${showGroup3 ? '4' : '3'}. Ghi chú &amp; Lịch sử nhập liệu</h4>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Ghi chú</div>
+                            <div class="cdm-value surgery-detail-value">${s.notes ? `<div class="cdm-note-box">${Utils.escapeHtml(s.notes)}</div>` : '—'}</div>
+                        </div>
+                        ${s.convertedFromRobot ? `<div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Chuyển đổi từ Robot</div>
+                            <div class="cdm-value surgery-detail-value"><span class="rbt-badge ${s.approachType === 'mo' ? 'rbt-badge--red' : 'rbt-badge--ocean'}">${s.approachType === 'mo' ? '🔪 Chuyển Mổ mở' : '🔬 Chuyển Nội soi'}</span> · ${Utils.escapeHtml(s.convertedFromRobot.reason || '')} <span class="cdm-submeta">(${Utils.escapeHtml(s.convertedFromRobot.convertedByName || s.convertedFromRobot.convertedBy || 'BS')})</span></div>
+                        </div>` : ''}
+                        ${s.rescheduledFrom ? `<div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Lịch sử dời ca</div>
+                            <div class="cdm-value surgery-detail-value"><span class="cdm-warn-text">🔄 Dời từ ngày ${Utils.formatDate(s.rescheduledFrom.fromDate)} sang ngày ${Utils.formatDate(s.rescheduledFrom.toDate)}</span> <span class="cdm-submeta">(${Utils.escapeHtml(s.rescheduledFrom.by || 'BS')})</span></div>
+                        </div>` : ''}
+                        ${dupHtml}
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Người tạo</div>
+                            <div class="cdm-value surgery-detail-value">${this._formatDetailTimestamp(s.createdBy)}</div>
+                        </div>
+                        <div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Cập nhật cuối</div>
+                            <div class="cdm-value surgery-detail-value">${this._formatDetailTimestamp(s.updatedBy)}</div>
+                        </div>
+                    </section>
                 </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Thời gian cuộc mổ</div>
-                    <div class="surgery-detail-value">${s.duration ? s.duration + ' phút' : '—'}</div>
-                </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Chẩn đoán</div>
-                    <div class="surgery-detail-value">${s.diagnosis || '—'}</div>
-                </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Phương pháp PT</div>
-                    <div class="surgery-detail-value">${Utils.escapeHtml(s.method || '—')}</div>
-                </div>
-                ${(s.approachType === 'robot' || s.surgeryType === 'robot') ? (() => {
-                    const rDvkt = this.resolveRobotDvktForCase(s);
-                    const dvktText = (rDvkt.dvktEntryId && rDvkt.dvktEntryId !== 'OUTSIDE_CATALOG')
-                        ? `${Utils.escapeHtml(rDvkt.dvktOfficialName || '')} (${Utils.escapeHtml(rDvkt.procedureClass || 'PT-ĐB')})`
-                        : '<span class="surg-rbt-dvkt-pill is-pending">Ngoài 8 mã Hinotori · BCN duyệt sau</span>';
-                    return `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Mã DVKT Robot BVBD</div>
-                    <div class="surgery-detail-value">${dvktText}</div>
-                </div>`;
-                })() : ((s.approachType === 'mo' || s.approachType === 'noisoi') && (s.dvktEntryId || s.dvktOfficialName)) ? (() => {
-                    const eidRaw = String(s.dvktEntryId || '').trim();
-                    const isOut = eidRaw.toUpperCase() === 'OUTSIDE_CATALOG';
-                    let offName = String(s.dvktOfficialName || '').trim();
-                    let cls = String(s.procedureClass || '').trim();
-                    if (!isOut && (!offName || !cls)) {
-                        const idx = this._getProcedureCatalogIndex();
-                        const entry = (idx && eidRaw) ? idx.byId.get(eidRaw) : null;
-                        if (entry) {
-                            offName = offName || String(entry.officialName || '').trim();
-                            cls = cls || String(entry.procedureClass || '').trim();
-                        }
-                    }
-                    if (!isOut && !offName) return '';
-                    const clsClean = (cls && cls !== 'unclassified') ? cls : '';
-                    const outReason = String(s.dvktOutsideReason || '').trim();
-                    const dvktVal = isOut
-                        ? `<span class="surg-rbt-dvkt-pill is-pending">Ngoài danh mục BVBD · BCN duyệt sau</span>${outReason ? `<div class="surg-outside-reason-note">Lý do: ${Utils.escapeHtml(outReason)}</div>` : ''}`
-                        : `${Utils.escapeHtml(offName)}${clsClean ? ` (${Utils.escapeHtml(clsClean)})` : ''}`;
-                    return `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Mã DVKT BVBD</div>
-                    <div class="surgery-detail-value">${dvktVal}</div>
-                </div>`;
-                })() : ''}
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Xếp loại phẫu thuật</div>
-                    <div class="surgery-detail-value">${colEval.procClassHtml}</div>
-                </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">BS mổ chính</div>
-                    <div class="surgery-detail-value"><span class="surgery-detail-doc-line">${Utils.getStaffName(s.mainSurgeon) || '—'}${colEval.surgeonColBadgeHtml}</span></div>
-                </div>
-                ${colEval.isOverColumn ? `<div class="surgery-detail-row surgery-detail-row--alert">
-                    <div class="surgery-detail-label">Cảnh báo vượt cột</div>
-                    <div class="surgery-detail-value"><div class="surgery-detail-overcol-alert"><span class="surg-overcol-badge" aria-hidden="true">!</span> <span>${Utils.escapeHtml(colEval.reason)}</span></div></div>
-                </div>` : ''}
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">BS phụ 1</div>
-                    <div class="surgery-detail-value">${s.assistSurgeon1 ? Utils.getStaffName(s.assistSurgeon1) : '—'}</div>
-                </div>
-                ${(s.approachType === 'robot' || s.surgeryType === 'robot') ? `
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">BS phụ 2</div>
-                    <div class="surgery-detail-value">${s.assistSurgeon2 ? Utils.getStaffName(s.assistSurgeon2) : '—'}</div>
-                </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">BS phụ 3</div>
-                    <div class="surgery-detail-value">${s.assistSurgeon3 ? Utils.getStaffName(s.assistSurgeon3) : '—'}</div>
-                </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">BS phụ 4</div>
-                    <div class="surgery-detail-value">${s.assistSurgeon4 ? Utils.getStaffName(s.assistSurgeon4) : '—'}</div>
-                </div>
-                ${(() => {
-                    const rSlot = String(s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : '')).trim();
-                    const bvWarns = SurgeryPage._getRobotAssistTrucBvWarnings(s.date, rSlot, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]);
-                    if (!bvWarns.length) return '';
-                    const txt = bvWarns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
-                    return `<div class="surgery-detail-row surgery-detail-row--warn">
-                        <div class="surgery-detail-label">Cảnh báo Trực BV</div>
-                        <div class="surgery-detail-value"><span class="surg-robot-trucbv-badge">⚠️ Trực BV${rSlot ? ` (${Utils.escapeHtml(rSlot)})` : ''}</span> <span style="margin-left:6px;">${Utils.escapeHtml(txt)} đang có lịch Trực BV cùng ngày.</span></div>
-                    </div>`;
-                })()}` : ''}
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Loại phẫu thuật</div>
-                    <div class="surgery-detail-value"><span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span></div>
-                </div>
-                <div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Đường mổ</div>
-                    <div class="surgery-detail-value">${({ mo: 'Mổ mở', noisoi: 'Nội soi', nsth: 'Nội soi tiêu hoá', robot: 'Robot' })[s.approachType] || '—'}</div>
-                </div>
-                ${(() => {
-                    const rInfo = SurgeryPage._getRobotSystemSlotInfo(s);
-                    if (!rInfo.isRobot) return '';
-                    const sysTxt = rInfo.sys ? (rInfo.sysLabel || (rInfo.sys === 'H' ? 'Hinotori' : 'Da Vinci')) : 'Chưa chọn máy';
-                    const fullTxt = rInfo.slot ? `${sysTxt} · ${rInfo.slot}` : sysTxt;
-                    const cls = rInfo.sys ? `surg-robot-sys-badge--${rInfo.sys.toLowerCase()}` : 'surg-robot-sys-badge--unset';
-                    return `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Hệ thống &amp; Ca Robot</div>
-                    <div class="surgery-detail-value"><span class="surg-robot-sys-badge ${cls}">🤖 ${Utils.escapeHtml(fullTxt)}</span></div>
-                </div>`;
-                })()}
-                ${s.robotCaseId ? (() => {
-                    const isNsSync = (s.robotSyncMeta && s.robotSyncMeta.scheduledApproach === 'noisoi') || s.approachType === 'noisoi';
-                    const isXvWait = s.robotSyncMeta && s.robotSyncMeta.inpatientState === 'xuat_vien_cho';
-                    const rd = (s.robotSyncMeta && s.robotSyncMeta.plannedReadmitDate) ? `${s.robotSyncMeta.plannedReadmitDate.slice(8, 10)}/${s.robotSyncMeta.plannedReadmitDate.slice(5, 7)}` : '';
-                    return `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Điều phối Robot / Nội soi</div>
-                    <div class="surgery-detail-value"><button type="button" class="rbt-weekly-link-badge" onclick="Modal.close();RobotSchedulePage.openFromWeeklySchedule('${Utils.escapeHtml(s.robotCaseId)}')">${isNsSync ? this._ico('activity', 14) + ' ĐP Nội soi' : this._ico('bot', 14)} ${Utils.escapeHtml(s.robotCaseId)}${s.robotSyncMeta?.caseSlot ? ` · ${Utils.escapeHtml(s.robotSyncMeta.caseSlot)}` : ''}</button>${isXvWait ? ` <span class="rbt-badge rbt-badge--amber">${this._ico('bed', 13)} XV chờ${rd ? ` · Nhập ${rd}` : ''}</span>` : ''}</div>
-                </div>`;
-                })() : ''}
-                ${(typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isCaseApprovalEnabled(s)) ? `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Duyệt mổ tại khoa</div>
-                    <div class="surgery-detail-value">${SurgeryApprovalPage.renderBadge(s) || 'Miễn trừ dữ liệu lịch sử'}</div>
-                </div>` : ''}
-                ${s.notes ? `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Ghi chú</div>
-                    <div class="surgery-detail-value">${Utils.escapeHtml(s.notes)}</div>
-                </div>` : ''}
-                ${s.convertedFromRobot ? `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Chuyển đổi từ Robot</div>
-                    <div class="surgery-detail-value"><span class="rbt-badge ${s.approachType === 'mo' ? 'rbt-badge--red' : 'rbt-badge--ocean'}">${s.approachType === 'mo' ? '🔪 Chuyển Mổ mở' : '🔬 Chuyển Nội soi'}</span> · ${Utils.escapeHtml(s.convertedFromRobot.reason || '')} <span style="font-size:0.8rem;color:var(--text-secondary)">(${Utils.escapeHtml(s.convertedFromRobot.convertedByName || s.convertedFromRobot.convertedBy || 'BS')})</span></div>
-                </div>` : ''}
-                ${s.rescheduledFrom ? `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Lịch sử dời ca</div>
-                    <div class="surgery-detail-value"><span style="color:#b45309;font-weight:600">🔄 Dời từ ngày ${Utils.formatDate(s.rescheduledFrom.fromDate)} sang ngày ${Utils.formatDate(s.rescheduledFrom.toDate)}</span> <span style="font-size:0.8rem;color:var(--text-secondary)">(${s.rescheduledFrom.by || 'BS'})</span></div>
-                </div>` : ''}
-                ${s.duplicateOverride ? (() => {
-                    const ovType = s.duplicateOverride.resolution || s.duplicateOverride.type;
-                    const ovBadge = ovType === 'new_episode_same_patient'
-                        ? '<span class="badge-duplicate-patient">🔄 Đợt mới (Cùng bệnh nhân — tái nhập viện / đóng HMNT)</span>'
-                        : (ovType === 'same_admission_multistage' || ovType === 'same_patient_multicase')
-                            ? '<span class="badge-duplicate-patient">⚡ Cùng bệnh nhân (Mổ nhiều thì)</span>'
-                            : '<span class="badge-different-patient">👥 Khác bệnh nhân (Trùng tên)</span>';
-                    return `<div class="surgery-detail-row">
-                    <div class="surgery-detail-label">Ghi nhận trùng</div>
-                    <div class="surgery-detail-value">${ovBadge} <span style="font-size:0.8rem;color:var(--text-secondary)">(Xác nhận bởi ${Utils.escapeHtml(s.duplicateOverride.confirmedBy || 'BS')})</span></div>
-                </div>`;
-                })() : ''}
             </div>
-            <div class="modal-footer">
-                ${s.robotCaseId ? `
-                    <button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openFromWeeklySchedule('${Utils.escapeHtml(s.robotCaseId)}')">${this._ico('bot', 15)} Điều phối Robot</button>
-                ` : ''}
-                ${(typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isCaseApprovalEnabled(s) && s.approachType !== 'nsth') ? `
-                    <button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryApprovalPage.openCaseModal(${s.id})">${this._ico('clipboard', 15)} Hồ sơ duyệt mổ</button>
-                ` : ''}
-                ${((s.surgeryType === 'robot' || s.approachType === 'robot') && !s.convertedFromRobot && typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage.canConvertRobotCase && RobotSchedulePage.canConvertRobotCase(s)) ? `
-                    <button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openConvertApproachModal({ surgeryId: ${s.id}, robotCaseCode: '${Utils.escapeHtml(s.robotCaseId || '')}' })">🔄 Chuyển đổi PP sau mổ</button>
-                ` : ''}
-                ${canEdit ? `
-                    <button type="button" class="btn btn-danger" onclick="SurgeryPage.deleteSurgery(${s.id})">Xoá</button>
-                    <button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryPage.openForm(${s.id})">Chỉnh sửa</button>
-                ` : ''}
-                <button type="button" class="btn btn-primary" onclick="Modal.close()">Đóng</button>
+            <div class="modal-footer cdm-footer">
+                <div class="cdm-footer-secondary">
+                    <button type="button" class="btn btn-secondary" data-cdm-copy-surgery="${s.id}" onclick="SurgeryPage.copyCaseSummary(${s.id})">${this._ico('clipboard', 15)} Sao chép tóm tắt</button>
+                    ${s.robotCaseId ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openFromWeeklySchedule('${Utils.escapeHtml(s.robotCaseId)}')">${this._ico('bot', 15)} Điều phối Robot</button>` : ''}
+                    ${(isApprovalEnabled && s.approachType !== 'nsth') ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryApprovalPage.openCaseModal(${s.id})">${this._ico('clipboard', 15)} Hồ sơ duyệt mổ</button>` : ''}
+                    ${((s.surgeryType === 'robot' || s.approachType === 'robot') && !s.convertedFromRobot && typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage.canConvertRobotCase && RobotSchedulePage.canConvertRobotCase(s)) ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openConvertApproachModal({ surgeryId: ${s.id}, robotCaseCode: '${Utils.escapeHtml(s.robotCaseId || '')}' })">🔄 Chuyển đổi PP sau mổ</button>` : ''}
+                    ${canEdit ? `<button type="button" class="btn btn-danger" onclick="SurgeryPage.deleteSurgery(${s.id})">Xoá</button>` : ''}
+                </div>
+                <div class="cdm-footer-primary">
+                    ${canEdit ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryPage.openForm(${s.id})">Chỉnh sửa</button>` : ''}
+                    <button type="button" class="btn btn-primary" onclick="Modal.close()">Đóng</button>
+                </div>
             </div>
         `);
     },

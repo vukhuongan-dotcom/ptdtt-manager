@@ -35,3 +35,41 @@
 
 @media (max-width:768px){.surg-day-focus-header .btn-sm{min-height:var(--ds-touch-sm);padding:0 12px;display:inline-flex;align-items:center}}
 [data-theme="dark"] .surgery-day-pill.today .surg-pill-name,[data-theme="dark"] .surg-view-btn.active{color:var(--ds-info-text)}
+
+/* ===== CLINICAL DETAIL MODAL SHARED SYSTEM (FEAT-366) ===== */
+.cdm-root{display:flex;flex-direction:column;gap:12px;color:var(--ds-text-primary);min-width:0}
+.cdm-hero{display:flex;flex-direction:column;gap:8px;padding:14px 16px;border-radius:10px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline)}
+.cdm-hero-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px}
+.cdm-hero-name{font-size:1.05rem;font-weight:700;color:var(--ds-text-primary);line-height:1.3;word-break:break-word}
+.cdm-hero-meta-inline{display:flex;align-items:center;flex-wrap:wrap;gap:6px;flex-shrink:0}
+.cdm-hero-pills{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.cdm-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:.8rem;font-weight:600;line-height:1.35;background:var(--ds-bg-surface);color:var(--ds-text-secondary);border:1px solid var(--ds-border-hairline);white-space:nowrap}
+.cdm-pill.is-accent{background:var(--ds-info-bg);color:var(--ds-info-text);border-color:var(--ds-info-border)}
+.cdm-gender-pill.is-male{background:var(--ds-info-bg);color:var(--ds-info-text);border-color:var(--ds-info-border)}
+.cdm-gender-pill.is-female{background:var(--ds-danger-bg);color:var(--ds-danger-text);border-color:var(--ds-danger-border)}
+.cdm-gender-pill.is-unknown{background:var(--ds-bg-surface);color:var(--ds-text-muted);border-color:var(--ds-border-hairline)}
+.cdm-tabular{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+.cdm-quick-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding-top:8px;border-top:1px solid var(--ds-border-hairline)}
+.cdm-quick-item{display:flex;flex-direction:column;gap:2px;min-width:0}
+.cdm-quick-lbl{font-size:.8rem;color:var(--ds-text-muted);font-weight:500}
+.cdm-quick-val{font-size:.9rem;color:var(--ds-text-primary);font-weight:700}
+.cdm-sections{display:flex;flex-direction:column;gap:10px}
+.cdm-card{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:10px;background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
+.cdm-card-title{margin:0;padding-bottom:6px;border-bottom:1px solid var(--ds-border-hairline);font-size:.82rem;font-weight:700;letter-spacing:.02em;text-transform:uppercase;color:var(--ds-text-secondary)}
+.cdm-row{display:flex;gap:12px;align-items:baseline;min-width:0}
+.cdm-label{flex:0 0 148px;font-size:.82rem;color:var(--ds-text-muted);font-weight:500}
+.cdm-value{flex:1 1 auto;min-width:0;font-size:.88rem;color:var(--ds-text-primary);line-height:1.45;word-break:break-word}
+.cdm-code-pill{display:inline-block;padding:1px 7px;border-radius:6px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);color:var(--ds-text-primary);font-family:var(--ds-font-mono);font-size:.82rem;font-weight:700;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;white-space:nowrap}
+.cdm-team-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cdm-team-cell{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border-radius:8px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline)}
+.cdm-team-cell .cdm-label{flex:none;font-size:.8rem}
+.cdm-team-cell .cdm-value{font-weight:600;font-size:.86rem}
+.cdm-note-box{padding:8px 10px;border-radius:8px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);white-space:pre-line;line-height:1.45}
+.cdm-muted{color:var(--ds-text-muted);font-style:italic}
+.cdm-submeta{font-size:.8rem;color:var(--ds-text-secondary)}
+.cdm-warn-text{color:var(--ds-warn-text);font-weight:600}
+.cdm-tel-link{display:inline-flex;align-items:center;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:.8rem;font-weight:600;background:var(--ds-ok-bg);color:var(--ds-ok-text);border:1px solid var(--ds-ok-border);text-decoration:none}
+.cdm-footer{position:sticky;bottom:0;z-index:5;display:flex;flex-direction:column;gap:8px;padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));margin-top:12px;background:var(--ds-bg-surface);border-top:1px solid var(--ds-border-hairline)}
+.cdm-footer-secondary,.cdm-footer-primary{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cdm-footer-primary{justify-content:flex-end}
+.cdm-footer .btn{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
