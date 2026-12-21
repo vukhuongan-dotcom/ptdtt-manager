@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612210906` (`FEAT-361`, 2026-12-21): Bổ sung ảnh chân dung chính thức chuẩn WebP cho **BSNT1 Nông Đức Tình (`id=55`)** (`img/staff/55.webp` `256×256` & `img/staff/55-lg.webp` `480×600`), đăng ký `ID 55` vào `STAFF_PHOTO_IDS` & `STAFF_PHOTO_DIMS` (`js/staff-photos.js`) và đồng bộ tem bản dựng.
 - `v2612210850` (`FEAT-360`, 2026-12-21): Hoán đổi bác sĩ phụ trách chính POD 2 trên Sơ đồ 3 POD (`js/rooms.js`): **B705** sang **BS. Võ Chí Nguyện (`id=6`)** + BSNT Lê Minh Thành (`48`), **B719** sang **BS. Giao Hữu Trường Quy (`id=8`)** + BSNT1 Đoàn Lê Khánh Duy (`54`) (BS. Nguyện: `B705 & B712A`; BS. Quy: `B706 & B719`); giữ nguyên toàn bộ BSNT và các phòng còn lại; đồng bộ `tests/test_feat319_rooms_pod_rotation_dec2026.py`.
 - `v2612210722` (`FEAT-359`, 2026-12-21): Điều chỉnh Sơ đồ 3 POD Phương án 2 (`3–4–3` = 10 phụ/11 phòng) khi **BS. HV Đặng Cẩm Tú (`id=50`)** rời khoa từ `21/12/2026`: `B718` (BS An, BS Minh, **BSNT1 Hiếu `53`**), `B707` (BS Minh Đức, **BSNT Sang `47`**, **BSNT1 Tình `55`**), `B705` (BS Quy, **BSNT Thành `48`**), `B712A–B719` (BS Nguyện, **BSNT1 Khánh Duy `54`**); gỡ `id=50` khỏi `SAMPLE_STAFF`, nâng `DATA_VERSION=13`, đồng bộ `test_feat319` & `test_feat354`, chuyển `id=50` sang `departedStaff` và khóa `dctu` trên VPS.
 - `v2612210722` (`FEAT-357`, 2026-12-20): Nâng cấp tab **Nạp Excel / CSV HIS** hỗ trợ chọn nạp cùng lúc nhiều file Excel/CSV và ưu tiên khớp **1-1 theo cột `Mã ca` (`id`)** (giải quyết `105` cặp trùng Họ tên + Năm sinh và `1` ca thiếu năm sinh; giữ fallback `(Họ tên + Năm sinh)` cho file HIS cũ); thêm script `scripts/export_gender_backfill_4_bsnt.py` xuất `4` file Excel (`300` ca/file = `1.200` ca) cho 4 BSNT năm 1 (gom bệnh nhân trùng, 7 cột tối giản, cột `Giới tính` trống 100% + dropdown khóa `Nam / Nữ`, khóa cột A–F, Sheet 2 `Huong_dan_Tien_do` công thức sống); đồng bộ `huong_dan_bao_cao.html`.
@@ -14,7 +15,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612210850`
+> 📌 **Current Build Stamp:** `2612210906`
 
 ---
 
@@ -99,6 +100,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Bổ sung ảnh chân dung chuẩn cho BSNT1 Nông Đức Tình (ID 55) (`[FEAT-361]`).
 - Đổi bác sĩ chính POD 2 (B705 sang BS Võ Chí Nguyện, B719 sang BS Giao Hữu Trường Quy) (`[FEAT-360]`, commit `6a7a44d`).
 - Điều chỉnh Sơ đồ 3 POD từ 21/12/2026 (PA-2: Khánh Duy về khu BS Nguyện, Thành về B705, Sang kèm Tình tại B707) & chuyển BS. HV Đặng Cẩm Tú rời khoa (`[FEAT-359]`, commit `9bd7765`).
 - Nâng cấp nạp Excel bổ sung giới tính đa file khớp 1-1 theo Mã ca và xuất 4 file Excel (300 ca/file) cho 4 BSNT năm 1 (`[FEAT-357]`, commit `4da64e5`).
