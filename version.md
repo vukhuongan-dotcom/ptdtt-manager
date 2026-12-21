@@ -17,7 +17,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612211044`
+> 📌 **Current Build Stamp:** `2612211444`
 
 ---
 
@@ -104,6 +104,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Bổ sung ảnh chân dung chính thức chuẩn WebP nền studio cho BSNT1 Đoàn Lê Khánh Duy (ID 54): img/staff/54.webp (256x256) & img/staff/54-lg.webp (480x600), đăng ký ID 54 vào STAFF_PHOTO_IDS & STAFF_PHOTO_DIMS (js/staff-photos.js) và đồng bộ tem bản dựng (`[FEAT-367]`, build `v2612211444`).
 - Tái thiết kế đồng bộ hộp thoại Chi tiết ca mổ & Chi tiết hồ sơ Robot dùng chung hệ cdm-* (thanh tóm tắt đầu modal + 4 nhóm thẻ lâm sàng đầy đủ 100% trường + sticky footer 2 cụm + nút Sao chép tóm tắt ca Zero-PHI không kèm SĐT); vá duplicateOverride.mode, admissionSource='tai_khoa' và nhãn Phụ 1–4 (`[FEAT-366]`, commit `f92a07a`, build `v2612211044`).
 - Bổ sung ảnh chân dung chuẩn cho BSNT1 Huỳnh Hoàng Dân Anh Phương (ID 56) (`[FEAT-363]`, commit `1aee9b9`).
 - Loại BS. Tú khỏi lịch tuần/mổ/Robot (giữ hỗ trợ), bố trí 4 BSNT năm 1 vào lịch tuần (Mổ 12 ô) & bổ sung Phụ 4 Robot (`[FEAT-362]`, commit `8f7965c`).
