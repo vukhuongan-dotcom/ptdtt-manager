@@ -5,7 +5,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 13; // Increment this when SAMPLE data changes (v13: BS. HV Tu departed 21/12/2026)
-const CLIENT_BUILD = 2612210921;
+const CLIENT_BUILD = 2612210955;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
