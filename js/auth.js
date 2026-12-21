@@ -572,7 +572,49 @@ const Auth = {
         }
     },
 
-    // Disable/enable account
+    // Toggle disable/enable account (Super Admin manual override in modal)
+    async toggleDisable(username, currentlyDisabled, displayName) {
+        const session = this.getSession();
+        if (!session || !session.isSuperAdmin) return;
+        const targetLabel = displayName ? `${displayName} (${username})` : username;
+        const willDisable = !currentlyDisabled;
+        if (typeof Confirm !== 'undefined' && typeof Confirm.show === 'function') {
+            const ok = await Confirm.show({
+                title: willDisable ? 'Vô hiệu hóa tài khoản' : 'Kích hoạt lại tài khoản',
+                message: willDisable
+                    ? `Vô hiệu hóa tài khoản <strong>${Utils.escapeHtml(targetLabel)}</strong>?<br>Mọi phiên đăng nhập hiện tại sẽ bị thu hồi ngay.`
+                    : `Kích hoạt lại tài khoản <strong>${Utils.escapeHtml(targetLabel)}</strong>?`,
+                type: willDisable ? 'danger' : 'primary',
+                confirmText: willDisable ? 'Khóa tài khoản' : 'Mở khóa',
+                cancelText: 'Hủy'
+            });
+            if (!ok) return;
+        }
+        const token = this.getToken();
+        try {
+            const response = await fetch('/api/auth/admin/disable', {
+                method: 'PUT',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Bearer ' + token
+                },
+                body: JSON.stringify({ username, disabled: willDisable })
+            });
+            const result = await response.json();
+            if (response.ok) {
+                Toast.success(willDisable
+                    ? `Đã vô hiệu hóa tài khoản ${Utils.escapeHtml(username)} và thu hồi phiên đăng nhập`
+                    : `Đã kích hoạt lại tài khoản ${Utils.escapeHtml(username)}`);
+                this.openManagePasswords();
+            } else {
+                Toast.error(result.error || 'Thao tác thất bại');
+            }
+        } catch (e) {
+            Toast.error('Không thể kết nối server');
+        }
+    },
+
+    // Disable/enable account (backend PUT /api/data/departedStaff auto-syncs for any isAdmin)
     async disableAccount(staffId, disabled = true) {
         const token = this.getToken();
         const session = this.getSession();
@@ -580,7 +622,7 @@ const Auth = {
 
         // Find username from accounts list
         const accounts = await this._fetchAccounts();
-        const account = accounts.find(a => a.staffId === staffId);
+        const account = accounts.find(a => Number(a.staffId) === Number(staffId));
         if (!account) return;
 
         try {
@@ -807,8 +849,17 @@ const Auth = {
             return;
         }
 
-        // Sort: superadmin first, then admin, then by name
+        const departedIds = new Set(
+            (typeof Store !== 'undefined' && typeof Store.getAll === 'function' ? (Store.getAll('departedStaff') || []) : [])
+                .map(d => Number(d && d.id))
+                .filter(id => Number.isFinite(id) && id > 0)
+        );
+
+        // Sort: active accounts first (superadmin -> admin -> name), disabled accounts at bottom
         accounts.sort((a, b) => {
+            const aDis = Boolean(a.disabled);
+            const bDis = Boolean(b.disabled);
+            if (aDis !== bDis) return aDis ? 1 : -1;
             if (a.isSuperAdmin) return -1;
             if (b.isSuperAdmin) return 1;
             if (a.isAdmin && !b.isAdmin) return -1;
@@ -816,20 +867,31 @@ const Auth = {
             return (a.name || '').localeCompare(b.name || '');
         });
 
-        const rows = accounts.filter(a => a.username !== 'guest').map((a, idx) => {
+        const rows = accounts.filter(a => a.username !== 'guest').map((a) => {
             const isSelf = a.username === this.SUPERADMIN_USERNAME;
-            const isDisabled = a.disabled;
+            const isDisabled = Boolean(a.disabled);
+            const isDeparted = departedIds.has(Number(a.staffId));
+            const safeName = Utils.escapeHtml(a.name || '');
+            const safeUser = Utils.escapeHtml(a.username || '');
+            const jsName = String(a.name || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+            const jsUser = String(a.username || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
             const badge = isSelf ? '<span class="auth-badge-superadmin">Super Admin</span>' :
                 a.isAdmin ? '<span class="auth-badge-admin">Admin</span>' :
                     '<span class="auth-badge-user">User</span>';
-            const statusBadge = isDisabled ? ' <span class="auth-badge-disabled">Vô hiệu</span>' : '';
-            return `<tr class="auth-table-row${isDisabled ? ' disabled' : ''}">
-                <td class="auth-td-main"><strong>${a.name}</strong>${statusBadge}</td>
-                <td class="auth-td-user">${a.username}</td>
+            const statusBadges = [
+                isDisabled ? '<span class="auth-badge-disabled">Vô hiệu</span>' : '',
+                isDeparted ? '<span class="auth-badge-departed">Rời khoa</span>' : '',
+            ].filter(Boolean).join(' ');
+            return `<tr class="auth-table-row${isDisabled ? ' disabled' : ''}" data-auth-user="${safeUser}">
+                <td class="auth-td-main"><strong>${safeName}</strong>${statusBadges ? ' ' + statusBadges : ''}</td>
+                <td class="auth-td-user">${safeUser}</td>
                 <td class="auth-td-badge">${badge}</td>
                 <td class="auth-td-actions">
-                    ${!isSelf ? `<button class="btn btn-secondary btn-sm auth-btn-mk" onclick="Auth.openResetPasswordFor('${a.username}','${a.name}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('key', 14) : ''} MK</button>
-                    <button class="btn btn-sm" style="margin-left:4px;background:${a.isAdmin ? '#ef4444' : '#22c55e'};color:#fff;border:none;cursor:pointer;font-size:var(--text-xxs,0.8rem)" onclick="Auth.toggleAdmin('${a.username}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(a.isAdmin ? 'lock' : 'unlock', 14) : ''} ${a.isAdmin ? 'Bỏ Admin' : 'Cấp Admin'}</button>` :
+                    ${!isSelf ? `<div class="auth-actions-wrap">
+                        <button type="button" class="btn btn-secondary btn-sm auth-btn-mk" onclick="Auth.openResetPasswordFor('${jsUser}','${jsName}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg('key', 14) : ''} MK</button>
+                        <button type="button" class="btn btn-sm ${a.isAdmin ? 'auth-btn-admin-revoke' : 'auth-btn-admin-grant'}" onclick="Auth.toggleAdmin('${jsUser}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(a.isAdmin ? 'lock' : 'unlock', 14) : ''} ${a.isAdmin ? 'Bỏ Admin' : 'Cấp Admin'}</button>
+                        <button type="button" class="btn btn-sm ${isDisabled ? 'auth-btn-unlock' : 'auth-btn-lock'}" data-auth-toggle-disable="${safeUser}" onclick="Auth.toggleDisable('${jsUser}', ${isDisabled ? 'true' : 'false'}, '${jsName}')">${typeof PTDTTIcons !== 'undefined' ? PTDTTIcons.svg(isDisabled ? 'check-circle' : 'shield-off', 14) : ''} ${isDisabled ? 'Mở khóa' : 'Khóa'}</button>
+                    </div>` :
                     '<span class="auth-td-self">—</span>'}
                 </td>
             </tr>`;
@@ -848,7 +910,7 @@ const Auth = {
             </table>
             </div>
             <div style="margin-top:8px;padding:8px;background:var(--bg-secondary);border-radius:6px;font-size:0.8rem;color:var(--text-secondary)">
-                <strong>Bảo mật:</strong> Mật khẩu không được hiển thị. Dùng nút MK để đặt lại mật khẩu cho nhân viên.
+                <strong>Bảo mật:</strong> Mật khẩu không được hiển thị. Dùng nút <strong>MK</strong> để đặt lại mật khẩu, nút <strong>Khóa / Mở khóa</strong> để vô hiệu hóa hoặc kích hoạt lại tức thì. Khi nhân sự được chuyển sang danh sách <em>Rời khoa</em> (bởi Ban Chủ nhiệm Khoa hoặc Điều dưỡng Trưởng), hệ thống tự động khóa tài khoản và thu hồi mọi phiên đăng nhập.
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-primary" onclick="Modal.close()">Đóng</button>

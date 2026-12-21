@@ -1135,8 +1135,8 @@ const StaffPage = {
             // Save BOTH staff & departedStaff so server sync persists departedStaff
             Store.saveCollections(['staff', 'departedStaff']);
 
-            // Disable account
-            Auth.disableAccount(id);
+            // Disable account (server also auto-syncs departedStaff for any isAdmin)
+            await Auth.disableAccount(id);
             Modal.close();
             App.renderCurrentPage();
             Toast.success(`Đã chuyển ${s.name} vào danh sách rời khoa`);
@@ -1166,8 +1166,8 @@ const StaffPage = {
             // Remove from departed
             Store._data.departedStaff.splice(index, 1);
             Store.saveCollections(['staff', 'departedStaff']);
-            // Re-enable account
-            Auth.enableAccount(restored.id);
+            // Re-enable account (server also auto-syncs staff restore for any isAdmin)
+            await Auth.enableAccount(restored.id);
             Auth.refreshAccounts();
             App.renderCurrentPage();
             Toast.success(`Đã khôi phục ${s.name} vào nhân viên khoa`);
@@ -1191,7 +1191,7 @@ const StaffPage = {
         if (confirmed) {
             Store._data.departedStaff.splice(index, 1);
             Store.saveCollections(['departedStaff']);
-            Auth.removeAccount(s.id);
+            await Auth.disableAccount(s.id);
             App.renderCurrentPage();
             Toast.success(`Đã xóa vĩnh viễn ${s.name}`);
         }

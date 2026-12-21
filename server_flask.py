@@ -2815,6 +2815,12 @@ def put_collection(collection):
         except Exception as exc_notif:
             print(f'[Notif] ⚠️ put_collection mirror warning: {exc_notif}')
 
+    if final_auth_diff['has_changes'] and collection in ('departedStaff', 'staff'):
+        try:
+            _sync_auth_for_staff_lifecycle(collection, final_auth_diff, data, username)
+        except Exception as exc_auth_sync:
+            print(f'[Auth] ⚠️ put_collection lifecycle sync warning ({collection}): {exc_auth_sync}')
+
     if final_auth_diff['has_changes'] and collection in ('schedules', 'surgeries', 'shcmSchedule', 'plans'):
         try:
             from notification_diff_engine import dispatch_collection_diff_notifications
@@ -3227,6 +3233,77 @@ def _save_auth(data):
         with open(tmp, 'w', encoding='utf-8') as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, AUTH_FILE)
+
+
+def _sync_auth_for_staff_lifecycle(collection, final_auth_diff, data, actor_username):
+    """Auto-disable departed staff accounts and auto-enable restored staff accounts."""
+    if not os.path.exists(AUTH_FILE) or collection not in ('departedStaff', 'staff'):
+        return
+
+    def _extract_ids(records):
+        ids = set()
+        for r in (records or []):
+            if isinstance(r, dict) and _is_pos_int(r.get('id')):
+                ids.add(int(r['id']))
+        return ids
+
+    active_staff_ids = _extract_ids(data.get('staff'))
+    departed_ids = _extract_ids(data.get('departedStaff'))
+    added_ids = _extract_ids(final_auth_diff.get('added'))
+    removed_ids = _extract_ids(final_auth_diff.get('removed'))
+
+    if collection == 'departedStaff':
+        ids_to_disable = {sid for sid in (added_ids | removed_ids) if sid not in active_staff_ids}
+        ids_to_enable = {sid for sid in removed_ids if sid in active_staff_ids}
+        only_if_departed_reason = False
+    else:
+        ids_to_disable = {sid for sid in removed_ids if sid in departed_ids}
+        ids_to_enable = {sid for sid in added_ids if sid not in departed_ids}
+        only_if_departed_reason = True
+
+    if not ids_to_disable and not ids_to_enable:
+        return
+
+    audit_events = []
+    with _auth_lock:
+        auth = _load_auth()
+        users = auth.get('users')
+        if not isinstance(users, dict):
+            return
+        changed = False
+        for uname, u in users.items():
+            if uname in ('vkan', 'guest') or not isinstance(u, dict):
+                continue
+            if not _is_pos_int(u.get('staffId')):
+                continue
+            sid = int(u['staffId'])
+            if sid in ids_to_disable:
+                if not u.get('disabled') or u.get('activeFrom'):
+                    u['disabled'] = True
+                    u['disabledReason'] = 'departed'
+                    u.pop('activeFrom', None)
+                    new_epoch = int(u.get('sessionEpoch', 1) or 1) + 1
+                    u['sessionEpoch'] = new_epoch
+                    changed = True
+                    audit_events.append((
+                        'auth.auto_disable_departed',
+                        {'target': uname, 'staffId': sid, 'sessionEpoch': new_epoch, 'collection': collection},
+                    ))
+            elif sid in ids_to_enable:
+                if u.get('disabled') and (not only_if_departed_reason or u.get('disabledReason') == 'departed'):
+                    u['disabled'] = False
+                    u.pop('disabledReason', None)
+                    u.pop('activeFrom', None)
+                    changed = True
+                    audit_events.append((
+                        'auth.auto_enable_restored',
+                        {'target': uname, 'staffId': sid, 'collection': collection},
+                    ))
+        if changed:
+            _save_auth(auth)
+
+    for ev, detail in audit_events:
+        audit_log(actor_username, ev, detail)
 
 def _hash_password(password):
     """Hash a password with bcrypt"""
@@ -3679,17 +3756,29 @@ def auth_admin_disable():
 
     body = request.get_json(force=True)
     target_user = body.get('username', '')
-    disabled = body.get('disabled', True)
+    disabled = bool(body.get('disabled', True))
 
-    auth = _load_auth()
-    user = auth['users'].get(target_user)
-    if not user or target_user == 'vkan':
-        return jsonify({'error': 'Cannot modify this user'}), 400
+    with _auth_lock:
+        auth = _load_auth()
+        user = auth['users'].get(target_user)
+        if not user or target_user == 'vkan':
+            return jsonify({'error': 'Cannot modify this user'}), 400
 
-    user['disabled'] = disabled
-    _save_auth(auth)
-    audit_log(payload['sub'], 'auth.admin.disable', {'target': target_user, 'disabled': disabled})
-    return jsonify({'ok': True})
+        if disabled:
+            user['disabled'] = True
+            user['disabledReason'] = 'manual'
+            user.pop('activeFrom', None)
+            new_epoch = int(user.get('sessionEpoch', 1) or 1) + 1
+            user['sessionEpoch'] = new_epoch
+        else:
+            user['disabled'] = False
+            user.pop('disabledReason', None)
+            user.pop('activeFrom', None)
+            new_epoch = int(user.get('sessionEpoch', 1) or 1)
+        _save_auth(auth)
+
+    audit_log(payload['sub'], 'auth.admin.disable', {'target': target_user, 'disabled': disabled, 'sessionEpoch': new_epoch})
+    return jsonify({'ok': True, 'disabled': disabled, 'sessionEpoch': new_epoch})
 
 @app.route('/api/auth/accounts', methods=['GET'])
 def auth_list_accounts():
