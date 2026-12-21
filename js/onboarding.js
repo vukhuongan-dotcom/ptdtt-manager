@@ -531,7 +531,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'stethoscope',
                 title: 'Bước 2: Chẩn Đoán → Phương Pháp → Mã DVKT',
-                desc: 'Đi theo luồng thuận: nhập Chẩn đoán → chọn Phương pháp theo chẩn đoán → chạm 1 trong 5 mã gợi ý Mã DVKT BVBD (Đóng hồi tràng ra da → MO-074; Đóng HMNT đại tràng → MO-SUP-01; NSTH tự ẩn DVKT; Ngoài danh mục cần lý do ≥ 5 ký tự). Bỏ bước Chi tiết kỹ thuật 1 chạm; chỉnh Thời lượng bằng chip hoặc nút −15p/+15p.',
+                desc: 'Đi theo luồng thuận tách biệt: chọn hoặc gõ Chẩn đoán (kho 25 chẩn đoán thuần bệnh lý; chỉ hiện gợi ý phương pháp sau khi đã có chẩn đoán) → chọn Phương pháp phẫu thuật đơn lẻ (không lẫn tên bệnh, không gộp bằng dấu /) → chạm 1 trong 5 mã gợi ý Mã DVKT BVBD (Đóng hồi tràng ra da → MO-074; Đóng HMNT đại tràng → MO-SUP-01; NSTH tự ẩn DVKT; Ngoài danh mục cần lý do ≥ 5 ký tự). Bỏ bước Chi tiết kỹ thuật 1 chạm; chỉnh Thời lượng bằng chip hoặc nút −15p/+15p.',
                 targets: ['#surg-filter-doc', '#surgery-page .surg-mobile-quick-filters', '#surgery-page .surgery-controls']
             },
             {

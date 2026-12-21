@@ -1183,6 +1183,8 @@ const SurgeryPage = {
                         procedures: data.procedures,
                         robotClinicalTemplates: Array.isArray(data.robotClinicalTemplates) ? data.robotClinicalTemplates : [],
                         clinicalProcedureTemplates: Array.isArray(data.clinicalProcedureTemplates) ? data.clinicalProcedureTemplates : [],
+                        clinicalDiagnosisTemplates: Array.isArray(data.clinicalDiagnosisTemplates) ? data.clinicalDiagnosisTemplates : [],
+                        nsthClinicalTemplates: Array.isArray(data.nsthClinicalTemplates) ? data.nsthClinicalTemplates : [],
                         genericDvktQuickDetails: (data.genericDvktQuickDetails && typeof data.genericDvktQuickDetails === 'object') ? data.genericDvktQuickDetails : {},
                         attendingColumns: data.attendingColumns || {},
                         robotCertifiedStaffIds: Array.isArray(data.robotCertifiedStaffIds) ? data.robotCertifiedStaffIds : [1],
@@ -3674,20 +3676,26 @@ const SurgeryPage = {
             }
             scoredTpls.sort((a, b) => (a.pri - b.pri) || (a.idx - b.idx));
             for (const { t } of scoredTpls) {
-                const cname = String(t.clinicalName || '').trim();
-                const key = this._normSearch(cname);
-                if (seen.has(key)) continue;
-                seen.add(key);
-                items.push({
-                    value: cname,
-                    meta: `${t.dvktEntryId} · ${t.procedureClass || 'PT-ĐB'}`,
-                    procClass: t.procedureClass || 'PT-ĐB',
-                    dvktEntryId: t.dvktEntryId || '',
-                    dvktCode: t.dvktCode || '',
-                    approachGroup: 'robot',
-                    fromTemplate: true,
-                    priorityBoost: 3
-                });
+                const variants = (Array.isArray(t.variants) && t.variants.length)
+                    ? t.variants
+                    : [String(t.clinicalName || '').trim()];
+                for (const rawName of variants) {
+                    const cname = String(rawName || '').trim();
+                    if (!cname) continue;
+                    const key = this._normSearch(cname);
+                    if (seen.has(key)) continue;
+                    seen.add(key);
+                    items.push({
+                        value: cname,
+                        meta: `${t.dvktEntryId} · ${t.procedureClass || 'PT-ĐB'}`,
+                        procClass: t.procedureClass || 'PT-ĐB',
+                        dvktEntryId: t.dvktEntryId || '',
+                        dvktCode: t.dvktCode || '',
+                        approachGroup: 'robot',
+                        fromTemplate: true,
+                        priorityBoost: 3
+                    });
+                }
                 if (items.length >= 12) break;
             }
             if (items.length) return items.slice(0, 12);

@@ -89,14 +89,24 @@
         'III': 3
     };
 
-    var DIAG_QUICK_CHIPS = [
-        'Ung thư trực tràng giữa cT3N1M0',
-        'Ung thư đại tràng Sigma cT3N0M0',
-        'Rò hậu môn phức tạp xuyên cơ thắt',
-        'Thoát vị bẹn phải gián tiếp',
-        'Trĩ nội độ III xuất huyết',
-        'Polyp trực tràng nghi loạn sản độ cao'
+    var FALLBACK_DIAGNOSIS_TEMPLATES = [
+        { id: 'DIAG-01', label: 'Rò hậu môn đơn giản', group: 'hau_mon', keywords: ['ro hau mon', 'ro don gian'], approaches: ['mo'] },
+        { id: 'DIAG-02', label: 'Rò hậu môn phức tạp', group: 'hau_mon', keywords: ['ro hau mon', 'ro phuc tap', 'ro xuyen co that'], approaches: ['mo'] },
+        { id: 'DIAG-04', label: 'Trĩ nội độ III', group: 'hau_mon', keywords: ['tri', 'tri noi', 'tri do 3', 'tri do iii'], approaches: ['mo'] },
+        { id: 'DIAG-07', label: 'Condyloma ống hậu môn', group: 'hau_mon', keywords: ['condyloma', 'sui mao ga'], approaches: ['mo'] },
+        { id: 'DIAG-09', label: 'Polyp trực tràng', group: 'hau_mon', keywords: ['polyp truc trang', 'polyp dai trang', 'loan san'], approaches: ['nsth', 'mo', 'robot'] },
+        { id: 'DIAG-11', label: 'Ung thư trực tràng giữa', group: 'ung_thu_dtt', keywords: ['k truc trang giua', 'ung thu truc trang giua'], approaches: ['robot', 'noisoi', 'mo'] },
+        { id: 'DIAG-13', label: 'Ung thư đại tràng Sigma', group: 'ung_thu_dtt', keywords: ['k dai trang sigma', 'ung thu dai trang sigma', 'sigma'], approaches: ['robot', 'noisoi', 'mo'] },
+        { id: 'DIAG-18', label: 'Thoát vị bẹn phải', group: 'thanh_bung', keywords: ['thoat vi ben phai', 'thoat vi ben'], approaches: ['mo', 'noisoi'] }
     ];
+
+    var DIAG_STOP_TOKENS = {
+        hau: 1, mon: 1, truc: 1, trang: 1, dai: 1, ong: 1, ben: 1, thanh: 1,
+        bung: 1, duong: 1, phai: 1, trai: 1, do: 1, k: 1, u: 1, benh: 1,
+        nang: 1, cap: 1, don: 1, gian: 1, phuc: 1, tap: 1, mo: 1, cu: 1,
+        hai: 1, loai: 1, va: 1, co: 1, da: 1, sau: 1, truoc: 1, tren: 1,
+        duoi: 1, ngoai: 1, trong: 1, giua: 1, thap: 1, cao: 1, nho: 1, lon: 1
+    };
 
     // Compact fallback catalog only used if SurgeryPage._procedureCatalogCache has not loaded yet
     var FALLBACK_CATALOG = {
@@ -111,7 +121,9 @@
             { catalogEntryId: 'ROBOT-H08', dvktCodes: ['03.4157.1207'], procedureClass: 'PT-ĐB', approachGroup: 'robot', officialName: 'Phẫu thuật Robot Hinotori điều trị sa sinh dục' }
         ],
         robotClinicalTemplates: [],
-        clinicalProcedureTemplates: []
+        clinicalProcedureTemplates: [],
+        clinicalDiagnosisTemplates: [],
+        nsthClinicalTemplates: []
     };
 
     var FALLBACK_METHOD_SUGGESTIONS = [
@@ -137,7 +149,7 @@
         { ap: 'noisoi', diagKw: ['ro'], method: 'PTNS điều trị rò hậu môn' },
         { ap: 'robot', diagKw: ['truc trang', 'polyp'], method: 'Phẫu thuật Robot cắt trước thấp (LAR)' },
         { ap: 'robot', diagKw: ['truc trang'], method: 'Phẫu thuật Robot cắt trước thấp + mở hồi tràng ra da' },
-        { ap: 'robot', diagKw: ['truc trang'], method: 'Phẫu thuật Robot cắt cụt trực tràng (APR/Miles)' },
+        { ap: 'robot', diagKw: ['truc trang'], method: 'Phẫu thuật Robot cắt cụt trực tràng (Miles)' },
         { ap: 'robot', diagKw: ['dai trang', 'sigma'], method: 'Phẫu thuật Robot cắt đại tràng sigma' },
         { ap: 'robot', diagKw: ['dai trang phai', 'manh trang'], method: 'Phẫu thuật Robot cắt đại tràng phải' },
         { ap: 'nsth', diagKw: ['polyp', 'truc trang'], method: 'Cắt polyp trực tràng qua nội soi (EMR)' },
@@ -352,6 +364,7 @@
             isFirstCase: false,
             robotCaseSlot: '',
             diagnosis: '',
+            diagExpanded: false,
             method: '',
             dvktId: '',
             dvktCode: '',
@@ -416,7 +429,9 @@
                 return;
             }
             var loader = null;
-            if (_SurgeryPage() && typeof _SurgeryPage().loadProcedureCatalog === 'function') {
+            if (_SurgeryPage() && typeof _SurgeryPage()._ensureProcedureCatalog === 'function') {
+                loader = function () { return _SurgeryPage()._ensureProcedureCatalog(); };
+            } else if (_SurgeryPage() && typeof _SurgeryPage().loadProcedureCatalog === 'function') {
                 loader = function () { return _SurgeryPage().loadProcedureCatalog(); };
             } else if (_SurgeryPage() && typeof _SurgeryPage().ensureProcedureCatalogLoaded === 'function') {
                 loader = function () { return _SurgeryPage().ensureProcedureCatalogLoaded(); };
@@ -732,9 +747,55 @@
             });
         },
 
+        _getDiagnosisSuggestions: function () {
+            var cat = this._getCatalog();
+            var pool = (Array.isArray(cat.clinicalDiagnosisTemplates) && cat.clinicalDiagnosisTemplates.length)
+                ? cat.clinicalDiagnosisTemplates
+                : FALLBACK_DIAGNOSIS_TEMPLATES;
+            var ap = this.state.surgeryType === 'robot' ? 'robot' : (this.state.approach || '');
+            var dq = norm(this.state.diagnosis);
+            var dTokens = tokenize(dq);
+
+            if (!dq) {
+                var ordered = pool.slice();
+                if (ap) {
+                    ordered.sort(function (a, b) {
+                        var aHit = Array.isArray(a.approaches) && a.approaches.indexOf(ap) >= 0 ? 0 : 1;
+                        var bHit = Array.isArray(b.approaches) && b.approaches.indexOf(ap) >= 0 ? 0 : 1;
+                        if (aHit !== bHit) return aHit - bHit;
+                        if (ap === 'robot') {
+                            var aOnc = a.group === 'ung_thu_dtt' || a.id === 'DIAG-25' ? 0 : 1;
+                            var bOnc = b.group === 'ung_thu_dtt' || b.id === 'DIAG-25' ? 0 : 1;
+                            return aOnc - bOnc;
+                        }
+                        return 0;
+                    });
+                }
+                return {
+                    items: this.state.diagExpanded ? ordered : ordered.slice(0, 8),
+                    total: pool.length,
+                    filtered: false
+                };
+            }
+
+            var matched = pool.filter(function (d) {
+                if (!d || !d.label) return false;
+                var kws = Array.isArray(d.keywords) ? d.keywords : [];
+                var hay = norm(d.label + ' ' + kws.join(' '));
+                if (hay.indexOf(dq) >= 0) return true;
+                return dTokens.length > 0 && dTokens.every(function (tk) { return hay.indexOf(tk) >= 0; });
+            });
+            return {
+                items: matched.slice(0, 10),
+                total: pool.length,
+                filtered: true
+            };
+        },
+
         _getMethodSuggestions: function () {
             var ap = this.state.surgeryType === 'robot' ? 'robot' : (this.state.approach || 'mo');
             var dq = norm(this.state.diagnosis);
+            if (!dq) return [];
             var dTokens = tokenize(dq);
             var cat = this._getCatalog();
             var results = [];
@@ -748,60 +809,68 @@
                 results.push({ method: clean, dvktEntryId: dvktEntryId || '' });
             }
 
+            function scoreByDiagKeywords(diagKws) {
+                var kws = Array.isArray(diagKws) ? diagKws : [];
+                if (!kws.length) return 0;
+                var phraseScore = 0;
+                kws.forEach(function (k) {
+                    var nk = norm(k);
+                    if (!nk) return;
+                    if (dq === nk) {
+                        phraseScore = Math.max(phraseScore, 100 + nk.length);
+                    } else if (dq.indexOf(nk) >= 0) {
+                        phraseScore += 30 + nk.length * 2;
+                    } else if (dq.length >= 4 && nk.indexOf(dq) >= 0) {
+                        phraseScore += 20 + dq.length;
+                    }
+                });
+                if (phraseScore > 0) return phraseScore;
+
+                var tokenScore = 0;
+                var kwHay = kws.map(norm).join(' ');
+                dTokens.forEach(function (tk) {
+                    if (tk.length < 3 || DIAG_STOP_TOKENS[tk]) return;
+                    var re = new RegExp('(?:^|\\s)' + tk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|\\s)');
+                    if (re.test(kwHay)) tokenScore += 8;
+                });
+                return tokenScore;
+            }
+
             if (ap === 'robot' && Array.isArray(cat.robotClinicalTemplates) && cat.robotClinicalTemplates.length) {
-                var rPool = cat.robotClinicalTemplates;
-                var rScored = dq ? rPool.map(function (t) {
-                    var kws = Array.isArray(t.diagKeywords) ? t.diagKeywords : [];
-                    var score = 0;
-                    kws.forEach(function (k) {
-                        var nk = norm(k);
-                        if (nk && dq.indexOf(nk) >= 0) score += 10 + nk.length;
-                    });
-                    var hay = norm(String(t.clinicalName || '') + ' ' + String(t.shortLabel || ''));
-                    dTokens.forEach(function (tk) {
-                        if (tk.length >= 3 && hay.indexOf(tk) >= 0) score += 2;
-                    });
-                    return { t: t, score: score };
-                }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; }) : [];
-                (rScored.length ? rScored.map(function (x) { return x.t; }) : rPool.slice(0, 6)).forEach(function (t) {
-                    pushUnique(t.clinicalName || t.shortLabel, t.dvktEntryId);
+                var rScored = cat.robotClinicalTemplates.map(function (t) {
+                    return { t: t, score: scoreByDiagKeywords(t && t.diagKeywords) };
+                }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; });
+                rScored.forEach(function (x) {
+                    var t = x.t;
+                    if (Array.isArray(t.variants) && t.variants.length) {
+                        t.variants.forEach(function (v) { pushUnique(v, t.dvktEntryId); });
+                    } else {
+                        pushUnique(t.clinicalName || t.shortLabel, t.dvktEntryId);
+                    }
                 });
             } else if ((ap === 'mo' || ap === 'noisoi') && Array.isArray(cat.clinicalProcedureTemplates) && cat.clinicalProcedureTemplates.length) {
                 var sPool = cat.clinicalProcedureTemplates.filter(function (t) { return t && t.approachGroup === ap; });
-                var sScored = dq ? sPool.map(function (t) {
-                    var mKws = Array.isArray(t.methodKeywords) ? t.methodKeywords : [];
-                    var dKws = Array.isArray(t.diagKeywords) ? t.diagKeywords : [];
-                    var lbl = norm(t.label || '');
-                    var hay = lbl + ' ' + mKws.map(norm).join(' ') + ' ' + dKws.map(norm).join(' ');
-                    var score = 0;
-                    dKws.forEach(function (k) {
-                        var nk = norm(k);
-                        if (nk && dq.indexOf(nk) >= 0) score += 12 + nk.length;
-                    });
-                    mKws.forEach(function (k) {
-                        var nk = norm(k);
-                        if (nk && dq.indexOf(nk) >= 0) score += 8 + nk.length;
-                    });
-                    if (dq.length >= 3 && lbl.indexOf(dq) >= 0) score += 20;
-                    dTokens.forEach(function (tk) {
-                        var re = new RegExp('(?:^|\\s)' + tk.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?:$|\\s)');
-                        if (re.test(hay)) score += (tk.length >= 3 ? 5 : 3);
-                    });
-                    return { t: t, score: score };
-                }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; }) : [];
-                (sScored.length ? sScored.map(function (x) { return x.t; }) : sPool.slice(0, 6)).forEach(function (t) {
-                    pushUnique(t.label, t.dvktEntryId);
+                var sScored = sPool.map(function (t) {
+                    return { t: t, score: scoreByDiagKeywords(t.diagKeywords) };
+                }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; });
+                sScored.forEach(function (x) {
+                    pushUnique(x.t.label, x.t.dvktEntryId);
                 });
-            }
-
-            // Supplement from curated fallback suggestions if catalog templates produced none or NSTH
-            if (!results.length) {
+            } else if (ap === 'nsth' && Array.isArray(cat.nsthClinicalTemplates) && cat.nsthClinicalTemplates.length) {
+                var nScored = cat.nsthClinicalTemplates.map(function (t) {
+                    return { t: t, score: scoreByDiagKeywords(t && t.diagKeywords) };
+                }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; });
+                nScored.forEach(function (x) {
+                    pushUnique(x.t.label, '');
+                });
+            } else {
+                // Pre-load fallback only when catalog template arrays are empty
                 var fPool = FALLBACK_METHOD_SUGGESTIONS.filter(function (s) { return s.ap === ap; });
-                var fMatch = dq ? fPool.filter(function (s) {
-                    return s.diagKw.some(function (k) { return dq.indexOf(k) >= 0; });
-                }) : [];
-                (fMatch.length ? fMatch : fPool.slice(0, 6)).forEach(function (s) {
-                    pushUnique(s.method, '');
+                var fScored = fPool.map(function (s) {
+                    return { s: s, score: scoreByDiagKeywords(s.diagKw) };
+                }).filter(function (x) { return x.score > 0; }).sort(function (a, b) { return b.score - a.score; });
+                fScored.forEach(function (x) {
+                    pushUnique(x.s.method, '');
                 });
             }
 
@@ -1492,6 +1561,7 @@
             // Step 2 inputs
             this._q('usf-inp-diag').addEventListener('input', function (ev) {
                 self.state.diagnosis = ev.target.value;
+                self._renderDiagnosisSuggestions();
                 self._renderMethodSuggestions();
                 self._renderDvktList();
             });
@@ -1935,15 +2005,62 @@
             this._renderDuplicateBanner();
         },
 
+        _renderDiagnosisSuggestions: function () {
+            var self = this;
+            var diagHost = this._q('usf-diag-chips');
+            if (!diagHost) return;
+            var res = this._getDiagnosisSuggestions();
+            var html = res.items.map(function (d) {
+                var active = norm(self.state.diagnosis) === norm(d.label);
+                return '<button type="button" class="ds-chip" data-usf-diag="' + esc(d.label) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + esc(d.label) + '</button>';
+            }).join('');
+            if (!res.filtered && res.total > 8) {
+                html += '<button type="button" class="ds-chip" data-usf-diag-toggle="1" aria-pressed="' + (this.state.diagExpanded ? 'true' : 'false') + '">' +
+                    (this.state.diagExpanded ? 'Thu gọn' : 'Xem thêm (' + res.total + ')') +
+                    '</button>';
+            }
+            diagHost.innerHTML = html;
+            diagHost.querySelectorAll('[data-usf-diag]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    self.state.diagnosis = btn.getAttribute('data-usf-diag');
+                    self._q('usf-inp-diag').value = self.state.diagnosis;
+                    self._renderDiagnosisSuggestions();
+                    self._renderMethodSuggestions();
+                    self._renderDvktList();
+                });
+            });
+            var toggleBtn = diagHost.querySelector('[data-usf-diag-toggle]');
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', function () {
+                    self.state.diagExpanded = !self.state.diagExpanded;
+                    self._renderDiagnosisSuggestions();
+                });
+            }
+        },
+
         _renderMethodSuggestions: function () {
             var self = this;
-            var list = this._getMethodSuggestions();
             var dq = norm(this.state.diagnosis);
-            this._q('usf-method-hint').innerHTML = dq
-                ? '<strong>Gợi ý phương pháp phù hợp với chẩn đoán</strong> (' + list.length + ' gợi ý · chạm để điền nhanh):'
-                : '<strong>Gợi ý phương pháp phổ biến</strong> (nhập Chẩn đoán ở trên để lọc sát hơn):';
-
+            var hintEl = this._q('usf-method-hint');
             var host = this._q('usf-method-chips');
+
+            if (!dq) {
+                hintEl.innerHTML = 'Nhập hoặc chọn <strong>Chẩn đoán</strong> ở trên trước để hệ thống gợi ý phương pháp phẫu thuật phù hợp.';
+                host.innerHTML = '';
+                host.hidden = true;
+                return;
+            }
+
+            var list = this._getMethodSuggestions();
+            if (!list.length) {
+                hintEl.innerHTML = 'Chưa có mẫu gợi ý sát cho chẩn đoán này ở đường mổ hiện tại — Bác sĩ có thể nhập trực tiếp tên phương pháp phẫu thuật vào ô trên rồi chọn mã DVKT bên dưới.';
+                host.innerHTML = '';
+                host.hidden = true;
+                return;
+            }
+
+            host.hidden = false;
+            hintEl.innerHTML = '<strong>Gợi ý phương pháp phẫu thuật phù hợp</strong> (' + list.length + ' kỹ thuật đơn lẻ · chạm để điền nhanh):';
             host.innerHTML = list.map(function (item) {
                 var active = self.state.method === item.method;
                 return '<button type="button" class="ds-chip" data-usf-method="' + esc(item.method) + '" aria-pressed="' + (active ? 'true' : 'false') + '">' + esc(item.method) + '</button>';
@@ -2068,16 +2185,7 @@
             var methEl = this._q('usf-inp-method');
             if (methEl.value !== this.state.method) methEl.value = this.state.method;
 
-            var diagHost = this._q('usf-diag-chips');
-            diagHost.innerHTML = DIAG_QUICK_CHIPS.map(function (d) {
-                return '<button type="button" class="ds-chip" data-usf-diag="' + esc(d) + '" aria-pressed="' + (self.state.diagnosis === d ? 'true' : 'false') + '">' + esc(d) + '</button>';
-            }).join('');
-            diagHost.querySelectorAll('[data-usf-diag]').forEach(function (btn) {
-                btn.addEventListener('click', function () {
-                    self.state.diagnosis = btn.getAttribute('data-usf-diag');
-                    self._renderStep2();
-                });
-            });
+            this._renderDiagnosisSuggestions();
 
             this._q('usf-approach-wrap').hidden = isRobot;
             this._q('usf-robot-approach-note').hidden = !isRobot;
