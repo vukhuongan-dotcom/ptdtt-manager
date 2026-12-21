@@ -17,7 +17,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612210955`
+> 📌 **Current Build Stamp:** `2612211005`
 
 ---
 
@@ -69,6 +69,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Chuẩn hóa khóa 1 dòng tên Khoa Phẫu thuật Đại trực tràng trên toàn bộ 9 mẫu xuất ảnh PNG (Rooms/Staff/Surgery/Conferences/NCKH/Stats/Schedule/SHCM) và phiếu in A5 P.CTXH; thêm kiểm thử hồi quy tĩnh + Playwright chống tái diễn (`[BUG-364]`, build `v2612211005`).
 - Lỗi không thể kết nối server cho toàn bộ tài khoản do scripts/sync_shcm_2026_12_pdf.py đặt lại quyền data/db.json thành 0600 root:root (`[BUG-358]`, commit `ae8288b`).
 - Bổ sung thứ tự Ca 1 / Ca 2 / Ca 3 vào nhãn Hệ thống & Ca trên hình xuất Lịch mổ Robot (`[BUG-351]`, commit `afd81eb`).
 - Hiển thị đúng nhãn Chuyển Nội soi cho ca đã chuyển phương pháp trong bảng/thẻ Đã mổ (`[BUG-345]`, commit `60d631e`, build `v2612201255`).

@@ -103,7 +103,7 @@
 .rbt-a5-sheet__logo{width:44px;height:44px;object-fit:contain;border-radius:6px;flex-shrink:0}
 .rbt-a5-sheet__org{flex:1;min-width:0}
 .rbt-a5-sheet__hosp{font-size:12px;font-weight:700;color:#1D2357;text-transform:uppercase}
-.rbt-a5-sheet__dept{font-size:12px;font-weight:800;color:#1878B4;text-transform:uppercase}
+.rbt-a5-sheet__dept{font-size:12px;font-weight:800;color:#1878B4;text-transform:uppercase;white-space:nowrap}
 .rbt-a5-sheet__title{text-align:center;margin:6px 0 4px;font-size:14px;font-weight:800;color:#1D2357;text-transform:uppercase}
 .rbt-a5-sheet__subtitle{text-align:center;margin:0 0 10px;font-size:12px;font-weight:600;color:#333C83}
 .rbt-a5-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:12px;margin-bottom:12px}

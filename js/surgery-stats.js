@@ -3830,12 +3830,12 @@ const SurgeryStatsPage = {
             return `
             <div class="profile-export-page" data-page="${pageIdx + 1}" data-scope="${scope}">
                 <!-- HEADER WITH DARK NAVY GRADIENT -->
-                <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:20px 30px;display:flex;justify-content:space-between;align-items:center;">
-                    <div>
-                        <div style="font-size:19px;font-weight:800;color:#ffffff;letter-spacing:normal;">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:20px 30px;display:flex;justify-content:space-between;align-items:center;gap:24px;">
+                    <div style="flex:0 0 auto;">
+                        <div data-export-dept-title style="font-size:19px;font-weight:800;color:#ffffff;letter-spacing:normal;white-space:nowrap;line-height:1.25;">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
                         <div style="font-size:12.5px;color:#cbd5e1;margin-top:3px;">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
                     </div>
-                    <div style="text-align:right;">
+                    <div style="text-align:right;min-width:0;">
                         <div style="font-size:19px;font-weight:800;color:#ffffff;letter-spacing:normal;">HỒ SƠ NĂNG LỰC PHẪU THUẬT</div>
                         <div style="font-size:12.5px;color:#67e8f9;font-weight:700;margin-top:3px;">
                             ${isTwoPage ? `TRANG ${pageIdx + 1}/2 · ${scopeRoleLabel.toUpperCase()}` : `Cơ cấu &amp; Đối chuẩn 6 Trục Lâm sàng (${scopeRoleLabel})`}
@@ -4695,6 +4695,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
         display: flex;
         align-items: center;
         gap: 14px;
+        flex: 0 0 auto;
     }
     .exp-logo-frame {
         width: 58px;
@@ -4720,6 +4721,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
         color: #ffffff;
         line-height: 1.25;
         letter-spacing: normal;
+        white-space: nowrap;
     }
     .exp-org-sub {
         font-size: 12.5px;
@@ -4729,6 +4731,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
     }
     .exp-report-right {
         text-align: right;
+        min-width: 0;
     }
     .exp-report-title {
         font-size: 18px;
@@ -4932,7 +4935,7 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                 <img src="${esc(logoSrc)}" alt="Logo Khoa Phẫu thuật Đại trực tràng">
             </div>
             <div>
-                <div class="exp-org-title">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                <div class="exp-org-title" data-export-dept-title>KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
                 <div class="exp-org-sub">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
             </div>
         </div>

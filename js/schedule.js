@@ -3204,7 +3204,7 @@ const SchedulePage = {
             <div id="capture" style="padding:28px;width:1120px;background:#fff">
                 <div style="text-align:center;margin-bottom:18px">
                     <h2 style="font-size:22px;color:#000;font-weight:800">LỊCH PHÂN CÔNG TUẦN</h2>
-                    <p style="margin:6px 0 0;font-size:14px;color:#222;font-weight:600">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
+                    <p data-export-dept-title style="margin:6px 0 0;font-size:14px;color:#222;font-weight:600;white-space:nowrap">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
                     <p style="margin:3px 0 0;font-size:15px;color:#000;font-weight:800">${dateRange}</p>
                 </div>
                 <table style="width:100%;border-collapse:collapse;font-size:13px">
@@ -3352,7 +3352,7 @@ const SchedulePage = {
                 <div id="capture" style="padding:28px;width:800px;background:#fff">
                     <div style="text-align:center;margin-bottom:18px">
                         <h2 style="font-size:20px;color:#1e293b">LỊCH PHỤ MỔ ROBOT</h2>
-                        <p style="margin:6px 0 0;font-size:14px;color:#64748b">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
+                        <p data-export-dept-title style="margin:6px 0 0;font-size:14px;color:#64748b;white-space:nowrap">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
                         <p style="margin:3px 0 0;font-size:14px;color:#334155;font-weight:600">${escH(dateRange)}</p>
                     </div>
                     <table style="width:100%;border-collapse:collapse;font-size:12px">
@@ -3399,12 +3399,12 @@ const SchedulePage = {
                 }).join('');
                 robotHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>*{margin:0;padding:0;box-sizing:border-box}body{background:#fff;font-family:Arial,Helvetica,sans-serif}</style></head><body>
                 <div id="capture" style="padding:28px;width:1240px;background:#ffffff">
-                    <div style="background:linear-gradient(135deg,#0C1022 0%,#1D2357 100%);color:#ffffff;padding:18px 22px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;margin-bottom:16px">
-                        <div>
+                    <div style="background:linear-gradient(135deg,#0C1022 0%,#1D2357 100%);color:#ffffff;padding:18px 22px;border-radius:12px;display:flex;justify-content:space-between;align-items:center;gap:20px;margin-bottom:16px">
+                        <div style="flex:0 0 auto">
                             <h2 style="font-size:20px;font-weight:800;letter-spacing:0.3px">LỊCH MỔ ROBOT &amp; Ê-KÍP PHẪU THUẬT</h2>
-                            <p style="margin:4px 0 0;font-size:13px;color:#cbd5e1">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
+                            <p data-export-dept-title style="margin:4px 0 0;font-size:13px;color:#cbd5e1;white-space:nowrap">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
                         </div>
-                        <div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700">
+                        <div style="background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.28);padding:8px 14px;border-radius:8px;font-size:13px;font-weight:700;white-space:nowrap;flex-shrink:0">
                             Tuần: ${escH(dateRange)} · ${robotEntries.length} ca
                         </div>
                     </div>

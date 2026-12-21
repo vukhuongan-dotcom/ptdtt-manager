@@ -672,12 +672,12 @@ const RoomsPage = {
             <body>
                 <div id="capture">
                     <!-- Header banner with dark navy gradient -->
-                    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;border-radius:10px;margin-bottom:24px">
-                        <div>
-                            <div style="font-size:22px;font-weight:800;color:#ffffff;letter-spacing:normal">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                    <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px;border-radius:10px;margin-bottom:24px">
+                        <div style="flex:0 0 auto">
+                            <div data-export-dept-title style="font-size:21px;font-weight:800;color:#ffffff;letter-spacing:normal;white-space:nowrap;line-height:1.25">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
                             <div style="font-size:14px;color:#cbd5e1;margin-top:3px">Bệnh viện Bình Dân</div>
                         </div>
-                        <div style="text-align:right">
+                        <div style="text-align:right;min-width:0;flex:1 1 auto;max-width:520px">
                             <div style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal">SƠ ĐỒ PHÒNG BỆNH (3 POD)</div>
                             <div style="font-size:14px;color:#67e8f9;font-weight:600">Tầng 7, Tòa B · Ngày ${dateFmt}</div>
                             <div style="font-size:13px;color:#e0f2fe;font-weight:600;margin-top:4px">${this._esc(ROOM_ROTATION_CYCLE.shortText)}</div>

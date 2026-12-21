@@ -6292,12 +6292,12 @@ const SurgeryPage = {
         <div id="surgery-export-target" style="width:${exportWidthPx}px;padding:0;background:#fff;font-family:'Be Vietnam Pro','Noto Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;">
             <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
             <!-- Header with dark navy background for high contrast -->
-            <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center">
-                <div>
-                    <div style="font-size:22px;font-weight:800;color:#ffffff;letter-spacing:normal">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+            <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px">
+                <div style="flex:0 0 auto">
+                    <div data-export-dept-title style="font-size:21px;font-weight:800;color:#ffffff;letter-spacing:normal;white-space:nowrap;line-height:1.25">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
                     <div style="font-size:14px;color:#cbd5e1;margin-top:3px">Bệnh viện Bình Dân</div>
                 </div>
-                <div style="text-align:right">
+                <div style="text-align:right;min-width:0">
                     <div style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal">LỊCH MỔ NGÀY ${dateLabel}</div>
                     <div style="font-size:14px;color:#67e8f9;font-weight:600">${dayName}</div>
                 </div>

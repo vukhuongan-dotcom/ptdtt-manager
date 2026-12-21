@@ -1780,12 +1780,12 @@ const NckhPage = {
         container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
         container.innerHTML = `
             <div id="nckh-export-target" style="width:1120px;background:#ffffff;font-family:'Be Vietnam Pro','Noto Sans',system-ui,sans-serif;color:#0f172a;letter-spacing:normal">
-                <div style="background:linear-gradient(135deg,#1D2357 0%,#1878B4 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center">
-                    <div>
-                        <div style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                <div style="background:linear-gradient(135deg,#1D2357 0%,#1878B4 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px">
+                    <div style="flex:0 0 auto">
+                        <div data-export-dept-title style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal;white-space:nowrap;line-height:1.25">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
                         <div style="font-size:13px;color:#e2e8f0;margin-top:3px">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
                     </div>
-                    <div style="text-align:right">
+                    <div style="text-align:right;min-width:0">
                         <div style="font-size:19px;font-weight:700;color:#ffffff;letter-spacing:normal">NGHIÊN CỨU KHOA HỌC & SÁNG KIẾN</div>
                         <div style="font-size:13px;color:#e2e8f0;margin-top:3px">${this._esc(yearLabel)}</div>
                     </div>

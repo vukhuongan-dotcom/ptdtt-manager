@@ -921,12 +921,12 @@ const ConferencesPage = {
         container.innerHTML = `
         <div id="conf-export-target" style="width:1100px;padding:0;background:#fff;font-family:'Be Vietnam Pro','Noto Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;">
             <!-- Header -->
-            <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center">
-                <div>
-                    <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:normal">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+            <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px">
+                <div style="flex:0 0 auto">
+                    <div data-export-dept-title style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:normal;white-space:nowrap;line-height:1.25">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
                     <div style="font-size:13px;color:#cbd5e1;margin-top:2px">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
                 </div>
-                <div style="text-align:right">
+                <div style="text-align:right;min-width:0">
                     <div style="font-size:20px;font-weight:800;color:#ffffff;letter-spacing:normal">BÁO CÁO KHOA HỌC</div>
                     <div style="font-size:13px;color:#cbd5e1;margin-top:2px">&nbsp;</div>
                 </div>

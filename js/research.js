@@ -1516,7 +1516,7 @@ const ResearchPage = {
             <div id="capture" style="padding:28px;width:960px;background:#fff">
                 <div style="text-align:center;margin-bottom:20px">
                     <h2 style="font-size:20px;color:#000;font-weight:800;letter-spacing:normal">LỊCH SINH HOẠT CHUYÊN MÔN</h2>
-                    <p style="margin:6px 0 0;font-size:14px;color:#334155;font-weight:600">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
+                    <p data-export-dept-title style="margin:6px 0 0;font-size:14px;color:#334155;font-weight:600;white-space:nowrap">Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</p>
                     <p style="margin:4px 0 0;font-size:13px;color:#64748b">Giờ SHCM: ${this._esc(settings.defaultTime)} · Thời lượng: ${parseInt(settings.defaultDuration) || 30} phút · Địa điểm: Phòng 7.14</p>
                 </div>
 
