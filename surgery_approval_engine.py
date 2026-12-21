@@ -1220,7 +1220,7 @@ def validate_robot_assistants_and_conflicts(
     assist_ids: list,
     schedule_override: dict = None,
 ) -> list:
-    norm_ids = [_normalize_opt_staff_id(assist_ids[i] if i < len(assist_ids) else None) for i in range(3)]
+    norm_ids = [_normalize_opt_staff_id(assist_ids[i] if i < len(assist_ids) else None) for i in range(4)]
     valid_staff_ids = {
         int(st["id"])
         for st in ((db.get("staff") or []) + (db.get("departedStaff") or []) + (db.get("externalDoctors") or []))
@@ -1241,7 +1241,7 @@ def validate_robot_assistants_and_conflicts(
             raise ApprovalEngineError(
                 422,
                 "DUPLICATE_SURGEON_IN_CASE",
-                "PTV chính và các BS phụ 1–3 trong cùng một ca mổ không được trùng nhau.",
+                "PTV chính và các BS phụ 1–4 trong cùng một ca mổ không được trùng nhau.",
             )
         seen.add(aid)
 
@@ -1298,7 +1298,7 @@ def compute_robot_assist_truc_bv_warnings(
         return []
     norm_ids = [
         int(aid) if is_pos_int(aid) else (int(str(aid).strip()) if isinstance(aid, str) and aid.strip().isdigit() and int(aid.strip()) > 0 else None)
-        for aid in (assist_ids or [])[:3]
+        for aid in (assist_ids or [])[:4]
     ]
     if not any(norm_ids):
         return []
@@ -1391,6 +1391,7 @@ def sync_robot_surgeries_to_weekly_schedules(db: dict, *, min_week_key: str = "2
             int(s["assistSurgeon1"]) if is_pos_int(s.get("assistSurgeon1")) else None,
             int(s["assistSurgeon2"]) if is_pos_int(s.get("assistSurgeon2")) else None,
             int(s["assistSurgeon3"]) if is_pos_int(s.get("assistSurgeon3")) else None,
+            int(s["assistSurgeon4"]) if is_pos_int(s.get("assistSurgeon4")) else None,
         ]
         by_week.setdefault(wk, []).append({
             "entryId": f"surg-{int(sid)}",
@@ -1487,9 +1488,11 @@ def build_robot_surgery_payload(rcase: dict, existing_surgery: dict = None) -> d
     if sched_approach == "noisoi":
         base["assistSurgeon2"] = None
         base["assistSurgeon3"] = None
+        base["assistSurgeon4"] = None
     else:
         base["assistSurgeon2"] = rcase.get("assistSurgeon2") if is_pos_int(rcase.get("assistSurgeon2")) else None
         base["assistSurgeon3"] = rcase.get("assistSurgeon3") if is_pos_int(rcase.get("assistSurgeon3")) else None
+        base["assistSurgeon4"] = rcase.get("assistSurgeon4") if is_pos_int(rcase.get("assistSurgeon4")) else None
     base["duration"] = int(rcase.get("durationMinutes") or (120 if sched_approach == "noisoi" else 180))
     if rcase.get("surgeryTime"):
         base["surgeryTime"] = rcase.get("surgeryTime")
@@ -5056,8 +5059,10 @@ def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
             r["assistSurgeon2"] = old_rec.get("assistSurgeon2")
         if "assistSurgeon3" not in r and "assistSurgeon3" in old_rec:
             r["assistSurgeon3"] = old_rec.get("assistSurgeon3")
+        if "assistSurgeon4" not in r and "assistSurgeon4" in old_rec:
+            r["assistSurgeon4"] = old_rec.get("assistSurgeon4")
 
-    for ak in ("assistSurgeon2", "assistSurgeon3"):
+    for ak in ("assistSurgeon2", "assistSurgeon3", "assistSurgeon4"):
         if ak in r:
             av = r[ak]
             if av in ("", False, None):
@@ -5323,6 +5328,7 @@ def _reconcile_linked_robot_surgery_edit(
             ("robotCaseSlot", "caseSlot"),
             ("assistSurgeon2", "assistSurgeon2"),
             ("assistSurgeon3", "assistSurgeon3"),
+            ("assistSurgeon4", "assistSurgeon4"),
             ("dvktEntryId", "dvktEntryId"),
             ("dvktCode", "dvktCode"),
             ("dvktOfficialName", "dvktOfficialName"),
@@ -5434,22 +5440,22 @@ def _reconcile_linked_robot_surgery_edit(
             "Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
         )
 
-    assist_keys_changed = any(k in changed_keys for k in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+    assist_keys_changed = any(k in changed_keys for k in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "assistSurgeon4"))
     date_changed_on_robot = expected_approach == "robot" and is_valid_iso_date(old_date) and is_valid_iso_date(new_date) and old_date != new_date
     if expected_approach == "robot" and assist_keys_changed and not date_changed_on_robot:
         if not can_edit_robot_assistants(user):
             raise ApprovalEngineError(
                 403,
                 "ROBOT_ASSIST_EDITOR_REQUIRED",
-                "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.",
+                "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–4 ca mổ Robot.",
             )
-        a1, a2, a3 = validate_robot_assistants_and_conflicts(
+        a1, a2, a3, a4 = validate_robot_assistants_and_conflicts(
             db,
             surgery_date=new_date,
             main_surgeon_id=merged.get("mainSurgeon"),
-            assist_ids=[merged.get("assistSurgeon1"), merged.get("assistSurgeon2"), merged.get("assistSurgeon3")],
+            assist_ids=[merged.get("assistSurgeon1"), merged.get("assistSurgeon2"), merged.get("assistSurgeon3"), merged.get("assistSurgeon4")],
         )
-        merged["assistSurgeon1"], merged["assistSurgeon2"], merged["assistSurgeon3"] = a1, a2, a3
+        merged["assistSurgeon1"], merged["assistSurgeon2"], merged["assistSurgeon3"], merged["assistSurgeon4"] = a1, a2, a3, a4
 
     if expected_approach == "robot" and any(k in changed_keys for k in ("date", "mainSurgeon", "surgeryTime", "robotSystem", "robotCaseSlot")):
         cand_slot = {
@@ -5488,16 +5494,16 @@ def _reconcile_linked_robot_surgery_edit(
                 },
             )
 
-    rcase_prev_assists = [rcase.get("assistSurgeon1"), rcase.get("assistSurgeon2"), rcase.get("assistSurgeon3")]
+    rcase_prev_assists = [rcase.get("assistSurgeon1"), rcase.get("assistSurgeon2"), rcase.get("assistSurgeon3"), rcase.get("assistSurgeon4")]
     for sk, rk in synced_pairs:
         if sk in changed_keys:
             rcase[rk] = str(merged.get(sk) or "").strip() if rk == "admissionId" else copy.deepcopy(merged.get(sk))
     if date_changed_on_robot:
         had_prev_assist = any([
-            old_r.get("assistSurgeon1"), old_r.get("assistSurgeon2"), old_r.get("assistSurgeon3"),
+            old_r.get("assistSurgeon1"), old_r.get("assistSurgeon2"), old_r.get("assistSurgeon3"), old_r.get("assistSurgeon4"),
             *rcase_prev_assists,
         ])
-        for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+        for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "assistSurgeon4"):
             merged[ak] = None
             rcase[ak] = None
         if had_prev_assist:
@@ -5553,6 +5559,7 @@ def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: di
         merged["robotCaseSlot"] = ""
         merged["assistSurgeon2"] = None
         merged["assistSurgeon3"] = None
+        merged["assistSurgeon4"] = None
         now_d_in_quota = False
     else:
         raw_sys = str(merged.get("robotSystem") or "").strip()
@@ -5576,37 +5583,38 @@ def _normalize_and_guard_unlinked_weekly_robot(merged: dict, old_r: dict, db: di
                 "Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).",
             )
 
-        for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"):
+        for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "assistSurgeon4"):
             av = merged.get(ak)
             merged[ak] = int(av) if is_pos_int(av) else (int(av.strip()) if isinstance(av, str) and av.strip().isdigit() and int(av.strip()) > 0 else None)
 
         date_changed = bool(old_r is not None and was_robot and is_valid_iso_date(old_date) and is_valid_iso_date(new_date) and old_date != new_date)
         if date_changed:
-            had_prev_assist = any(is_pos_int((old_r or {}).get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+            had_prev_assist = any(is_pos_int((old_r or {}).get(ak)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "assistSurgeon4"))
             merged["assistSurgeon1"] = None
             merged["assistSurgeon2"] = None
             merged["assistSurgeon3"] = None
+            merged["assistSurgeon4"] = None
             if had_prev_assist:
                 notify_robot_assistants_cleared(db, old_date=old_date, new_date=new_date, robot_code="", surgery_id=merged.get("id"))
         else:
             if old_r is None:
-                assist_changed = any(merged.get(ak) is not None for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+                assist_changed = any(merged.get(ak) is not None for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "assistSurgeon4"))
             else:
-                assist_changed = any((merged.get(ak) or None) != ((int(old_r.get(ak)) if is_pos_int(old_r.get(ak)) else None)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3"))
+                assist_changed = any((merged.get(ak) or None) != ((int(old_r.get(ak)) if is_pos_int(old_r.get(ak)) else None)) for ak in ("assistSurgeon1", "assistSurgeon2", "assistSurgeon3", "assistSurgeon4"))
             if assist_changed:
                 if not can_edit_robot_assistants(user):
                     raise ApprovalEngineError(
                         403,
                         "ROBOT_ASSIST_EDITOR_REQUIRED",
-                        "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.",
+                        "Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–4 ca mổ Robot.",
                     )
-                a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                a1, a2, a3, a4 = validate_robot_assistants_and_conflicts(
                     db,
                     surgery_date=new_date,
                     main_surgeon_id=merged.get("mainSurgeon"),
-                    assist_ids=[merged.get("assistSurgeon1"), merged.get("assistSurgeon2"), merged.get("assistSurgeon3")],
+                    assist_ids=[merged.get("assistSurgeon1"), merged.get("assistSurgeon2"), merged.get("assistSurgeon3"), merged.get("assistSurgeon4")],
                 )
-                merged["assistSurgeon1"], merged["assistSurgeon2"], merged["assistSurgeon3"] = a1, a2, a3
+                merged["assistSurgeon1"], merged["assistSurgeon2"], merged["assistSurgeon3"], merged["assistSurgeon4"] = a1, a2, a3, a4
 
     if merged.get("isTestSandboxCase") is not True and was_d_in_quota != now_d_in_quota:
         adjust_davinci_remaining_in_lock(db, -1 if now_d_in_quota else 1)

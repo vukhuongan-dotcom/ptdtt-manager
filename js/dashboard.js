@@ -645,7 +645,7 @@ const DashboardPage = {
         } else if (mw.roleGroup === 'surgeon') {
             roleLabel = 'Bác sĩ chính';
             const thirdCard = sid === 12
-                ? card('robot-assist', this._ico('handshake', 16), 'Phân công Phụ 1–3 Robot', 'Mở bảng Robot chính thức trong Phân công tuần', `<span class="dash-mw-badge is-info">BS Minh</span>`, `App.navigate('schedule')`)
+                ? card('robot-assist', this._ico('handshake', 16), 'Phân công Phụ 1–4 Robot', 'Mở bảng Robot chính thức trong Phân công tuần', `<span class="dash-mw-badge is-info">BS Minh</span>`, `App.navigate('schedule')`)
                 : card('my-schedule', this._ico('calendar', 16), 'Phân công trực &amp; lịch tuần', 'Xem lịch Trực khoa, Trực BV &amp; Phòng khám', '', `App.navigate('schedule')`);
             bodyHtml = `
                 <div class="dash-mw-grid">

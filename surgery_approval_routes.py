@@ -111,7 +111,7 @@ def _surgery_duty_warnings(db: dict, rec: dict) -> list:
         db,
         surgery_date=str(rec.get("date") or "").strip(),
         case_slot=resolve_robot_case_slot(rec),
-        assist_ids=[rec.get("assistSurgeon1"), rec.get("assistSurgeon2"), rec.get("assistSurgeon3")],
+        assist_ids=[rec.get("assistSurgeon1"), rec.get("assistSurgeon2"), rec.get("assistSurgeon3"), rec.get("assistSurgeon4")],
     )
 
 

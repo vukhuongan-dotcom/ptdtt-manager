@@ -1296,37 +1296,38 @@ def _authorize_and_prepare_items(user, collection, old_items, candidate_items, a
                                 'DAVINCI_RETIRED_OR_EXHAUSTED',
                                 'Hệ thống Da Vinci đã hết dụng cụ hoặc đã tạm ngưng hoạt động. Vui lòng chọn hệ thống Hinotori (H).',
                             )
-                    raw_docs = entry.get('doctors') if isinstance(entry.get('doctors'), list) else [None, None, None]
+                    raw_docs = entry.get('doctors') if isinstance(entry.get('doctors'), list) else [None, None, None, None]
                     if _is_pos_int(entry.get('surgeryId')) and int(entry['surgeryId']) in surg_by_id:
                         surg = surg_by_id[int(entry['surgeryId'])]
                         cur_docs = [
                             int(surg['assistSurgeon1']) if _is_pos_int(surg.get('assistSurgeon1')) else None,
                             int(surg['assistSurgeon2']) if _is_pos_int(surg.get('assistSurgeon2')) else None,
                             int(surg['assistSurgeon3']) if _is_pos_int(surg.get('assistSurgeon3')) else None,
+                            int(surg['assistSurgeon4']) if _is_pos_int(surg.get('assistSurgeon4')) else None,
                         ]
-                        req_docs = [int(raw_docs[i]) if (i < len(raw_docs) and _is_pos_int(raw_docs[i])) else None for i in range(3)]
+                        req_docs = [int(raw_docs[i]) if (i < len(raw_docs) and _is_pos_int(raw_docs[i])) else None for i in range(4)]
                         if req_docs != cur_docs:
-                            a1, a2, a3 = validate_robot_assistants_and_conflicts(
+                            a1, a2, a3, a4 = validate_robot_assistants_and_conflicts(
                                 full_data,
                                 surgery_date=str(surg.get('date') or e_day).strip(),
                                 main_surgeon_id=surg.get('mainSurgeon'),
                                 assist_ids=req_docs,
                                 schedule_override=new_r,
                             )
-                            surg['assistSurgeon1'], surg['assistSurgeon2'], surg['assistSurgeon3'] = a1, a2, a3
+                            surg['assistSurgeon1'], surg['assistSurgeon2'], surg['assistSurgeon3'], surg['assistSurgeon4'] = a1, a2, a3, a4
                             surg['caseRevision'] = int(surg.get('caseRevision', 1) or 1) + 1
                             revs_full['surgeries'] = int(revs_full.get('surgeries', 1) or 1) + 1
                             rc_code = str(surg.get('robotCaseId') or '').strip()
                             if rc_code and rc_code in rcase_by_code:
                                 rcase = rcase_by_code[rc_code]
-                                rcase['assistSurgeon1'], rcase['assistSurgeon2'], rcase['assistSurgeon3'] = a1, a2, a3
+                                rcase['assistSurgeon1'], rcase['assistSurgeon2'], rcase['assistSurgeon3'], rcase['assistSurgeon4'] = a1, a2, a3, a4
                                 rcase['caseRevision'] = int(rcase.get('caseRevision', 1) or 1) + 1
                                 rcase['updatedAt'] = datetime.now(VN_TZ).isoformat()
                                 rcase['updatedBy'] = uname_now
                                 if isinstance(surg.get('robotSyncMeta'), dict):
                                     surg['robotSyncMeta']['robotCaseRevision'] = rcase['caseRevision']
                                 revs_full['robotCases'] = int(revs_full.get('robotCases', 1) or 1) + 1
-                            entry['doctors'] = [a1, a2, a3]
+                            entry['doctors'] = [a1, a2, a3, a4]
                 new_r['robotSurgery'] = filtered_entries
 
         return _stamp_audit_fields(user, old_items, candidate_items, collection)
@@ -1945,6 +1946,7 @@ def get_dashboard_my_work():
             _to_pos_int(s.get('assistSurgeon1')),
             _to_pos_int(s.get('assistSurgeon2')),
             _to_pos_int(s.get('assistSurgeon3')),
+            _to_pos_int(s.get('assistSurgeon4')),
         ):
             if s_date == today_str:
                 my_surgeries_today += 1
@@ -1970,6 +1972,7 @@ def get_dashboard_my_work():
                 _to_pos_int(rc.get('assistSurgeon1')),
                 _to_pos_int(rc.get('assistSurgeon2')),
                 _to_pos_int(rc.get('assistSurgeon3')),
+                _to_pos_int(rc.get('assistSurgeon4')),
                 cons_id,
             ):
                 robot_my_scheduled_week += 1

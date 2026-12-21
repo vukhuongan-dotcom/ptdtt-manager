@@ -63,7 +63,7 @@ tr[data-group] .schedule-pos-label{background:rgba(0,0,0,0.02)}
 .robot-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--ds-border-subtle)}
 .robot-card-date{font-size:.85rem;color:var(--ds-text-primary);font-weight:600}
 .robot-card-actions{display:flex;align-items:center;gap:4px}
-.robot-team-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.robot-team-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .robot-team-slot{background:var(--ds-bg-surface);border:1px solid var(--ds-border-subtle);border-radius:6px;padding:8px 10px;display:flex;flex-direction:column;gap:3px}
 .robot-slot-role{font-size:.8rem;font-weight:700;color:var(--ds-text-muted);text-transform:uppercase;letter-spacing:.4px}
 .robot-slot-name{font-size:.88rem;font-weight:600;color:var(--ds-text-primary)}
@@ -151,8 +151,8 @@ tr[data-group] .schedule-pos-label{background:rgba(0,0,0,0.02)}
 .schedule-table-wrap.mobile-hidden{display:none}
 .robot-table-wrap{display:none !important}
 .robot-mobile-cards{display:flex}
-.robot-team-grid{grid-template-columns:1fr;gap:6px}
-.robot-team-slot{flex-direction:row;justify-content:space-between;align-items:center;padding:8px 12px}
+.robot-team-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.robot-team-slot{flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:7px 9px;min-width:0}
 .schedule-header-actions{width:100%;justify-content:space-between;gap:8px}
 .schedule-primary-actions{flex:1;display:flex;gap:8px}
 .schedule-primary-actions button{flex:1;min-height:44px;padding:10px 12px;font-size:.85rem}

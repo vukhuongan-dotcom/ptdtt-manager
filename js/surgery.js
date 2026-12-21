@@ -549,7 +549,7 @@ const SurgeryPage = {
                 const daySurgeries = rawDaySurgeries.filter(s => {
                     if (this._mobileQuickFilter === 'mine') {
                         if (!sessionStaffId) return false;
-                        return [s.mainSurgeon, s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3].some(id => Number(id) === sessionStaffId);
+                        return [s.mainSurgeon, s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4].some(id => Number(id) === sessionStaffId);
                     }
                     if (this._mobileQuickFilter === 'robot') {
                         return s.surgeryType === 'robot' || s.approachType === 'robot' || Boolean(s.robotCaseId);
@@ -573,7 +573,7 @@ const SurgeryPage = {
                         ${daySurgeries.length ? daySurgeries.map((s, idx) => {
                             const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
                             const mainDocName = Utils.getStaffName(s.mainSurgeon);
-                            const assistNames = [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]
+                            const assistNames = [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]
                                 .filter(Boolean)
                                 .map(aid => Utils.getStaffName(aid))
                                 .filter(Boolean);
@@ -646,7 +646,7 @@ const SurgeryPage = {
                                     ${s.diagnosis ? `<div class="surgery-card-diagnosis">${this._ico('clipboard', 13)} ${Utils.escapeHtml(s.diagnosis)}</div>` : ''}
                                     ${s.method ? `<div class="surgery-card-method">${this._ico('activity', 13)} ${Utils.escapeHtml(s.method)}</div>` : ''}
                                     <div class="surgery-card-footer">
-                                        <span class="surgery-card-surgeons">${this._ico('stethoscope', 13)} ${Utils.getStaffName(s.mainSurgeon)}${[s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3].filter(Boolean).length ? ' / Phụ: ' + [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3].filter(Boolean).map(aid => Utils.getStaffName(aid)).join(', ') : ''}</span>
+                                        <span class="surgery-card-surgeons">${this._ico('stethoscope', 13)} ${Utils.getStaffName(s.mainSurgeon)}${[s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4].filter(Boolean).length ? ' / Phụ: ' + [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4].filter(Boolean).map(aid => Utils.getStaffName(aid)).join(', ') : ''}</span>
                                     </div>
                                     ${canEdit ? `<div class="surg-card-actions">
                                         <button class="btn btn-secondary btn-sm btn-card-action" aria-label="Sửa ca mổ của bệnh nhân ${Utils.normalizePatientName(s.patientName)}" onclick="event.stopPropagation();SurgeryPage.openForm(${s.id})">${this._ico('edit', 13)} Sửa</button>
@@ -850,9 +850,13 @@ const SurgeryPage = {
                     <div class="surgery-detail-label">BS phụ 3</div>
                     <div class="surgery-detail-value">${s.assistSurgeon3 ? Utils.getStaffName(s.assistSurgeon3) : '—'}</div>
                 </div>
+                <div class="surgery-detail-row">
+                    <div class="surgery-detail-label">BS phụ 4</div>
+                    <div class="surgery-detail-value">${s.assistSurgeon4 ? Utils.getStaffName(s.assistSurgeon4) : '—'}</div>
+                </div>
                 ${(() => {
                     const rSlot = String(s.robotCaseSlot || s.robotSyncMeta?.caseSlot || (s.isFirstCase ? 'Ca 1' : '')).trim();
-                    const bvWarns = SurgeryPage._getRobotAssistTrucBvWarnings(s.date, rSlot, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]);
+                    const bvWarns = SurgeryPage._getRobotAssistTrucBvWarnings(s.date, rSlot, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]);
                     if (!bvWarns.length) return '';
                     const txt = bvWarns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
                     return `<div class="surgery-detail-row surgery-detail-row--warn">
@@ -2938,7 +2942,7 @@ const SurgeryPage = {
     _renderRobotTrucBvWarningBadge(s) {
         if (!s || (s.approachType !== 'robot' && s.surgeryType !== 'robot')) return '';
         const slotStr = String(s.robotCaseSlot || (s.robotSyncMeta && s.robotSyncMeta.caseSlot) || (s.isFirstCase ? 'Ca 1' : '')).trim();
-        const warns = this._getRobotAssistTrucBvWarnings(s.date, slotStr, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3]);
+        const warns = this._getRobotAssistTrucBvWarnings(s.date, slotStr, [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]);
         if (!warns.length) return '';
         const titleTxt = `Lưu ý trùng Trực BV (${slotStr}): ` + warns.map(w => `Phụ ${w.slot}: ${w.fullName || w.shortName}`).join(', ');
         const chipTxt = warns.map(w => `P${w.slot}: ${w.shortName || w.fullName}`).join(', ');
@@ -2958,7 +2962,7 @@ const SurgeryPage = {
         const conflicts = (isRobot && typeof SchedulePage !== 'undefined' && SchedulePage._getDutyConflictsForDate)
             ? SchedulePage._getDutyConflictsForDate(dateIso)
             : { trucKhoa: new Set(), trucBV: new Set() };
-        ['assistSurgeon1', 'assistSurgeon2', 'assistSurgeon3'].forEach(fname => {
+        ['assistSurgeon1', 'assistSurgeon2', 'assistSurgeon3', 'assistSurgeon4'].forEach(fname => {
             const sel = form.querySelector(`select[name="${fname}"]`);
             if (!sel) return;
             Array.from(sel.options).forEach(opt => {
@@ -3205,7 +3209,8 @@ const SurgeryPage = {
         const a1Val = form.querySelector('select[name="assistSurgeon1"]')?.value || null;
         const a2Val = form.querySelector('select[name="assistSurgeon2"]')?.value || null;
         const a3Val = form.querySelector('select[name="assistSurgeon3"]')?.value || null;
-        const trucBvWarns = this._getRobotAssistTrucBvWarnings(dateIso, slotVal, [a1Val, a2Val, a3Val]);
+        const a4Val = form.querySelector('select[name="assistSurgeon4"]')?.value || null;
+        const trucBvWarns = this._getRobotAssistTrucBvWarnings(dateIso, slotVal, [a1Val, a2Val, a3Val, a4Val]);
         const trucBvWarn = trucBvWarns.length
             ? (typeof SchedulePage !== 'undefined' && SchedulePage.formatRobotTrucBvWarningText
                 ? SchedulePage.formatRobotTrucBvWarningText(trucBvWarns, slotVal)
@@ -4862,8 +4867,8 @@ const SurgeryPage = {
         const myRoleLc = String((myStaffObj && myStaffObj.role) || session.role || '').toLowerCase();
         const isTrainee = (typeof SAP_TRAINEE_IDS !== 'undefined' && SAP_TRAINEE_IDS.has(mySid))
             || myRoleLc.includes('học viên') || myRoleLc.includes('nội trú');
-        const traineeDefaultAttending = { 45: 4, 46: 5, 16: 6, 44: 6, 50: 8, 43: 7, 47: 9, 48: 10 };
-        const attendingDefaultTrainee = { 1: 45, 2: 44, 4: 45, 5: 46, 6: 44, 7: 43, 8: 50, 9: 47, 10: 48, 11: 45, 12: 44 };
+        const traineeDefaultAttending = { 45: 4, 46: 5, 16: 6, 44: 6, 43: 7, 47: 9, 48: 10, 53: 2, 54: 6, 55: 9, 56: 10 };
+        const attendingDefaultTrainee = { 1: 45, 2: 53, 4: 44, 5: 46, 6: 54, 7: 43, 8: 48, 9: 47, 10: 56, 11: 45, 12: 53 };
         const effMainId = isTrainee ? (traineeDefaultAttending[mySid] || 4) : (mySid > 0 && mySid !== 3 ? mySid : 4);
         const effAssistId = isTrainee ? mySid : (attendingDefaultTrainee[effMainId] || 45);
         const isCol3Surgeon = [10, 11, 12].includes(effMainId);
@@ -5381,7 +5386,7 @@ const SurgeryPage = {
             ...(formObj.duration ? { duration: formObj.duration } : {}),
             ...(formObj.mainSurgeon ? { mainSurgeon: formObj.mainSurgeon } : {}),
             ...(formObj.assistSurgeon1 ? { assistSurgeon1: formObj.assistSurgeon1 } : {}),
-            ...(isRobotResched ? { assistSurgeon1: null, assistSurgeon2: null, assistSurgeon3: null } : {}),
+            ...(isRobotResched ? { assistSurgeon1: null, assistSurgeon2: null, assistSurgeon3: null, assistSurgeon4: null } : {}),
             ...(formObj.diagnosis ? { diagnosis: formObj.diagnosis } : {}),
             ...(formObj.method ? { method: formObj.method } : {}),
             ...(formObj.notes ? { notes: formObj.notes } : {}),
@@ -5653,23 +5658,27 @@ const SurgeryPage = {
             let assist1Val = f.get('assistSurgeon1') ? parseInt(f.get('assistSurgeon1'), 10) : null;
             let assist2Val = null;
             let assist3Val = null;
+            let assist4Val = null;
             if (approachType === 'robot') {
                 if (canEditRA) {
                     assist2Val = f.get('assistSurgeon2') ? parseInt(f.get('assistSurgeon2'), 10) : null;
                     assist3Val = f.get('assistSurgeon3') ? parseInt(f.get('assistSurgeon3'), 10) : null;
+                    assist4Val = f.get('assistSurgeon4') ? parseInt(f.get('assistSurgeon4'), 10) : null;
                 } else {
                     assist1Val = existingRec?.assistSurgeon1 ? parseInt(existingRec.assistSurgeon1, 10) : null;
                     assist2Val = existingRec?.assistSurgeon2 ? parseInt(existingRec.assistSurgeon2, 10) : null;
                     assist3Val = existingRec?.assistSurgeon3 ? parseInt(existingRec.assistSurgeon3, 10) : null;
+                    assist4Val = existingRec?.assistSurgeon4 ? parseInt(existingRec.assistSurgeon4, 10) : null;
                 }
                 if (existingRec && existingRec.date && surgeryDate && existingRec.date !== surgeryDate) {
                     assist1Val = null;
                     assist2Val = null;
                     assist3Val = null;
-                } else if (canEditRA && [assist1Val, assist2Val, assist3Val].some(Boolean)) {
-                    const chosenAssists = [assist1Val, assist2Val, assist3Val].filter(Boolean);
+                    assist4Val = null;
+                } else if (canEditRA && [assist1Val, assist2Val, assist3Val, assist4Val].some(Boolean)) {
+                    const chosenAssists = [assist1Val, assist2Val, assist3Val, assist4Val].filter(Boolean);
                     if (new Set(chosenAssists).size !== chosenAssists.length || (mainSurgVal && chosenAssists.includes(mainSurgVal))) {
-                        Toast.error('PTV chính và các BS phụ 1–3 trong cùng ca mổ không được trùng nhau.');
+                        Toast.error('PTV chính và các BS phụ 1–4 trong cùng ca mổ không được trùng nhau.');
                         restoreBtn();
                         return;
                     }
@@ -5688,7 +5697,7 @@ const SurgeryPage = {
                 ? this._getRobotAssistTrucBvWarnings(
                     surgeryDate,
                     robotCaseSlotVal || (!!f.get('isFirstCase') ? 'Ca 1' : ''),
-                    [assist1Val, assist2Val, assist3Val]
+                    [assist1Val, assist2Val, assist3Val, assist4Val]
                 )
                 : [];
 
@@ -5704,7 +5713,7 @@ const SurgeryPage = {
                 duration: durationVal,
                 mainSurgeon: mainSurgVal,
                 assistSurgeon1: assist1Val,
-                ...(approachType === 'robot' ? { assistSurgeon2: assist2Val, assistSurgeon3: assist3Val } : {}),
+                ...(approachType === 'robot' ? { assistSurgeon2: assist2Val, assistSurgeon3: assist3Val, assistSurgeon4: assist4Val } : {}),
                 diagnosis: f.get('diagnosis') || '',
                 method: f.get('method') || '',
                 ...(approachType === 'robot'

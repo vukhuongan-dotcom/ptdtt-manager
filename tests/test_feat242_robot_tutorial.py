@@ -318,7 +318,7 @@ class TestFeat242RobotTutorial(unittest.TestCase):
                     self.assertIn("Nội soi", s2_desc)
                     self.assertIn("Hinotori", s2_desc)
                     self.assertIn("6 ca/ngày", s2_desc)
-                    self.assertIn("Phụ 1–3", s2_desc)
+                    self.assertIn("Phụ 1–4", s2_desc)
                     self.assertIn("BS Minh", s2_desc)
                 spot_visible = page.evaluate("() => getComputedStyle(document.getElementById('rbt-tut-spotlight')).display !== 'none'")
                 self.assertTrue(spot_visible, f"Spotlight hidden at step {step_num}")

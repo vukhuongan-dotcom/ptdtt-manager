@@ -537,7 +537,7 @@ const SurgeryTutorial = {
             {
                 iconName: 'bot',
                 title: 'Bước 3: PTV Chính, Robot Hinotori & Lưu Lịch',
-                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–3 phân tầng (BS Tuyết Minh, Như Đức, Hoan hỗ trợ cả Phụ 1 & Phụ 2; BSNT Minh Khôi hỗ trợ cả Phụ 2 & Phụ 3, chặn chọn trùng) và khóa cứng Trực Khoa. Đã tắt chức năng in giấy giới thiệu P.CTXH (A5). Khi lên phòng mổ không làm được Robot, dùng nút "Chuyển đổi PP sau mổ" ngay trong Chi tiết ca / Điều phối Robot (cửa sổ 14 ngày; Ban Chủ nhiệm Khoa có ngoại lệ đối soát ca cũ).',
+                desc: 'Ca thường (Chương trình, Yêu cầu, Bán khẩn) chọn PTV Trong/Ngoài khoa và mở sẵn bắt buộc chọn BS phụ 1; ca Robot ẩn khối BS phụ 1 thường, chỉ dùng Hinotori (2 phòng ≤ 6 ca/ngày, ngưng Da Vinci ca mới), PTV chính hiện hành chỉ TS. BSCKII. Nguyễn Phú Hữu, Phụ 1–4 phân tầng (BS Tuyết Minh, Như Đức, Hoan hỗ trợ cả Phụ 1 & Phụ 2; BSNT Minh Khôi hỗ trợ cả Phụ 2 & Phụ 3; Phụ 3 = 6 BSNT năm 2+, Phụ 4 = 4 BSNT năm 1 tùy chọn, chặn chọn trùng) và khóa cứng Trực Khoa. BS. HV Đặng Cẩm Tú chuyển sang vai trò hỗ trợ (ẩn khỏi bộ chọn lịch). Đã tắt chức năng in giấy giới thiệu P.CTXH (A5). Khi lên phòng mổ không làm được Robot, dùng nút "Chuyển đổi PP sau mổ" ngay trong Chi tiết ca / Điều phối Robot (cửa sổ 14 ngày; Ban Chủ nhiệm Khoa có ngoại lệ đối soát ca cũ).',
                 targets: ['#surg-tutorial-btn', '#surg-mobile-more-btn', '#surgery-page .surgery-week-grid', '#surgery-page .page-header']
             }
         ];
@@ -911,13 +911,13 @@ const RobotTutorial = {
         const p = perms || (typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage._bootstrap?.permissions) || {};
         const sid = Number(typeof Auth !== 'undefined' && typeof Auth.getSession === 'function' ? Auth.getSession()?.staffId : 0);
         const roleSummary = p.isBcn
-            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–3 & lưu trữ)'
+            ? 'Ban Chủ nhiệm (Toàn quyền quy trình 5 bước, cấu hình Điều phối & BS tư vấn, phân công Phụ 1–4 & lưu trữ)'
             : (p.isConsultant
                 ? 'Bác sĩ tư vấn Robot (TS. Hữu / BS. An / BS. Hậu — Xếp lịch & chốt KQ: Mổ Robot / Chuyển Nội soi / Cân nhắc / Không mổ)'
                 : (p.isCoordinator
                     ? 'Điều phối viên Robot (BS Nguyện / BS Hoan: Xếp lịch TV, theo dõi lịch tuần & điều phối Robot/Nội soi)'
                     : (sid === 12
-                        ? 'Bác sĩ điều chỉnh lịch Robot & Phụ 1–3 (BS. Tuyết Minh — Đổi thứ tự Ca 1–3, sửa lịch mổ, gán Phụ 1–3 và gửi ca tư vấn)'
+                        ? 'Bác sĩ điều chỉnh lịch Robot & Phụ 1–4 (BS. Tuyết Minh — Đổi thứ tự Ca 1–3, sửa lịch mổ, gán Phụ 1–4 và gửi ca tư vấn)'
                         : (p.canCreateConsult
                             ? 'Bác sĩ khu vực (Gửi ca tư vấn đủ xét nghiệm + Phòng, theo dõi KQ sau TV & cho Xuất viện hẹn nhập lại)'
                             : 'Chỉ xem lịch Robot (Theo dõi lịch mổ tuần; SĐT bệnh nhân tự động ẩn)'))));
@@ -935,8 +935,8 @@ const RobotTutorial = {
             },
             {
                 iconName: 'stethoscope',
-                title: 'Tư Vấn, Xếp Lịch Hinotori & Phụ 1–3 Thống Nhất',
-                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; khi chốt mổ (Hinotori / chuyển Nội soi) hoặc tạo thẳng ca Robot sẽ mở biểu mẫu 3 bước thống nhất (Hinotori 2 phòng/ca, ≤ 6 ca/ngày, ngưng Da Vinci ca mới, bỏ Số nhập viện). Chọn trực tiếp Thứ tự ca Ca 1 / Ca 2 / Ca 3 ở Bước 1 để đồng bộ cả 3 tab (Lịch mổ tuần, Điều phối Robot, Phân công tuần; Ca 1 tự đánh dấu Ca đầu tiên). PTV chính Robot hiện hành chỉ TS. Hữu; BS Minh có quyền Sửa lịch & đổi thứ tự Ca 1–3, cùng Ban Chủ nhiệm bấm "Phụ 1–3" mở thẳng Bước 3 (BS Tuyết Minh, Như Đức, Hoan chọn được cả Phụ 1 & Phụ 2; BSNT Minh Khôi chọn được cả Phụ 2 & Phụ 3, chống trùng). Khi lên phòng mổ không thực hiện được Robot, bấm "Đổi PP thực tế" để chuyển sang Nội soi / Mổ mở đồng bộ 2 chiều sang Lịch mổ tuần & Thống kê (cửa sổ 14 ngày, BCN có ngoại lệ).`,
+                title: 'Tư Vấn, Xếp Lịch Hinotori & Phụ 1–4 Thống Nhất',
+                desc: `${consultCopy} Lịch TV hiển thị ca Sáng/Chiều; khi chốt mổ (Hinotori / chuyển Nội soi) hoặc tạo thẳng ca Robot sẽ mở biểu mẫu 3 bước thống nhất (Hinotori 2 phòng/ca, ≤ 6 ca/ngày, ngưng Da Vinci ca mới, bỏ Số nhập viện). Chọn trực tiếp Thứ tự ca Ca 1 / Ca 2 / Ca 3 ở Bước 1 để đồng bộ cả 3 tab (Lịch mổ tuần, Điều phối Robot, Phân công tuần; Ca 1 tự đánh dấu Ca đầu tiên). PTV chính Robot hiện hành chỉ TS. Hữu; BS Minh có quyền Sửa lịch & đổi thứ tự Ca 1–3, cùng Ban Chủ nhiệm bấm "Phụ 1–4" mở thẳng Bước 3 (BS Tuyết Minh, Như Đức, Hoan chọn được cả Phụ 1 & Phụ 2; BSNT Minh Khôi chọn được cả Phụ 2 & Phụ 3; Phụ 3 = 6 BSNT năm 2+, Phụ 4 = 4 BSNT năm 1 tùy chọn, chống trùng). Khi lên phòng mổ không thực hiện được Robot, bấm "Đổi PP thực tế" để chuyển sang Nội soi / Mổ mở đồng bộ 2 chiều sang Lịch mổ tuần & Thống kê (cửa sổ 14 ngày, BCN có ngoại lệ).`,
                 targets: ['#robot-schedule-page .rbt-subtabs-wrap', '#robot-schedule-page .rbt-consult-split', '#robot-schedule-page .rbt-header']
             },
             {
@@ -1325,9 +1325,9 @@ const ScheduleTutorial = {
         const sid = Number(session?.staffId || 0);
         const canEditRobot = this._isAutoTargetUser();
         const roleIntro = sid === 12
-            ? 'Chào BS. Tuyết Minh — Bạn phụ trách phân công bác sĩ hàng tuần và Phụ 1–3 ca mổ Robot.'
+            ? 'Chào BS. Tuyết Minh — Bạn phụ trách phân công bác sĩ hàng tuần (Mổ 12 ô/ngày, 2 kíp Thứ 7 5 BSNT/kíp) và Phụ 1–4 ca mổ Robot.'
             : (canEditRobot
-                ? 'Ban Chủ nhiệm Khoa — Toàn quyền lập lịch phân công tuần & điều phối Phụ 1–3 Robot.'
+                ? 'Ban Chủ nhiệm Khoa — Toàn quyền lập lịch phân công tuần (10 BSNT trực 2/ngày, Mổ 12 ô) & điều phối Phụ 1–4 Robot.'
                 : (sid === 3
                     ? 'Điều dưỡng Trưởng — Phụ trách khối Trực Đ.D; lưu lịch an toàn, không ghi đè dữ liệu mổ Robot.'
                     : 'Chế độ xem lịch tuần — Theo dõi lịch trực khoa, phòng khám, ca Robot và xuất ảnh.'));
@@ -1347,8 +1347,8 @@ const ScheduleTutorial = {
             },
             {
                 iconName: 'save',
-                title: 'Phân Công Phụ 1–3 (Bước 3), Xuất Ảnh Zalo & Xem Lại Hướng Dẫn',
-                desc: 'Bấm "Phụ 1–3" để mở thẳng Bước 3 của biểu mẫu mổ thống nhất (mở khóa đủ 3 tab, phân tầng P1/P2/P3), bấm "Lưu lịch" và "Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm "Hướng dẫn" (hoặc menu "⋮") để xem lại.',
+                title: 'Phân Công Phụ 1–4 (Bước 3), Xuất Ảnh Zalo & Xem Lại Hướng Dẫn',
+                desc: 'Bấm "Phụ 1–4" để mở thẳng Bước 3 của biểu mẫu mổ thống nhất (mở khóa đủ 3 tab, phân tầng P1/P2, P3 = 6 BSNT năm 2+, P4 = 4 BSNT năm 1 tùy chọn), bấm "Lưu lịch" và "Robot" để xuất ảnh gửi Zalo. Hướng dẫn chỉ tự mở lần đầu — bấm "Hướng dẫn" (hoặc menu "⋮") để xem lại.',
                 targets: ['#sched-tutorial-btn', '#export-robot-btn', '#sched-mobile-more-btn', '#schedule-page .page-header']
             }
         ];

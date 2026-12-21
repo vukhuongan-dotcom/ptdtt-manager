@@ -368,7 +368,7 @@ class TestBug280ScheduleRobotFullWeekBsMinh(unittest.TestCase):
                 self.assertEqual(info["rowCount"], 4, f"Expected all 4 week cases, got {info}")
                 self.assertIn("Tuần: 4 ca", info["badge"])
                 self.assertTrue(info["hasBtn"] and info["btnInViewport"], f"Edit button missing/clipped: {info}")
-                self.assertEqual(info["editCellCount"], 12)  # 4 rows x 3 Phu columns
+                self.assertEqual(info["editCellCount"], 16)  # 4 rows x 4 Phu columns
                 self.assertLessEqual(info["overflow"], 0)
 
                 # Click directly on a Phu 1-3 cell of row 9502 (T3) -> opens UnifiedSurgeryForm Step 3 (unlocked 3-step)

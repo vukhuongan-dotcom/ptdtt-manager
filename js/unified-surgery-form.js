@@ -59,10 +59,17 @@
     // Note: in db.json: 10 = BSCKI Trần Như Đức, 11 = BSCKI Lê Văn Hoan, 12 = BSCKI Phạm Thị Tuyết Minh, 46 = BSNT Nguyễn Ngọc Minh Khôi
     var ROBOT_ASSIST_SLOT_POOLS = {
         1: [7, 8, 6, 9, 2, 12, 10, 11],   // Phụ 1: Phú, Quy, Nguyện, Minh Đức, An, Tuyết Minh, Như Đức, Hoan (FEAT-352)
-        2: [11, 12, 10, 46]   // Phụ 2: Hoan, Tuyết Minh, Như Đức, Minh Khôi
-        // Phụ 3: các BSNT & Học viên active còn lại + BS. Minh Khôi (46) được phép cả Phụ 2 & Phụ 3 (FEAT-348)
+        2: [11, 12, 10, 46],              // Phụ 2: Hoan, Tuyết Minh, Như Đức, Minh Khôi
+        3: [43, 44, 45, 46, 47, 48],      // Phụ 3: 6 BSNT năm 2+ (FEAT-362)
+        4: [53, 54, 55, 56]               // Phụ 4: 4 BSNT năm 1 (FEAT-362, tùy chọn)
     };
     var ROBOT_ASSIST_DUAL_2_3_IDS = [46];
+    var EXCLUDED_CLINICAL_SCHEDULE_IDS = [50]; // FEAT-362: BS. HV Đặng Cẩm Tú chuyển sang vai trò hỗ trợ
+
+    function isExcludedFromClinicalSchedule(st) {
+        if (!st) return false;
+        return st.excludeFromSchedule === true || EXCLUDED_CLINICAL_SCHEDULE_IDS.indexOf(Number(st.id)) >= 0;
+    }
 
     var ROBOT_MAX_PER_DAY = 6;
     var ROBOT_STD_WARN_THRESHOLD = 4;
@@ -360,6 +367,7 @@
             assist1: null,
             assist2: null,
             assist3: null,
+            assist4: null,
             a1Search: '',
             notes: '',
             dupOverrideMode: '', // '' | 'different_patient' | 'staged_procedure'
@@ -384,7 +392,9 @@
         ROBOT_EXPANSION_MAIN_IDS: ROBOT_EXPANSION_MAIN_IDS.slice(),
         ROBOT_ASSIST_SLOT_POOLS: {
             1: ROBOT_ASSIST_SLOT_POOLS[1].slice(),
-            2: ROBOT_ASSIST_SLOT_POOLS[2].slice()
+            2: ROBOT_ASSIST_SLOT_POOLS[2].slice(),
+            3: ROBOT_ASSIST_SLOT_POOLS[3].slice(),
+            4: ROBOT_ASSIST_SLOT_POOLS[4].slice()
         },
         ROBOT_ASSIST_DUAL_2_3_IDS: ROBOT_ASSIST_DUAL_2_3_IDS.slice(),
 
@@ -459,7 +469,7 @@
                 });
             }
             return raw.filter(function (st) {
-                return isStaffActive(st) && isDoctorRole(st);
+                return isStaffActive(st) && isDoctorRole(st) && !isExcludedFromClinicalSchedule(st);
             }).map(function (st) {
                 return {
                     id: Number(st.id),
@@ -505,7 +515,25 @@
             if (id == null || id === '') return null;
             var nid = Number(id);
             var map = this._getAllDoctorsMap();
-            return map[nid] || null;
+            if (map[nid]) return map[nid];
+            // Fallback for historical/support staff records excluded from active pickers
+            var raw = Array.isArray(this._opts.staff)
+                ? this._opts.staff
+                : (_Store() && typeof _Store().getAll === 'function' ? _Store().getAll('staff') : []);
+            if (Array.isArray(raw)) {
+                var hit = raw.find(function (st) { return Number(st.id) === nid; });
+                if (hit) {
+                    return {
+                        id: nid,
+                        name: formatStaffName(hit),
+                        short: shortStaffName(hit),
+                        role: hit.role || 'Bác sĩ',
+                        scope: 'khoa',
+                        isTrainee: isTraineeDoctor(hit)
+                    };
+                }
+            }
+            return null;
         },
 
         _getAllowedRobotMainIds: function () {
@@ -871,26 +899,48 @@
             var docs = this._getInternalDoctors();
             var poolIds1 = this.ROBOT_ASSIST_SLOT_POOLS[1] || [];
             var poolIds2 = this.ROBOT_ASSIST_SLOT_POOLS[2] || [];
-            var list;
+            var poolIds3 = this.ROBOT_ASSIST_SLOT_POOLS[3] || ROBOT_ASSIST_SLOT_POOLS[3];
+            var poolIds4 = this.ROBOT_ASSIST_SLOT_POOLS[4] || ROBOT_ASSIST_SLOT_POOLS[4];
+            var list = [];
 
             if (slotNum === 1 || slotNum === 2) {
                 var targetIds = slotNum === 1 ? poolIds1 : poolIds2;
-                list = [];
                 targetIds.forEach(function (tid) {
                     var hit = docs.find(function (d) { return d.id === Number(tid); });
                     if (hit) list.push(hit);
                 });
-            } else {
-                // Slot 3 (dynamic): remaining active BSNT & Học viên, excluding Slot 2 pool EXCEPT dual 2/3 IDs (BS. Minh Khôi = 46)
-                var dualIds = Array.isArray(this.ROBOT_ASSIST_DUAL_2_3_IDS) ? this.ROBOT_ASSIST_DUAL_2_3_IDS.map(Number) : ROBOT_ASSIST_DUAL_2_3_IDS;
-                list = docs.filter(function (d) {
-                    return d.isTrainee && (poolIds2.indexOf(d.id) < 0 || dualIds.indexOf(d.id) >= 0);
+            } else if (slotNum === 3) {
+                // Slot 3: đúng 6 BSNT năm 2+ (Phú, Kiệt, Luân, Khôi, Sang, Thành) — giữ #46 dual 2/3, loại #50 và 4 BSNT năm 1
+                poolIds3.forEach(function (tid) {
+                    var hit = docs.find(function (d) { return d.id === Number(tid); });
+                    if (hit) list.push(hit);
                 });
+            } else {
+                // Slot 4: 4 BSNT năm 1 (Hiếu, Khánh Duy, Tình, Anh Phương) + BSNT/HV mới từ 21/12/2026
+                poolIds4.forEach(function (tid) {
+                    var hit = docs.find(function (d) { return d.id === Number(tid); });
+                    if (hit) list.push(hit);
+                });
+                var rawStaff = Array.isArray(this._opts.staff)
+                    ? this._opts.staff
+                    : (_Store() && typeof _Store().getAll === 'function' ? _Store().getAll('staff') : []);
+                if (Array.isArray(rawStaff)) {
+                    rawStaff.forEach(function (st) {
+                        var sid = Number(st.id);
+                        if (isStaffActive(st) && !isExcludedFromClinicalSchedule(st) && isTraineeDoctor(st) &&
+                            poolIds1.indexOf(sid) < 0 && poolIds2.indexOf(sid) < 0 && poolIds3.indexOf(sid) < 0 &&
+                            String(st.startDate || '') >= '2026-12-21' &&
+                            !list.some(function (x) { return x.id === sid; })) {
+                            var docObj = docs.find(function (d) { return d.id === sid; });
+                            if (docObj) list.push(docObj);
+                        }
+                    });
+                }
             }
 
             return list.filter(function (d) {
                 if (d.id === Number(self.state.mainSurgeonId)) return false;
-                for (var s = 1; s <= 3; s++) {
+                for (var s = 1; s <= 4; s++) {
                     if (s !== slotNum && Number(self.state['assist' + s]) === d.id) return false;
                 }
                 return true;
@@ -969,6 +1019,7 @@
             st.assist1 = rec.assistSurgeon1 != null ? Number(rec.assistSurgeon1) : (rec.assist1 != null ? Number(rec.assist1) : null);
             st.assist2 = rec.assistSurgeon2 != null ? Number(rec.assistSurgeon2) : (rec.assist2 != null ? Number(rec.assist2) : null);
             st.assist3 = rec.assistSurgeon3 != null ? Number(rec.assistSurgeon3) : (rec.assist3 != null ? Number(rec.assist3) : null);
+            st.assist4 = rec.assistSurgeon4 != null ? Number(rec.assistSurgeon4) : (rec.assist4 != null ? Number(rec.assist4) : null);
             st.a1Search = '';
             st.notes = rec.notes || '';
             st.legacyRobotSystem = (isRobot && rec.robotSystem === 'D') ? 'D' : '';
@@ -1287,10 +1338,10 @@
                 '  </div>' +
                 '  <div id="usf-robot-assist-wrap" class="ds-doc-box" hidden>' +
                 '    <div class="ds-doc-toolbar">' +
-                '      <span class="ds-label">Phân công Phụ 1–3 Robot (BS Minh / BCN)</span>' +
+                '      <span class="ds-label">Phân công Phụ 1–4 Robot (BS Minh / BCN)</span>' +
                 '    </div>' +
                 '    <div id="usf-robot-assist-locked" class="ds-banner ds-banner-info" hidden>' +
-                '      <div class="ds-banner-head">' + ICON_PATHS.lock + '<span>Phân công Phụ 1–3 ca Robot do BS Minh / Ban Chủ nhiệm phụ trách.</span></div>' +
+                '      <div class="ds-banner-head">' + ICON_PATHS.lock + '<span>Phân công Phụ 1–4 ca Robot do BS Minh / Ban Chủ nhiệm phụ trách.</span></div>' +
                 '    </div>' +
                 '    <div id="usf-robot-assist-slots"></div>' +
                 '  </div>' +
@@ -1555,6 +1606,7 @@
                 this.state.duration = '';
                 this.state.assist2 = null;
                 this.state.assist3 = null;
+                this.state.assist4 = null;
                 this.state.legacyRobotSystem = '';
             }
             this._renderAll();
@@ -2122,6 +2174,7 @@
                     if (Number(self.state.assist1) === id) self.state.assist1 = null;
                     if (Number(self.state.assist2) === id) self.state.assist2 = null;
                     if (Number(self.state.assist3) === id) self.state.assist3 = null;
+                    if (Number(self.state.assist4) === id) self.state.assist4 = null;
                     self._renderStep3();
                     self._renderFooter();
                 });
@@ -2176,9 +2229,10 @@
                     var slotLabels = {
                         1: 'Phụ 1 (Phú · Quy · Nguyện · Minh Đức · An · Tuyết Minh · Như Đức · Hoan)',
                         2: 'Phụ 2 (Hoan · Tuyết Minh · Như Đức · Minh Khôi)',
-                        3: 'Phụ 3 (Các BSNT & Học viên còn lại)'
+                        3: 'Phụ 3 (BSNT năm 2+: Phú · Kiệt · Luân · Khôi · Sang · Thành)',
+                        4: 'Phụ 4 (BSNT năm 1: Hiếu · Khánh Duy · Tình · Anh Phương — tùy chọn)'
                     };
-                    slotsHost.innerHTML = [1, 2, 3].map(function (slot) {
+                    slotsHost.innerHTML = [1, 2, 3, 4].map(function (slot) {
                         var pickedId = Number(self.state['assist' + slot] || 0);
                         var pickedDoc = pickedId ? self._getDoctorById(pickedId) : null;
                         var pool = self._getRobotAssistPool(slot);
@@ -2204,12 +2258,12 @@
                         });
                     });
                 } else {
-                    var summary = [1, 2, 3].map(function (s) {
+                    var summary = [1, 2, 3, 4].map(function (s) {
                         var d = self.state['assist' + s] ? self._getDoctorById(self.state['assist' + s]) : null;
                         return 'Phụ ' + s + ': ' + (d ? d.name : '—');
                     }).join(' · ');
                     this._q('usf-robot-assist-locked').querySelector('span').textContent =
-                        'Phân công Phụ 1–3 ca Robot do BS Minh / Ban Chủ nhiệm phụ trách. Hiện tại: ' + summary;
+                        'Phân công Phụ 1–4 ca Robot do BS Minh / Ban Chủ nhiệm phụ trách. Hiện tại: ' + summary;
                 }
             }
 
@@ -2251,7 +2305,7 @@
             if (conflicts.trucBV.has(doc.id)) {
                 msgs.push(doc.name + ' đang có lịch Trực BV ngày ' + fmtDateVi(this.state.date) + ' (cảnh báo mềm, vẫn cho phép lưu).');
             }
-            [this.state.assist1, this.state.assist2, this.state.assist3].forEach(function (aid, idx) {
+            [this.state.assist1, this.state.assist2, this.state.assist3, this.state.assist4].forEach(function (aid, idx) {
                 if (!aid) return;
                 var nid = Number(aid);
                 if (conflicts.trucBV.has(nid)) {
@@ -2379,7 +2433,7 @@
                 if (!isRobot && !this.state.assist1) {
                     errs.push('Chọn bác sĩ phụ 1');
                 }
-                var chosen = [this.state.assist1, this.state.assist2, this.state.assist3]
+                var chosen = [this.state.assist1, this.state.assist2, this.state.assist3, this.state.assist4]
                     .map(function (x) { return Number(x || 0); })
                     .filter(Boolean);
                 if (mainId && chosen.indexOf(mainId) >= 0) {
@@ -2388,7 +2442,7 @@
                 var uniq = {};
                 for (var i = 0; i < chosen.length; i++) {
                     if (uniq[chosen[i]]) {
-                        errs.push('Các BS phụ 1–3 không được trùng nhau');
+                        errs.push('Các BS phụ 1–4 không được trùng nhau');
                         break;
                     }
                     uniq[chosen[i]] = true;
@@ -2473,6 +2527,7 @@
                 payload.phone = this.state.phone.trim();
                 payload.assistSurgeon2 = this.state.assist2 ? Number(this.state.assist2) : null;
                 payload.assistSurgeon3 = this.state.assist3 ? Number(this.state.assist3) : null;
+                payload.assistSurgeon4 = this.state.assist4 ? Number(this.state.assist4) : null;
             }
 
             if (this.state.dupOverrideMode) {

@@ -343,7 +343,7 @@ class TestFeat264ScheduleTutorialBsMinh(unittest.TestCase):
             # Walk steps 2..3 and verify clinical rules content
             expected_keywords = {
                 2: ("chính thức", "Hinotori", "6 ca/ngày", "Trực khoa"),
-                3: ("Phụ 1–3", "Bước 3"),
+                3: ("Phụ 1–4", "Bước 3"),
             }
             for step_num in range(2, 4):
                 page.click("#sched-tut-next-btn")

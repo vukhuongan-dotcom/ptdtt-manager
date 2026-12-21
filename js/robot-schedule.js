@@ -116,7 +116,10 @@
     const ROBOT_CERTIFIED_MAIN_IDS_FALLBACK = [1];
     const ROBOT_ASSIST_POOL_1_FALLBACK = [7, 8, 6, 9, 2, 12, 10, 11]; // FEAT-352: + Tuyết Minh (12), Như Đức (10), Hoan (11)
     const ROBOT_ASSIST_POOL_2_FALLBACK = [11, 12, 10, 46];
+    const ROBOT_ASSIST_POOL_3_FALLBACK = [43, 44, 45, 46, 47, 48]; // FEAT-362: 6 BSNT năm 2+
+    const ROBOT_ASSIST_POOL_4_FALLBACK = [53, 54, 55, 56];         // FEAT-362: 4 BSNT năm 1
     const ROBOT_ASSIST_DUAL_2_3_FALLBACK = [46]; // FEAT-348: BSNT Nguyễn Ngọc Minh Khôi được phép cả Phụ 2 & Phụ 3
+    const EXCLUDED_CLINICAL_SCHEDULE_IDS = new Set([50]); // FEAT-362: BS. HV Đặng Cẩm Tú chuyển sang vai trò hỗ trợ
     const CONVERSION_REASON_PRESETS = [
         'Khối u xâm lấn / dính nhiều',
         'Sự cố kỹ thuật hệ thống Robot',
@@ -532,7 +535,7 @@
             const isRobot = rc.status === 'da_xep_robot' || rc.scheduledApproach === 'robot';
             if (!isRobot) return [];
             const slotStr = String(rc.caseSlot || rc.robotCaseSlot || (rc.robotSyncMeta && rc.robotSyncMeta.caseSlot) || '').trim();
-            const assists = assistOverride || [rc.assistSurgeon1, rc.assistSurgeon2, rc.assistSurgeon3];
+            const assists = assistOverride || [rc.assistSurgeon1, rc.assistSurgeon2, rc.assistSurgeon3, rc.assistSurgeon4];
             if (typeof SchedulePage !== 'undefined' && typeof SchedulePage.getRobotAssistTrucBvWarnings === 'function') {
                 return SchedulePage.getRobotAssistTrucBvWarnings(rc.surgeryDate || '', slotStr, assists);
             }
@@ -550,7 +553,7 @@
 
         _assistSummaryText(rc) {
             if (!rc) return '';
-            const ids = [rc.assistSurgeon1, rc.assistSurgeon2, rc.assistSurgeon3].filter(x => Number(x) > 0);
+            const ids = [rc.assistSurgeon1, rc.assistSurgeon2, rc.assistSurgeon3, rc.assistSurgeon4].filter(x => Number(x) > 0);
             if (!ids.length) return '';
             const names = ids.map((sid, idx) => {
                 let nm = (typeof Utils !== 'undefined' && Utils.getStaffName) ? Utils.getStaffName(sid) : '';
@@ -1883,14 +1886,14 @@
                     <div class="rbt-case-name">${escUpper(c.patientName)} ${c.birthYear ? `(${esc(c.birthYear)})` : ''}</div>
                     <div class="rbt-case-meta">
                         <div><strong>PTV:</strong> ${esc(this._surgeonDisplay(c))}</div>
-                        ${isRobot ? `<div><strong>Phụ 1–3:</strong> ${esc(this._assistSummaryText(c) || 'Chưa phân công')} ${this._renderRobotTrucBvBadgeHtml(c)}</div>` : ''}
+                        ${isRobot ? `<div><strong>Phụ 1–4:</strong> ${esc(this._assistSummaryText(c) || 'Chưa phân công')} ${this._renderRobotTrucBvBadgeHtml(c)}</div>` : ''}
                         <div><strong>PP:</strong> ${esc(c.robotProcedure || c.diagnosis || '—')} ${isRobot && typeof SurgeryPage !== 'undefined' && SurgeryPage._renderRobotCardDvktBadgeHtml ? SurgeryPage._renderRobotCardDvktBadgeHtml({ ...c, approachType: 'robot', method: c.robotProcedure }) : ''}</div>
                         ${!compact && apBadge ? `<div>${apBadge}</div>` : ''}
                     </div>
                     <div class="rbt-card-actions">
                         <button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_detail" data-rbt-code="${esc(code)}">Chi tiết</button>
                         ${isRobot ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_print_single" data-rbt-code="${esc(code)}">${_ico('printer', 13)} In A5</button>` : ''}
-                        ${isRobot && this._canEditRobotAssistants() ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 13)} Phụ 1–3</button>` : ''}
+                        ${isRobot && this._canEditRobotAssistants() ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 13)} Phụ 1–4</button>` : ''}
                         ${p.canEditSchedule ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_edit_schedule" data-rbt-code="${esc(code)}">Sửa lịch</button>` : ''}
                         ${isRobot && this.canConvertRobotCase(c) ? `<button type="button" class="btn btn-secondary rbt-btn-xs" data-rbt-action="open_convert_approach" data-rbt-code="${esc(code)}">🔄 Đổi PP thực tế</button>` : ''}
                         ${p.canManageInpatientWait && c.inpatientState !== 'xuat_vien_cho'
@@ -2956,25 +2959,47 @@
             const p2 = (typeof UnifiedSurgeryForm !== 'undefined' && UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS && Array.isArray(UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[2]))
                 ? UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[2]
                 : ROBOT_ASSIST_POOL_2_FALLBACK;
+            const p3 = (typeof UnifiedSurgeryForm !== 'undefined' && UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS && Array.isArray(UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[3]))
+                ? UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[3]
+                : ROBOT_ASSIST_POOL_3_FALLBACK;
+            const p4 = (typeof UnifiedSurgeryForm !== 'undefined' && UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS && Array.isArray(UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[4]))
+                ? UnifiedSurgeryForm.ROBOT_ASSIST_SLOT_POOLS[4]
+                : ROBOT_ASSIST_POOL_4_FALLBACK;
             const dual23 = (typeof UnifiedSurgeryForm !== 'undefined' && Array.isArray(UnifiedSurgeryForm.ROBOT_ASSIST_DUAL_2_3_IDS))
                 ? UnifiedSurgeryForm.ROBOT_ASSIST_DUAL_2_3_IDS.map(Number)
                 : ROBOT_ASSIST_DUAL_2_3_FALLBACK;
+            const isExcluded = (st) => !st || st.excludeFromSchedule === true || EXCLUDED_CLINICAL_SCHEDULE_IDS.has(Number(st.id));
             const isActiveTrainee = (st) => {
-                if (!st) return false;
+                if (isExcluded(st)) return false;
                 const role = String(st.role || '').toLowerCase();
                 return role.includes('bsnt') || role.includes('nội trú') || role.includes('học viên') || role.includes('hv') || st.isTrainee === true;
             };
+            const eligibleStaff = staffList.filter(st => !isExcluded(st));
             let pool = [];
             if (slotNum === 1 || slotNum === 2) {
                 const ids = slotNum === 1 ? p1 : p2;
                 ids.forEach(tid => {
-                    const hit = staffList.find(st => Number(st.id) === Number(tid));
+                    const hit = eligibleStaff.find(st => Number(st.id) === Number(tid));
+                    if (hit) pool.push(hit);
+                });
+            } else if (slotNum === 3) {
+                p3.forEach(tid => {
+                    const hit = eligibleStaff.find(st => Number(st.id) === Number(tid));
                     if (hit) pool.push(hit);
                 });
             } else {
-                pool = staffList.filter(st => isActiveTrainee(st) && (!p2.includes(Number(st.id)) || dual23.includes(Number(st.id))));
+                p4.forEach(tid => {
+                    const hit = eligibleStaff.find(st => Number(st.id) === Number(tid));
+                    if (hit) pool.push(hit);
+                });
+                eligibleStaff.forEach(st => {
+                    const sid = Number(st.id);
+                    if (isActiveTrainee(st) && !p1.includes(sid) && !p2.includes(sid) && !p3.includes(sid) && String(st.startDate || '') >= '2026-12-21' && !pool.some(x => Number(x.id) === sid)) {
+                        pool.push(st);
+                    }
+                });
             }
-            if (!pool.length) pool = staffList;
+            if (!pool.length) pool = eligibleStaff;
             const curVal = Number(currentIds[slotNum - 1] || 0);
             if (curVal && !pool.some(st => Number(st.id) === curVal)) {
                 const existing = staffList.find(st => Number(st.id) === curVal);
@@ -4052,7 +4077,7 @@
             }
             if (rc.status === 'da_xep_robot') {
                 if (this._canEditRobotAssistants()) {
-                    footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–3</button>`);
+                    footerBtns.push(`<button type="button" class="btn btn-primary" data-rbt-action="open_edit_assistants" data-rbt-code="${esc(code)}">${_ico('users', 14)} Phân công Phụ 1–4</button>`);
                 }
             }
             if (p.canScheduleConsult && ['cho_xep_tu_van', 'da_xep_tu_van', 'can_nhac'].includes(rc.status)) {
@@ -4410,7 +4435,7 @@
             const rc = this._findCase(code);
             if (!rc) return;
             if (!this._canEditRobotAssistants()) {
-                notifyToast('Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–3 ca mổ Robot.', 'error');
+                notifyToast('Chỉ BS Minh và Ban Chủ nhiệm Khoa mới có quyền phân công Phụ 1–4 ca mổ Robot.', 'error');
                 return;
             }
             const linked = this._resolveLinkedSurgery(rc);
@@ -4431,7 +4456,7 @@
                 ? SchedulePage._getDutyConflictsForDate(rc.surgeryDate || '')
                 : { trucKhoa: new Set(), trucBV: new Set() };
             const mainInt = Number(rc.mainSurgeonId || 0);
-            const curIds = [rc.assistSurgeon1, rc.assistSurgeon2, rc.assistSurgeon3];
+            const curIds = [rc.assistSurgeon1, rc.assistSurgeon2, rc.assistSurgeon3, rc.assistSurgeon4];
             const slotStr = String(rc.caseSlot || rc.robotCaseSlot || (rc.robotSyncMeta && rc.robotSyncMeta.caseSlot) || '').trim();
             const buildOpts = (slotNum, curVal) => {
                 const pool = this._getRobotAssistPoolForSlot(slotNum, docs, mainInt, curIds);
@@ -4463,19 +4488,23 @@
                     <select id="rbt-ast-2" class="form-input">${buildOpts(2, rc.assistSurgeon2)}</select>
                 </div>
                 <div class="rbt-form-grid--full">
-                    <label class="form-label" for="rbt-ast-3">Bác sĩ phụ 3 (BSNT / Học viên)</label>
+                    <label class="form-label" for="rbt-ast-3">Bác sĩ phụ 3 (BSNT năm 2+)</label>
                     <select id="rbt-ast-3" class="form-input">${buildOpts(3, rc.assistSurgeon3)}</select>
+                </div>
+                <div class="rbt-form-grid--full">
+                    <label class="form-label" for="rbt-ast-4">Bác sĩ phụ 4 (BSNT năm 1 — tùy chọn)</label>
+                    <select id="rbt-ast-4" class="form-input">${buildOpts(4, rc.assistSurgeon4)}</select>
                 </div>
             </div>
             <div id="rbt-ast-trucbv-warn" class="surg-col-hint is-warn" role="status" style="margin-top:10px;display:none;"></div>`;
             const footer = `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_robot_assistants" data-rbt-code="${esc(code)}">${_ico('save', 15)} Lưu Phụ 1–3</button>`;
+                <button type="button" class="btn btn-primary" data-rbt-primary-submit="1" data-rbt-action="submit_robot_assistants" data-rbt-code="${esc(code)}">${_ico('save', 15)} Lưu Phụ 1–4</button>`;
             this._markModalOpen('edit_assistants', code);
-            openRobotModal(`Phân công Phụ 1–3 (${code})`, html, footer, { size: 'md', mode: 'edit_assistants' });
+            openRobotModal(`Phân công Phụ 1–4 (${code})`, html, footer, { size: 'md', mode: 'edit_assistants' });
             const refreshWarn = () => {
                 const warnBox = document.getElementById('rbt-ast-trucbv-warn');
                 if (!warnBox) return;
-                const ids = [1, 2, 3].map(i => document.getElementById(`rbt-ast-${i}`)?.value || null);
+                const ids = [1, 2, 3, 4].map(i => document.getElementById(`rbt-ast-${i}`)?.value || null);
                 const warns = this._robotCaseTrucBvWarnings(rc, ids);
                 const msg = (typeof SchedulePage !== 'undefined' && SchedulePage.formatRobotTrucBvWarningText)
                     ? SchedulePage.formatRobotTrucBvWarningText(warns, slotStr)
@@ -4483,7 +4512,7 @@
                 warnBox.innerHTML = msg;
                 warnBox.style.display = msg ? '' : 'none';
             };
-            ['rbt-ast-1', 'rbt-ast-2', 'rbt-ast-3'].forEach(id => {
+            ['rbt-ast-1', 'rbt-ast-2', 'rbt-ast-3', 'rbt-ast-4'].forEach(id => {
                 document.getElementById(id)?.addEventListener('change', refreshWarn);
             });
             refreshWarn();
@@ -4495,9 +4524,10 @@
             const a1 = document.getElementById('rbt-ast-1')?.value ? Number(document.getElementById('rbt-ast-1').value) : null;
             const a2 = document.getElementById('rbt-ast-2')?.value ? Number(document.getElementById('rbt-ast-2').value) : null;
             const a3 = document.getElementById('rbt-ast-3')?.value ? Number(document.getElementById('rbt-ast-3').value) : null;
-            const chosen = [a1, a2, a3].filter(Boolean);
+            const a4 = document.getElementById('rbt-ast-4')?.value ? Number(document.getElementById('rbt-ast-4').value) : null;
+            const chosen = [a1, a2, a3, a4].filter(Boolean);
             if (new Set(chosen).size !== chosen.length || (rc.mainSurgeonId && chosen.includes(Number(rc.mainSurgeonId)))) {
-                notifyToast('PTV chính và các BS phụ 1–3 trong cùng ca mổ không được trùng nhau.', 'error');
+                notifyToast('PTV chính và các BS phụ 1–4 trong cùng ca mổ không được trùng nhau.', 'error');
                 return;
             }
             if (btnEl) btnEl.disabled = true;
@@ -4507,7 +4537,8 @@
                     robotCaseCode: code,
                     assistSurgeon1: a1,
                     assistSurgeon2: a2,
-                    assistSurgeon3: a3
+                    assistSurgeon3: a3,
+                    assistSurgeon4: a4
                 };
                 const res = (typeof Store !== 'undefined' && typeof Store.patchRobotAssistants === 'function')
                     ? await Store.patchRobotAssistants(payload)
@@ -4516,10 +4547,10 @@
                     this._upsertCaseInMemory(res.case, res.davinciSummary);
                 }
                 if (typeof Modal !== 'undefined' && Modal.close) Modal.close(true);
-                notifyToast('Đã cập nhật Phụ 1–3 đồng bộ 3 tab!', 'success');
+                notifyToast('Đã cập nhật Phụ 1–4 đồng bộ 3 tab!', 'success');
                 const bvWarns = (Array.isArray(res?.dutyWarnings) && res.dutyWarnings.length)
                     ? res.dutyWarnings
-                    : this._robotCaseTrucBvWarnings(res?.case || rc, [a1, a2, a3]);
+                    : this._robotCaseTrucBvWarnings(res?.case || rc, [a1, a2, a3, a4]);
                 if (bvWarns.length) {
                     const slotLbl = String((res?.case || rc)?.caseSlot || 'Ca 2/3');
                     notifyToast(`⚠️ Lưu ý (${slotLbl}): có BS phụ đang trùng lịch Trực BV ngày ${fmtViDate(rc.surgeryDate)}.`, 'warning');
@@ -4527,7 +4558,7 @@
                 this._rerenderPage();
                 this._refreshBootstrapInBackground();
             } catch (err) {
-                notifyToast(err?.message || 'Không thể lưu phân công Phụ 1–3.', 'error');
+                notifyToast(err?.message || 'Không thể lưu phân công Phụ 1–4.', 'error');
             } finally {
                 if (btnEl) btnEl.disabled = false;
             }

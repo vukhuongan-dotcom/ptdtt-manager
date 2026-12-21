@@ -459,7 +459,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
         wk_after = next(s for s in db_after["schedules"] if s["weekKey"] == wk)
         self.assertEqual(wk_after["positions"]["trucDD"]["T2_0"], 3)
         self.assertEqual(len(wk_after["robotSurgery"]), 1)
-        self.assertEqual(wk_after["robotSurgery"][0]["doctors"], [5, 7, 10])
+        self.assertEqual(wk_after["robotSurgery"][0]["doctors"], [5, 7, 10, None])
 
     # ── Gate 3: Hard-Block Duty Conflicts (trucKhoa, fixed defaults, trucBV, duplicate) ──
     def test_gate3_duty_conflicts_and_no_top_mo_autofill(self):
@@ -995,7 +995,7 @@ class TestFeat263Robot3TabSync(unittest.TestCase):
             page.evaluate("App.navigate('robot-schedule')")
             page.wait_for_selector("#robot-schedule-page", timeout=8000)
             page.click('[data-rbt-subtab="week"]')
-            page.wait_for_selector('.rbt-case-meta:has-text("Phụ 1–3")', timeout=8000)
+            page.wait_for_selector('.rbt-case-meta:has-text("Phụ 1–4")', timeout=8000)
             self.assertIn("Minh", page.locator("#robot-schedule-page").inner_text())
 
             # Verify /surgery-stats counts assistSurgeon3 (staffId=12 -> >=1 assist case) using BCN account vkan

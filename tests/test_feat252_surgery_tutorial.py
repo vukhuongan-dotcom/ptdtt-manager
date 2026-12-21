@@ -296,7 +296,7 @@ class TestFeat252SurgeryTutorial(unittest.TestCase):
             self.assertIn("Bước 3/3", page.locator("#surgery-tutorial-overlay .rbt-tut-badge").inner_text())
             s3_desc = page.locator("#surgery-tutorial-overlay .rbt-tut-desc").inner_text()
             self.assertIn("Hinotori", s3_desc)
-            self.assertIn("Phụ 1–3", s3_desc)
+            self.assertIn("Phụ 1–4", s3_desc)
             self.assertIn("Nguyễn Phú Hữu", s3_desc)
             self.assertIn("P.CTXH", s3_desc)
             self.assertIn("Hoàn tất", page.locator("#surg-tut-next-btn").inner_text())

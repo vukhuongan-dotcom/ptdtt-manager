@@ -5,6 +5,7 @@ const AuditLog = {
     _fieldLabels: {
         patientName: 'Tên BN', birthYear: 'Năm sinh', date: 'Ngày',
         mainSurgeon: 'BS mổ chính', assistSurgeon1: 'BS phụ 1',
+        assistSurgeon2: 'BS phụ 2', assistSurgeon3: 'BS phụ 3', assistSurgeon4: 'BS phụ 4',
         diagnosis: 'Chẩn đoán', method: 'Phương pháp',
         dvktEntryId: 'Mã danh mục DVKT', dvktCode: 'Mã DVKT BYT',
         dvktOfficialName: 'Tên DVKT BVBD', procedureClass: 'Hạng phẫu thuật',
