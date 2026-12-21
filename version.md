@@ -69,7 +69,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Đồng bộ tự động vô hiệu hóa/kích hoạt lại tài khoản phía server khi chuyển nhân sự rời khoa/khôi phục cho mọi isAdmin; tăng sessionEpoch & xóa activeFrom khi khóa; bổ sung nhãn Rời khoa và nút Khóa/Mở khóa WCAG AA trong Quản lý tài khoản; kèm script đối soát VPS fix_bug365_disable_departed_accounts.py (`[BUG-365]`, build `v2612211028`).
+- Đồng bộ tự động vô hiệu hóa/kích hoạt lại tài khoản phía server khi chuyển nhân sự rời khoa/khôi phục cho mọi isAdmin; tăng sessionEpoch & xóa activeFrom khi khóa; bổ sung nhãn Rời khoa và nút Khóa/Mở khóa WCAG AA trong Quản lý tài khoản; kèm script đối soát VPS fix_bug365_disable_departed_accounts.py (`[BUG-365]`, commit `cfbd598`, build `v2612211028`).
 - Chuẩn hóa khóa 1 dòng tên Khoa Phẫu thuật Đại trực tràng trên toàn bộ 9 mẫu xuất ảnh PNG (Rooms/Staff/Surgery/Conferences/NCKH/Stats/Schedule/SHCM) và phiếu in A5 P.CTXH; thêm kiểm thử hồi quy tĩnh + Playwright chống tái diễn (`[BUG-364]`, commit `ead615c`, build `v2612211005`).
 - Lỗi không thể kết nối server cho toàn bộ tài khoản do scripts/sync_shcm_2026_12_pdf.py đặt lại quyền data/db.json thành 0600 root:root (`[BUG-358]`, commit `ae8288b`).
 - Bổ sung thứ tự Ca 1 / Ca 2 / Ca 3 vào nhãn Hệ thống & Ca trên hình xuất Lịch mổ Robot (`[BUG-351]`, commit `afd81eb`).
