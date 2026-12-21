@@ -39,13 +39,13 @@ const ROOM_DATA = [
     { room: '718',  pod: 1, doctors: [{ id: 2,  role: 'chính' }, { id: 12, role: 'chính' }, { id: 53, role: 'NT1' }] },
     { room: '707',  pod: 1, doctors: [{ id: 9,  role: 'chính' }, { id: 47, role: 'NT' }, { id: 55, role: 'NT1' }] },
 
-    // POD 2 (Màu Vàng) — Từ 21/12/2026: BS Quy + BSNT Thành (P705), BS Quy + BSNT Phú (P706), BS Như Đức + BSNT1 Phương (P711–P712), BS Nguyện + BSNT1 Khánh Duy (P712A–P719)
-    { room: '705',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 48, role: 'NT' }] },
+    // POD 2 (Màu Vàng) — Từ 21/12/2026: BS Nguyện + BSNT Thành (P705), BS Quy + BSNT Phú (P706), BS Như Đức + BSNT1 Phương (P711–P712), BS Nguyện + BSNT1 Khánh Duy (P712A), BS Quy + BSNT1 Khánh Duy (P719)
+    { room: '705',  pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 48, role: 'NT' }] },
     { room: '706',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 43, role: 'NT' }] },
     { room: '711',  pod: 2, doctors: [{ id: 10, role: 'chính' }, { id: 56, role: 'NT1' }] },
     { room: '712',  pod: 2, doctors: [{ id: 10, role: 'chính' }, { id: 56, role: 'NT1' }] },
     { room: '712A', pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 54, role: 'NT1' }] },
-    { room: '719',  pod: 2, doctors: [{ id: 6,  role: 'chính' }, { id: 54, role: 'NT1' }] },
+    { room: '719',  pod: 2, doctors: [{ id: 8,  role: 'chính' }, { id: 54, role: 'NT1' }] },
 
     // POD 3 (Màu Xanh lá) — BSNT Kiệt (P708), BSNT Luân (P709), BSNT Khôi (P710)
     { room: '708',  pod: 3, doctors: [{ id: 4,  role: 'chính' }, { id: 44, role: 'NT' }] },

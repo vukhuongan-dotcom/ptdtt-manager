@@ -42,12 +42,12 @@ def _find_free_port() -> int:
 EXPECTED_ROTATION = {
     "718": (1, [(2, "chính"), (12, "chính"), (53, "NT1")]),
     "707": (1, [(9, "chính"), (47, "NT"), (55, "NT1")]),
-    "705": (2, [(8, "chính"), (48, "NT")]),
+    "705": (2, [(6, "chính"), (48, "NT")]),
     "706": (2, [(8, "chính"), (43, "NT")]),
     "711": (2, [(10, "chính"), (56, "NT1")]),
     "712": (2, [(10, "chính"), (56, "NT1")]),
     "712A": (2, [(6, "chính"), (54, "NT1")]),
-    "719": (2, [(6, "chính"), (54, "NT1")]),
+    "719": (2, [(8, "chính"), (54, "NT1")]),
     "708": (3, [(4, "chính"), (44, "NT")]),
     "709": (3, [(11, "chính"), (45, "NT")]),
     "710": (3, [(7, "chính"), (46, "NT")]),
@@ -307,7 +307,19 @@ class TestFeat319RoomsPodRotationDec2026(unittest.TestCase):
                         card_text = page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text()
                         self.assertIn(exp_name, card_text, f"Room {rm} missing {exp_name}: {card_text}")
                     p705_txt = page.locator('#rooms-page-container .room-card[data-room="705"]').inner_text()
+                    p706_txt = page.locator('#rooms-page-container .room-card[data-room="706"]').inner_text()
+                    p712a_txt = page.locator('#rooms-page-container .room-card[data-room="712A"]').inner_text()
+                    p719_txt = page.locator('#rooms-page-container .room-card[data-room="719"]').inner_text()
+                    self.assertIn("Võ Chí Nguyện", p705_txt)
                     self.assertIn("Lê Minh Thành", p705_txt)
+                    self.assertNotIn("Giao Hữu Trường Quy", p705_txt)
+                    self.assertIn("Giao Hữu Trường Quy", p706_txt)
+                    self.assertIn("Nguyễn Đức Thiên Phú", p706_txt)
+                    self.assertIn("Võ Chí Nguyện", p712a_txt)
+                    self.assertIn("Đoàn Lê Khánh Duy", p712a_txt)
+                    self.assertIn("Giao Hữu Trường Quy", p719_txt)
+                    self.assertIn("Đoàn Lê Khánh Duy", p719_txt)
+                    self.assertNotIn("Võ Chí Nguyện", p719_txt)
                     for rm in ("712A", "719"):
                         self.assertNotIn("Lê Minh Thành", page.locator(f'#rooms-page-container .room-card[data-room="{rm}"]').inner_text())
                     for rm in ("705", "712", "712A", "719"):
