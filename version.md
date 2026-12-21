@@ -101,7 +101,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Loại BS. Tú khỏi lịch tuần/mổ/Robot (giữ hỗ trợ), bố trí 4 BSNT năm 1 vào lịch tuần (Mổ 12 ô) & bổ sung Phụ 4 Robot (`[FEAT-362]`).
+- Loại BS. Tú khỏi lịch tuần/mổ/Robot (giữ hỗ trợ), bố trí 4 BSNT năm 1 vào lịch tuần (Mổ 12 ô) & bổ sung Phụ 4 Robot (`[FEAT-362]`, commit `8f7965c`).
 - Bổ sung ảnh chân dung chuẩn cho BSNT1 Nông Đức Tình (ID 55) (`[FEAT-361]`, commit `d60ff51`).
 - Đổi bác sĩ chính POD 2 (B705 sang BS Võ Chí Nguyện, B719 sang BS Giao Hữu Trường Quy) (`[FEAT-360]`, commit `6a7a44d`).
 - Điều chỉnh Sơ đồ 3 POD từ 21/12/2026 (PA-2: Khánh Duy về khu BS Nguyện, Thành về B705, Sang kèm Tình tại B707) & chuyển BS. HV Đặng Cẩm Tú rời khoa (`[FEAT-359]`, commit `9bd7765`).
