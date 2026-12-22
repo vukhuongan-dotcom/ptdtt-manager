@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612220902';
+const CACHE_VERSION = '2612221317';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -248,7 +248,17 @@ self.addEventListener('push', event => {
         try {
             if (self.clients && typeof self.clients.matchAll === 'function') {
                 const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-                all.forEach(c => c.postMessage({ type: 'PUSH_RECEIVED', payload }));
+                const pushedAt = Date.now();
+                all.forEach(c => {
+                    const clientWasVisible = c.visibilityState === 'visible';
+                    c.postMessage({
+                        type: 'PUSH_RECEIVED',
+                        payload,
+                        pushedAt,
+                        clientWasVisible,
+                        allowInAppSound: clientWasVisible
+                    });
+                });
             }
         } catch (_) {}
     })());

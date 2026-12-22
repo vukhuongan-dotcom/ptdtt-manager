@@ -11,6 +11,7 @@ const Notifications = {
 
     // Pilot RAM-only state (0% PHI persisted to localStorage/sessionStorage)
     _pilotHydrated: false,
+    _pilotFeedHydrated: false,
     _pilotItems: [],
     _pilotHasMore: false,
     _pilotUnreadCount: 0,
@@ -252,11 +253,21 @@ const Notifications = {
         }
     },
 
+    _isNotificationFreshForSound(item, serverNowMs) {
+        if (!item) return false;
+        const rawTs = item.createdAt || item.created_at || '';
+        const createdMs = Date.parse(rawTs);
+        if (!Number.isFinite(createdMs)) return false;
+        const refNow = Number.isFinite(serverNowMs) ? serverNowMs : Date.now();
+        const ageMs = refNow - createdMs;
+        return ageMs >= -30000 && ageMs <= 15000;
+    },
+
     async syncPilotForeground(opts = {}) {
         if (!this.isPilotUser()) return null;
         if (this._pilotSyncPromise && !opts.force) return this._pilotSyncPromise;
         const req = (async () => {
-            const wasHydrated = Boolean(this._pilotHydrated);
+            const wasFeedHydrated = Boolean(this._pilotFeedHydrated);
             const prevMaxId = Number(this._maxSeenPilotNotifId || 0);
             const filter = encodeURIComponent(this._pilotFilter || 'all');
             const res = await this._apiJson(`/api/notifications/v2/feed?filter=${filter}&limit=40`);
@@ -276,13 +287,21 @@ const Notifications = {
                 }
             }
 
+            const serverNowMs = d.serverTime ? Date.parse(d.serverTime) : NaN;
+            const canChimeHere = (
+                wasFeedHydrated
+                && prevMaxId > 0
+                && opts.reason === 'heartbeat_rev'
+                && (typeof document === 'undefined' || document.visibilityState === 'visible')
+            );
+
             let maxIdInFeed = prevMaxId;
             let newestAlertPrio = null;
             this._pilotItems.forEach(item => {
                 if (!item || item.id == null) return;
                 const nid = Number(item.id);
                 if (nid > maxIdInFeed) maxIdInFeed = nid;
-                if (wasHydrated && nid > prevMaxId && !item.read) {
+                if (canChimeHere && nid > prevMaxId && !item.read && this._isNotificationFreshForSound(item, serverNowMs)) {
                     const p = String(item.priority || 'important').toLowerCase();
                     if (p === 'urgent') {
                         newestAlertPrio = 'urgent';
@@ -292,7 +311,8 @@ const Notifications = {
                 }
             });
             this._maxSeenPilotNotifId = maxIdInFeed;
-            if (wasHydrated && newestAlertPrio && opts.reason !== 'sw_push') {
+            this._pilotFeedHydrated = true;
+            if (newestAlertPrio) {
                 this.playInAppAlertSound(newestAlertPrio);
             }
 
@@ -736,24 +756,40 @@ const Notifications = {
             if (!Ctx) return false;
             if (!this._audioCtx) this._audioCtx = new Ctx();
             const ctx = this._audioCtx;
-            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
-                ctx.resume().catch(() => {});
+            const scheduleOsc = (activeCtx) => {
+                const t0 = activeCtx.currentTime;
+                [[659.25, 0, 0.14], [880.0, 0.14, 0.22]].forEach(([freq, off, dur]) => {
+                    const osc = activeCtx.createOscillator();
+                    const gain = activeCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, t0 + off);
+                    gain.gain.setValueAtTime(0.001, t0 + off);
+                    gain.gain.exponentialRampToValueAtTime(0.18, t0 + off + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + dur);
+                    osc.connect(gain);
+                    gain.connect(activeCtx.destination);
+                    osc.start(t0 + off);
+                    osc.stop(t0 + off + dur + 0.02);
+                });
+            };
+            if (ctx.state === 'running') {
+                scheduleOsc(ctx);
+                return true;
             }
-            const t0 = ctx.currentTime;
-            [[659.25, 0, 0.14], [880.0, 0.14, 0.22]].forEach(([freq, off, dur]) => {
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(freq, t0 + off);
-                gain.gain.setValueAtTime(0.001, t0 + off);
-                gain.gain.exponentialRampToValueAtTime(0.18, t0 + off + 0.015);
-                gain.gain.exponentialRampToValueAtTime(0.001, t0 + off + dur);
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start(t0 + off);
-                osc.stop(t0 + off + dur + 0.02);
-            });
-            return true;
+            if (ctx.state === 'suspended' && typeof ctx.resume === 'function') {
+                const startedAt = Date.now();
+                ctx.resume().then(() => {
+                    if (
+                        ctx.state === 'running'
+                        && (Date.now() - startedAt) <= 300
+                        && (typeof document === 'undefined' || document.visibilityState === 'visible')
+                    ) {
+                        scheduleOsc(ctx);
+                    }
+                }).catch(() => {});
+                return false;
+            }
+            return false;
         } catch (_) {
             return false;
         }
@@ -764,6 +800,7 @@ const Notifications = {
         const force = Boolean(opts && opts.force);
         const normPrio = String(priority || 'important').toLowerCase();
         if (!force) {
+            if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return false;
             if (!this.isInAppSoundEnabled()) return false;
             if (normPrio !== 'urgent' && normPrio !== 'important') return false;
             if (Date.now() - Number(this._lastSoundPlayedAt || 0) < 1500) return false;
@@ -1369,7 +1406,7 @@ const Notifications = {
                     <ol class="notif-ios-steps">
                         <li>Thông báo gộp nhiều việc sẽ hiện nhãn <strong>N đầu việc · Xem tất cả</strong>; bấm vào để mở bảng tổng hợp theo từng nhóm và nhảy thẳng tới đúng lịch/ca.</li>
                         <li>Khi còn thông báo chưa đọc hoặc chưa xem hết danh sách, thanh nổi <strong>Còn N thông báo chưa đọc</strong> ở góc dưới sẽ giúp bạn mở nhanh hộp thư Chưa đọc.</li>
-                        <li>Âm báo trong app đã nâng cấp sang chuông pha lê <strong>Lyria 4 (Mẫu A)</strong> cho tin Khẩn/Quan trọng — bấm <strong>Nghe thử</strong> bên dưới để kiểm tra.</li>
+                        <li><strong>Âm chuông đồng bộ theo trạng thái máy:</strong> Khi khóa màn hình hoặc app ở nền, điện thoại phát <strong>chuông mặc định của iOS/Android</strong> ngay lúc banner hiện lên (kiểm tra bật <em>Âm thanh</em> trong Cài đặt &gt; Thông báo &gt; PTDTT và tắt chế độ Im lặng/Focus). Khi đang mở app trực tiếp, hệ thống phát chuông pha lê <strong>Lyria 4 (Mẫu A)</strong> cho tin Khẩn/Quan trọng — bấm <strong>Nghe thử</strong> bên dưới để kiểm tra.</li>
                     </ol>
                 </div>
                 ${this._renderDiagnosticsCardHtml(info)}
@@ -2287,8 +2324,18 @@ const Notifications = {
             this._swMessageHandler = (event) => {
                 const data = (event && event.data) || {};
                 if (data.type === 'PUSH_RECEIVED' && this.isPilotUser()) {
-                    const p = (data.payload && data.payload.priority) || 'important';
-                    this.playInAppAlertSound(p);
+                    const pushNid = Number((data.payload && data.payload.notifId) || 0);
+                    if (pushNid > Number(this._maxSeenPilotNotifId || 0)) {
+                        this._maxSeenPilotNotifId = pushNid;
+                    }
+                    const pushedAt = Number(data.pushedAt || 0);
+                    const pushAgeMs = pushedAt > 0 ? (Date.now() - pushedAt) : 0;
+                    const isVisible = typeof document === 'undefined' || document.visibilityState === 'visible';
+                    const allowSound = (data.allowInAppSound === true) && isVisible && pushAgeMs >= -30000 && pushAgeMs <= 8000;
+                    if (allowSound) {
+                        const p = (data.payload && data.payload.priority) || 'important';
+                        this.playInAppAlertSound(p);
+                    }
                     this.syncPilotForeground({ force: true, reason: 'sw_push' });
                 } else if (data.type === 'NOTIFICATION_CLICK' && this.isPilotUser()) {
                     this.consumePendingDeepLink(data.deepLink || null);
@@ -2356,6 +2403,7 @@ const Notifications = {
         this._unreadQueueBarArmed = false;
         this._unreadQueueBarDismissed = false;
         this._pilotHydrated = false;
+        this._pilotFeedHydrated = false;
         this._pilotItems = [];
         this._pilotHasMore = false;
         this._pilotUnreadCount = 0;
