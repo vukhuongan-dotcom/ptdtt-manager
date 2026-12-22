@@ -173,6 +173,7 @@ class TestBug309SurgeryStatsSubtabPerf(unittest.TestCase):
             )
 
             res = page.evaluate("""() => {
+                SurgeryStatsPage.setPeriod('all');
                 const surgeries = SurgeryStatsPage.getSurgeriesInRange();
                 const allDocs = SurgeryStatsPage.getEligibleDoctors();
                 const procs = SurgeryPage._procedureCatalogCache.procedures;

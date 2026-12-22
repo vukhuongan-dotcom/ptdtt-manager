@@ -1,0 +1,748 @@
+/* ===== SURGERY STATS — TAB 3: BẢNG TỔNG HỢP & XẾP CỘT (SUMMARY) ===== */
+/* Track 1 Swiss Clinical Operate DS v2 · Light & Dark (#0C1022) · Navy Palette */
+
+/* --- KPI Strip --- */
+.sstats-summary-cards {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 18px;
+  align-items: stretch;
+}
+.sstats-summary-card {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border-hairline);
+  border-radius: var(--ds-radius-md);
+  padding: 12px 10px;
+  text-align: center;
+  box-shadow: var(--ds-shadow-card);
+  transition: border-color var(--ds-motion-fast), background-color var(--ds-motion-fast);
+}
+.sstats-summary-card.sstats-kpi-accent {
+  border-top: 3px solid var(--sstats-kpi-accent, var(--ds-accent-focus));
+  padding-top: 10px;
+}
+.sstats-summary-card.sstats-total {
+  background: var(--ds-navy-800);
+  border-color: var(--ds-navy-800);
+  color: var(--ds-text-inverse);
+  flex: 1.18 1 0;
+}
+.sstats-summary-value {
+  font-family: var(--ds-font-mono);
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.sstats-summary-label {
+  font-size: 0.76rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin-top: 4px;
+  color: var(--ds-text-muted);
+}
+.sstats-summary-card.sstats-total .sstats-summary-value {
+  color: #FFFFFF;
+}
+.sstats-summary-card.sstats-total .sstats-summary-label {
+  color: rgba(255, 255, 255, 0.86);
+}
+[data-theme="dark"] .sstats-summary-card {
+  background: var(--ds-bg-surface);
+  border-color: var(--ds-border-hairline);
+}
+[data-theme="dark"] .sstats-summary-card.sstats-total {
+  background: var(--ds-navy-700);
+  border-color: #1878B4;
+}
+
+/* --- Main Summary Card & Header --- */
+.sstats-main-table-card {
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border-hairline);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-card);
+  overflow: hidden;
+}
+.sstats-main-table-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+  padding: 16px 20px;
+  background: var(--ds-bg-surface);
+  border-bottom: 1px solid var(--ds-border-hairline);
+}
+.sstats-main-table-header > div:first-child {
+  min-width: 0;
+  flex: 1 1 280px;
+}
+.sstats-main-table-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ds-text-heading);
+  letter-spacing: -0.01em;
+}
+.sstats-main-table-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  font-style: normal;
+  color: var(--ds-text-muted);
+  line-height: 1.35;
+}
+
+/* --- Cohort Filter Bar --- */
+.sstats-main-table-header .sstats-cohort-filter-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 0;
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border-hairline);
+  border-radius: var(--ds-radius-md);
+}
+.sstats-cohort-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ds-text-secondary);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+}
+.sstats-cohort-filter-btn:hover {
+  background: var(--ds-bg-surface);
+  color: var(--ds-text-heading);
+  border-color: var(--ds-border-hairline);
+}
+.sstats-cohort-filter-btn.active {
+  background: var(--ds-accent-focus);
+  border-color: var(--ds-accent-focus);
+  color: #FFFFFF;
+  box-shadow: var(--ds-shadow-card);
+}
+[data-theme="dark"] .sstats-cohort-filter-btn.active {
+  background: #1878B4;
+  border-color: #1878B4;
+  color: #FFFFFF;
+}
+
+/* --- Desktop Scroll Wrapper & Sticky Headers --- */
+.sstats-desktop-summary-table {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
+  max-height: 62vh;
+  -webkit-overflow-scrolling: touch;
+}
+.sstats-summary-table {
+  width: 100%;
+  min-width: 820px;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+}
+.sstats-summary-table thead th,
+.sstats-colrank-table-wrap .sstats-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  background: var(--ds-bg-subtle);
+  color: var(--ds-text-heading);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  padding: 11px 10px;
+  border-top: none;
+  border-left: none;
+  border-right: none;
+  border-bottom: 1px solid var(--ds-border-strong);
+  white-space: nowrap;
+}
+.sstats-summary-table thead th.sstats-th-total {
+  background: var(--ds-accent-primary-soft);
+  color: var(--ds-text-heading);
+}
+.sstats-summary-table thead th.sstats-th-assist {
+  color: #3730A3;
+}
+[data-theme="dark"] .sstats-summary-table thead th,
+[data-theme="dark"] .sstats-colrank-table-wrap .sstats-table thead th {
+  background: #18203A;
+  color: #F1F5F9;
+  border-bottom-color: var(--ds-border-strong);
+}
+[data-theme="dark"] .sstats-summary-table thead th.sstats-th-total {
+  background: #232E58;
+  color: #FFFFFF;
+}
+[data-theme="dark"] .sstats-summary-table thead th.sstats-th-assist {
+  color: #B2C1FD;
+}
+.sstats-th-action,
+.sstats-td-action {
+  width: 106px;
+  text-align: center !important;
+  white-space: nowrap;
+}
+.sstats-summary-table tbody td {
+  padding: 8px 10px;
+  border-left: none;
+  border-right: none;
+  border-bottom: 1px solid var(--ds-border-subtle);
+  vertical-align: middle;
+}
+.sstats-summary-row {
+  cursor: pointer;
+  background: var(--ds-bg-surface);
+  transition: background-color var(--ds-motion-fast);
+}
+.sstats-summary-row:hover {
+  background: var(--ds-info-bg);
+}
+.sstats-summary-row.sstats-row-active {
+  background: var(--ds-accent-primary-soft);
+  box-shadow: inset 3px 0 0 var(--ds-accent-focus);
+}
+[data-theme="dark"] .sstats-summary-row {
+  background: var(--ds-bg-surface);
+}
+[data-theme="dark"] .sstats-summary-row:hover {
+  background: #1A2444;
+}
+[data-theme="dark"] .sstats-summary-row.sstats-row-active {
+  background: #212C54;
+  box-shadow: inset 3px 0 0 #64AEE6;
+}
+
+/* --- Doctor Cell & Mini Volume Proportion Bar --- */
+.sstats-doc-identity {
+  flex: 1 1 auto;
+  min-width: 170px;
+}
+.sstats-doc-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: var(--ds-text-primary);
+  line-height: 1.3;
+}
+.sstats-ext-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: var(--ds-radius-xs);
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border-hairline);
+  color: var(--ds-text-secondary);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.sstats-vol-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+}
+.sstats-vol-track {
+  position: relative;
+  flex: 1 1 auto;
+  max-width: 160px;
+  height: 5px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-bg-subtle);
+  overflow: hidden;
+}
+.sstats-vol-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-focus);
+  min-width: 0;
+  transition: width var(--ds-motion-normal);
+}
+.sstats-vol-pct {
+  font-family: var(--ds-font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ds-text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+[data-theme="dark"] .sstats-vol-track {
+  background: #0C1022;
+}
+[data-theme="dark"] .sstats-vol-fill {
+  background: #64AEE6;
+}
+
+/* --- Clickable Summary Count Buttons --- */
+.sstats-sum-num-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-border-hairline);
+  background: var(--ds-bg-subtle);
+  color: var(--ds-text-primary);
+  font-family: var(--ds-font-mono);
+  font-size: 0.86rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  cursor: pointer;
+  transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+}
+.sstats-sum-num-btn:hover,
+.sstats-sum-num-btn:focus-visible {
+  background: var(--ds-accent-focus);
+  border-color: var(--ds-accent-focus);
+  color: #FFFFFF;
+  outline: none;
+}
+.sstats-sum-num-btn.is-assist {
+  color: #3730A3;
+  background: rgba(51, 60, 131, 0.08);
+  border-color: rgba(51, 60, 131, 0.22);
+}
+.sstats-sum-num-btn.is-assist:hover,
+.sstats-sum-num-btn.is-assist:focus-visible {
+  background: #333C83;
+  border-color: #333C83;
+  color: #FFFFFF;
+}
+.sstats-sum-num-btn.is-total {
+  color: var(--ds-text-heading);
+  background: var(--ds-accent-primary-soft);
+  border-color: rgba(24, 120, 180, 0.35);
+  font-weight: 800;
+}
+.sstats-sum-num-btn.is-total:hover,
+.sstats-sum-num-btn.is-total:focus-visible {
+  background: var(--ds-navy-800);
+  border-color: var(--ds-navy-800);
+  color: #FFFFFF;
+}
+.sstats-sum-num-btn.is-footer-grand {
+  background: var(--ds-navy-800);
+  border-color: var(--ds-navy-800);
+  color: #FFFFFF;
+  font-size: 0.94rem;
+}
+[data-theme="dark"] .sstats-sum-num-btn {
+  background: #1A223D;
+  border-color: var(--ds-border-strong);
+  color: #EEF1FB;
+}
+[data-theme="dark"] .sstats-sum-num-btn:hover,
+[data-theme="dark"] .sstats-sum-num-btn:focus-visible {
+  background: #1878B4;
+  border-color: #1878B4;
+  color: #FFFFFF;
+}
+[data-theme="dark"] .sstats-sum-num-btn.is-assist {
+  color: #C8D3FF;
+  background: rgba(113, 130, 223, 0.16);
+  border-color: rgba(178, 193, 253, 0.3);
+}
+[data-theme="dark"] .sstats-sum-num-btn.is-total {
+  color: #FFFFFF;
+  background: #28315E;
+  border-color: #64AEE6;
+}
+[data-theme="dark"] .sstats-sum-num-btn.is-footer-grand {
+  background: #1878B4;
+  border-color: #1878B4;
+  color: #FFFFFF;
+}
+
+.sstats-summary-table tfoot .sstats-footer-row td {
+  background: var(--ds-bg-subtle);
+  border-top: 2px solid var(--ds-border-strong);
+  border-bottom: none;
+  padding: 10px;
+}
+.sstats-summary-table tfoot .sstats-td-total {
+  background: var(--ds-accent-primary-soft);
+}
+.sstats-td-assist-total {
+  color: #3730A3;
+}
+[data-theme="dark"] .sstats-summary-table tfoot .sstats-footer-row td {
+  background: #151C36;
+  border-top-color: var(--ds-border-strong);
+}
+[data-theme="dark"] .sstats-summary-table tfoot .sstats-td-total {
+  background: #232E58;
+}
+[data-theme="dark"] .sstats-td-assist-total {
+  color: #B2C1FD;
+}
+
+/* --- Quick Profile Jump Button ("Hồ sơ →") --- */
+.sstats-doc-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-accent-focus);
+  background: var(--ds-info-bg);
+  color: var(--ds-text-heading);
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+}
+.sstats-doc-profile-btn:hover,
+.sstats-doc-profile-btn:focus-visible {
+  background: var(--ds-accent-focus);
+  border-color: var(--ds-accent-focus);
+  color: #FFFFFF;
+  outline: none;
+}
+[data-theme="dark"] .sstats-doc-profile-btn {
+  background: rgba(24, 120, 180, 0.18);
+  border-color: #64AEE6;
+  color: #E2F1FF;
+}
+[data-theme="dark"] .sstats-doc-profile-btn:hover,
+[data-theme="dark"] .sstats-doc-profile-btn:focus-visible {
+  background: #1878B4;
+  border-color: #1878B4;
+  color: #FFFFFF;
+}
+
+/* --- Expanded Doctor Detail Panel --- */
+.sstats-detail-empty {
+  padding: 20px;
+  text-align: center;
+  color: var(--ds-text-muted);
+}
+.sstats-detail-empty p {
+  margin: 0;
+  font-size: 0.9rem;
+}
+.sstats-assist-inline {
+  color: #3730A3;
+  font-weight: 700;
+}
+.sstats-chip-assist {
+  background: rgba(51, 60, 131, 0.12);
+  color: #3730A3;
+}
+.sstats-detail-maindoc {
+  color: var(--ds-text-primary);
+}
+.sstats-detail-assist-section {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--ds-border-strong);
+}
+.sstats-detail-assist-hdr {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #3730A3;
+}
+[data-theme="dark"] .sstats-assist-inline,
+[data-theme="dark"] .sstats-detail-assist-hdr {
+  color: #B2C1FD;
+}
+[data-theme="dark"] .sstats-chip-assist {
+  background: rgba(113, 130, 223, 0.2);
+  color: #C8D3FF;
+}
+
+/* --- Column-Rank Section (#sstats-column-rank-section) --- */
+.sstats-colrank-card {
+  margin-top: 18px;
+  padding: 0;
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border-hairline);
+  border-radius: var(--ds-radius-lg);
+  box-shadow: var(--ds-shadow-card);
+  overflow: hidden;
+}
+.sstats-colrank-card .sstats-main-table-header {
+  padding: 16px 20px;
+}
+.sstats-colrank-block {
+  padding: 14px 20px 18px;
+}
+.sstats-colrank-block-matrix {
+  padding-top: 6px;
+  border-top: 1px solid var(--ds-border-subtle);
+}
+.sstats-colrank-subtitle {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ds-text-heading);
+}
+.sstats-colrank-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--ds-border-hairline);
+  border-radius: var(--ds-radius-md);
+}
+.sstats-colrank-table-wrap.is-doc-matrix {
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.sstats-colrank-dept-table,
+.sstats-colrank-doc-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.sstats-colrank-dept-table tbody tr:hover,
+.sstats-colrank-doc-table tbody tr:hover {
+  background: var(--ds-info-bg);
+}
+[data-theme="dark"] .sstats-colrank-dept-table tbody tr:hover,
+[data-theme="dark"] .sstats-colrank-doc-table tbody tr:hover {
+  background: #1A2444;
+}
+.sstats-colrank-num-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 56px;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: var(--ds-radius-sm);
+  border: 1px solid var(--ds-border-strong);
+  background: var(--ds-bg-subtle);
+  color: var(--ds-text-heading);
+  font-family: var(--ds-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+}
+.sstats-colrank-num-btn:hover,
+.sstats-colrank-num-btn:focus-visible {
+  background: var(--ds-accent-focus);
+  border-color: var(--ds-accent-focus);
+  color: #FFFFFF;
+  outline: none;
+}
+[data-theme="dark"] .sstats-colrank-num-btn {
+  background: #1A223D;
+  border-color: var(--ds-border-strong);
+  color: #EEF1FB;
+}
+[data-theme="dark"] .sstats-colrank-num-btn:hover,
+[data-theme="dark"] .sstats-colrank-num-btn:focus-visible {
+  background: #1878B4;
+  border-color: #1878B4;
+  color: #FFFFFF;
+}
+
+/* Mini rank share bars */
+.sstats-pct-bar-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  min-width: 68px;
+}
+.sstats-rank-track {
+  display: block;
+  width: 64px;
+  height: 4px;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-bg-subtle);
+  overflow: hidden;
+}
+.sstats-rank-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--ds-radius-pill);
+  background: var(--ds-accent-focus);
+}
+.sstats-rank-fill.is-db { background: #A90042; }
+.sstats-rank-fill.is-i { background: #1878B4; }
+.sstats-rank-fill.is-ii { background: #34A357; }
+.sstats-rank-fill.is-iii { background: #64748B; }
+.sstats-rank-fill.is-nsth { background: #7C4CD5; }
+.sstats-rank-fill.is-unclassified { background: #BF7900; }
+.sstats-rank-fill.is-high { background: #1878B4; }
+[data-theme="dark"] .sstats-rank-track {
+  background: #0C1022;
+}
+[data-theme="dark"] .sstats-rank-fill.is-db { background: #EC3E6D; }
+[data-theme="dark"] .sstats-rank-fill.is-i,
+[data-theme="dark"] .sstats-rank-fill.is-high { background: #64AEE6; }
+[data-theme="dark"] .sstats-rank-fill.is-unclassified { background: #DC9536; }
+
+/* --- Mobile Ranking Sheet Action Bar --- */
+.sstats-mobile-sheet-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border-hairline);
+}
+.sstats-mobile-sheet-meta {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ds-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+.sstats-mobile-jump-btn {
+  min-height: 44px;
+  padding: 8px 14px;
+}
+
+/* --- Responsive: Tablet & Mobile --- */
+@media (max-width: 1024px) {
+  .sstats-summary-cards {
+    flex-wrap: wrap;
+  }
+  .sstats-summary-card {
+    flex: 1 1 calc(33% - 8px);
+  }
+}
+
+@media (max-width: 768px) {
+  .sstats-summary-cards {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .sstats-summary-cards::-webkit-scrollbar {
+    display: none;
+  }
+  .sstats-summary-card {
+    flex: 0 0 auto;
+    min-width: 96px;
+    padding: 10px 12px;
+  }
+  .sstats-main-table-card {
+    overflow: hidden;
+  }
+  .sstats-main-table-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 14px 12px;
+  }
+  .sstats-main-table-header > div:first-child {
+    width: 100%;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .sstats-main-table-header h3 {
+    width: 100%;
+    line-height: 1.3;
+    font-size: 0.94rem;
+  }
+  .sstats-main-table-header .sstats-cohort-filter-bar {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    width: 100%;
+    max-width: 100%;
+    gap: 6px;
+    padding: 6px;
+    margin-bottom: 0;
+    scrollbar-width: none;
+  }
+  .sstats-main-table-header .sstats-cohort-filter-bar::-webkit-scrollbar {
+    display: none;
+  }
+  .sstats-cohort-filter-btn {
+    min-height: 44px;
+    flex-shrink: 0;
+    font-size: 0.8rem;
+  }
+  .sstats-mobile-ranking-list {
+    padding: 10px 12px 14px;
+  }
+  .sstats-ranking-card {
+    min-height: 44px;
+    border-color: var(--ds-border-hairline);
+    background: var(--ds-bg-surface);
+    box-shadow: var(--ds-shadow-card);
+  }
+  .sstats-ranking-card .sstats-vol-row {
+    margin-top: 2px;
+  }
+  .sstats-ranking-card .sstats-vol-track {
+    max-width: none;
+  }
+  .sstats-rk-assist {
+    color: #3730A3;
+  }
+  [data-theme="dark"] .sstats-ranking-card {
+    background: #131A35;
+    border-color: rgba(178, 193, 253, 0.16);
+  }
+  [data-theme="dark"] .sstats-rk-assist {
+    color: #B2C1FD;
+  }
+  .sstats-colrank-card .sstats-main-table-header {
+    padding: 14px 12px;
+  }
+  .sstats-colrank-block {
+    padding: 12px;
+  }
+  .sstats-colrank-num-btn {
+    min-height: 44px;
+  }
+  .sstats-sum-num-btn {
+    min-height: 44px;
+  }
+  .sstats-colrank-table-wrap.is-doc-matrix {
+    max-height: none;
+  }
+}

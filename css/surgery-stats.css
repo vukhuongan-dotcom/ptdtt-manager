@@ -85,7 +85,7 @@
 .sstats-summary-row{cursor:pointer}
 .sstats-view-tabs-container{margin-bottom:16px}
 .sstats-view-tabs{display:inline-flex;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);border-radius:10px;padding:4px;gap:4px}
-.sstats-view-tab{display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ds-text-secondary);font-size:0.88rem;font-weight:600;cursor:pointer;transition:background-color var(--ds-motion-fast),color var(--ds-motion-fast),border-color var(--ds-motion-fast),box-shadow var(--ds-motion-fast);font-family:inherit}
+.sstats-view-tab{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:9px 16px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--ds-text-secondary);font-size:0.88rem;font-weight:600;cursor:pointer;transition:background-color var(--ds-motion-fast),color var(--ds-motion-fast),border-color var(--ds-motion-fast),box-shadow var(--ds-motion-fast);font-family:inherit}
 .sstats-view-tab:hover{color:var(--ds-text-heading)}
 .sstats-view-tab.active{background:var(--ds-bg-surface);color:var(--ds-text-heading);border-color:var(--ds-border-hairline);box-shadow:var(--ds-shadow-card)}
 .sstats-tab-icon{font-size:1rem}
@@ -290,7 +290,7 @@
 #surgery-stats-page .sstats-header-actions{display:none !important}
 #surgery-stats-page .sstats-mobile-hdr-tools{display:flex;align-items:center;flex-shrink:0}
 .sstats-mobile-more-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.14);color:var(--ds-text-inverse);font-size:1.25rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}
-.sstats-view-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%}
+.sstats-view-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;width:100%}
 .sstats-view-tab{min-height:44px;padding:6px 6px;font-size:0.8rem;line-height:1.2;justify-content:center;text-align:center;gap:4px;min-width:0}
 .sstats-tab-label-desktop,.sstats-dm-desktop-only,.sstats-dm-desktop-only-inline{display:none !important}
 .sstats-controls{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin-bottom:0;overflow-x:auto;scrollbar-width:none}
@@ -707,3 +707,52 @@
 .sstats-gb-stat-grid span{font-size:.8rem;color:var(--ds-text-secondary)}
 .sstats-gb-preview{margin-top:10px;max-height:220px;overflow-y:auto;font-size:.82rem;color:var(--ds-text-primary);display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:8px;background:var(--ds-bg-surface);border:1px solid var(--ds-border-hairline)}
 .sstats-gb-err{padding:8px 10px;border-radius:8px;background:var(--ds-danger-bg);border:1px solid var(--ds-danger-border);color:var(--ds-danger-text);font-size:.84rem;font-weight:600}
+
+/* ===== FEAT-377 CORE: 4-TAB, EXPORT MENU, CUSTOM DATE & DRILL-DOWN SHEET ===== */
+.sstats-export-menu-wrap{position:relative;display:inline-flex;align-items:center}
+.sstats-export-menu-btn{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:8px 14px;font-size:0.85rem;font-weight:600;border-radius:var(--ds-radius-sm);cursor:pointer;white-space:nowrap}
+.sstats-export-menu{position:absolute;top:calc(100% + 6px);right:0;z-index:40;min-width:250px;max-width:min(320px,calc(100vw - 24px));padding:6px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);box-shadow:0 12px 28px rgba(15,23,42,0.16);display:flex;flex-direction:column;gap:4px}
+.sstats-export-menu[hidden]{display:none !important}
+.sstats-export-menu-item{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:8px 12px;border:none;border-radius:8px;background:transparent;color:var(--ds-text-primary);font-size:0.85rem;font-weight:600;font-family:inherit;text-align:left;cursor:pointer;transition:background-color var(--ds-motion-fast),color var(--ds-motion-fast)}
+.sstats-export-menu-item:hover,.sstats-export-menu-item:focus-visible{background:var(--ds-bg-subtle);color:var(--ds-text-heading);outline:none}
+.sstats-export-menu-item svg{flex-shrink:0;color:var(--ds-text-secondary)}
+[data-theme="dark"] .sstats-export-menu{background:#131A35;border-color:rgba(178,193,253,0.2);box-shadow:0 16px 34px rgba(0,0,0,0.48)}
+[data-theme="dark"] .sstats-export-menu-item{color:#E2E8F0}
+[data-theme="dark"] .sstats-export-menu-item:hover,[data-theme="dark"] .sstats-export-menu-item:focus-visible{background:rgba(56,189,248,0.14);color:#FFFFFF}
+
+.sstats-custom-range-bar{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;padding:10px 14px;border-radius:10px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline)}
+.sstats-custom-range-field{display:inline-flex;align-items:center;gap:8px;font-size:0.84rem;font-weight:600;color:var(--ds-text-secondary)}
+.sstats-custom-date-input{min-height:38px;padding:6px 10px;border-radius:8px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-size:0.86rem;font-family:inherit}
+.sstats-custom-range-label{margin-left:auto;font-size:0.84rem;font-weight:700;color:var(--ds-text-primary)}
+[data-theme="dark"] .sstats-custom-date-input{background:var(--ds-bg-canvas);border-color:rgba(178,193,253,0.2);color:#E2E8F0}
+
+.sstats-drill-sheet{display:flex;flex-direction:column;gap:12px;min-width:0;max-width:100%}
+.sstats-drill-sub{margin:0;font-size:0.84rem;color:var(--ds-text-muted)}
+.sstats-drill-search-row{display:flex;align-items:center;gap:8px;min-width:0}
+.sstats-drill-search-input{flex:1 1 auto;min-width:0;min-height:44px;padding:8px 12px;border-radius:8px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);color:var(--ds-text-primary);font-size:16px;font-family:inherit}
+.sstats-drill-count{flex-shrink:0;padding:6px 10px;border-radius:999px;background:var(--ds-bg-subtle);border:1px solid var(--ds-border-hairline);font-size:0.8rem;font-weight:700;color:var(--ds-text-secondary);white-space:nowrap}
+.sstats-drill-list{display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow-y:auto;padding-right:2px;min-width:0}
+.sstats-drill-item{display:flex;flex-direction:column;gap:4px;padding:11px 12px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-subtle);min-width:0}
+.sstats-drill-item-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.sstats-drill-idx{font-size:0.78rem;font-weight:700;color:var(--ds-text-muted);font-variant-numeric:tabular-nums}
+.sstats-drill-patient{font-size:0.9rem;font-weight:700;color:var(--ds-text-primary);overflow-wrap:break-word}
+.sstats-drill-diag,.sstats-drill-method{font-size:0.82rem;color:var(--ds-text-secondary);line-height:1.35;overflow-wrap:break-word}
+.sstats-drill-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:2px;padding-top:6px;border-top:1px dashed var(--ds-border-hairline);font-size:0.8rem;color:var(--ds-text-muted)}
+.sstats-drill-meta strong{color:var(--ds-text-primary)}
+.sstats-drill-empty{padding:24px 12px;text-align:center;color:var(--ds-text-muted);font-size:0.86rem}
+.sstats-drill-more-btn{width:100%;min-height:44px;margin-top:4px}
+[data-theme="dark"] .sstats-drill-item{background:rgba(19,26,53,0.75);border-color:rgba(178,193,253,0.16)}
+[data-theme="dark"] .sstats-drill-search-input{background:var(--ds-bg-canvas);border-color:rgba(178,193,253,0.2);color:#E2E8F0}
+
+@media (max-width:768px){
+  .sstats-custom-range-bar{flex-direction:column;align-items:stretch;gap:8px;margin-bottom:0}
+  .sstats-custom-range-field{justify-content:space-between;width:100%}
+  .sstats-custom-date-input{flex:1 1 auto;max-width:65%;min-height:44px;font-size:16px}
+  .sstats-custom-range-label{margin-left:0}
+  .sstats-export-menu-item{min-height:44px}
+}
+@media (max-width:430px){
+  .sstats-view-tabs{gap:3px;padding:3px}
+  .sstats-view-tab{padding:6px 4px;font-size:0.78rem;gap:0}
+  .sstats-view-tab .sstats-tab-icon{display:none !important}
+}

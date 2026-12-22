@@ -114,6 +114,10 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 // Load codebase scripts
 require(path.join(ROOT_DIR, 'js/surgery-metrics.js'));
 require(path.join(ROOT_DIR, 'js/surgery-stats.js'));
+require(path.join(ROOT_DIR, 'js/sstats-overview.js'));
+require(path.join(ROOT_DIR, 'js/sstats-doctor.js'));
+require(path.join(ROOT_DIR, 'js/sstats-summary.js'));
+require(path.join(ROOT_DIR, 'js/sstats-disease.js'));
 
 let passed = 0;
 let failed = 0;

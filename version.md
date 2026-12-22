@@ -1,5 +1,7 @@
 # Changelog — PTDTT Manager
 
+- `v2612222007` (`FEAT-377`, 2026-12-22): Tái thiết kế toàn diện trang **Thống kê phẫu thuật** thành **4 tab** (`Tổng quan khoa`, `Bác sĩ`, `Bảng tổng hợp & Xếp cột`, `Mô hình bệnh tật`) với kiến trúc tách module (`js/surgery-stats.js` Core + `js/sstats-overview.js`, `js/sstats-doctor.js`, `js/sstats-summary.js`, `js/sstats-disease.js` + 4 stylesheet `css/sstats-*.css`); mặc định mở **Tổng quan khoa** kỳ `Năm`, tải lười **Chart.js** cho biểu đồ xu hướng 12 kỳ, bộ lọc ngày `Tùy chọn từ–đến`, so sánh kỳ trước cùng số ngày (0 `NaN`/`Infinity`), menu **Xuất báo cáo ▾** hợp nhất (PNG 2K / Excel / In theo từng tab), thẻ chân dung Bác sĩ + phân trang Sổ ca mổ (`25/50/100`), thanh tỷ trọng & nút `Hồ sơ →` trên Bảng tổng hợp, sửa `#sstats-dm-kpi-total` trả chuỗi số nguyên thuần, và đồng bộ `huong_dan_bao_cao.html`.
+
 - `v2612221900` (`FEAT-376`, 2026-12-22): Đặt dải trạng thái `#sched-status-strip` (Ghi chú vắng & Cảnh báo xung đột) luôn mặc định tự thu gọn khi mở tab **Lịch phân công tuần** hoặc chuyển tuần (`_statusStripCollapsed: true`, `js/schedule.js`, `js/app.js`); bổ sung `SchedulePage.openStatusStrip()` khi bấm pill cảnh báo trên thanh công cụ để tự mở rộng và cuộn tới dải.
 - `v2612221838` (`FEAT-375`, 2026-12-22): Tái thiết kế giao diện **Lịch phân công tuần** (`js/schedule.js`, `css/schedule.css`, `css/app.bundle.css`, `js/app.js`, `js/onboarding.js`, `huong_dan_bao_cao.html`): giữ lưới `10×7` & `<select>`, gom nút điều khiển vào thanh công cụ dính `.sched-toolbar`, ghim tiêu đề ngày và cột `Vị trí` trong `.schedule-table-wrap`, tô cột hôm nay (`is-today`) và cuối tuần `T7–CN`, tách `4` nhóm hiển thị qua `SCHEDULE_DISPLAY_GROUPS` (không đổi thứ tự `SCHEDULE_POSITIONS`), hàng `Mổ` biên tập hiện `maxFilled+2` (tối thiểu `2`) kèm tự mở hàng kế và nút `+ Thêm hàng`, chế độ chỉ xem ẩn ô/hàng trống trên Desktop và gom vị trí trống trên Mobile kèm dải `Vắng hôm nay` đầu thẻ ngày & tô sáng tên cá nhân (`.sched-pill-self`), hợp nhất dải trạng thái `#sched-status-strip`, gỡ banner cũ `26/10/2026`, thêm nút thu gọn mục Robot Desktop, cảnh báo thay đổi chưa lưu (`#sched-dirty-badge`, `.is-dirty-cell`, hộp thoại xác nhận rời tuần/tab, `beforeunload`, phím tắt `Ctrl/Cmd+S`). Đồng thời sửa lỗi `ReferenceError: actionEl` thành `el` tại `js/robot-schedule.js:1334` (`copy_zalo_consult`).
 - `v2612221815` (`FEAT-374`, 2026-12-22): Tách mỗi bác sĩ phụ Robot (`Phụ 1:` .. `Phụ 4:`) ra `1` hàng riêng không gãy tên (`white-space:nowrap`, chỉ hiện vị trí có phân công) trong ảnh PNG Lịch mổ ngày (`js/surgery.js`), nới cột `Ê-KÍP MỔ` `min-width:235px` và `exportWidthPx` `1240/1360px`.
@@ -22,7 +24,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612221900`
+> 📌 **Current Build Stamp:** `2612222007`
 
 ---
 
@@ -112,6 +114,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Tái thiết kế Tab Thống kê phẫu thuật 4 tab (Tổng quan khoa, Bác sĩ, Bảng tổng hợp & Xếp cột, Mô hình bệnh tật) (`[FEAT-377]`, build `v2612222007`).
 - Mặc định tự thu gọn dải trạng thái ghi chú vắng và cảnh báo xung đột Lịch phân công tuần (`[FEAT-376]`, build `v2612221900`).
 - Tái thiết kế giao diện Lịch phân công tuần (thanh sticky, 4 nhóm, thu gọn Mổ, dải trạng thái, cảnh báo chưa lưu) (`[FEAT-375]`, build `v2612221838`).
 - Tách riêng mỗi BS phụ Robot 1 hàng (Phụ 1 - Phụ 4, 1 dòng không gãy tên) trong PNG Lịch mổ ngày (`[FEAT-374]`, build `v2612221815`).
@@ -283,6 +286,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [2.6.0] - 2026-10-29
 
 ### Added
+- Tái thiết kế trang Thống kê phẫu thuật thành 4 tab (Tổng quan khoa, Bác sĩ, Bảng tổng hợp & Xếp cột, Mô hình bệnh tật) kèm lazy Chart.js, kỳ Tùy chọn từ–đến và menu Xuất báo cáo hợp nhất (`[FEAT-377]`, build `v2612222007`).
 - FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
 - **FEAT-286 (`v2612062150`):** Chuyển đổi toàn bộ ghi chú tự do tuần `2026-11-30` (`7` thẻ `noteItems`) và tuần `2026-12-07` (`11` thẻ `noteItems`) trên máy chủ sang thẻ ghi chú có cấu trúc; xoá hoàn toàn khu vực `#schedule-notes-section` (*Ghi chú & Lịch vắng tuần này* + *Ghi chú bổ sung tự do*) ở dưới bảng đối với `weekKey >= '2026-11-30'` trong khi giữ nguyên `100%` cho các tuần lịch sử `< '2026-11-30'`; tích hợp hiển thị chi tiết `: detail` trên từng chip và nút `📋 Chép` trên dải `#sched-notes-strip`, bổ sung nút `🗑️ Xoá thẻ` trong Modal Sửa thẻ (hỗ trợ `Undo`).
 - Bổ sung bài báo cáo khoa học "Kết quả Bệnh viện Bình Dân 10 năm đầu tiên triển khai phẫu thuật Robot tại Việt Nam" của TS.BSCKII. Nguyễn Phú Hữu và vai trò Đồng Chủ tọa đoàn Phiên 1 Chuyên đề Ngoại khoa tại HNKHKT BVĐKKV Thủ Đức 2026 (ID 36), cập nhật seed data và bump build v2611092230 (`[FEAT-224]`, build `v2611092230`).
@@ -312,6 +316,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [2.5.0] - 2026-08-25
 
 ### Added
+- Tái thiết kế trang Thống kê phẫu thuật thành 4 tab (Tổng quan khoa, Bác sĩ, Bảng tổng hợp & Xếp cột, Mô hình bệnh tật) kèm lazy Chart.js, kỳ Tùy chọn từ–đến và menu Xuất báo cáo hợp nhất (`[FEAT-377]`, build `v2612222007`).
 - FEAT-286 Chuyển đổi thẻ ghi chú & gỡ khung tự do cuối bảng từ tuần 2026-11-30 (v2612062150) (`[FEAT-286]`, build `v2612062150`).
 - **FEAT-286 (`v2612062150`):** Chuyển đổi toàn bộ ghi chú tự do tuần `2026-11-30` (`7` thẻ `noteItems`) và tuần `2026-12-07` (`11` thẻ `noteItems`) trên máy chủ sang thẻ ghi chú có cấu trúc; xoá hoàn toàn khu vực `#schedule-notes-section` (*Ghi chú & Lịch vắng tuần này* + *Ghi chú bổ sung tự do*) ở dưới bảng đối với `weekKey >= '2026-11-30'` trong khi giữ nguyên `100%` cho các tuần lịch sử `< '2026-11-30'`; tích hợp hiển thị chi tiết `: detail` trên từng chip và nút `📋 Chép` trên dải `#sched-notes-strip`, bổ sung nút `🗑️ Xoá thẻ` trong Modal Sửa thẻ (hỗ trợ `Undo`).
 - Bổ sung bài báo cáo khoa học "Kết quả Bệnh viện Bình Dân 10 năm đầu tiên triển khai phẫu thuật Robot tại Việt Nam" của TS.BSCKII. Nguyễn Phú Hữu và vai trò Đồng Chủ tọa đoàn Phiên 1 Chuyên đề Ngoại khoa tại HNKHKT BVĐKKV Thủ Đức 2026 (ID 36), cập nhật seed data và bump build v2611092230 (`[FEAT-224]`, build `v2611092230`).

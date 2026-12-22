@@ -65,7 +65,15 @@ const App = {
     _navSeq: 0,
     _lazyModules: {
         'surgery-stats': {
-            files: ['js/disease-taxonomy.generated.js', 'js/disease-model.js', 'js/surgery-stats.js'],
+            files: [
+                'js/disease-taxonomy.generated.js',
+                'js/disease-model.js',
+                'js/surgery-stats.js',
+                'js/sstats-overview.js',
+                'js/sstats-doctor.js',
+                'js/sstats-summary.js',
+                'js/sstats-disease.js',
+            ],
             get: () => (typeof SurgeryStatsPage !== 'undefined' ? SurgeryStatsPage : null),
             isPage: true,
         },

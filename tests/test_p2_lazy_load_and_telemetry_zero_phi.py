@@ -45,6 +45,10 @@ EXCLUDED_INITIAL_PATHS = {
     "/js/disease-taxonomy.generated.js",
     "/js/disease-model.js",
     "/js/surgery-stats.js",
+    "/js/sstats-overview.js",
+    "/js/sstats-doctor.js",
+    "/js/sstats-summary.js",
+    "/js/sstats-disease.js",
     "/js/research.js",
     "/js/conferences.js",
     "/js/nckh.js",
@@ -302,7 +306,7 @@ class TestP2LazyLoadAndTelemetryZeroPhi(unittest.TestCase):
         sw_lazy_paths = set(re.findall(r"'([^']+)'", m_lazy.group(1)))
         self.assertTrue(sw_core_paths.isdisjoint(EXCLUDED_INITIAL_PATHS))
         self.assertIn("/js/telemetry.js", sw_core_paths)
-        self.assertEqual(len(sw_lazy_paths), 11)
+        self.assertEqual(len(sw_lazy_paths), 15)
         self.assertEqual(sw_lazy_paths, EXCLUDED_INITIAL_PATHS - {"/js/tasks.js", "/js/patients.js"})
 
         ctx, page, console_errs, page_errs = self._open_auth_page(1280, 800, "light", "vkan")

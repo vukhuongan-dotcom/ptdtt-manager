@@ -662,8 +662,12 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
             ctx, page, cerr, perr = self._open_page(engine, vw, vh, username="vkan")
             try:
                 self._navigate_tab(page, "surgery-stats", "#surgery-stats-page")
+                self._assert_no_overflow(page, f"surgery-stats-overview-{engine}-{vw}x{vh}")
                 hdr_box = page.locator("#surgery-stats-page > .page-header.sstats-header").bounding_box()
                 self.assertLessEqual(hdr_box["height"], 80)
+
+                page.evaluate("() => { SurgeryStatsPage.setPeriod('all'); SurgeryStatsPage.setActiveTab('radar'); }")
+                page.wait_for_selector(".sstats-radar-svg", timeout=5000)
 
                 # Deduplicated Xuất hồ sơ bác sĩ button (only 1 inside #surgery-stats-page)
                 self.assertEqual(page.locator('#surgery-stats-page [onclick*="exportProfileImage"]').count(), 1)
@@ -699,7 +703,7 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
                 page.locator('#modal .sstats-mfilter-footer .btn-secondary').click()
 
                 # Summary tab -> Ranking Cards -> tap opens Doctor Detail sheet
-                page.locator(".sstats-view-tab").nth(1).click()
+                page.locator('.sstats-view-tab[data-sstats-tab="summary"]').click()
                 page.wait_for_selector(".sstats-mobile-ranking-list .sstats-ranking-card", timeout=5000)
                 self.assertFalse(page.locator(".sstats-desktop-summary-table").is_visible())
                 page.locator(".sstats-mobile-ranking-list .sstats-ranking-card").first.click()
@@ -716,13 +720,16 @@ class TestFeat239MobileFourTabs(unittest.TestCase):
         ctx, page, cerr, perr = self._open_page("chromium", 1440, 900, username="vkan")
         try:
             self._navigate_tab(page, "surgery-stats", "#surgery-stats-page")
+            self._assert_no_overflow(page, "surgery-stats-overview-desktop-1440x900")
+            page.evaluate("() => { SurgeryStatsPage.setPeriod('all'); SurgeryStatsPage.setActiveTab('radar'); }")
+            page.wait_for_selector(".sstats-radar-svg", timeout=5000)
             self.assertEqual(page.locator('#surgery-stats-page [onclick*="exportProfileImage"]').count(), 1)
             self.assertFalse(page.locator(".sstats-mobile-hdr-tools").is_visible())
             self.assertFalse(page.locator('[data-sstats-compare-toggle="1"]').is_visible())
             self.assertTrue(page.locator(".sstats-doc-box-compare").is_visible())
             self.assertTrue(page.locator(".sstats-desktop-logbook-table").is_visible())
             self.assertFalse(page.locator(".sstats-mobile-logbook-cards").is_visible())
-            page.locator(".sstats-view-tab").nth(1).click()
+            page.locator('.sstats-view-tab[data-sstats-tab="summary"]').click()
             page.wait_for_selector(".sstats-desktop-summary-table", timeout=5000)
             self.assertTrue(page.locator(".sstats-desktop-summary-table").is_visible())
             self.assertFalse(page.locator(".sstats-mobile-ranking-list").is_visible())

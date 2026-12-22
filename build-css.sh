@@ -38,6 +38,10 @@ cat \
   css/surgery-approval.css \
   css/robot-schedule.css \
   css/surgery-stats.css \
+  css/sstats-overview.css \
+  css/sstats-doctor.css \
+  css/sstats-summary.css \
+  css/sstats-disease.css \
   css/rooms.css \
   css/research.css \
   css/conferences.css \

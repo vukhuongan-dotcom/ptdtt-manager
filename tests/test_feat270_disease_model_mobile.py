@@ -342,12 +342,12 @@ class TestFeat270DiseaseModelMobile(unittest.TestCase):
                     ctx, page, cerr, perr = self._open_disease_model_page(browser, base_url, u, vp, dark=dark)
                     try:
                         if vp["width"] <= 768:
-                            # 3 main view tabs sit on 1 row and meet >=44px height
+                            # 4 main view tabs sit on 1 row and meet >=44px height
                             tab_boxes = page.evaluate("""() => [...document.querySelectorAll('.sstats-view-tab')].map(el => {
                                 const r = el.getBoundingClientRect();
                                 return { top: r.top, height: r.height, width: r.width };
                             })""")
-                            self.assertEqual(len(tab_boxes), 3)
+                            self.assertEqual(len(tab_boxes), 4)
                             self.assertLessEqual(max(b["top"] for b in tab_boxes) - min(b["top"] for b in tab_boxes), 4)
                             for b in tab_boxes:
                                 self.assertGreaterEqual(b["height"], 44)

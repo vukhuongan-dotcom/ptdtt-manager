@@ -211,23 +211,32 @@ class TestFeat311ExportAttendingSummaryImage(unittest.TestCase):
                 page.evaluate("() => App.navigate('surgery-stats')")
                 page.wait_for_selector("#surgery-stats-page", timeout=15000)
 
-                # Hidden on radar
+                # Hidden inside unified export menu on overview; absent on radar
+                self.assertEqual(page.locator("#sstats-export-attending-btn").count(), 1)
+                self.assertFalse(page.locator("#sstats-export-attending-btn").is_visible())
+                page.evaluate("() => SurgeryStatsPage.setActiveTab('radar')")
                 self.assertEqual(page.locator("#sstats-export-attending-btn").count(), 0)
 
-                # Switch to summary
+                # Switch to summary & open unified export menu
                 page.evaluate("() => SurgeryStatsPage.setActiveTab('summary')")
+                menu_btn = page.locator("#sstats-export-menu-btn")
+                self.assertEqual(menu_btn.count(), 1)
+                self.assertTrue(menu_btn.is_visible())
+                menu_btn.click()
                 btn = page.locator("#sstats-export-attending-btn")
                 self.assertEqual(btn.count(), 1)
                 self.assertTrue(btn.is_visible())
 
                 metrics = page.evaluate("""() => {
+                    const menuBtn = document.getElementById('sstats-export-menu-btn');
                     const btn = document.getElementById('sstats-export-attending-btn');
-                    const btns = Array.from(document.querySelectorAll('.sstats-header-actions button'));
+                    const btns = Array.from(document.querySelectorAll('.sstats-header-actions > button, .sstats-header-actions > .sstats-export-menu-wrap > button'));
                     const hasGenderBtn = Boolean(document.getElementById('sstats-gender-backfill-btn'));
                     const r1 = btns[0].getBoundingClientRect();
                     const r2 = btns[1] ? btns[1].getBoundingClientRect() : null;
                     const overlap = r2 ? !(r1.right <= r2.left || r2.right <= r1.left || r1.bottom <= r2.top || r2.bottom <= r1.top) : false;
                     return {
+                        menuBtnHeight: menuBtn.getBoundingClientRect().height,
                         btnHeight: btn.getBoundingClientRect().height,
                         btnCount: btns.length,
                         hasGenderBtn,
@@ -235,8 +244,9 @@ class TestFeat311ExportAttendingSummaryImage(unittest.TestCase):
                         overflowX: document.documentElement.scrollWidth > window.innerWidth,
                     };
                 }""")
+                self.assertGreaterEqual(metrics["menuBtnHeight"], 44.0, f"Export menu button height too small in {theme}")
                 self.assertGreaterEqual(metrics["btnHeight"], 44.0, f"Button height too small in {theme}")
-                self.assertEqual(metrics["btnCount"], 3 if metrics["hasGenderBtn"] else 2)
+                self.assertEqual(metrics["btnCount"], 2 if metrics["hasGenderBtn"] else 1)
                 self.assertFalse(metrics["overlap"], f"Header action buttons overlapped in {theme}")
                 self.assertFalse(metrics["overflowX"])
 
@@ -404,11 +414,13 @@ class TestFeat311ExportAttendingSummaryImage(unittest.TestCase):
                     SurgeryStatsPage.offset = 0;
                     SurgeryStatsPage.setActiveTab('summary');
                 }""", period)
-                page.wait_for_selector("#sstats-export-attending-btn", timeout=10000)
+                page.wait_for_selector("#sstats-export-menu-btn", timeout=10000)
+                page.click("#sstats-export-menu-btn")
+                page.wait_for_selector("#sstats-export-attending-btn", state="visible", timeout=10000)
                 before_cnt = len(captured_requests)
                 page.click("#sstats-export-attending-btn")
                 page.wait_for_function(
-                    "() => { const b = document.getElementById('sstats-export-attending-btn'); return b && !b.disabled && b.innerText.includes('Xuất hình báo cáo BS chính'); }",
+                    "() => { const b = document.getElementById('sstats-export-attending-btn'); return b && !b.disabled && (b.textContent || '').includes('Xuất hình báo cáo BS chính'); }",
                     timeout=20000,
                 )
                 self.assertEqual(len(captured_requests), before_cnt + 1, f"Download API not called for period={period}")
