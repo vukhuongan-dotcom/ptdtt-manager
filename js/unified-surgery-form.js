@@ -89,6 +89,46 @@
         'III': 3
     };
 
+    var DUP_RESOLUTION_META = {
+        new_episode_same_patient: {
+            label: 'Đợt mổ mới (tái nhập viện / đóng HMNT)',
+            reasonChip: 'stoma_closure_reversal',
+            note: 'Đợt mổ mới / tái nhập viện cùng bệnh nhân',
+            legacyMode: 'staged_procedure'
+        },
+        same_admission_multistage: {
+            label: 'Mổ nhiều thì (cùng đợt)',
+            reasonChip: 'planned_two_stage',
+            note: 'Phẫu thuật nhiều thì trong cùng đợt nhập viện',
+            legacyMode: 'staged_procedure'
+        },
+        different_patient_same_name: {
+            label: 'BN khác trùng tên',
+            reasonChip: 'same_name_different_person',
+            note: 'Bệnh nhân khác trùng họ tên, năm sinh',
+            legacyMode: 'different_patient'
+        }
+    };
+
+    function normalizeDupResolutionKey(val) {
+        var v = String(val || '').trim();
+        if (v === 'different_patient') return 'different_patient_same_name';
+        if (v === 'staged_procedure' || v === 'new_episode') return 'new_episode_same_patient';
+        if (v === 'multistage') return 'same_admission_multistage';
+        return DUP_RESOLUTION_META[v] ? v : '';
+    }
+
+    function daysBetweenIso(isoA, isoB) {
+        var a = String(isoA || '').split('T')[0];
+        var b = String(isoB || '').split('T')[0];
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return null;
+        var pa = a.split('-').map(Number);
+        var pb = b.split('-').map(Number);
+        var ta = Date.UTC(pa[0], pa[1] - 1, pa[2]);
+        var tb = Date.UTC(pb[0], pb[1] - 1, pb[2]);
+        return Math.abs(ta - tb) / 86400000;
+    }
+
     var FALLBACK_DIAGNOSIS_TEMPLATES = [
         { id: 'DIAG-01', label: 'Rò hậu môn đơn giản', group: 'hau_mon', keywords: ['ro hau mon', 'ro don gian'], approaches: ['mo'] },
         { id: 'DIAG-02', label: 'Rò hậu môn phức tạp', group: 'hau_mon', keywords: ['ro hau mon', 'ro phuc tap', 'ro xuyen co that'], approaches: ['mo'] },
@@ -733,17 +773,17 @@
         _findDuplicates: function () {
             var nameKey = norm(this.state.patientName);
             var year = String(this.state.birthYear || '').trim();
-            var gender = this.state.gender;
-            if (!nameKey || year.length !== 4 || !gender) return [];
+            if (!nameKey || year.length !== 4) return [];
             var editingId = this.state.editingId;
-            var gKey = norm(gender);
+            var curDate = String(this.state.date || '').split('T')[0];
             return this._getAllRealSurgeries().filter(function (s) {
                 if (editingId != null && String(s.id) === String(editingId)) return false;
                 var sName = norm(s.patientName);
                 var sYear = String(s.birthYear || '').trim();
-                var sGender = norm(s.gender || '');
-                // Strict rule: Name + BirthYear + Gender (NO admissionId!)
-                return sName === nameKey && sYear === year && (!sGender || sGender === gKey);
+                if (sName !== nameKey || sYear !== year) return false;
+                // Align strictly with backend Tier 2: Name + BirthYear within 365 days (gender-agnostic)
+                var gap = daysBetweenIso(curDate, s.date);
+                return gap == null || gap <= 365;
             });
         },
 
@@ -1493,6 +1533,7 @@
                 _isNameComposing = false;
                 _applyNameUpper(ev, true);
                 self.state.dupOverrideMode = '';
+                self.state.dupMatchedIds = [];
                 self._renderDuplicateBanner();
                 self._renderStepperHeader();
             });
@@ -1503,12 +1544,14 @@
                 }
                 _applyNameUpper(ev, false);
                 self.state.dupOverrideMode = '';
+                self.state.dupMatchedIds = [];
                 self._renderDuplicateBanner();
             });
 
             this._q('usf-inp-birth').addEventListener('input', function (ev) {
                 self.state.birthYear = String(ev.target.value || '').trim();
                 self.state.dupOverrideMode = '';
+                self.state.dupMatchedIds = [];
                 self._renderAgePill();
                 self._renderDuplicateBanner();
             });
@@ -1544,6 +1587,10 @@
 
             this._q('usf-inp-date').addEventListener('change', function (ev) {
                 if (ev.target.value) {
+                    if (self.state.date !== ev.target.value) {
+                        self.state.dupOverrideMode = '';
+                        self.state.dupMatchedIds = [];
+                    }
                     self.state.date = ev.target.value;
                     if (self.state.surgeryType === 'robot') self._syncRobotSlotForDate();
                     self._renderStep1();
@@ -1878,10 +1925,6 @@
         _renderDuplicateBanner: function () {
             var self = this;
             var banner = this._q('usf-dup-banner');
-            if (this.state.dupOverrideMode) {
-                banner.hidden = true;
-                return;
-            }
             var hits = this._findDuplicates();
             if (!hits.length) {
                 banner.hidden = true;
@@ -1889,12 +1932,33 @@
             }
             var hit = hits[0];
             this.state.dupMatchedIds = hits.map(function (x) { return x.id; });
+            var activeKey = normalizeDupResolutionKey(this.state.dupOverrideMode);
+            if (activeKey && DUP_RESOLUTION_META[activeKey]) {
+                banner.className = 'ds-banner ds-banner-ok';
+                banner.hidden = false;
+                banner.innerHTML =
+                    '<div class="ds-banner-head"><span>Đã chọn hướng xử lý trùng với ca #' + esc(hit.id) + ' ngày ' + esc(fmtDateVi(hit.date)) + ': <strong>' + esc(DUP_RESOLUTION_META[activeKey].label) + '</strong>.</span></div>' +
+                    '<div class="ds-chip-row">' +
+                    '  <button type="button" class="ds-chip" data-usf-dup="reset_choice">Đổi lựa chọn</button>' +
+                    '</div>';
+                var resetBtn = banner.querySelector('[data-usf-dup="reset_choice"]');
+                if (resetBtn) {
+                    resetBtn.addEventListener('click', function () {
+                        self.state.dupOverrideMode = '';
+                        self._renderDuplicateBanner();
+                    });
+                }
+                return;
+            }
+
+            banner.className = 'ds-banner ds-banner-warn';
             banner.hidden = false;
             banner.innerHTML =
-                '<div class="ds-banner-head"><span>Phát hiện trùng Họ tên, Năm sinh và Giới tính với ca ngày ' + esc(fmtDateVi(hit.date)) + (hit.diagnosis ? ' (' + esc(hit.diagnosis) + ')' : '') + '.</span></div>' +
+                '<div class="ds-banner-head"><span>Phát hiện trùng Họ tên &amp; Năm sinh trong vòng 365 ngày với ca #' + esc(hit.id) + ' ngày ' + esc(fmtDateVi(hit.date)) + (hit.diagnosis ? ' (' + esc(hit.diagnosis) + ')' : '') + '.</span></div>' +
                 '<div class="ds-chip-row">' +
-                '  <button type="button" class="ds-chip" data-usf-dup="different_patient">BN khác trùng tên</button>' +
-                '  <button type="button" class="ds-chip" data-usf-dup="staged_procedure">Đợt mổ mới / Nhiều thì</button>' +
+                '  <button type="button" class="ds-chip" data-usf-dup="new_episode_same_patient">' + esc(DUP_RESOLUTION_META.new_episode_same_patient.label) + '</button>' +
+                '  <button type="button" class="ds-chip" data-usf-dup="same_admission_multistage">' + esc(DUP_RESOLUTION_META.same_admission_multistage.label) + '</button>' +
+                '  <button type="button" class="ds-chip" data-usf-dup="different_patient_same_name">' + esc(DUP_RESOLUTION_META.different_patient_same_name.label) + '</button>' +
                 '  <button type="button" class="ds-chip" data-usf-dup="edit_existing">Mở sửa ca đã có</button>' +
                 '</div>';
 
@@ -1909,11 +1973,10 @@
                         }
                         return;
                     }
-                    self.state.dupOverrideMode = action;
-                    banner.hidden = true;
-                    self._toast(action === 'different_patient'
-                        ? 'Đã giải trình: bệnh nhân khác trùng tên.'
-                        : 'Đã giải trình: đợt mổ mới hoặc mổ nhiều thì.');
+                    self.state.dupOverrideMode = normalizeDupResolutionKey(action) || action;
+                    self._renderDuplicateBanner();
+                    var chosenMeta = DUP_RESOLUTION_META[self.state.dupOverrideMode];
+                    self._toast('Đã xác nhận: ' + (chosenMeta ? chosenMeta.label : action) + '.');
                 });
             });
         },
@@ -1994,7 +2057,12 @@
             }).join('');
             dayHost.querySelectorAll('[data-usf-date]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
-                    self.state.date = btn.getAttribute('data-usf-date');
+                    var picked = btn.getAttribute('data-usf-date');
+                    if (self.state.date !== picked) {
+                        self.state.dupOverrideMode = '';
+                        self.state.dupMatchedIds = [];
+                    }
+                    self.state.date = picked;
                     if (self.state.surgeryType === 'robot') self._syncRobotSlotForDate();
                     self._renderStep1();
                     self._renderStep3();
@@ -2572,7 +2640,61 @@
                 return;
             }
             el.hidden = false;
-            el.innerHTML = '<div class="ds-banner-head"><span>Vui lòng hoàn tất: ' + esc(errs.join(' · ')) + '.</span></div>';
+            var joined = errs.join(' · ').replace(/\.+$/, '');
+            el.innerHTML = '<div class="ds-banner-head"><span>Vui lòng hoàn tất: ' + esc(joined) + '.</span></div>';
+            try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
+        },
+
+        _showDuplicateConflictError: function (errMsg, detail, saveOpts) {
+            var self = this;
+            var el = this._q('usf-error-banner');
+            if (!el) return;
+            var detObj = (detail && detail.details && typeof detail.details === 'object') ? detail.details : (detail || {});
+            var matchedCase = detObj.matchedCase || null;
+            var allowed = Array.isArray(detObj.allowedResolutions) && detObj.allowedResolutions.length
+                ? detObj.allowedResolutions
+                : ['new_episode_same_patient', 'same_admission_multistage', 'different_patient_same_name'];
+            var cleanMsg = String(errMsg || 'Phát hiện hồ sơ trùng Họ tên & Năm sinh trong vòng 365 ngày.').replace(/\.+$/, '');
+            var caseMeta = '';
+            if (matchedCase && matchedCase.id != null) {
+                caseMeta = ' (Ca #' + esc(matchedCase.id) +
+                    (matchedCase.date ? ' · ' + esc(fmtDateVi(matchedCase.date)) : '') +
+                    (matchedCase.diagnosis ? ' · ' + esc(matchedCase.diagnosis) : '') + ')';
+            }
+
+            var buttonsHtml = allowed.map(function (code) {
+                var meta = DUP_RESOLUTION_META[code];
+                if (!meta) return '';
+                return '<button type="button" class="ds-chip" data-usf-srv-dup="' + esc(code) + '">' + esc(meta.label) + '</button>';
+            }).join('');
+            if (matchedCase && matchedCase.id != null) {
+                buttonsHtml += '<button type="button" class="ds-chip" data-usf-srv-dup="edit_existing">Mở sửa ca đã có</button>';
+            }
+
+            el.hidden = false;
+            el.innerHTML =
+                '<div class="ds-banner-head"><span>' + esc(cleanMsg) + '.' + caseMeta + '</span></div>' +
+                '<div class="ds-chip-row">' + buttonsHtml + '</div>';
+
+            el.querySelectorAll('[data-usf-srv-dup]').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var action = btn.getAttribute('data-usf-srv-dup');
+                    if (action === 'edit_existing' && matchedCase && matchedCase.id != null) {
+                        if (typeof self._opts.onOpenExisting === 'function') {
+                            self._opts.onOpenExisting(matchedCase.id);
+                        } else {
+                            self.openEdit(matchedCase.id, 1, self._opts);
+                        }
+                        return;
+                    }
+                    self.state.dupOverrideMode = normalizeDupResolutionKey(action) || action;
+                    if (matchedCase && matchedCase.id != null) {
+                        self.state.dupMatchedIds = [matchedCase.id];
+                    }
+                    self._renderDuplicateBanner();
+                    self.save(saveOpts || {});
+                });
+            });
             try { el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {}
         },
 
@@ -2639,12 +2761,17 @@
             }
 
             if (this.state.dupOverrideMode) {
+                var resKey = normalizeDupResolutionKey(this.state.dupOverrideMode) || 'new_episode_same_patient';
+                var meta = DUP_RESOLUTION_META[resKey] || DUP_RESOLUTION_META.new_episode_same_patient;
+                var matchedId = this.state.dupMatchedIds.length ? this.state.dupMatchedIds[0] : null;
                 payload.duplicateOverride = {
-                    mode: this.state.dupOverrideMode,
+                    resolution: resKey,
+                    matchedWithId: matchedId,
+                    reasonChip: meta.reasonChip,
+                    note: meta.note,
+                    mode: meta.legacyMode,
                     matchedIds: this.state.dupMatchedIds.slice(),
-                    reason: this.state.dupOverrideMode === 'different_patient'
-                        ? 'Bệnh nhân khác trùng họ tên, năm sinh, giới tính'
-                        : 'Đợt mổ mới / phẫu thuật nhiều thì'
+                    reason: meta.note
                 };
             }
 
@@ -2685,13 +2812,13 @@
                 }
             }
 
-            // Require soft resolution if matching duplicate by Name + BirthYear + Gender
+            // Require soft resolution if matching duplicate by Name + BirthYear within 365 days
             if (!this.state.dupOverrideMode) {
                 var dups = this._findDuplicates();
                 if (dups.length) {
                     this.state.step = 1;
                     this._renderAll();
-                    this._showError(['Phát hiện trùng Họ tên + Năm sinh + Giới tính — vui lòng chọn 1 trong 3 phương án giải trình ở khung cảnh báo màu vàng']);
+                    this._showError(['Phát hiện trùng Họ tên & Năm sinh trong vòng 365 ngày — vui lòng chọn hướng xử lý ở khung cảnh báo màu vàng']);
                     return;
                 }
             }
@@ -2724,7 +2851,7 @@
                     var body = await resp.json().catch(function () { return {}; });
                     res = resp.ok
                         ? { ok: true, result: body }
-                        : { ok: false, errors: [{ message: body.error || body.message || ('HTTP ' + resp.status) }], errorCode: body.errorCode || body.code || '' };
+                        : { ok: false, status: resp.status, detail: body, errors: [{ message: body.error || body.message || ('HTTP ' + resp.status) }], errorCode: body.errorCode || body.code || '' };
                 }
             } catch (err) {
                 res = { ok: false, errors: [{ message: (err && err.message) || 'Lỗi kết nối máy chủ khi lưu ca mổ' }] };
@@ -2732,8 +2859,16 @@
 
             this.state.saving = false;
             if (!res || !res.ok) {
+                var rawErr = res && res.errors && res.errors[0] && res.errors[0].error;
+                var errCode = (res && res.errorCode) || (rawErr && (rawErr.errorCode || rawErr.code)) || '';
+                var detail = (res && res.detail) || (rawErr && rawErr.detail) || null;
                 var errMsg = (res && res.errors && res.errors[0] && res.errors[0].message) || 'Không thể lưu ca mổ. Vui lòng kiểm tra lại.';
                 this._renderFooter();
+                if (errCode === 'POTENTIAL_DUPLICATE_CONFIRM_REQUIRED' || errCode === 'DUPLICATE_ACTIVE_ADMISSION_CASE') {
+                    this.state.dupOverrideMode = '';
+                    this._showDuplicateConflictError(errMsg, detail, saveOpts);
+                    return;
+                }
                 this._showError([errMsg]);
                 return;
             }

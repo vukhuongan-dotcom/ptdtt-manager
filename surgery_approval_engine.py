@@ -4798,6 +4798,33 @@ def validate_and_assign_episode_identity(
             "confirmedAt": now_vn_iso(),
         }
 
+    def _extract_override_fields(ov_dict: dict | None) -> tuple[str, object, str, str]:
+        if not isinstance(ov_dict, dict):
+            return ("", None, "", "")
+        ov_res = str(ov_dict.get("resolution") or "").strip()
+        if not ov_res:
+            legacy_mode = str(ov_dict.get("mode") or "").strip().lower()
+            legacy_map = {
+                "different_patient": "different_patient_same_name",
+                "staged_procedure": "new_episode_same_patient",
+                "new_episode": "new_episode_same_patient",
+                "multistage": "same_admission_multistage",
+            }
+            ov_res = legacy_map.get(legacy_mode, "")
+        ov_match = ov_dict.get("matchedWithId")
+        if ov_match is None:
+            matched_ids = ov_dict.get("matchedIds")
+            if isinstance(matched_ids, list) and matched_ids:
+                ov_match = matched_ids[0]
+        ov_chip = str(ov_dict.get("reasonChip") or "").strip()
+        ov_note = str(ov_dict.get("note") or ov_dict.get("reason") or "").strip()
+        return (ov_res, ov_match, ov_chip, ov_note)
+
+    def _id_matches(ov_match: object, other_id: object) -> bool:
+        if ov_match is None:
+            return True
+        return str(ov_match).strip() == str(other_id).strip()
+
     tier1_matched_same_patient = None
 
     # ── Tier 1: Normalized `admissionId` conflict check ──
@@ -4821,14 +4848,12 @@ def validate_and_assign_episode_identity(
 
     if tier1_matched_same_patient is not None:
         other = tier1_matched_same_patient
-        ov_res = (clean_ov or {}).get("resolution")
-        ov_match = (clean_ov or {}).get("matchedWithId")
-        ov_chip = str((clean_ov or {}).get("reasonChip") or "planned_two_stage").strip()
-        ov_note = str((clean_ov or {}).get("note") or "").strip()
+        ov_res, ov_match, ov_chip, ov_note = _extract_override_fields(clean_ov)
+        ov_chip = ov_chip or "planned_two_stage"
         valid_t1_chips = {"planned_two_stage", "reoperation_complication", "combined_staged_procedure", "other"}
         if (
             ov_res == "same_admission_multistage"
-            and (ov_match is None or ov_match == other.get("id"))
+            and _id_matches(ov_match, other.get("id"))
             and ov_chip in valid_t1_chips
             and (ov_chip != "other" or len(ov_note) >= 5)
         ):
@@ -4872,11 +4897,8 @@ def validate_and_assign_episode_identity(
 
     if tier2_match is not None:
         other = tier2_match
-        ov_res = (clean_ov or {}).get("resolution")
-        ov_match = (clean_ov or {}).get("matchedWithId")
-        ov_chip = str((clean_ov or {}).get("reasonChip") or "").strip()
-        ov_note = str((clean_ov or {}).get("note") or "").strip()
-        if ov_res in VALID_DUPLICATE_RESOLUTIONS and (ov_match is None or ov_match == other.get("id")):
+        ov_res, ov_match, ov_chip, ov_note = _extract_override_fields(clean_ov)
+        if ov_res in VALID_DUPLICATE_RESOLUTIONS and _id_matches(ov_match, other.get("id")):
             if ov_res == "new_episode_same_patient":
                 chip_eff = ov_chip or "stoma_closure_reversal"
                 if chip_eff not in VALID_DUPLICATE_REASON_CHIPS or (chip_eff == "other" and len(ov_note) < 5):
