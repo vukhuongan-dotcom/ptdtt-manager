@@ -1131,7 +1131,7 @@ const App = {
 
         this._updateMobileNavScrollFades();
 
-        // Global shortcut Ctrl+Z / Cmd+Z for schedule undo
+        // Global shortcuts for schedule: Ctrl/Cmd+Z (undo) and Ctrl/Cmd+S (save)
         document.addEventListener('keydown', (e) => {
             if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !e.shiftKey) {
                 if (App.currentPage === 'schedule') {
@@ -1140,6 +1140,17 @@ const App = {
                         e.preventDefault();
                         SchedulePage.undo();
                     }
+                }
+            }
+            if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.shiftKey && !e.altKey) {
+                if (
+                    App.currentPage === 'schedule'
+                    && typeof SchedulePage !== 'undefined'
+                    && typeof SchedulePage.canEditCurrentWeek === 'function'
+                    && SchedulePage.canEditCurrentWeek()
+                ) {
+                    e.preventDefault();
+                    SchedulePage.saveSchedule();
                 }
             }
         });
@@ -1158,7 +1169,7 @@ const App = {
         });
     },
 
-    navigate(page) {
+    navigate(page, opts = {}) {
         // Guard: archived tabs (disabled)
         if (page === 'patients' || page === 'tasks') {
             return Promise.resolve(null);
@@ -1177,6 +1188,23 @@ const App = {
         if (page === 'surgery-approval' && (typeof SurgeryApprovalPage === 'undefined' || !SurgeryApprovalPage.isFeatureVisibleForCurrentUser())) {
             Toast.show('🔒 Tab Duyệt mổ hiện đang trong giai đoạn kiểm thử dành cho Super Admin.', 'info');
             return Promise.resolve(null);
+        }
+        // Guard: warn before leaving schedule with unsaved edits (FEAT-375)
+        if (
+            this.currentPage === 'schedule'
+            && page !== 'schedule'
+            && !(opts && opts.skipUnsavedGuard)
+            && typeof SchedulePage !== 'undefined'
+            && typeof SchedulePage.hasUnsavedChanges === 'function'
+            && SchedulePage.hasUnsavedChanges()
+        ) {
+            return new Promise((resolve) => {
+                SchedulePage.confirmLeaveIfDirty(
+                    'chuyển trang',
+                    () => resolve(this.navigate(page, { ...(opts || {}), skipUnsavedGuard: true })),
+                    () => resolve(null)
+                );
+            });
         }
 
         const seq = ++this._navSeq;

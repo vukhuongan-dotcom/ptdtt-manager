@@ -1336,7 +1336,7 @@ const ScheduleTutorial = {
             {
                 iconName: 'calendar',
                 title: 'Lập Bảng Phân Công Tuần Theo Vai Trò',
-                desc: `${roleIntro} Chuyển tuần bằng nút Trước / Sau, dùng "Sao chép" tuần trước (vẫn giữ ca Robot chính thức) hoặc "Hoàn tác" khi cần; lịch điều dưỡng tách biệt an toàn.`,
+                desc: `${roleIntro} Thanh công cụ dính (sticky) gom điều hướng tuần, nút "Sao chép", "Hoàn tác" và "Lưu lịch" (Ctrl/Cmd+S, tự cảnh báo khi rời trang chưa lưu). Hàng Mổ tự thu gọn ô trống và có nút "+ Thêm hàng"; lịch điều dưỡng tách biệt an toàn.`,
                 targets: ['#schedule-page .schedule-nav', '#schedule-page .schedule-table-wrap', '#schedule-page .page-header']
             },
             {

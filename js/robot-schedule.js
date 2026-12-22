@@ -1331,7 +1331,7 @@
                 return;
             }
             if (action === 'copy_zalo_consult') {
-                this.copyZaloConsultSchedule(actionEl);
+                this.copyZaloConsultSchedule(el);
                 return;
             }
             if (action === 'open_tutorial') {

@@ -316,6 +316,8 @@ class TestP2LazyLoadAndTelemetryZeroPhi(unittest.TestCase):
         try:
             page.goto(self.base_url + "/", wait_until="load")
             page.wait_for_function("() => Boolean(typeof Store !== 'undefined' && Store._hasLoadedServerOnce === true)", timeout=10000)
+            page.evaluate("() => (typeof window.__ptdttEnsureClinicalScripts === 'function') ? window.__ptdttEnsureClinicalScripts() : true")
+            page.wait_for_load_state("networkidle")
 
             loaded_paths = {p for p, _ in js_responses}
             total_bytes = sum(sz for _, sz in js_responses)
