@@ -99,7 +99,11 @@ const Auth = {
         }
         if (!nextSession) {
             if (typeof Store !== 'undefined' && Store.resetForLogout) Store.resetForLogout();
-            if (typeof App !== 'undefined' && App.showLogin) App.showLogin();
+            const isIdleLogout = msg && msg.type === 'logout' && msg.reason === 'idle';
+            const prevUser = (typeof this.getRememberedUsername === 'function') ? this.getRememberedUsername() : '';
+            if (typeof App !== 'undefined' && App.showLogin) {
+                App.showLogin(isIdleLogout ? prevUser : '', isIdleLogout ? { reason: 'idle' } : undefined);
+            }
             return;
         }
         if (typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.hasUnsavedDraft && SurgeryApprovalPage.hasUnsavedDraft()) {
@@ -350,10 +354,11 @@ const Auth = {
         }
         this._removeToken();
         sessionStorage.removeItem(this.SESSION_KEY);
+        sessionStorage.removeItem('ptdtt_lastActivity');
         if (wasRemembered || !opts.preserveSharedSession) {
             localStorage.removeItem(this.SESSION_KEY);
+            localStorage.removeItem('ptdtt_lastActivity');
         }
-        localStorage.removeItem('ptdtt_lastActivity');
         localStorage.removeItem('ptdtt_manager');
         localStorage.removeItem('ptdtt_data_etag_v1');
         if (opts && opts.clearRememberedUsername === true) {
@@ -363,7 +368,7 @@ const Auth = {
             sessionStorage.removeItem('ptdtt_return_context');
         }
         if (!opts.silentBroadcast && wasRemembered) {
-            this._broadcastAuthEvent('logout');
+            this._broadcastAuthEvent('logout', { reason: (opts && opts.reason) || 'manual' });
         }
     },
 

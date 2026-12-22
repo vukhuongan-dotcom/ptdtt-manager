@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612222034` (`BUG-378`, 2026-12-22): Khắc phục triệt để lỗi tính năng tự đăng xuất sau **15 phút** không hoạt động bị bỏ sót trên Desktop và PWA di động (`js/app.js`, `js/auth.js`, `js/store.js`): kiểm tra quá hạn ngay trong `App.init()` trước khi vào app khi tải lại trang/mở lại PWA; kiểm tra `_isIdleExpired()` trước khi reset trong `resetIdle()` (kèm throttle `5s`); bổ sung sự kiện `pageshow`/`resume` cho iOS `bfcache`; cô lập khóa hoạt động `sessionStorage` theo tab và `localStorage` cho thiết bị ghi nhớ; rút chu kỳ quét còn `5s` kèm thanh cảnh báo đếm ngược từng giây ở mốc `14` phút; gửi `POST /api/auth/logout` (`keepalive: true`), đồng bộ broadcast `reason: 'idle'` đa tab và chặn `Store._checkForUpdates()` khi phiên đã quá `15` phút.
 - `v2612222007` (`FEAT-377`, 2026-12-22): Tái thiết kế toàn diện trang **Thống kê phẫu thuật** thành **4 tab** (`Tổng quan khoa`, `Bác sĩ`, `Bảng tổng hợp & Xếp cột`, `Mô hình bệnh tật`) với kiến trúc tách module (`js/surgery-stats.js` Core + `js/sstats-overview.js`, `js/sstats-doctor.js`, `js/sstats-summary.js`, `js/sstats-disease.js` + 4 stylesheet `css/sstats-*.css`); mặc định mở **Tổng quan khoa** kỳ `Năm`, tải lười **Chart.js** cho biểu đồ xu hướng 12 kỳ, bộ lọc ngày `Tùy chọn từ–đến`, so sánh kỳ trước cùng số ngày (0 `NaN`/`Infinity`), menu **Xuất báo cáo ▾** hợp nhất (PNG 2K / Excel / In theo từng tab), thẻ chân dung Bác sĩ + phân trang Sổ ca mổ (`25/50/100`), thanh tỷ trọng & nút `Hồ sơ →` trên Bảng tổng hợp, sửa `#sstats-dm-kpi-total` trả chuỗi số nguyên thuần, và đồng bộ `huong_dan_bao_cao.html`.
 
 - `v2612221900` (`FEAT-376`, 2026-12-22): Đặt dải trạng thái `#sched-status-strip` (Ghi chú vắng & Cảnh báo xung đột) luôn mặc định tự thu gọn khi mở tab **Lịch phân công tuần** hoặc chuyển tuần (`_statusStripCollapsed: true`, `js/schedule.js`, `js/app.js`); bổ sung `SchedulePage.openStatusStrip()` khi bấm pill cảnh báo trên thanh công cụ để tự mở rộng và cuộn tới dải.
@@ -24,7 +25,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612222007`
+> 📌 **Current Build Stamp:** `2612222034`
 
 ---
 
@@ -76,6 +77,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Khắc phục lỗi tự đăng xuất không đúng hạn 15 phút trên Desktop và PWA di động (`[BUG-378]`, build `v2612222034`).
 - BUG-368 (Phương án A): Bật renotify cho thông báo gộp dedup_*, cắt hoàn toàn tiếng chuông phát muộn khi đăng nhập hoặc quay lại app từ màn hình khóa, sửa AudioContext suspended oscillator và cập nhật hướng dẫn iOS/Android (`[BUG-368]`, commit `cbe4984`, build `v2612221317`).
 - BUG-370 (P0): Khắc phục lỗi không lưu được ca mổ trùng Họ tên & Năm sinh 365 ngày; đồng bộ schema duplicateOverride, tương thích ngược legacy PWA và thêm nút chọn hướng xử lý 1 chạm ngay trên banner lỗi 409 ở Bước 3 (`[BUG-370]`, commit `6f04dc3`, build `v2612220902`).
 - BUG-369: Tách biệt kho 25 chẩn đoán thuần bệnh lý và phương pháp phẫu thuật đơn lẻ cho 4 đường mổ (MO/PTNS/Robot/NSTH), lọc bỏ từ dừng giải phẫu chống rò rỉ gợi ý sai (`[BUG-369]`, commit `1e464f8`, build `v2612211512`).

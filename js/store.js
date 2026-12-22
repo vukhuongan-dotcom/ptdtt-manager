@@ -5,7 +5,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 13; // Increment this when SAMPLE data changes (v13: BS. HV Tu departed 21/12/2026)
-const CLIENT_BUILD = 2612222007;
+const CLIENT_BUILD = 2612222034;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -92,10 +92,8 @@ const Store = {
 
     _flushScheduledLocalPersist() {
         if (!this._pendingLocalPersist) return;
+        this._pendingLocalPersist = false;
         this._saveLocal();
-        if (gapDetected) {
-            Promise.resolve().then(() => this._syncDeltaFromServer(true)).catch(() => {});
-        }
     },
 
     _persistEtag(etag) {
@@ -1498,6 +1496,10 @@ const Store = {
     },
 
     _checkForUpdates(opts = {}) {
+        if (typeof App !== 'undefined' && typeof App._isIdleExpired === 'function' && App._isIdleExpired()) {
+            App._checkIdle();
+            return;
+        }
         if (!opts.force && typeof document !== 'undefined' && document.hidden) return;
         if (this._checkingUpdates) return;
         const now = Date.now();

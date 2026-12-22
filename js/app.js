@@ -213,6 +213,17 @@ const App = {
             return;
         }
 
+        // BUG-378: Enforce 15-min idle timeout on cold reload / PWA restart before validating or entering app
+        if (this._isIdleExpired()) {
+            const payload = (typeof Auth._decodeToken === 'function') ? Auth._decodeToken(token) : null;
+            const lastUser = (payload && payload.sub) ? String(payload.sub) : '';
+            this._sendIdleLogoutBeacon(token);
+            Auth.logout({ preserveReturnContext: true, reason: 'idle' });
+            Store.init();
+            this.showLogin(lastUser, { reason: 'idle' });
+            return;
+        }
+
         // Token exists — validate session & execute all clinical scripts BEFORE starting authenticated sync
         // so Store._hasLoadedServerOnce never flips before core pages & all 20 scripts are ready (Fail-Closed).
         this._showAuthChecking();
@@ -309,8 +320,15 @@ const App = {
             clearInterval(this._idleTimer);
             this._idleTimer = null;
         }
+        this._clearIdleCountdown();
         this._idleWarned = false;
-        localStorage.removeItem(this._IDLE_KEY);
+        this._lastActivityWriteTs = 0;
+        if (typeof sessionStorage !== 'undefined') {
+            sessionStorage.removeItem(this._IDLE_KEY);
+        }
+        if (typeof localStorage !== 'undefined' && (typeof Auth === 'undefined' || !localStorage.getItem(Auth.TOKEN_KEY))) {
+            localStorage.removeItem(this._IDLE_KEY);
+        }
         document.getElementById('idle-warning-bar')?.remove();
         document.getElementById('auth-checking')?.remove();
         document.documentElement.removeAttribute('data-pre-login');
@@ -390,6 +408,7 @@ const App = {
         await ((typeof window.__ptdttEnsureClinicalScripts === 'function') ? window.__ptdttEnsureClinicalScripts() : Promise.resolve(true));
         this._syncCorePages();
         await Store.startAuthenticatedSync();
+        this._setLastActivity(true);
 
         if (typeof IconGuideNotice !== 'undefined') {
             IconGuideNotice.clearSessionDismiss();
@@ -694,39 +713,148 @@ const App = {
         this._updateMobileNavScrollFades();
     },
 
-    // === Idle Auto-Logout (15 minutes) ===
+    // === Idle Auto-Logout (15 minutes — BUG-378 hardened) ===
     IDLE_TIMEOUT: 15 * 60 * 1000, // 15 minutes in ms
     IDLE_WARNING: 14 * 60 * 1000, // warn at 14 min (1 phút trước khi đăng xuất)
+    IDLE_WRITE_THROTTLE_MS: 5000, // throttle activity timestamp writes to 5s
     _idleTimer: null,
+    _idleCountdownTimer: null,
     _idleWarned: false,
+    _lastActivityWriteTs: 0,
     _IDLE_KEY: 'ptdtt_lastActivity',
 
-    _getLastActivity() {
-        return parseInt(localStorage.getItem(this._IDLE_KEY) || Date.now());
+    _parseActivityTs(raw) {
+        if (raw === null || raw === undefined || raw === '') return null;
+        const n = parseInt(raw, 10);
+        return (Number.isFinite(n) && n > 0) ? n : null;
     },
 
-    _setLastActivity() {
+    _readStoredActivityRaw() {
+        const isRemembered = (typeof Auth !== 'undefined' && typeof Auth._isRememberedToken === 'function')
+            ? Auth._isRememberedToken()
+            : false;
+        let lsTs = null;
+        let ssTs = null;
+        try { lsTs = (typeof localStorage !== 'undefined') ? this._parseActivityTs(localStorage.getItem(this._IDLE_KEY)) : null; } catch (_) {}
+        try { ssTs = (typeof sessionStorage !== 'undefined') ? this._parseActivityTs(sessionStorage.getItem(this._IDLE_KEY)) : null; } catch (_) {}
+        if (isRemembered) {
+            return lsTs !== null ? lsTs : ssTs;
+        }
+        // Tab-isolated session: honor sessionStorage, except if localStorage is strictly older (backdated/expired guard)
+        if (ssTs !== null && lsTs !== null && lsTs < ssTs) {
+            return lsTs;
+        }
+        return ssTs !== null ? ssTs : lsTs;
+    },
+
+    _getLastActivity() {
+        const ts = this._readStoredActivityRaw();
+        return ts !== null ? ts : Date.now();
+    },
+
+    _isIdleExpired(now = Date.now()) {
+        const ts = this._readStoredActivityRaw();
+        return ts !== null && (now - ts) >= this.IDLE_TIMEOUT;
+    },
+
+    _setLastActivity(force = false) {
+        if (!force && (typeof Auth === 'undefined' || !Auth.isLoggedIn())) return;
         const now = Date.now();
-        localStorage.setItem(this._IDLE_KEY, now);
+        if (!force && this._lastActivityWriteTs && (now - this._lastActivityWriteTs) < this.IDLE_WRITE_THROTTLE_MS) {
+            return;
+        }
+        this._lastActivityWriteTs = now;
+        const val = String(now);
+        try {
+            if (typeof sessionStorage !== 'undefined') {
+                sessionStorage.setItem(this._IDLE_KEY, val);
+            }
+        } catch (_) {}
+        const isRemembered = (typeof Auth !== 'undefined' && typeof Auth._isRememberedToken === 'function')
+            ? Auth._isRememberedToken()
+            : false;
+        try {
+            if (isRemembered && typeof localStorage !== 'undefined') {
+                localStorage.setItem(this._IDLE_KEY, val);
+            } else if (force && typeof localStorage !== 'undefined' && (typeof Auth === 'undefined' || !localStorage.getItem(Auth.TOKEN_KEY))) {
+                localStorage.removeItem(this._IDLE_KEY);
+            }
+        } catch (_) {}
+    },
+
+    _clearIdleCountdown() {
+        if (this._idleCountdownTimer) {
+            clearInterval(this._idleCountdownTimer);
+            this._idleCountdownTimer = null;
+        }
+    },
+
+    _sendIdleLogoutBeacon(token) {
+        if (!token || typeof fetch !== 'function') return;
+        try {
+            fetch('/api/auth/logout', {
+                method: 'POST',
+                headers: {
+                    'Authorization': 'Bearer ' + token,
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ reason: 'idle' }),
+                keepalive: true
+            }).catch(() => {});
+        } catch (_) {}
+    },
+
+    _performIdleLogout(prefillUser = '', currentPage = '') {
+        if (this._idleTimer) {
+            clearInterval(this._idleTimer);
+            this._idleTimer = null;
+        }
+        this._clearIdleCountdown();
+        this._idleWarned = false;
+        this._lastActivityWriteTs = 0;
+        document.getElementById('idle-warning-bar')?.remove();
+        const activeTok = (typeof Auth !== 'undefined' && typeof Auth.getToken === 'function') ? Auth.getToken() : null;
+        const lastUser = prefillUser || (typeof Auth !== 'undefined' ? (Auth.getSession()?.username || '') : '');
+        const lastPage = currentPage || this.currentPage || 'dashboard';
+        if (lastUser) {
+            this._saveReturnContext(lastUser, lastPage);
+        }
+        this._sendIdleLogoutBeacon(activeTok);
+        if (typeof Auth !== 'undefined' && typeof Auth.logout === 'function') {
+            Auth.logout({ preserveReturnContext: true, reason: 'idle' });
+        }
+        this.showLogin(lastUser, { reason: 'idle' });
     },
 
     _startIdleTimer() {
-        // Init last activity
-        this._setLastActivity();
+        // Only initialize timestamp if missing so page reloads preserve accumulated idle time
+        if (this._readStoredActivityRaw() === null) {
+            this._setLastActivity(true);
+        } else {
+            this._lastActivityWriteTs = this._readStoredActivityRaw() || 0;
+        }
 
         if (!this._idleListenersBound) {
             this._idleListenersBound = true;
-            // Track user activity — desktop + mobile events
+            // Track user activity — check expiry BEFORE resetting timestamp (BUG-378)
             const resetIdle = () => {
-                this._setLastActivity();
+                if (typeof Auth === 'undefined' || !Auth.isLoggedIn()) return;
+                if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+                if (this._isIdleExpired()) {
+                    this._checkIdle();
+                    return;
+                }
                 if (this._idleWarned) {
                     this._idleWarned = false;
-                    const warn = document.getElementById('idle-warning-bar');
-                    if (warn) warn.remove();
+                    this._clearIdleCountdown();
+                    document.getElementById('idle-warning-bar')?.remove();
+                    this._setLastActivity(true);
+                    return;
                 }
+                this._setLastActivity(false);
             };
 
-            ['mousemove', 'mousedown', 'keydown', 'click', 'scroll',
+            ['pointerdown', 'mousedown', 'mousemove', 'keydown', 'click', 'scroll', 'wheel',
                 'touchstart', 'touchmove', 'touchend'].forEach(evt => {
                     document.addEventListener(evt, resetIdle, { passive: true });
                 });
@@ -742,51 +870,76 @@ const App = {
             window.addEventListener('focus', () => {
                 if (Auth.isLoggedIn()) this._checkIdle();
             });
+
+            // iOS Safari / PWA bfcache restore & lifecycle resume (BUG-378)
+            window.addEventListener('pageshow', () => {
+                if (Auth.isLoggedIn()) this._checkIdle();
+            });
+            document.addEventListener('resume', () => {
+                if (Auth.isLoggedIn()) this._checkIdle();
+            });
         }
 
-        // Periodic check every 30 seconds (works on desktop, may be throttled on mobile)
+        // Periodic check every 5 seconds for crisp expiry enforcement
         if (this._idleTimer) clearInterval(this._idleTimer);
-        this._idleTimer = setInterval(() => this._checkIdle(), 30000);
+        this._idleTimer = setInterval(() => this._checkIdle(), 5000);
+        // Immediate check in case session was close to or past threshold on entry
+        this._checkIdle();
     },
 
     _checkIdle() {
-        if (!Auth.isLoggedIn()) return;
+        if (typeof Auth === 'undefined' || !Auth.isLoggedIn()) return;
 
         const idle = Date.now() - this._getLastActivity();
 
         // Logout khi không hoạt động sau 15 phút (IDLE_TIMEOUT = 15 * 60 * 1000)
         if (idle >= this.IDLE_TIMEOUT) {
-            if (this._idleTimer) { clearInterval(this._idleTimer); this._idleTimer = null; }
-            localStorage.removeItem(this._IDLE_KEY);
-            const lastUser = Auth.getSession()?.username || '';
-            const lastPage = this.currentPage || 'dashboard';
-            this._saveReturnContext(lastUser, lastPage);
-            Auth.logout({ preserveReturnContext: true });
-            this.showLogin(lastUser, { reason: 'idle' });
+            this._performIdleLogout(Auth.getSession()?.username || '', this.currentPage || 'dashboard');
             return;
         }
 
-        // Warning at 14 min (1 min before logout)
-        if (idle >= this.IDLE_WARNING && !this._idleWarned) {
-            this._idleWarned = true;
-            this._showIdleWarning();
+        // Warning at 14 min (1 min before logout) with live second countdown
+        if (idle >= this.IDLE_WARNING) {
+            if (!this._idleWarned) {
+                this._idleWarned = true;
+                this._showIdleWarning();
+            } else {
+                this._updateIdleWarningCountdown(idle);
+            }
+        } else if (this._idleWarned) {
+            this._idleWarned = false;
+            this._clearIdleCountdown();
+            document.getElementById('idle-warning-bar')?.remove();
         }
+    },
+
+    _updateIdleWarningCountdown(idleMs) {
+        const span = document.getElementById('idle-countdown-text');
+        if (!span) return;
+        const remainSec = Math.max(1, Math.ceil((this.IDLE_TIMEOUT - idleMs) / 1000));
+        span.textContent = `${remainSec} giây`;
     },
 
     _showIdleWarning() {
         const existing = document.getElementById('idle-warning-bar');
         if (existing) existing.remove();
 
+        const idle = Date.now() - this._getLastActivity();
+        const remainSec = Math.max(1, Math.ceil((this.IDLE_TIMEOUT - idle) / 1000));
         const bar = document.createElement('div');
         bar.id = 'idle-warning-bar';
         // U5: CSS class thay inline style (base.css #idle-warning-bar)
-        bar.innerHTML = '⚠️ Bạn sẽ bị đăng xuất trong <strong>1 phút</strong> nữa do không hoạt động. Chạm vào đây để tiếp tục.';
+        bar.innerHTML = `⚠️ Bạn sẽ bị đăng xuất trong <strong id="idle-countdown-text">${remainSec} giây</strong> nữa do không hoạt động. Chạm vào đây để tiếp tục.`;
         bar.onclick = () => {
-            this._setLastActivity();
+            this._setLastActivity(true);
             this._idleWarned = false;
+            this._clearIdleCountdown();
             bar.remove();
         };
         document.body.appendChild(bar);
+
+        this._clearIdleCountdown();
+        this._idleCountdownTimer = setInterval(() => this._checkIdle(), 1000);
     },
 
     // === Mobile Header (4 semantic buttons: Search, Bell, Avatar Menu, Logout) ===
