@@ -1208,7 +1208,11 @@ const App = {
         }
 
         const seq = ++this._navSeq;
+        const prevPage = this.currentPage;
         this.currentPage = page;
+        if (page === 'schedule' && prevPage !== 'schedule' && typeof SchedulePage !== 'undefined') {
+            SchedulePage._statusStripCollapsed = true;
+        }
         this._hideMobileNavTooltip();
         this.closeMobileAccountMenu();
         if (page !== 'robot-schedule' && typeof RobotTutorial !== 'undefined') {

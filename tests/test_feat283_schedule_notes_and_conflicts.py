@@ -247,6 +247,11 @@ class TestFeat283ScheduleNotesAndConflicts(unittest.TestCase):
             self.assertEqual(page.locator("#schedule-notes-section").count(), 0)
             self.assertEqual(page.locator("#schedule-notes").count(), 0)
 
+            # Expand collapsed status strip (FEAT-376 default collapsed)
+            if page.locator("#sched-status-strip-body.is-collapsed").count() > 0:
+                page.click("#sched-status-strip-toggle")
+                page.wait_for_timeout(100)
+
             # 3) Open Add Note Modal -> pick 2 staff (1, 2), type school, preset T2-T6, session sang, detail
             page.click("#sched-add-note-top-btn")
             page.wait_for_selector("#sched-note-modal-body", state="visible", timeout=5000)
@@ -304,6 +309,11 @@ class TestFeat283ScheduleNotesAndConflicts(unittest.TestCase):
         """TC-283-02: Verify all 5 rules, hard-block vs soft-warning, Sáng/Chiều clinic accuracy, dropdown labels, & 1-tap Clear."""
         ctx, page, console_errs, page_errs = self._open_schedule_page(1280, 800, "light")
         try:
+            # Expand collapsed status strip (FEAT-376 default collapsed)
+            if page.locator("#sched-status-strip-body.is-collapsed").count() > 0:
+                page.click("#sched-status-strip-toggle")
+                page.wait_for_timeout(100)
+
             # A) Rule 2 (Hard block): Staff 4 in pkB023 T3_0 (Sáng) AND pkB020 T3_0 (Sáng) -> 🛑 blocks Save
             page.select_option('.schedule-select[data-pos="pkB023"][data-cell="T3_0"]', "4")
             page.select_option('.schedule-select[data-pos="pkB020"][data-cell="T3_0"]', "4")
@@ -417,6 +427,11 @@ class TestFeat283ScheduleNotesAndConflicts(unittest.TestCase):
             with self.subTest(theme=theme):
                 ctx, page, console_errs, page_errs = self._open_schedule_page(390, 844, theme)
                 try:
+                    # Expand collapsed status strip (FEAT-376 default collapsed)
+                    if page.locator("#sched-status-strip-body.is-collapsed").count() > 0:
+                        page.click("#sched-status-strip-toggle")
+                        page.wait_for_timeout(100)
+
                     # Add absence note for T4 so strip, day-absence banner & conflict banner all appear on Mobile
                     page.click("#sched-add-note-top-btn")
                     page.wait_for_selector("#sched-note-modal-body", timeout=5000)

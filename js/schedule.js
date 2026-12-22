@@ -42,7 +42,7 @@ const SchedulePage = {
     _myOnlyFilter: false,
     _mobileRobotExpanded: false,
     _desktopRobotCollapsed: false,
-    _statusStripCollapsed: false,
+    _statusStripCollapsed: true,
     _mobileEmptyPosExpanded: false,
     _moExtraSlotsByWeek: {},
     _beforeUnloadBound: false,
@@ -61,6 +61,18 @@ const SchedulePage = {
             btn.setAttribute('aria-expanded', this._statusStripCollapsed ? 'false' : 'true');
             btn.textContent = this._statusStripCollapsed ? '▾ Chi tiết' : '▴ Thu gọn';
         }
+    },
+
+    openStatusStrip() {
+        this._statusStripCollapsed = false;
+        const body = document.getElementById('sched-status-strip-body');
+        const btn = document.getElementById('sched-status-strip-toggle');
+        if (body) body.classList.remove('is-collapsed');
+        if (btn) {
+            btn.setAttribute('aria-expanded', 'true');
+            btn.textContent = '▴ Thu gọn';
+        }
+        document.getElementById('sched-status-strip')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     },
 
     toggleDesktopRobotSection() {
@@ -1140,7 +1152,7 @@ const SchedulePage = {
             <div class="schedule-header-actions">
                 <div class="schedule-primary-actions">
                     <span id="sched-dirty-badge" class="sched-dirty-badge" ${dirtyCount > 0 ? '' : 'hidden'}>${dirtyCount > 0 ? `Có ${dirtyCount} thay đổi chưa lưu` : ''}</span>
-                    <button type="button" id="sched-toolbar-conflict-pill" class="sched-toolbar-conflict-pill ${hasHardConflict ? 'is-hard' : 'is-soft'}" onclick="document.getElementById('sched-status-strip')?.scrollIntoView({behavior:'smooth',block:'nearest'})" ${activeConflicts.length > 0 ? '' : 'hidden'}>${activeConflicts.length > 0 ? `${hasHardConflict ? '🛑' : '⚠'} ${activeConflicts.length} ${hasHardConflict ? 'xung đột' : 'cảnh báo'}` : ''}</button>
+                    <button type="button" id="sched-toolbar-conflict-pill" class="sched-toolbar-conflict-pill ${hasHardConflict ? 'is-hard' : 'is-soft'}" onclick="SchedulePage.openStatusStrip()" ${activeConflicts.length > 0 ? '' : 'hidden'}>${activeConflicts.length > 0 ? `${hasHardConflict ? '🛑' : '⚠'} ${activeConflicts.length} ${hasHardConflict ? 'xung đột' : 'cảnh báo'}` : ''}</button>
                     ${isAdmin ? `
                     <button class="btn btn-secondary btn-sm" onclick="SchedulePage.undo()" id="undo-schedule-btn" aria-label="Hoàn tác thao tác chỉnh sửa" ${(undoCount > 0) ? '' : 'disabled style="opacity:0.5;cursor:not-allowed"'}>
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
@@ -2500,9 +2512,9 @@ const SchedulePage = {
         Toast.success('Đã xoá các vị trí linh hoạt (giữ nguyên vị trí cố định).', 'Xoá lịch');
     },
 
-    prevWeek() { this.confirmLeaveIfDirty('chuyển sang tuần trước', () => { this.weekOffset--; App.renderCurrentPage(); }); },
-    nextWeek() { this.confirmLeaveIfDirty('chuyển sang tuần sau', () => { this.weekOffset++; App.renderCurrentPage(); }); },
-    thisWeek() { this.confirmLeaveIfDirty('chuyển về tuần hiện tại', () => { this.weekOffset = 0; App.renderCurrentPage(); }); },
+    prevWeek() { this.confirmLeaveIfDirty('chuyển sang tuần trước', () => { this.weekOffset--; this._statusStripCollapsed = true; App.renderCurrentPage(); }); },
+    nextWeek() { this.confirmLeaveIfDirty('chuyển sang tuần sau', () => { this.weekOffset++; this._statusStripCollapsed = true; App.renderCurrentPage(); }); },
+    thisWeek() { this.confirmLeaveIfDirty('chuyển về tuần hiện tại', () => { this.weekOffset = 0; this._statusStripCollapsed = true; App.renderCurrentPage(); }); },
 
     // ===== ROBOT SURGERY SECTION =====
     _getDutyConflictsForDate(dateIso) {

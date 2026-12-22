@@ -263,6 +263,16 @@ class TestFeat375ScheduleUiRedesign(unittest.TestCase):
                 self.assertIn("1 ghi chú vắng · 0 xung đột", info["statusTxt"])
                 self.assertFalse(info["overflowX"])
 
+                # Status strip defaults collapsed (FEAT-376) -> expand/collapse toggle works
+                self.assertFalse(page.locator("#sched-status-strip-body").is_visible())
+                self.assertEqual(page.locator("#sched-status-strip-toggle").get_attribute("aria-expanded"), "false")
+                self.assertIn("Chi tiết", page.locator("#sched-status-strip-toggle").inner_text())
+                page.click("#sched-status-strip-toggle")
+                self.assertTrue(page.locator("#sched-status-strip-body").is_visible())
+                self.assertEqual(page.locator("#sched-status-strip-toggle").get_attribute("aria-expanded"), "true")
+                page.click("#sched-status-strip-toggle")
+                self.assertFalse(page.locator("#sched-status-strip-body").is_visible())
+
                 # Expand Mổ row via button
                 page.click("#sched-mo-add-row-btn")
                 self.assertEqual(page.locator('tr[data-group="mo"]:not(.schedule-row-collapsed)').count(), 4)
@@ -293,6 +303,14 @@ class TestFeat375ScheduleUiRedesign(unittest.TestCase):
                     page.click("#confirm-ok")
                     page.wait_for_timeout(600)
                 self.assertFalse(page.locator("#sched-dirty-badge").is_visible())
+
+                # Expanding strip then switching week resets it back to collapsed (FEAT-376)
+                page.click("#sched-status-strip-toggle")
+                self.assertTrue(page.locator("#sched-status-strip-body").is_visible())
+                page.evaluate("() => SchedulePage.nextWeek()")
+                page.wait_for_timeout(150)
+                self.assertFalse(page.locator("#sched-status-strip-body").is_visible())
+                self.assertEqual(page.locator("#sched-status-strip-toggle").get_attribute("aria-expanded"), "false")
                 self.assertEqual(errs, [])
             finally:
                 ctx.close()

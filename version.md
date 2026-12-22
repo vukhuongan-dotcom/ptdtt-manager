@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612221900` (`FEAT-376`, 2026-12-22): Đặt dải trạng thái `#sched-status-strip` (Ghi chú vắng & Cảnh báo xung đột) luôn mặc định tự thu gọn khi mở tab **Lịch phân công tuần** hoặc chuyển tuần (`_statusStripCollapsed: true`, `js/schedule.js`, `js/app.js`); bổ sung `SchedulePage.openStatusStrip()` khi bấm pill cảnh báo trên thanh công cụ để tự mở rộng và cuộn tới dải.
 - `v2612221838` (`FEAT-375`, 2026-12-22): Tái thiết kế giao diện **Lịch phân công tuần** (`js/schedule.js`, `css/schedule.css`, `css/app.bundle.css`, `js/app.js`, `js/onboarding.js`, `huong_dan_bao_cao.html`): giữ lưới `10×7` & `<select>`, gom nút điều khiển vào thanh công cụ dính `.sched-toolbar`, ghim tiêu đề ngày và cột `Vị trí` trong `.schedule-table-wrap`, tô cột hôm nay (`is-today`) và cuối tuần `T7–CN`, tách `4` nhóm hiển thị qua `SCHEDULE_DISPLAY_GROUPS` (không đổi thứ tự `SCHEDULE_POSITIONS`), hàng `Mổ` biên tập hiện `maxFilled+2` (tối thiểu `2`) kèm tự mở hàng kế và nút `+ Thêm hàng`, chế độ chỉ xem ẩn ô/hàng trống trên Desktop và gom vị trí trống trên Mobile kèm dải `Vắng hôm nay` đầu thẻ ngày & tô sáng tên cá nhân (`.sched-pill-self`), hợp nhất dải trạng thái `#sched-status-strip`, gỡ banner cũ `26/10/2026`, thêm nút thu gọn mục Robot Desktop, cảnh báo thay đổi chưa lưu (`#sched-dirty-badge`, `.is-dirty-cell`, hộp thoại xác nhận rời tuần/tab, `beforeunload`, phím tắt `Ctrl/Cmd+S`). Đồng thời sửa lỗi `ReferenceError: actionEl` thành `el` tại `js/robot-schedule.js:1334` (`copy_zalo_consult`).
 - `v2612221815` (`FEAT-374`, 2026-12-22): Tách mỗi bác sĩ phụ Robot (`Phụ 1:` .. `Phụ 4:`) ra `1` hàng riêng không gãy tên (`white-space:nowrap`, chỉ hiện vị trí có phân công) trong ảnh PNG Lịch mổ ngày (`js/surgery.js`), nới cột `Ê-KÍP MỔ` `min-width:235px` và `exportWidthPx` `1240/1360px`.
 - `v2612221807` (`FEAT-373`, 2026-12-22): Đồng bộ trường dữ liệu khi xuất ảnh PNG lịch mổ ngày (`SurgeryPage._exportImageForDate` trong `js/surgery.js`): bỏ cột `SỐ NV` cũ, gộp `Năm sinh · Giới tính` (`fallback linkedRc.gender -> '—'`) và pill `Ca đầu` (ca thường) dưới tên BN tạo bố cục `7` cột siêu rộng (`8` cột khi bật `DUYỆT KHOA`); ghép cặp `P1·P2` / `P3·P4` họ tên đầy đủ cho ca Robot; giữ xuất **PNG lossless 2K** và đổi nhãn nút modal `Xuất JPEG` → `Xuất PNG`; sửa lỗi ngày chân trang theo thời điểm xuất thực tế, bỏ `<link>` Google Fonts ngoài, đổi `#67e8f9` → `#93c5fd` và bọc `Utils.escapeHtml` toàn bộ trường văn bản.
@@ -21,7 +22,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612221838`
+> 📌 **Current Build Stamp:** `2612221900`
 
 ---
 
@@ -111,6 +112,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Mặc định tự thu gọn dải trạng thái ghi chú vắng và cảnh báo xung đột Lịch phân công tuần (`[FEAT-376]`, build `v2612221900`).
 - Tái thiết kế giao diện Lịch phân công tuần (thanh sticky, 4 nhóm, thu gọn Mổ, dải trạng thái, cảnh báo chưa lưu) (`[FEAT-375]`, build `v2612221838`).
 - Tách riêng mỗi BS phụ Robot 1 hàng (Phụ 1 - Phụ 4, 1 dòng không gãy tên) trong PNG Lịch mổ ngày (`[FEAT-374]`, build `v2612221815`).
 - Đồng bộ trường dữ liệu xuất PNG Lịch mổ ngày (bố cục 7 cột, gộp NS·GT, Ca đầu, Phụ 1-4 Robot) (`[FEAT-373]`, build `v2612221807`).
