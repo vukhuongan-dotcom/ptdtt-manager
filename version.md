@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612221807` (`FEAT-373`, 2026-12-22): Đồng bộ trường dữ liệu khi xuất ảnh PNG lịch mổ ngày (`SurgeryPage._exportImageForDate` trong `js/surgery.js`): bỏ cột `SỐ NV` cũ, gộp `Năm sinh · Giới tính` (`fallback linkedRc.gender -> '—'`) và pill `Ca đầu` (ca thường) dưới tên BN tạo bố cục `7` cột siêu rộng (`8` cột khi bật `DUYỆT KHOA`); ghép cặp `P1·P2` / `P3·P4` họ tên đầy đủ cho ca Robot; giữ xuất **PNG lossless 2K** và đổi nhãn nút modal `Xuất JPEG` → `Xuất PNG`; sửa lỗi ngày chân trang theo thời điểm xuất thực tế, bỏ `<link>` Google Fonts ngoài, đổi `#67e8f9` → `#93c5fd` và bọc `Utils.escapeHtml` toàn bộ trường văn bản.
 - `v2612221748` (`FEAT-372`, 2026-12-22): Tích hợp bộ **Track 1 Clinical Motion Primitives (`M1–M6`)** chuẩn Animate UI v2.5 trên `13` trang lâm sàng (Phương án A): tạo `css/motion-primitives.css` (`8.362 B` raw / `2.125 B` gz, tách riêng giữ nguyên `1` khối `prefers-reduced-motion` trong `css/base.css`) và `js/motion-primitives.js` (`auth-gated` trong `ptdtt-clinical-scripts`, `0 ms` overhead Login LCP, dọn `ResizeObserver` khi SPA re-render, theo dõi direct overlays trên `document.body`); gắn Gliding Highlight cho điều hướng/tab/segmented (`M1–M2`), Tactile Copy checkmark (`M3`), Switch/Checkbox `>= 44px` (`M4`), Sliding Number odometer không chớp lần đầu & cập nhật `aria-label` tức thì (`M5`), Auto-Height/Accordion `<= 180ms` (`M6`) và đóng băng khi in A5/xuất PNG `html2canvas` (`X4`). Giữ nguyên Circular Wipe `750ms` `FEAT-332`.
 - `v2612210955` (`FEAT-363`, 2026-12-21): Bổ sung ảnh chân dung chính thức chuẩn WebP cho **BSNT1 Huỳnh Hoàng Dân Anh Phương (`id=56`)** (`img/staff/56.webp` `256×256` & `img/staff/56-lg.webp` `480×600`), đăng ký `ID 56` vào `STAFF_PHOTO_IDS` & `STAFF_PHOTO_DIMS` (`js/staff-photos.js`) và đồng bộ tem bản dựng.
 - `v2612210921` (`FEAT-362`, 2026-12-21): Chuyển **BS. HV Đặng Cẩm Tú (`id=50`)** sang vai trò hỗ trợ (`excludeFromSchedule: true`, giữ tài khoản `dctu` & hồ sơ lịch sử, xóa khỏi tuần `21/12`, ẩn khỏi mọi bộ chọn lịch/mổ/Robot và sao chép tuần); bố trí **4 BSNT năm 1 (`53–56`)** vào **Trực khoa T2–T6** (`10 BSNT = 2 BSNT/ngày`, 0 trùng POD), mở rộng hàng **Mổ (`mo.slots`: `9 → 12`)** & chia đều vào **2 kíp Thứ 7** (`5 BSNT/kíp`); bổ sung đồng bộ vị trí **Phụ 4 Robot (`assistSurgeon4`)** toàn stack (Backend API, Form ca Robot, Điều phối Robot, Phân công tuần, lưới mobile `2×2`, ảnh PNG `1240px`, xung đột Trực khoa/BV, hướng dẫn người dùng) và script `scripts/apply_feat362_schedule_2026_12_21.py` cập nhật tuần `2026-12-21` trên VPS.
@@ -18,7 +19,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612221748`
+> 📌 **Current Build Stamp:** `2612221807`
 
 ---
 
@@ -108,6 +109,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Đồng bộ trường dữ liệu xuất PNG Lịch mổ ngày (bố cục 7 cột, gộp NS·GT, Ca đầu, Phụ 1-4 Robot) (`[FEAT-373]`, build `v2612221807`).
 - Tích hợp Track 1 Motion Primitives (M1-M6) chuẩn Animate UI v2.5 trên 13 trang lâm sàng (`[FEAT-372]`, build `v2612221748`).
 - FEAT-371 (/learn 2 tuần): Đồng bộ .agents/AGENTS.md lên mốc 22/12/2026 và thêm kiểm quyền stat 644 trong Auto-Deploy (`[FEAT-371]`, commit `0ca5e24`, build `v2612221317`).
 - Bổ sung ảnh chân dung chính thức chuẩn WebP nền studio cho BSNT1 Đoàn Lê Khánh Duy (ID 54): img/staff/54.webp (256x256) & img/staff/54-lg.webp (480x600), đăng ký ID 54 vào STAFF_PHOTO_IDS & STAFF_PHOTO_DIMS (js/staff-photos.js) và đồng bộ tem bản dựng (`[FEAT-367]`, commit `33a2b00`, build `v2612211444`).

@@ -6410,7 +6410,7 @@ const SurgeryPage = {
         }
     },
 
-    // ===== EXPORT SURGERY LIST AS JPEG =====
+    // ===== EXPORT SURGERY LIST AS PNG =====
     exportTomorrowImage() {
         const today = new Date();
         const tomorrow = new Date(today);
@@ -6428,7 +6428,7 @@ const SurgeryPage = {
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" onclick="Modal.close()">Huỷ</button>
-                <button type="button" class="btn btn-primary" onclick="SurgeryPage._doCustomExport()">Xuất JPEG</button>
+                <button type="button" class="btn btn-primary" onclick="SurgeryPage._doCustomExport()">Xuất PNG</button>
             </div>
         `);
     },
@@ -6456,9 +6456,9 @@ const SurgeryPage = {
         const typeCounts = {};
         Object.keys(SURGERY_TYPES).forEach(k => { typeCounts[k] = todaySurgeries.filter(s => s.surgeryType === k).length; });
 
-        // Build surgery rows - complete info
+        // Build surgery rows - 7-column layout synced with UnifiedSurgeryForm (FEAT-373)
         const showApproval = typeof SurgeryApprovalPage !== 'undefined' && SurgeryApprovalPage.isFeatureVisibleForCurrentUser() && SurgeryApprovalPage.getConfig().sandboxOnlyMode === false;
-        const totalCols = showApproval ? 10 : 9;
+        const totalCols = showApproval ? 8 : 7;
         let rows = '';
         if (todaySurgeries.length === 0) {
             rows = `<tr><td colspan="${totalCols}" style="text-align:center;padding:24px;color:#333;font-style:italic;font-size:14px">Không có ca mổ hôm nay</td></tr>`;
@@ -6467,6 +6467,38 @@ const SurgeryPage = {
                 const typeInfo = SURGERY_TYPES[s.surgeryType] || SURGERY_TYPES.chuongtrinh;
                 const rInfo = this._getRobotSystemSlotInfo(s);
                 const rExportSub = rInfo.isRobot ? [rInfo.sysLabel || rInfo.sys, rInfo.slot].filter(Boolean).join(' · ') : '';
+                const linkedRc = (s.robotCaseId && typeof RobotSchedulePage !== 'undefined' && typeof RobotSchedulePage._findCase === 'function')
+                    ? RobotSchedulePage._findCase(s.robotCaseId)
+                    : null;
+                const genderRaw = String(s.gender || s.patientGender || (linkedRc && linkedRc.gender) || '').trim();
+                const genderLabel = genderRaw || '—';
+                const genderColor = genderRaw.toLowerCase() === 'nam' ? '#1e40af' : (genderRaw.toLowerCase() === 'nữ' ? '#9d174d' : '#64748b');
+                const firstCaseBadge = (!rInfo.isRobot && s.isFirstCase)
+                    ? `<span style="background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap">Ca đầu</span>`
+                    : '';
+                const mainSurgeonHtml = `<div style="font-weight:700;color:#0f172a">${Utils.escapeHtml(Utils.getStaffName(s.mainSurgeon) || '—')}</div>`;
+                let assistHtml = '';
+                if (rInfo.isRobot) {
+                    const rAssists = [
+                        { tag: 'P1', id: s.assistSurgeon1 },
+                        { tag: 'P2', id: s.assistSurgeon2 },
+                        { tag: 'P3', id: s.assistSurgeon3 },
+                        { tag: 'P4', id: s.assistSurgeon4 },
+                    ].filter(a => Boolean(a.id)).map(a => ({
+                        tag: a.tag,
+                        name: Utils.getStaffName(a.id) || ''
+                    })).filter(a => Boolean(a.name));
+                    const lines = [];
+                    if (rAssists.length > 0) {
+                        lines.push(rAssists.slice(0, 2).map(a => `${a.tag}: ${Utils.escapeHtml(a.name)}`).join(' · '));
+                    }
+                    if (rAssists.length > 2) {
+                        lines.push(rAssists.slice(2, 4).map(a => `${a.tag}: ${Utils.escapeHtml(a.name)}`).join(' · '));
+                    }
+                    assistHtml = lines.map(line => `<div style="margin-top:2px;font-size:11.5px;color:#334155;line-height:1.35">${line}</div>`).join('');
+                } else if (s.assistSurgeon1) {
+                    assistHtml = `<div style="margin-top:3px;font-size:12px;color:#334155">Phụ: ${Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon1))}</div>`;
+                }
                 const bgColor = i % 2 === 0 ? '#ffffff' : '#f8fafc';
                 const approvalMeta = showApproval ? SurgeryApprovalPage.getScheduleShortBadgeMeta(s) : null;
                 const approvalCellHtml = showApproval
@@ -6474,21 +6506,19 @@ const SurgeryPage = {
                     : '';
                 rows += `<tr style="background:${bgColor};border-bottom:1px solid #cbd5e1">
                     <td style="padding:12px 10px;text-align:center;font-weight:700;color:#000;font-size:14px">${i + 1}</td>
-                    <td style="padding:12px 10px;width:235px;min-width:225px;font-size:13.5px;line-height:1.32;letter-spacing:-0.01em;word-break:normal;overflow-wrap:break-word;hyphens:none"><strong style="color:#000">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</strong></td>
-                    <td style="padding:12px 10px;text-align:center;font-size:13px;color:#111">${s.birthYear || '—'}</td>
-                    <td style="padding:12px 10px;font-size:13px;color:#111">${s.admissionId || '—'}</td>
-                    <td style="padding:12px 10px;font-size:13px;color:#0a1628;font-weight:600">${s.diagnosis || '—'}</td>
-                    <td style="padding:12px 10px;font-size:13px;color:#111;font-style:italic">${s.method || '—'}</td>
-                    <td style="padding:12px 10px;text-align:center"><span style="background:${typeInfo.color};color:${typeInfo.onColor};padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap">${typeInfo.label}</span>${rExportSub ? `<div style="margin-top:4px;font-size:11px;font-weight:700;color:#1e3a5f;white-space:nowrap">${Utils.escapeHtml(rExportSub)}</div>` : ''}</td>
-                    <td style="padding:12px 10px;font-size:13px;color:#111">${Utils.getStaffName(s.mainSurgeon) || '—'}${s.assistSurgeon1 ? '<br><span style="color:#333;font-size:12px">Phụ: ' + Utils.getStaffName(s.assistSurgeon1) + '</span>' : ''}</td>
-                    <td style="padding:12px 10px;text-align:center;font-size:13px;color:#000;font-weight:600">${s.duration ? s.duration + 'p' : '—'}</td>
+                    <td style="padding:12px 10px;width:245px;min-width:235px;font-size:13.5px;line-height:1.32;letter-spacing:-0.01em;word-break:normal;overflow-wrap:break-word;hyphens:none"><strong style="color:#000">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</strong><div style="margin-top:3px;font-size:12px;color:#475569;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>${Utils.escapeHtml(String(s.birthYear || '—'))} · <span style="color:${genderColor}">${Utils.escapeHtml(genderLabel)}</span></span>${firstCaseBadge}</div></td>
+                    <td style="padding:12px 10px;font-size:13px;color:#0a1628;font-weight:600">${Utils.escapeHtml(s.diagnosis || '—')}</td>
+                    <td style="padding:12px 10px;font-size:13px;color:#111;font-style:italic">${Utils.escapeHtml(s.method || '—')}</td>
+                    <td style="padding:12px 10px;text-align:center"><span style="background:${typeInfo.color};color:${typeInfo.onColor};padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap">${Utils.escapeHtml(typeInfo.label)}</span>${rExportSub ? `<div style="margin-top:4px;font-size:11px;font-weight:700;color:#1e3a5f;white-space:nowrap">${Utils.escapeHtml(rExportSub)}</div>` : ''}</td>
+                    <td style="padding:12px 10px;font-size:13px;color:#111;min-width:210px">${mainSurgeonHtml}${assistHtml}</td>
+                    <td style="padding:12px 10px;text-align:center;font-size:13px;color:#000;font-weight:600">${s.duration ? Utils.escapeHtml(String(s.duration)) + 'p' : '—'}</td>
                     ${approvalCellHtml}
                 </tr>`;
                 // Notes row if exists
                 if (s.notes) {
                     rows += `<tr style="background:${bgColor};border-bottom:1px solid #cbd5e1">
                         <td style="padding:0"></td>
-                        <td colspan="${totalCols - 1}" style="padding:0 10px 10px;font-size:12px;color:#333"><em>📝 ${s.notes}</em></td>
+                        <td colspan="${totalCols - 1}" style="padding:0 10px 10px;font-size:12px;color:#333"><em>📝 ${Utils.escapeHtml(s.notes)}</em></td>
                     </tr>`;
                 }
             });
@@ -6505,13 +6535,14 @@ const SurgeryPage = {
             }
         });
 
+        const nowExport = new Date();
+        const exportDateLabel = `${nowExport.getDate()}/${nowExport.getMonth() + 1}/${nowExport.getFullYear()}`;
         const exportWidthPx = showApproval ? 1320 : 1200;
         const scopeLegendText = showApproval ? 'Chú giải (Duyệt nội bộ Khoa = Bước 01–04 toàn viện, độc lập HIS): ✅ Đã duyệt · ⏳ Chờ duyệt · 📝 Chưa trình · ↩️ Trả về · ⏸️ Tạm hoãn · ⚡ Ngoại lệ' : '';
         const container = document.createElement('div');
         container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
         container.innerHTML = `
         <div id="surgery-export-target" style="width:${exportWidthPx}px;padding:0;background:#fff;font-family:'Be Vietnam Pro','Noto Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;">
-            <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
             <!-- Header with dark navy background for high contrast -->
             <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px">
                 <div style="flex:0 0 auto">
@@ -6520,7 +6551,7 @@ const SurgeryPage = {
                 </div>
                 <div style="text-align:right;min-width:0">
                     <div style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal">LỊCH MỔ NGÀY ${dateLabel}</div>
-                    <div style="font-size:14px;color:#67e8f9;font-weight:600">${dayName}</div>
+                    <div style="font-size:14px;color:#93c5fd;font-weight:600">${dayName}</div>
                 </div>
             </div>
 
@@ -6537,15 +6568,13 @@ const SurgeryPage = {
                 <table style="width:100%;border-collapse:collapse;margin-top:16px">
                     <thead>
                         <tr style="background:#0f172a">
-                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:36px">STT</th>
-                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;width:235px;min-width:225px">BỆNH NHÂN</th>
-                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:46px">NS</th>
-                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;width:82px">SỐ NV</th>
+                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:40px">STT</th>
+                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;width:245px;min-width:235px">BỆNH NHÂN</th>
                             <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700">CHẨN ĐOÁN</th>
                             <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700">PHƯƠNG PHÁP PT</th>
-                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:85px">LOẠI</th>
-                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;min-width:110px">Ê-KÍP MỔ</th>
-                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:46px">TG</th>
+                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:105px">LOẠI</th>
+                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;min-width:210px">Ê-KÍP MỔ</th>
+                            <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:52px">TG</th>
                             ${showApproval ? `<th style="padding:12px 8px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:130px">DUYỆT KHOA</th>` : ''}
                         </tr>
                     </thead>
@@ -6559,8 +6588,8 @@ const SurgeryPage = {
 
             <!-- Footer -->
             <div style="padding:12px 36px;border-top:2px solid #cbd5e1;display:flex;justify-content:space-between;font-size:12px;color:#333;background:#f8fafc">
-                <span>Xuất bởi: ${Auth.getSession()?.name || Auth.getSession()?.username || 'Hệ thống'}</span>
-                <span>Xuất lúc ${new Date().toLocaleTimeString('vi-VN')} ngày ${dateLabel}</span>
+                <span>Xuất bởi: ${Utils.escapeHtml(Auth.getSession()?.name || Auth.getSession()?.username || 'Hệ thống')}</span>
+                <span>Xuất lúc ${nowExport.toLocaleTimeString('vi-VN')} ngày ${exportDateLabel}</span>
             </div>
         </div>`;
         document.body.appendChild(container);
