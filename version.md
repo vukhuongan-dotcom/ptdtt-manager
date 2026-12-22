@@ -69,7 +69,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- BUG-368 (Phương án A): Bật renotify cho thông báo gộp dedup_*, cắt hoàn toàn tiếng chuông phát muộn khi đăng nhập hoặc quay lại app từ màn hình khóa, sửa AudioContext suspended oscillator và cập nhật hướng dẫn iOS/Android (`[BUG-368]`, build `v2612221317`).
+- BUG-368 (Phương án A): Bật renotify cho thông báo gộp dedup_*, cắt hoàn toàn tiếng chuông phát muộn khi đăng nhập hoặc quay lại app từ màn hình khóa, sửa AudioContext suspended oscillator và cập nhật hướng dẫn iOS/Android (`[BUG-368]`, commit `cbe4984`, build `v2612221317`).
 - BUG-370 (P0): Khắc phục lỗi không lưu được ca mổ trùng Họ tên & Năm sinh 365 ngày; đồng bộ schema duplicateOverride, tương thích ngược legacy PWA và thêm nút chọn hướng xử lý 1 chạm ngay trên banner lỗi 409 ở Bước 3 (`[BUG-370]`, commit `6f04dc3`, build `v2612220902`).
 - BUG-369: Tách biệt kho 25 chẩn đoán thuần bệnh lý và phương pháp phẫu thuật đơn lẻ cho 4 đường mổ (MO/PTNS/Robot/NSTH), lọc bỏ từ dừng giải phẫu chống rò rỉ gợi ý sai (`[BUG-369]`, commit `1e464f8`, build `v2612211512`).
 - Đồng bộ tự động vô hiệu hóa/kích hoạt lại tài khoản phía server khi chuyển nhân sự rời khoa/khôi phục cho mọi isAdmin; tăng sessionEpoch & xóa activeFrom khi khóa; bổ sung nhãn Rời khoa và nút Khóa/Mở khóa WCAG AA trong Quản lý tài khoản; kèm script đối soát VPS fix_bug365_disable_departed_accounts.py (`[BUG-365]`, commit `cfbd598`, build `v2612211028`).
