@@ -312,13 +312,21 @@ class TestFeat373SurgeryPngExportSync(unittest.TestCase):
                 self.assertEqual(c7["text"].count("Ca đầu"), 1)
                 self.assertIn("Hinotori · Ca 1", c7["text"])
 
-                # Robot P1-P4 paired full names & non-Robot Phụ:
+                # Robot Phụ 1 - Phụ 4 each on its own single unbroken line (FEAT-374) & non-Robot Phụ:
                 p1 = self.s_names[self.s_ids[1]]
                 p2 = self.s_names[self.s_ids[2]]
                 p3 = self.s_names[self.s_ids[3]]
                 p4 = self.s_names[self.s_ids[4]]
-                self.assertIn(f"P1: {p1} · P2: {p2}", c7["text"])
-                self.assertIn(f"P3: {p3} · P4: {p4}", c7["text"])
+                self.assertIn(f"Phụ 1: {p1}", c7["text"])
+                self.assertIn(f"Phụ 2: {p2}", c7["text"])
+                self.assertIn(f"Phụ 3: {p3}", c7["text"])
+                self.assertIn(f"Phụ 4: {p4}", c7["text"])
+                self.assertNotIn(f"P1: {p1}", c7["text"])
+                self.assertNotIn(f"P3: {p3}", c7["text"])
+                self.assertIn(f"white-space:nowrap\">Phụ 1: {p1}</div>", c7["html"])
+                self.assertIn(f"white-space:nowrap\">Phụ 2: {p2}</div>", c7["html"])
+                self.assertIn(f"white-space:nowrap\">Phụ 3: {p3}</div>", c7["html"])
+                self.assertIn(f"white-space:nowrap\">Phụ 4: {p4}</div>", c7["html"])
                 self.assertIn(f"Phụ: {p1}", c7["text"])
 
                 # Footer shows today's export date (not future surgery date 29/12/2026)

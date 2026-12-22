@@ -6480,24 +6480,17 @@ const SurgeryPage = {
                 let assistHtml = '';
                 if (rInfo.isRobot) {
                     const rAssists = [
-                        { tag: 'P1', id: s.assistSurgeon1 },
-                        { tag: 'P2', id: s.assistSurgeon2 },
-                        { tag: 'P3', id: s.assistSurgeon3 },
-                        { tag: 'P4', id: s.assistSurgeon4 },
+                        { tag: 'Phụ 1', id: s.assistSurgeon1 },
+                        { tag: 'Phụ 2', id: s.assistSurgeon2 },
+                        { tag: 'Phụ 3', id: s.assistSurgeon3 },
+                        { tag: 'Phụ 4', id: s.assistSurgeon4 },
                     ].filter(a => Boolean(a.id)).map(a => ({
                         tag: a.tag,
                         name: Utils.getStaffName(a.id) || ''
                     })).filter(a => Boolean(a.name));
-                    const lines = [];
-                    if (rAssists.length > 0) {
-                        lines.push(rAssists.slice(0, 2).map(a => `${a.tag}: ${Utils.escapeHtml(a.name)}`).join(' · '));
-                    }
-                    if (rAssists.length > 2) {
-                        lines.push(rAssists.slice(2, 4).map(a => `${a.tag}: ${Utils.escapeHtml(a.name)}`).join(' · '));
-                    }
-                    assistHtml = lines.map(line => `<div style="margin-top:2px;font-size:11.5px;color:#334155;line-height:1.35">${line}</div>`).join('');
+                    assistHtml = rAssists.map(a => `<div style="margin-top:2px;font-size:12px;color:#334155;line-height:1.35;white-space:nowrap">${a.tag}: ${Utils.escapeHtml(a.name)}</div>`).join('');
                 } else if (s.assistSurgeon1) {
-                    assistHtml = `<div style="margin-top:3px;font-size:12px;color:#334155">Phụ: ${Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon1))}</div>`;
+                    assistHtml = `<div style="margin-top:3px;font-size:12px;color:#334155;white-space:nowrap">Phụ: ${Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon1))}</div>`;
                 }
                 const bgColor = i % 2 === 0 ? '#ffffff' : '#f8fafc';
                 const approvalMeta = showApproval ? SurgeryApprovalPage.getScheduleShortBadgeMeta(s) : null;
@@ -6510,7 +6503,7 @@ const SurgeryPage = {
                     <td style="padding:12px 10px;font-size:13px;color:#0a1628;font-weight:600">${Utils.escapeHtml(s.diagnosis || '—')}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#111;font-style:italic">${Utils.escapeHtml(s.method || '—')}</td>
                     <td style="padding:12px 10px;text-align:center"><span style="background:${typeInfo.color};color:${typeInfo.onColor};padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap">${Utils.escapeHtml(typeInfo.label)}</span>${rExportSub ? `<div style="margin-top:4px;font-size:11px;font-weight:700;color:#1e3a5f;white-space:nowrap">${Utils.escapeHtml(rExportSub)}</div>` : ''}</td>
-                    <td style="padding:12px 10px;font-size:13px;color:#111;min-width:210px">${mainSurgeonHtml}${assistHtml}</td>
+                    <td style="padding:12px 10px;font-size:13px;color:#111;min-width:235px">${mainSurgeonHtml}${assistHtml}</td>
                     <td style="padding:12px 10px;text-align:center;font-size:13px;color:#000;font-weight:600">${s.duration ? Utils.escapeHtml(String(s.duration)) + 'p' : '—'}</td>
                     ${approvalCellHtml}
                 </tr>`;
@@ -6537,7 +6530,7 @@ const SurgeryPage = {
 
         const nowExport = new Date();
         const exportDateLabel = `${nowExport.getDate()}/${nowExport.getMonth() + 1}/${nowExport.getFullYear()}`;
-        const exportWidthPx = showApproval ? 1320 : 1200;
+        const exportWidthPx = showApproval ? 1360 : 1240;
         const scopeLegendText = showApproval ? 'Chú giải (Duyệt nội bộ Khoa = Bước 01–04 toàn viện, độc lập HIS): ✅ Đã duyệt · ⏳ Chờ duyệt · 📝 Chưa trình · ↩️ Trả về · ⏸️ Tạm hoãn · ⚡ Ngoại lệ' : '';
         const container = document.createElement('div');
         container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
@@ -6573,7 +6566,7 @@ const SurgeryPage = {
                             <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700">CHẨN ĐOÁN</th>
                             <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700">PHƯƠNG PHÁP PT</th>
                             <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:105px">LOẠI</th>
-                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;min-width:210px">Ê-KÍP MỔ</th>
+                            <th style="padding:12px 10px;text-align:left;color:#f1f5f9;font-size:13px;font-weight:700;min-width:235px">Ê-KÍP MỔ</th>
                             <th style="padding:12px 10px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:52px">TG</th>
                             ${showApproval ? `<th style="padding:12px 8px;text-align:center;color:#f1f5f9;font-size:13px;font-weight:700;width:130px">DUYỆT KHOA</th>` : ''}
                         </tr>
