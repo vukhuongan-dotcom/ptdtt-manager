@@ -153,7 +153,7 @@ const DashboardPage = {
                             </svg>
                         </div>
                     </div>
-                    <div class="stat-value tnum">${present}<span class="stat-value-suffix">/${allStaff.length}</span></div>
+                    <div class="stat-value tnum"><span data-mp-num-key="dash:present">${present}</span><span class="stat-value-suffix">/${allStaff.length}</span></div>
                     <div class="stat-change">${absentList.length ? absentList.join(' · ') : `${this._ico('check-circle', 13)} Đủ nhân sự`}</div>
                 </div>`;
             })()}
@@ -165,7 +165,7 @@ const DashboardPage = {
                         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
                     </div>
                 </div>
-                <div class="stat-value tnum">${currentInpatients > 0 ? currentInpatients : '—'}</div>
+                <div class="stat-value tnum">${currentInpatients > 0 ? `<span data-mp-num-key="dash:inpatients">${currentInpatients}</span>` : '—'}</div>
                 <div class="stat-change tnum">${this._ico('clipboard', 13)} ${latestReport ? latestReport.shortLabel : 'Đang cập nhật'}</div>
             </div>
 
@@ -180,7 +180,7 @@ const DashboardPage = {
                         </svg>
                     </div>
                 </div>
-                <div class="stat-value tnum">${dailyS.total}</div>
+                <div class="stat-value tnum" data-mp-num-key="dash:daily">${dailyS.total}</div>
                 ${(() => {
                     const shortTypeMap = { chuongtrinh: 'CT', yeucau: 'YC', bankhan: 'BK', robot: 'Robot' };
                     const fullSummary = Object.entries(SURGERY_TYPES).map(([k, t]) => `${t.label}: ${dailyS[k] || 0}`).join(' · ');

@@ -1331,7 +1331,7 @@
                 return;
             }
             if (action === 'copy_zalo_consult') {
-                this.copyZaloConsultSchedule();
+                this.copyZaloConsultSchedule(actionEl);
                 return;
             }
             if (action === 'open_tutorial') {
@@ -1652,28 +1652,28 @@
                     <div class="rbt-kpi-card rbt-kpi-card--amber" data-rbt-subtab="consult">
                         <div>
                             <div class="rbt-kpi-label">Chờ &amp; Xếp TV</div>
-                            <div class="rbt-kpi-value">${countConsult}</div>
+                            <div class="rbt-kpi-value" data-mp-num-key="rbt:consult">${countConsult}</div>
                         </div>
                         <div class="rbt-kpi-meta">Bước 1–2</div>
                     </div>
                     <div class="rbt-kpi-card rbt-kpi-card--green" data-rbt-subtab="week">
                         <div>
                             <div class="rbt-kpi-label">Đã xếp lịch mổ</div>
-                            <div class="rbt-kpi-value">${countWeek}</div>
+                            <div class="rbt-kpi-value" data-mp-num-key="rbt:week">${countWeek}</div>
                         </div>
                         <div class="rbt-kpi-meta">Robot &amp; Nội soi</div>
                     </div>
                     <div class="rbt-kpi-card rbt-kpi-card--indigo" data-rbt-subtab="ward">
                         <div>
                             <div class="rbt-kpi-label">XV chờ giữ slot</div>
-                            <div class="rbt-kpi-value">${countWait}</div>
+                            <div class="rbt-kpi-value" data-mp-num-key="rbt:ward">${countWait}</div>
                         </div>
                         <div class="rbt-kpi-meta">Bước 4 phòng</div>
                     </div>
                     <div class="rbt-kpi-card rbt-kpi-card--navy" data-rbt-subtab="completed">
                         <div>
                             <div class="rbt-kpi-label">Đã phẫu thuật</div>
-                            <div class="rbt-kpi-value">${countCompleted}</div>
+                            <div class="rbt-kpi-value" data-mp-num-key="rbt:completed">${countCompleted}</div>
                         </div>
                         <div class="rbt-kpi-meta">Bước 5 KPI</div>
                     </div>
@@ -4405,7 +4405,7 @@
             openRobotModal('Tiện ích Điều phối Robot', html, `<button type="button" class="btn btn-secondary" onclick="Modal.close()">Đóng</button>`, { size: 'sm', mode: 'mobile_menu' });
         },
 
-        async copyZaloConsultSchedule() {
+        async copyZaloConsultSchedule(triggerBtn) {
             const list = this._cases()
                 .filter(c => c.status === 'da_xep_tu_van' && !c.isTestSandboxCase)
                 .sort((a, b) => {
@@ -4452,6 +4452,12 @@
             }
 
             if (copied) {
+                const copyBtn = (triggerBtn && triggerBtn.nodeType === 1)
+                    ? triggerBtn
+                    : document.querySelector('#robot-schedule-page [data-rbt-action="copy_zalo_consult"]');
+                if (copyBtn && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.flashCopied === 'function') {
+                    MotionPrimitives.flashCopied(copyBtn);
+                }
                 notifyToast(`Đã copy lịch tư vấn (${list.length} ca) vào clipboard để dán Zalo!`, 'success');
                 return;
             }
@@ -4997,7 +5003,7 @@
                         <textarea id="rbt-conv-reason" class="form-input" rows="2" placeholder="Nhập chi tiết lý do chuyển đổi (tối thiểu 5 ký tự)..."></textarea>
                     </div>
 
-                    <details class="rbt-conv-optional">
+                    <details class="rbt-conv-optional" data-mp-details="true">
                         <summary>Tùy chỉnh thời lượng &amp; ê-kíp thực tế (tùy chọn)</summary>
                         <div class="rbt-conv-grid">
                             <div><label class="form-label" for="rbt-conv-dur">Thời lượng (phút)</label><input id="rbt-conv-dur" type="number" min="15" max="900" class="form-input" value="${curDur}" /></div>

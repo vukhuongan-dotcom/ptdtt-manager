@@ -1356,7 +1356,7 @@ const SurgeryStatsPage = {
                 ` : `
                 <div class="sstats-kpi-values single-val">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : p1.total}</span>
+                        <span class="sstats-kpi-num">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : `<span data-mp-num-key="sstats:cmp-total-p1">${p1.total}</span>`}</span>
                         ${(p1.doctor.id === 'dept_avg' || p1.doctor.id === 'dept_total') ? `<span class="sstats-kpi-sub">${p1.doctor.id === 'dept_avg' ? `Trung bình ${p1.benchmarkDocCount || 0} BS cơ hữu mổ chính` : `Toàn Khoa (${p1.total} ca)`}</span>` : ''}
                     </div>
                 </div>
@@ -2837,17 +2837,17 @@ const SurgeryStatsPage = {
             <div class="sstats-dm-kpi-grid">
                 <div class="card sstats-dm-kpi-card">
                     <div class="sstats-dm-kpi-label">Tổng số ca phân tích</div>
-                    <div class="sstats-dm-kpi-value" id="sstats-dm-kpi-total">${summary.total.toLocaleString('vi-VN')}</div>
+                    <div class="sstats-dm-kpi-value" id="sstats-dm-kpi-total" data-mp-num-key="sstats:dm-total">${summary.total.toLocaleString('vi-VN')}</div>
                     <div class="sstats-dm-kpi-sub">MIS: <strong>${summary.misPct}%</strong> (${summary.misCount} ca · Robot: ${summary.byApproach.robot || 0})</div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-malignant">
                     <div class="sstats-dm-kpi-label">Ác tính xác định (Ung thư)</div>
-                    <div class="sstats-dm-kpi-value">${summary.malignantCount.toLocaleString('vi-VN')} <span class="sstats-dm-kpi-pct">(${summary.malignantPct}%)</span></div>
+                    <div class="sstats-dm-kpi-value"><span data-mp-num-key="sstats:dm-mal">${summary.malignantCount.toLocaleString('vi-VN')}</span> <span class="sstats-dm-kpi-pct">(${summary.malignantPct}%)</span></div>
                     <div class="sstats-dm-kpi-sub" id="sstats-dm-mal-incl-suspected">Nghi ác – chưa GPB (phân loại tạm): <strong>${summary.suspectedCount}</strong> (${summary.suspectedPct}%) · Tỷ trọng ác tính nếu tính cả nghi ác: <strong>${summary.malignantInclSuspectedPct}%</strong> (${summary.malignantInclSuspectedCount} ca)</div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-benign">
                     <div class="sstats-dm-kpi-label">Bệnh lý Lành tính</div>
-                    <div class="sstats-dm-kpi-value">${summary.benignCount.toLocaleString('vi-VN')} <span class="sstats-dm-kpi-pct">(${summary.benignPct}%)</span></div>
+                    <div class="sstats-dm-kpi-value"><span data-mp-num-key="sstats:dm-ben">${summary.benignCount.toLocaleString('vi-VN')}</span> <span class="sstats-dm-kpi-pct">(${summary.benignPct}%)</span></div>
                     <div class="sstats-dm-kpi-sub">Gồm ${summary.stomaCancerHistoryCount} ca đóng/mở HMNT tiền sử ung thư</div>
                 </div>
                 <div class="card sstats-dm-kpi-card">
@@ -4364,17 +4364,27 @@ const SurgeryStatsPage = {
             const captureEl = iframe.contentDocument.getElementById('capture');
             await Utils.loadScript('html2canvas');
             const EXPORT_SCALE = isTwoPage ? 2 : 2.5;
-            const canvas = await html2canvas(captureEl, {
-                scale: EXPORT_SCALE,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                letterRendering: true,
-                allowTaint: false,
-                imageTimeout: 15000,
-                windowWidth: 1160,
-                windowHeight: captureEl.scrollHeight + 100
-            });
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(true);
+            }
+            let canvas;
+            try {
+                canvas = await html2canvas(captureEl, {
+                    scale: EXPORT_SCALE,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    letterRendering: true,
+                    allowTaint: false,
+                    imageTimeout: 15000,
+                    windowWidth: 1160,
+                    windowHeight: captureEl.scrollHeight + 100
+                });
+            } finally {
+                if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                    MotionPrimitives.freezeForExport(false);
+                }
+            }
 
             document.body.removeChild(iframe);
 
@@ -5164,16 +5174,26 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
             if (!captureEl) throw new Error('Không tìm thấy vùng chụp báo cáo.');
 
             await Utils.loadScript('html2canvas');
-            const canvas = await html2canvas(captureEl, {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                allowTaint: false,
-                imageTimeout: 15000,
-                windowWidth: 1160,
-                windowHeight: captureEl.scrollHeight + 80
-            });
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(true);
+            }
+            let canvas;
+            try {
+                canvas = await html2canvas(captureEl, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    allowTaint: false,
+                    imageTimeout: 15000,
+                    windowWidth: 1160,
+                    windowHeight: captureEl.scrollHeight + 80
+                });
+            } finally {
+                if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                    MotionPrimitives.freezeForExport(false);
+                }
+            }
 
             this._addProfileWatermark(canvas);
 

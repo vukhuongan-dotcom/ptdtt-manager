@@ -130,4 +130,22 @@
         font-size: 8.5pt !important;
         color: #000000 !important;
     }
+
+    /* Freeze & hide Track 1 motion primitives in print output (FEAT-372 X4) */
+    .mp-highlight-pill,
+    .mp-copy-check-badge {
+        display: none !important;
+    }
+
+    .mp-highlight-item,
+    .mp-tactile-switch,
+    .mp-tactile-switch .ds-switch-thumb,
+    .mp-tactile-check,
+    .mp-digit-track,
+    [data-mp-sliding-number="true"],
+    [data-mp-auto-height="true"],
+    details[data-mp-details="true"] {
+        transition: none !important;
+        animation: none !important;
+    }
 }

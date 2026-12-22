@@ -281,19 +281,19 @@ const ResearchPage = {
         <!-- Stats cards -->
         <div class="rsch-stats">
             <div class="rsch-stat-card ${this.statusFilter==='all'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('all')">
-                <span class="rsch-stat-val">${allItems.length}</span>
+                <span class="rsch-stat-val" data-mp-num-key="rsch:all">${allItems.length}</span>
                 <span class="rsch-stat-lbl">Tổng bài</span>
             </div>
             <div class="rsch-stat-card rsch-done ${this.statusFilter==='done'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('done')">
-                <span class="rsch-stat-val">${doneCount}</span>
+                <span class="rsch-stat-val" data-mp-num-key="rsch:done">${doneCount}</span>
                 <span class="rsch-stat-lbl">Đã trình</span>
             </div>
             <div class="rsch-stat-card rsch-pending ${this.statusFilter==='pending'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('pending')">
-                <span class="rsch-stat-val">${pendingCount}</span>
+                <span class="rsch-stat-val" data-mp-num-key="rsch:pending">${pendingCount}</span>
                 <span class="rsch-stat-lbl">Chưa trình</span>
             </div>
             <div class="rsch-stat-card rsch-reg ${this.statusFilter==='registered'?'active-stat':''}" role="button" tabindex="0" onclick="ResearchPage.setFilter('registered')">
-                <span class="rsch-stat-val">${regCount}</span>
+                <span class="rsch-stat-val" data-mp-num-key="rsch:reg">${regCount}</span>
                 <span class="rsch-stat-lbl">Mới đăng ký</span>
             </div>
         </div>
@@ -1566,16 +1566,26 @@ const ResearchPage = {
             const captureEl = iframe.contentDocument.getElementById('capture');
             await Utils.loadScript('html2canvas');
             const EXPORT_SCALE = Math.max(Math.ceil(2560 / 960), 3);
-            const canvas = await html2canvas(captureEl, {
-                scale: EXPORT_SCALE,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                letterRendering: true,
-                allowTaint: false,
-                imageTimeout: 15000,
-                windowHeight: captureEl.scrollHeight + 100
-            });
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(true);
+            }
+            let canvas;
+            try {
+                canvas = await html2canvas(captureEl, {
+                    scale: EXPORT_SCALE,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    letterRendering: true,
+                    allowTaint: false,
+                    imageTimeout: 15000,
+                    windowHeight: captureEl.scrollHeight + 100
+                });
+            } finally {
+                if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                    MotionPrimitives.freezeForExport(false);
+                }
+            }
 
             document.body.removeChild(iframe);
             this._addWatermark(canvas);

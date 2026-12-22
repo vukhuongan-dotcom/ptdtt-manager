@@ -3137,6 +3137,10 @@ const SchedulePage = {
 
         // Re-render to show copied data
         App.renderCurrentPage();
+        const copyBtn = document.querySelector('#schedule-page button[onclick*="copyFromPrevWeek"]');
+        if (copyBtn && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.flashCopied === 'function') {
+            MotionPrimitives.flashCopied(copyBtn);
+        }
         Toast.success('Đã sao chép lịch tuần trước thành công!', 'Sao chép lịch');
     },
 

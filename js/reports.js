@@ -330,6 +330,10 @@ const ReportsPage = {
                 if (box) box.style.display = 'block';
             }
         });
+        const copyBtn = document.getElementById('rpt-7h-copy-details-btn');
+        if (copyBtn && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.flashCopied === 'function') {
+            MotionPrimitives.flashCopied(copyBtn);
+        }
     },
 
     _renderHistoryRows(items) {
@@ -596,7 +600,7 @@ const ReportsPage = {
                 </div>
 
                 <!-- Row 5: Notes (collapsed) -->
-                <details style="margin-bottom:8px" ${e.notes ? 'open' : ''}>
+                <details data-mp-details="true" style="margin-bottom:8px" ${e.notes ? 'open' : ''}>
                     <summary class="rpt-details-toggle">📝 Ghi chú thêm (bấm để mở)</summary>
                     <textarea class="rpt-form-textarea" name="notes" rows="2" placeholder="Ghi chú khác (nếu có)..." style="margin-top:4px;width:100%;font-size:0.82rem">${e.notes || ''}</textarea>
                 </details>

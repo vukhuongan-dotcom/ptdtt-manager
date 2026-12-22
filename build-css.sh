@@ -47,6 +47,7 @@ cat \
   css/onboarding.css \
   css/reports.css \
   css/mobile.css \
+  css/motion-primitives.css \
   css/print.css \
   > "$OUT"
 

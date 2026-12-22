@@ -1693,15 +1693,25 @@ const StaffPage = {
         try {
             await Utils.loadScript('html2canvas');
             const EXPORT_SCALE = Math.max(Math.ceil(2560 / 1100), 3); // ≥ 2640px (2K)
-            const canvasEl = await html2canvas(target, {
-                scale: EXPORT_SCALE,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                letterRendering: true,
-                allowTaint: false,
-                imageTimeout: 15000,
-            });
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(true);
+            }
+            let canvasEl;
+            try {
+                canvasEl = await html2canvas(target, {
+                    scale: EXPORT_SCALE,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    letterRendering: true,
+                    allowTaint: false,
+                    imageTimeout: 15000,
+                });
+            } finally {
+                if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                    MotionPrimitives.freezeForExport(false);
+                }
+            }
             Utils.applyExportWatermark(canvasEl);
             canvasEl.toBlob(blob => {
                 const url = URL.createObjectURL(blob);

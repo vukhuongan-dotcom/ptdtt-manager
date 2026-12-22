@@ -1336,7 +1336,7 @@
                 '    <div class="ds-day-grid" id="usf-day-chips" role="group" aria-label="Chọn nhanh 7 ngày trong tuần"></div>' +
                 '    <input id="usf-inp-date" type="date" class="ds-input ds-is-mono" />' +
                 '  </div>' +
-                '  <div class="ds-field ds-robot-slot-wrap" id="usf-robot-slot-wrap" hidden>' +
+                '  <div class="ds-field ds-robot-slot-wrap" id="usf-robot-slot-wrap" data-mp-auto-height="true" hidden>' +
                 '    <label class="ds-label">Thứ tự ca Robot (Ca 1 / Ca 2 / Ca 3) <span class="ds-req">*</span></label>' +
                 '    <input type="hidden" id="usf-inp-robot-slot" name="robotCaseSlot" value="" />' +
                 '    <div class="ds-robot-slot-grid" id="usf-robot-slot-grid" role="group" aria-label="Chọn thứ tự ca Robot"></div>' +
@@ -1385,7 +1385,7 @@
                 '    <input id="usf-inp-method" type="text" class="ds-input" placeholder="Gõ hoặc chọn gợi ý phương pháp phù hợp chẩn đoán bên dưới..." />' +
                 '    <div class="ds-field">' +
                 '      <p class="ds-help" id="usf-method-hint"></p>' +
-                '      <div class="ds-chip-row" id="usf-method-chips" role="group" aria-label="Gợi ý phương pháp phẫu thuật"></div>' +
+                '      <div class="ds-chip-row" id="usf-method-chips" role="group" aria-label="Gợi ý phương pháp phẫu thuật" data-mp-auto-height="true"></div>' +
                 '    </div>' +
                 '  </div>' +
                 '  <div class="ds-field" id="usf-dvkt-block">' +
@@ -1397,7 +1397,7 @@
                 '    <div class="ds-dvkt-list" id="usf-dvkt-list" role="group" aria-label="Danh sách gợi ý Mã DVKT"></div>' +
                 '    <div id="usf-outside-wrap" class="ds-field">' +
                 '      <button type="button" class="ds-btn ds-btn-warn ds-btn-sm" id="usf-btn-outside" aria-pressed="false">Ngoài danh mục BVBD (trình BCN duyệt sau)</button>' +
-                '      <div id="usf-outside-reason-box" hidden>' +
+                '      <div id="usf-outside-reason-box" data-mp-auto-height="true" hidden>' +
                 '        <label class="ds-label" for="usf-inp-outside-reason">Lý do ngoài danh mục (tối thiểu 5 ký tự) <span class="ds-req">*</span></label>' +
                 '        <input id="usf-inp-outside-reason" type="text" class="ds-input" placeholder="VD: Kỹ thuật phối hợp chưa có trong danh mục hiện hành" />' +
                 '      </div>' +

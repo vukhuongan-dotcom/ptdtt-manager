@@ -1,0 +1,262 @@
+/* ============================================================================
+   css/motion-primitives.css — PTDTT Manager Track 1 Clinical Motion (FEAT-372)
+   ----------------------------------------------------------------------------
+   Subset of Animate UI v2.5 dual-stack motion runtime locked to Track 1:
+     - data-mp-track="clinical": crisp 120-180ms, compositor-only (transform/opacity)
+     - Touch safety: hover transitions scoped to (hover: hover) and (pointer: fine)
+     - Theme toggle (750ms Circular Wipe FEAT-332) lives exclusively in css/base.css
+     - Export PNG / Print A5 freeze via html.mp-export-freeze & css/print.css
+   ========================================================================== */
+
+:root {
+    --mp-tempo: 0.9;
+    --mp-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --mp-ease-spring: cubic-bezier(0.18, 0.89, 0.32, 1.15);
+
+    --mp-dur-fast: calc(140ms * var(--mp-tempo));
+    --mp-dur-base: calc(180ms * var(--mp-tempo));
+    --mp-dur-exit: calc(110ms * var(--mp-tempo));
+
+    --mp-pill-bg: var(--ds-accent-subtle, rgba(24, 120, 180, 0.12));
+    --mp-pill-border: var(--ds-border-subtle, rgba(24, 120, 180, 0.24));
+    --mp-pill-bar: var(--ds-accent-focus, #1878B4);
+    --mp-sidebar-pill-bg: rgba(255, 255, 255, 0.12);
+    --mp-copy-ok-bg: var(--ds-ok-bg, #DCFCE7);
+    --mp-copy-ok-ink: var(--ds-ok-text, #166534);
+    --mp-copy-ok-border: var(--ds-ok-border, #86EFAC);
+    --mp-focus-ring: var(--ds-accent-focus, #1878B4);
+}
+
+[data-theme="dark"] {
+    --mp-pill-bg: rgba(96, 165, 250, 0.16);
+    --mp-pill-border: rgba(96, 165, 250, 0.30);
+    --mp-pill-bar: #60A5FA;
+    --mp-sidebar-pill-bg: rgba(96, 165, 250, 0.18);
+    --mp-copy-ok-bg: rgba(52, 163, 87, 0.22);
+    --mp-copy-ok-ink: #86EFAC;
+    --mp-copy-ok-border: rgba(134, 239, 172, 0.42);
+    --mp-focus-ring: #60A5FA;
+}
+
+/* --------------------------------------------------------------------------
+   M1 & M2. Gliding Highlight (Sidebar, Tabs, Pills & Segmented Controls)
+   -------------------------------------------------------------------------- */
+.mp-highlight-host {
+    position: relative;
+    isolation: isolate;
+}
+
+.mp-highlight-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    border-radius: var(--ds-radius-sm, 8px);
+    background-color: var(--mp-pill-bg);
+    border: 1px solid var(--mp-pill-border);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0;
+    transform-origin: top left;
+    transform: translate3d(0, 0, 0) scale(1, 1);
+    transition:
+        transform var(--mp-dur-fast) var(--mp-ease-out),
+        opacity var(--mp-dur-exit) var(--mp-ease-out);
+    will-change: transform, opacity;
+}
+
+.mp-highlight-host[data-mp-pill-style="sidebar"] > .mp-highlight-pill {
+    background-color: var(--mp-sidebar-pill-bg);
+    border-color: transparent;
+    border-left: 3px solid var(--mp-pill-bar);
+    border-radius: 8px;
+}
+
+.mp-highlight-host[data-mp-pill-style="bar"] > .mp-highlight-pill {
+    background-color: var(--mp-pill-bar);
+    border: 0;
+    border-radius: 999px;
+    height: 3px;
+}
+
+.mp-highlight-item {
+    position: relative;
+    z-index: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+    .mp-highlight-item:not([disabled]) {
+        transition: color var(--mp-dur-fast) var(--mp-ease-out);
+    }
+}
+
+.mp-highlight-item:focus-visible {
+    outline: 2px solid var(--mp-focus-ring);
+    outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   M3. Tactile Copy Button (Copy -> Checkmark 1.6s)
+   -------------------------------------------------------------------------- */
+[data-mp-copy-state="copied"] {
+    position: relative;
+    border-color: var(--mp-copy-ok-border);
+    color: var(--mp-copy-ok-ink);
+    background-color: var(--mp-copy-ok-bg);
+}
+
+.mp-copy-check-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: 6px;
+    font-size: 0.78em;
+    font-weight: 700;
+    color: var(--mp-copy-ok-ink);
+    opacity: 0;
+    transform: scale(0.84);
+    transition:
+        opacity var(--mp-dur-fast) var(--mp-ease-out),
+        transform var(--mp-dur-fast) var(--mp-ease-spring);
+}
+
+[data-mp-copy-state="copied"] > .mp-copy-check-badge {
+    opacity: 1;
+    transform: scale(1);
+}
+
+@keyframes mp-copy-pop {
+    0% { transform: scale(0.96); }
+    55% { transform: scale(1.02); }
+    100% { transform: scale(1); }
+}
+
+[data-mp-copy-state="copied"] {
+    animation: mp-copy-pop var(--mp-dur-base) var(--mp-ease-out);
+}
+
+/* --------------------------------------------------------------------------
+   M4. Tactile Switch & Checkbox (Touch target >= 44px preserved)
+   -------------------------------------------------------------------------- */
+.mp-tactile-switch {
+    transition:
+        transform var(--mp-dur-fast) var(--mp-ease-out),
+        background-color var(--mp-dur-fast) var(--mp-ease-out),
+        border-color var(--mp-dur-fast) var(--mp-ease-out);
+}
+
+.mp-tactile-switch:active {
+    transform: scale(0.99);
+}
+
+.mp-tactile-switch .ds-switch-thumb,
+.mp-tactile-switch .mp-switch-thumb {
+    transition: transform var(--mp-dur-fast) var(--mp-ease-spring);
+}
+
+.mp-tactile-check {
+    transition: transform var(--mp-dur-fast) var(--mp-ease-spring);
+    transform-origin: center;
+}
+
+.mp-tactile-check:active {
+    transform: scale(0.9);
+}
+
+.mp-tactile-check:checked {
+    animation: mp-check-pop var(--mp-dur-fast) var(--mp-ease-spring);
+}
+
+@keyframes mp-check-pop {
+    0% { transform: scale(0.88); }
+    60% { transform: scale(1.08); }
+    100% { transform: scale(1); }
+}
+
+/* --------------------------------------------------------------------------
+   M5. Sliding Number Odometer (tabular-nums, % of own height)
+   -------------------------------------------------------------------------- */
+[data-mp-sliding-number="true"] {
+    display: inline-flex;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.15;
+    white-space: nowrap;
+}
+
+.mp-digit-viewport {
+    display: inline-block;
+    height: 1.15em;
+    overflow: clip;
+    vertical-align: bottom;
+}
+
+.mp-digit-track {
+    display: flex;
+    flex-direction: column;
+    transform: translate3d(0, calc(var(--mp-digit, 0) * -10%), 0);
+    transition: transform calc(260ms * var(--mp-tempo)) var(--mp-ease-spring);
+    will-change: transform;
+}
+
+.mp-digit-track > span {
+    display: block;
+    height: 1.15em;
+    line-height: 1.15em;
+    text-align: center;
+}
+
+.mp-digit-sep {
+    display: inline-block;
+    height: 1.15em;
+    line-height: 1.15em;
+}
+
+/* --------------------------------------------------------------------------
+   M6. Auto-Height & Smooth Details (<details data-mp-details>)
+   -------------------------------------------------------------------------- */
+[data-mp-auto-height="true"],
+details[data-mp-details="true"] {
+    overflow: clip;
+}
+
+details[data-mp-details="true"] > summary {
+    cursor: pointer;
+}
+
+/* --------------------------------------------------------------------------
+   Reduced Motion & Export PNG Freeze (X4)
+   Kept outside css/base.css so css/base.css retains its single locked block.
+   -------------------------------------------------------------------------- */
+html[data-mp-reduced-motion="true"] .mp-highlight-pill,
+html[data-mp-reduced-motion="true"] .mp-highlight-item,
+html[data-mp-reduced-motion="true"] .mp-copy-check-badge,
+html[data-mp-reduced-motion="true"] [data-mp-copy-state="copied"],
+html[data-mp-reduced-motion="true"] .mp-tactile-switch,
+html[data-mp-reduced-motion="true"] .mp-tactile-switch .ds-switch-thumb,
+html[data-mp-reduced-motion="true"] .mp-tactile-check,
+html[data-mp-reduced-motion="true"] .mp-digit-track,
+html.mp-export-freeze .mp-highlight-pill,
+html.mp-export-freeze .mp-highlight-item,
+html.mp-export-freeze .mp-copy-check-badge,
+html.mp-export-freeze [data-mp-copy-state="copied"],
+html.mp-export-freeze .mp-tactile-switch,
+html.mp-export-freeze .mp-tactile-switch .ds-switch-thumb,
+html.mp-export-freeze .mp-tactile-check,
+html.mp-export-freeze .mp-digit-track {
+    transition: none;
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .mp-highlight-pill,
+    .mp-highlight-item,
+    .mp-copy-check-badge,
+    [data-mp-copy-state="copied"],
+    .mp-tactile-switch,
+    .mp-tactile-switch .ds-switch-thumb,
+    .mp-tactile-check,
+    .mp-digit-track {
+        transition: none;
+        animation: none;
+    }
+}

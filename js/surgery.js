@@ -853,7 +853,7 @@ const SurgeryPage = {
         return lines.join('\n');
     },
 
-    async copyCaseSummary(id) {
+    async copyCaseSummary(id, btnEl) {
         const s = this.getAllSurgeries().find(x => String(x.id) === String(id));
         if (!s) return;
         const linkedRc = (s.robotCaseId && typeof RobotSchedulePage !== 'undefined' && typeof RobotSchedulePage._findCase === 'function')
@@ -872,6 +872,10 @@ const SurgeryPage = {
                 ta.select();
                 document.execCommand('copy');
                 document.body.removeChild(ta);
+            }
+            const targetBtn = btnEl || document.querySelector(`[data-cdm-copy-surgery="${s.id}"]`);
+            if (targetBtn && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.flashCopied === 'function') {
+                MotionPrimitives.flashCopied(targetBtn);
             }
             Toast.success('Đã sao chép tóm tắt ca (không kèm SĐT)');
         } catch (err) {
@@ -1135,7 +1139,7 @@ const SurgeryPage = {
             </div>
             <div class="modal-footer cdm-footer">
                 <div class="cdm-footer-secondary">
-                    <button type="button" class="btn btn-secondary" data-cdm-copy-surgery="${s.id}" onclick="SurgeryPage.copyCaseSummary(${s.id})">${this._ico('clipboard', 15)} Sao chép tóm tắt</button>
+                    <button type="button" class="btn btn-secondary" data-cdm-copy-surgery="${s.id}" onclick="SurgeryPage.copyCaseSummary(${s.id}, this)">${this._ico('clipboard', 15)} Sao chép tóm tắt</button>
                     ${s.robotCaseId ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openFromWeeklySchedule('${Utils.escapeHtml(s.robotCaseId)}')">${this._ico('bot', 15)} Điều phối Robot</button>` : ''}
                     ${(isApprovalEnabled && s.approachType !== 'nsth') ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();SurgeryApprovalPage.openCaseModal(${s.id})">${this._ico('clipboard', 15)} Hồ sơ duyệt mổ</button>` : ''}
                     ${((s.surgeryType === 'robot' || s.approachType === 'robot') && !s.convertedFromRobot && typeof RobotSchedulePage !== 'undefined' && RobotSchedulePage.canConvertRobotCase && RobotSchedulePage.canConvertRobotCase(s)) ? `<button type="button" class="btn btn-secondary" onclick="Modal.close();RobotSchedulePage.openConvertApproachModal({ surgeryId: ${s.id}, robotCaseCode: '${Utils.escapeHtml(s.robotCaseId || '')}' })">🔄 Chuyển đổi PP sau mổ</button>` : ''}
@@ -6570,6 +6574,9 @@ const SurgeryPage = {
         const minScale = Math.ceil(TARGET_2K_WIDTH / TEMPLATE_WIDTH); // = 3 (2640px)
         const EXPORT_SCALE = Math.max(minScale, 3); // luôn ≥ 3 → ≥ 2640px
 
+        if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+            MotionPrimitives.freezeForExport(true);
+        }
         html2canvas(target, {
             scale: EXPORT_SCALE,
             useCORS: true,
@@ -6578,6 +6585,10 @@ const SurgeryPage = {
             letterRendering: true,       // render từng ký tự riêng — text sắc nét hơn
             allowTaint: false,
             imageTimeout: 15000,
+        }).finally(() => {
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(false);
+            }
         }).then(canvasEl => {
             Utils.applyExportWatermark(canvasEl);
 

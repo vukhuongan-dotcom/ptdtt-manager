@@ -420,6 +420,9 @@ const App = {
         this.updateMobileHeader();
         this.updateNavVisibility();
         this.bindNavigation();
+        if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.hydrate === 'function') {
+            MotionPrimitives.hydrate(document);
+        }
         this.navigate(initialPage);
         Notifications.startPolling();
         if (typeof Notifications !== 'undefined' && typeof Notifications.consumePendingDeepLink === 'function') {
@@ -1204,6 +1207,9 @@ const App = {
         });
 
         this._syncMobileMoreActiveState();
+        if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.syncHighlights === 'function') {
+            MotionPrimitives.syncHighlights(document.getElementById('sidebar'), false);
+        }
         this.updateMobileHeaderTitle(page);
         if (activeItem && window.innerWidth <= 768 && activeItem.getAttribute('data-mobile-pinned') !== '0') {
             const reduceMotion = typeof window.matchMedia === 'function'
@@ -1313,6 +1319,10 @@ const App = {
             // Run post-render hooks
             if (typeof pageModule.afterRender === 'function') {
                 try { pageModule.afterRender(); } catch (errAfter) { console.warn('[App] afterRender error:', errAfter); }
+            }
+
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.hydrate === 'function') {
+                MotionPrimitives.hydrate(mainContent);
             }
 
             // Update notification bell badge & onboarding strip

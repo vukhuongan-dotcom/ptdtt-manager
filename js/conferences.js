@@ -488,19 +488,19 @@ const ConferencesPage = {
 
                 <div class="cp-stat-row">
                     <div class="cp-stat-pill cp-stat-pres">
-                        <span class="cp-stat-num">${pres.length}</span>
+                        <span class="cp-stat-num" data-mp-num-key="conf:${item.id}:pres">${pres.length}</span>
                         <span class="cp-stat-unit">bài báo cáo</span>
                     </div>
                     <div class="cp-stat-pill cp-stat-person cp-stat-person-btn" onclick="ConferencesPage.openPresenterModal(${item.id})" title="Xem danh sách báo cáo viên" role="button" tabindex="0" aria-label="Xem danh sách báo cáo viên của hội nghị ${(item.name || '').replace(/"/g, '&quot;')}">
-                        <span class="cp-stat-num">${presenters.length}</span>
+                        <span class="cp-stat-num" data-mp-num-key="conf:${item.id}:person">${presenters.length}</span>
                         <span class="cp-stat-unit">báo cáo viên ↗</span>
                     </div>
                     <div class="cp-stat-pill cp-stat-lang">
-                        <span class="cp-stat-num">${pres.filter(p=>p.language==='en').length}</span>
+                        <span class="cp-stat-num" data-mp-num-key="conf:${item.id}:en">${pres.filter(p=>p.language==='en').length}</span>
                         <span class="cp-stat-unit">bài EN</span>
                     </div>
                     <div class="cp-stat-pill cp-stat-lang-vi">
-                        <span class="cp-stat-num">${pres.filter(p=>p.language==='vi').length}</span>
+                        <span class="cp-stat-num" data-mp-num-key="conf:${item.id}:vi">${pres.filter(p=>p.language==='vi').length}</span>
                         <span class="cp-stat-unit">bài VI</span>
                     </div>
                 </div>
@@ -962,6 +962,9 @@ const ConferencesPage = {
         const target = container.querySelector('#conf-export-target');
         await Utils.loadScript('html2canvas');
         const EXPORT_SCALE = Math.max(Math.ceil(2560 / 1100), 3); // ≥ 2640px (2K)
+        if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+            MotionPrimitives.freezeForExport(true);
+        }
         html2canvas(target, {
             scale: EXPORT_SCALE,
             useCORS: true,
@@ -970,6 +973,10 @@ const ConferencesPage = {
             letterRendering: true,
             allowTaint: false,
             imageTimeout: 15000,
+        }).finally(() => {
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(false);
+            }
         }).then(canvasEl => {
             Utils.applyExportWatermark(canvasEl);
             canvasEl.toBlob(blob => {

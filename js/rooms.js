@@ -786,16 +786,26 @@ const RoomsPage = {
             const captureEl = iframe.contentDocument.getElementById('capture');
             await Utils.loadScript('html2canvas');
 
-            const canvas = await html2canvas(captureEl, {
-                scale: 2,
-                useCORS: true,
-                backgroundColor: '#ffffff',
-                logging: false,
-                letterRendering: true,
-                allowTaint: false,
-                imageTimeout: 15000,
-                windowHeight: captureEl.scrollHeight + 100
-            });
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(true);
+            }
+            let canvas;
+            try {
+                canvas = await html2canvas(captureEl, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff',
+                    logging: false,
+                    letterRendering: true,
+                    allowTaint: false,
+                    imageTimeout: 15000,
+                    windowHeight: captureEl.scrollHeight + 100
+                });
+            } finally {
+                if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                    MotionPrimitives.freezeForExport(false);
+                }
+            }
 
             document.body.removeChild(iframe);
 
