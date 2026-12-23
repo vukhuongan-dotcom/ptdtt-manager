@@ -1112,10 +1112,11 @@
             if (isRobot) {
                 var rawRecSlot = String(rec.robotCaseSlot || (rec.robotSyncMeta && rec.robotSyncMeta.caseSlot) || '').trim();
                 st.robotCaseSlot = ROBOT_SLOTS.indexOf(rawRecSlot) >= 0 ? rawRecSlot : (rec.isFirstCase ? 'Ca 1' : 'Ca 2');
-                st.isFirstCase = (st.robotCaseSlot === 'Ca 1');
+                st.isAfter16h = Boolean(rec.isAfter16h);
+                st.isFirstCase = st.isAfter16h ? false : (st.robotCaseSlot === 'Ca 1');
             } else {
                 st.robotCaseSlot = '';
-                st.isAfter16h = (st.surgeryType === 'yeucau') && Boolean(rec.isAfter16h);
+                st.isAfter16h = Boolean(rec.isAfter16h);
                 st.isFirstCase = st.isAfter16h ? false : Boolean(rec.isFirstCase);
             }
             st.diagnosis = rec.diagnosis || '';
@@ -1724,10 +1725,7 @@
                 if (this.state.mainSurgeonId && allowed.indexOf(Number(this.state.mainSurgeonId)) < 0) {
                     this.state.mainSurgeonId = allowed.length === 1 ? allowed[0] : null;
                 } else if (!this.state.mainSurgeonId && allowed.length === 1) {
-                    var conflicts = this._getDutyConflicts(this.state.date);
-                    if (!conflicts.trucKhoa.has(allowed[0])) {
-                        this.state.mainSurgeonId = allowed[0];
-                    }
+                    this.state.mainSurgeonId = allowed[0];
                 }
                 // Select valid Hinotori/legacy slot for date & sync isFirstCase
                 this._syncRobotSlotForDate();
@@ -1868,18 +1866,18 @@
                 return;
             }
 
-            if (ROBOT_SLOTS.indexOf(this.state.robotCaseSlot) < 0) {
-                this.state.robotCaseSlot = this._pickDefaultRobotSlot(
-                    this.state.date,
-                    (this.state.legacyRobotSystem === 'D' && this.state.editingId) ? 'D' : 'H'
-                );
-            }
-            this.state.isFirstCase = (this.state.robotCaseSlot === 'Ca 1');
-            hiddenInp.value = this.state.robotCaseSlot;
-
             var sys = (this.state.legacyRobotSystem === 'D' && this.state.editingId) ? 'D' : 'H';
             var max = this._robotSlotMaxForSystem(sys);
             var counts = this._robotSlotCountsForDate(this.state.date, sys);
+            if (ROBOT_SLOTS.indexOf(this.state.robotCaseSlot) < 0) {
+                this.state.robotCaseSlot = this._pickDefaultRobotSlot(this.state.date, sys);
+            }
+            if (this.state.isAfter16h && this.state.robotCaseSlot === 'Ca 1') {
+                this.state.robotCaseSlot = ((counts['Ca 3'] || 0) < max) ? 'Ca 3' : (((counts['Ca 2'] || 0) < max) ? 'Ca 2' : 'Ca 3');
+            }
+            this.state.isFirstCase = (!this.state.isAfter16h && this.state.robotCaseSlot === 'Ca 1');
+            hiddenInp.value = this.state.robotCaseSlot;
+
             var isLinkedEdit = Boolean(this.state.editingId && this.state.editingRecord && this.state.editingRecord.robotCaseId);
             var canEditSched = this._canEditRobotSchedule();
             var readOnlyLocked = isLinkedEdit && !canEditSched;
@@ -1889,8 +1887,11 @@
                 var used = counts[slot] || 0;
                 var isSelected = (self.state.robotCaseSlot === slot);
                 var isFull = used >= max;
-                var disabled = readOnlyLocked || (!isSelected && isFull);
-                var statusTxt = isFull && !isSelected ? (used + '/' + max + ' · Đã đủ') : (used + '/' + max + ' phòng');
+                var blockedByAfter16h = Boolean(self.state.isAfter16h && slot === 'Ca 1');
+                var disabled = readOnlyLocked || blockedByAfter16h || (!isSelected && isFull);
+                var statusTxt = blockedByAfter16h
+                    ? 'Khóa (>16g)'
+                    : (isFull && !isSelected ? (used + '/' + max + ' · Đã đủ') : (used + '/' + max + ' phòng'));
                 return (
                     '<button type="button" class="ds-robot-slot-btn' + (isFull && !isSelected ? ' is-full' : '') + '"' +
                     ' data-usf-rslot="' + slot + '"' +
@@ -1908,13 +1909,15 @@
                     if (btn.disabled) return;
                     var picked = btn.getAttribute('data-usf-rslot');
                     self.state.robotCaseSlot = picked;
-                    self.state.isFirstCase = (picked === 'Ca 1');
+                    self.state.isFirstCase = (!self.state.isAfter16h && picked === 'Ca 1');
                     self._renderRobotSlotPicker();
                 });
             });
 
             if (readOnlyLocked) {
                 hint.textContent = 'Chỉ BCN, Điều phối Robot hoặc BS. Minh đổi được Thứ tự ca.';
+            } else if (this.state.isAfter16h) {
+                hint.textContent = 'Ca Robot đang gắn nhãn >16g: tự động khóa Ca 1 và chuyển sang ca sau (tối đa ' + max + ' phòng/ca).';
             } else {
                 hint.textContent = 'Ca 1 tự động đánh dấu Ca đầu tiên (tối đa ' + max + ' phòng/ca). Nếu ngăn đã kín, hãy chuyển 1 ca sang ca khác trước.';
             }
@@ -1928,37 +1931,36 @@
         },
 
         _syncAfter16hPolicy: function () {
-            if (this.state.surgeryType !== 'yeucau') {
-                this.state.isAfter16h = false;
-                return;
-            }
             if (this._isMainSurgeonTrucKhoa()) {
                 this.state.isAfter16h = true;
                 this.state.isFirstCase = false;
             } else if (this.state.isAfter16h) {
                 this.state.isFirstCase = false;
             }
+            if (this.state.surgeryType === 'robot' && this.state.isAfter16h && this.state.robotCaseSlot === 'Ca 1') {
+                var rSys = (this.state.legacyRobotSystem === 'D' && this.state.editingId) ? 'D' : 'H';
+                var rMax = this._robotSlotMaxForSystem(rSys);
+                var rCounts = this._robotSlotCountsForDate(this.state.date, rSys);
+                this.state.robotCaseSlot = ((rCounts['Ca 3'] || 0) < rMax) ? 'Ca 3' : (((rCounts['Ca 2'] || 0) < rMax) ? 'Ca 2' : 'Ca 3');
+            }
         },
 
         _renderFirstCaseSwitch: function () {
             this._syncAfter16hPolicy();
             var isRobot = this.state.surgeryType === 'robot';
-            var isYc = this.state.surgeryType === 'yeucau';
             var btn = this._q('usf-btn-first-case');
             var desc = this._q('usf-first-case-desc');
             var afterBtn = this._q('usf-btn-after-16h');
             var afterDesc = this._q('usf-after-16h-desc');
             if (afterBtn) {
-                afterBtn.hidden = !isYc;
-                if (isYc) {
-                    var tkRequired = this._isMainSurgeonTrucKhoa();
-                    afterBtn.disabled = tkRequired;
-                    afterBtn.setAttribute('aria-checked', this.state.isAfter16h ? 'true' : 'false');
-                    if (afterDesc) {
-                        afterDesc.textContent = tkRequired
-                            ? ('PTV chính đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — bắt buộc gắn nhãn >16g và xếp cuối ngày.')
-                            : 'Đánh dấu ca mổ yêu cầu ngoài giờ sau 16h (tự động tắt Ca đầu tiên và xếp cuối ngày).';
-                    }
+                afterBtn.hidden = false;
+                var tkRequired = this._isMainSurgeonTrucKhoa();
+                afterBtn.disabled = tkRequired;
+                afterBtn.setAttribute('aria-checked', this.state.isAfter16h ? 'true' : 'false');
+                if (afterDesc) {
+                    afterDesc.textContent = tkRequired
+                        ? ('PTV chính đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — bắt buộc gắn nhãn >16g và xếp cuối ngày.')
+                        : 'Đánh dấu ca mổ ngoài giờ sau 16h (tự động tắt Ca đầu tiên và xếp cuối ngày).';
                 }
             }
             if (isRobot) {
@@ -2373,7 +2375,7 @@
             if (isRobot) {
                 var allowed = this._getAllowedRobotMainIds();
                 if (this.state.mainSurgeonId && allowed.indexOf(Number(this.state.mainSurgeonId)) < 0) {
-                    this.state.mainSurgeonId = allowed.length === 1 && !conflicts.trucKhoa.has(allowed[0]) ? allowed[0] : null;
+                    this.state.mainSurgeonId = allowed.length === 1 ? allowed[0] : null;
                 }
                 mainList = this._getInternalDoctors().filter(function (d) {
                     return allowed.indexOf(d.id) >= 0;
@@ -2389,8 +2391,8 @@
             mainGrid.innerHTML = mainList.map(function (d) {
                 var isTK = conflicts.trucKhoa.has(d.id);
                 var isTB = conflicts.trucBV.has(d.id);
-                var allowTkAfter16h = (self.state.surgeryType === 'yeucau' && isTK);
-                var isDisabled = isTK && !allowTkAfter16h;
+                var allowTkAfter16h = isTK;
+                var isDisabled = false;
                 var active = Number(self.state.mainSurgeonId) === d.id;
                 var colInfo = self._resolveAttendingColumn(d.id, self.state.date);
                 var tags = [];
@@ -2548,7 +2550,7 @@
 
             var conflicts = this._getDutyConflicts(this.state.date);
             var msgs = [];
-            if (this.state.surgeryType === 'yeucau' && conflicts.trucKhoa.has(doc.id)) {
+            if (conflicts.trucKhoa.has(doc.id)) {
                 msgs.push(doc.name + ' đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — hệ thống tự động gắn nhãn >16g và tắt Ca đầu tiên.');
             }
             if (conflicts.trucBV.has(doc.id)) {
@@ -2676,12 +2678,8 @@
                 var mainId = Number(this.state.mainSurgeonId || 0);
                 if (!mainId) {
                     errs.push('Chọn bác sĩ mổ chính');
-                } else if (conflicts.trucKhoa.has(mainId)) {
-                    if (this.state.surgeryType !== 'yeucau') {
-                        errs.push('BS mổ chính đang có lịch Trực Khoa ngày ' + fmtDateVi(this.state.date));
-                    } else if (!this.state.isAfter16h) {
-                        errs.push('BS mổ chính trực khoa bắt buộc bật chế độ >16g');
-                    }
+                } else if (conflicts.trucKhoa.has(mainId) && !this.state.isAfter16h) {
+                    errs.push('BS mổ chính trực khoa bắt buộc bật chế độ >16g');
                 }
                 if (this.state.isAfter16h && this.state.isFirstCase) {
                     errs.push('Ca mổ >16g không thể đồng thời là Ca đầu tiên trong ngày');
@@ -2805,7 +2803,7 @@
                 date: this.state.date,
                 duration: parseInt(this.state.duration, 10),
                 isFirstCase: Boolean(this.state.isFirstCase),
-                isAfter16h: Boolean(this.state.surgeryType === 'yeucau' && this.state.isAfter16h),
+                isAfter16h: Boolean(this.state.isAfter16h),
                 diagnosis: this.state.diagnosis.trim(),
                 method: this.state.method.trim(),
                 mainSurgeon: Number(this.state.mainSurgeonId),
@@ -2830,8 +2828,8 @@
             if (isRobot) {
                 // Keep historical Da Vinci tag only when editing an existing legacy record; new cases strictly Hinotori ('H')
                 payload.robotSystem = (this.state.legacyRobotSystem === 'D' && this.state.editingId) ? 'D' : 'H';
-                payload.robotCaseSlot = ROBOT_SLOTS.indexOf(this.state.robotCaseSlot) >= 0 ? this.state.robotCaseSlot : 'Ca 1';
-                payload.isFirstCase = (payload.robotCaseSlot === 'Ca 1');
+                payload.robotCaseSlot = ROBOT_SLOTS.indexOf(this.state.robotCaseSlot) >= 0 ? this.state.robotCaseSlot : (payload.isAfter16h ? 'Ca 3' : 'Ca 1');
+                payload.isFirstCase = (!payload.isAfter16h && payload.robotCaseSlot === 'Ca 1');
                 payload.wardRoom = this.state.wardRoom === 'Ngoại trú' ? 'ngoai_tru' : this.state.wardRoom;
                 payload.admissionSource = this.state.admissionSource;
                 payload.admittingDoctorName = this.state.admissionSource === 'phong_kham' ? this.state.admittingDoc : '';

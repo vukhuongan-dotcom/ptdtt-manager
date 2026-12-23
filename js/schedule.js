@@ -922,11 +922,11 @@ const SchedulePage = {
                         const isMain = Number(s.mainSurgeon) === sid;
                         const isAssist = [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]
                             .some(aid => Number(aid) === sid);
-                        const isAllowedYcAfter16h = (isMain && sType === 'yeucau' && Boolean(s.isAfter16h));
-                        if (isMain && !isAllowedYcAfter16h) {
-                            if (sType === 'yeucau') hasNonAfter16hYc = true;
+                        const isAllowedAfter16h = (isMain && Boolean(s.isAfter16h));
+                        if (isMain && !isAllowedAfter16h) {
+                            if (!s.isAfter16h) hasNonAfter16hYc = true;
                             const lbl = (typeof SURGERY_TYPES !== 'undefined' && SURGERY_TYPES[sType]) ? SURGERY_TYPES[sType].label : sType;
-                            hitReasons.push(`PTV chính ca ${lbl}${sType === 'yeucau' ? ' (chưa gắn >16g)' : ''}`);
+                            hitReasons.push(`PTV chính ca ${lbl} (chưa gắn >16g)`);
                         } else if (isAssist) {
                             const lbl = (typeof SURGERY_TYPES !== 'undefined' && SURGERY_TYPES[sType]) ? SURGERY_TYPES[sType].label : sType;
                             hitReasons.push(`BS phụ ca ${lbl}`);
@@ -1373,7 +1373,7 @@ const SchedulePage = {
         } else if (absCount > 0) {
             subMsg = `⚠️ Phát hiện nhân sự đang vắng theo Ghi chú nhưng còn tên ở vị trí lịch. Có thể bấm "✕ Gỡ" ngay tại đây hoặc xác nhận giữ nguyên khi Lưu.`;
         } else if (surgCount > 0) {
-            subMsg = `⚠️ Có ${surgCount} trường hợp Trực Khoa trùng ca mổ trong giờ / phụ mổ trên Lịch mổ tuần (ca Yêu cầu đã gắn >16g không bị cảnh báo).`;
+            subMsg = `⚠️ Có ${surgCount} trường hợp Trực Khoa trùng ca mổ trong giờ / phụ mổ trên Lịch mổ tuần (ca đã gắn >16g không bị cảnh báo).`;
         } else {
             subMsg = '⚠️ Trực BV trùng với Lịch mổ: Đã đánh dấu (*) cảnh báo nhưng vẫn cho phép lưu lịch.';
         }
