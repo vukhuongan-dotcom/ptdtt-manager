@@ -222,7 +222,7 @@ class _IsolatedEnv:
         self.headers = {
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
-            "X-Client-Build": "2612231228",
+            "X-Client-Build": "2612231233",
         }
         self.port = _free_port()
         self.httpd = make_server("127.0.0.1", self.port, self.app, threaded=True)
@@ -268,7 +268,7 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
             "mainSurgeon": self.env.free_main_id,
             "assistSurgeon1": self.env.free_assist_id,
             "notes": "",
-            "_clientBuild": 2612231228,
+            "_clientBuild": 2612231233,
         }
         p.update(overrides)
         return p
@@ -277,18 +277,40 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
         c = self.env.client
         h = self.env.headers
 
-        # 1. AFTER16H_FIRST_CASE_CONFLICT (allowed on chuongtrinh/yeucau/bankhan when isFirstCase=False, blocked when isFirstCase=True)
+        # 1. AFTER16H_ONLY_YEUCAU
+        r1 = c.post(
+            "/api/surgeries",
+            headers=h,
+            json=self._base_payload(surgeryType="chuongtrinh", isAfter16h=True),
+        )
+        self.assertEqual(r1.status_code, 422, r1.get_data(as_text=True))
+        self.assertEqual(r1.get_json().get("errorCode"), "AFTER16H_ONLY_YEUCAU")
+
+        # 2. AFTER16H_FIRST_CASE_CONFLICT
         r2 = c.post(
             "/api/surgeries",
             headers=h,
-            json=self._base_payload(surgeryType="chuongtrinh", isAfter16h=True, isFirstCase=True),
+            json=self._base_payload(surgeryType="yeucau", isAfter16h=True, isFirstCase=True),
         )
         self.assertEqual(r2.status_code, 422, r2.get_data(as_text=True))
         self.assertEqual(r2.get_json().get("errorCode"), "AFTER16H_FIRST_CASE_CONFLICT")
 
-        # 2. TRUC_KHOA_REQUIRES_AFTER16H across ALL surgery types (yeucau / chuongtrinh / bankhan)
-        for stype in ("yeucau", "chuongtrinh", "bankhan"):
-            r3 = c.post(
+        # 3. TRUC_KHOA_REQUIRES_AFTER16H
+        r3 = c.post(
+            "/api/surgeries",
+            headers=h,
+            json=self._base_payload(
+                surgeryType="yeucau",
+                mainSurgeon=self.env.tk_main_id,
+                isAfter16h=False,
+            ),
+        )
+        self.assertEqual(r3.status_code, 422, r3.get_data(as_text=True))
+        self.assertEqual(r3.get_json().get("errorCode"), "TRUC_KHOA_REQUIRES_AFTER16H")
+
+        # 4. MAIN_SURGEON_TRUC_KHOA_CONFLICT (chuongtrinh / bankhan)
+        for stype in ("chuongtrinh", "bankhan"):
+            r4 = c.post(
                 "/api/surgeries",
                 headers=h,
                 json=self._base_payload(
@@ -297,15 +319,15 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                     isAfter16h=False,
                 ),
             )
-            self.assertEqual(r3.status_code, 422, r3.get_data(as_text=True))
-            self.assertEqual(r3.get_json().get("errorCode"), "TRUC_KHOA_REQUIRES_AFTER16H")
+            self.assertEqual(r4.status_code, 422, r4.get_data(as_text=True))
+            self.assertEqual(r4.get_json().get("errorCode"), "MAIN_SURGEON_TRUC_KHOA_CONFLICT")
 
-        # 3. ASSIST_SURGEON_TRUC_KHOA_CONFLICT (still hard-blocked even with isAfter16h=True)
+        # 5. ASSIST_SURGEON_TRUC_KHOA_CONFLICT (even on yeucau + isAfter16h)
         r5 = c.post(
             "/api/surgeries",
             headers=h,
             json=self._base_payload(
-                surgeryType="chuongtrinh",
+                surgeryType="yeucau",
                 mainSurgeon=self.env.tk_main_id,
                 assistSurgeon1=self.env.tk_assist_id,
                 isAfter16h=True,
@@ -315,26 +337,24 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
         self.assertEqual(r5.status_code, 422, r5.get_data(as_text=True))
         self.assertEqual(r5.get_json().get("errorCode"), "ASSIST_SURGEON_TRUC_KHOA_CONFLICT")
 
-        # 4. Valid POST for ALL standard types: mainSurgeon trucKhoa + isAfter16h=True + isFirstCase=False -> 201
-        for idx, stype in enumerate(("yeucau", "chuongtrinh", "bankhan")):
-            r_ok = c.post(
-                "/api/surgeries",
-                headers=h,
-                json=self._base_payload(
-                    patientName=f"BỆNH NHÂN SAU 16G {stype.upper()}",
-                    birthYear=1988 + idx,
-                    surgeryType=stype,
-                    mainSurgeon=self.env.tk_main_id,
-                    assistSurgeon1=self.env.free_assist_id,
-                    isAfter16h=True,
-                    isFirstCase=False,
-                ),
-            )
-            self.assertIn(r_ok.status_code, (200, 201), r_ok.get_data(as_text=True))
-            body_ok = r_ok.get_json()
-            rec_ok = body_ok.get("surgery") or body_ok.get("record") or body_ok
-            self.assertTrue(rec_ok.get("isAfter16h"))
-            self.assertFalse(rec_ok.get("isFirstCase"))
+        # 6. Valid POST: yeucau + mainSurgeon trucKhoa + isAfter16h=True + isFirstCase=False -> 201
+        r_ok = c.post(
+            "/api/surgeries",
+            headers=h,
+            json=self._base_payload(
+                patientName="BỆNH NHÂN SAU 16G HỢP LỆ",
+                surgeryType="yeucau",
+                mainSurgeon=self.env.tk_main_id,
+                assistSurgeon1=self.env.free_assist_id,
+                isAfter16h=True,
+                isFirstCase=False,
+            ),
+        )
+        self.assertIn(r_ok.status_code, (200, 201), r_ok.get_data(as_text=True))
+        body_ok = r_ok.get_json()
+        rec_ok = body_ok.get("surgery") or body_ok.get("record") or body_ok
+        self.assertTrue(rec_ok.get("isAfter16h"))
+        self.assertFalse(rec_ok.get("isFirstCase"))
 
         # 7. Historical PATCH notes-only on case with trucKhoa assistant must succeed (200)
         r_hist = c.patch(
@@ -408,35 +428,21 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                     const payloadYc = UnifiedSurgeryForm.buildPayload();
                     const errsYc = UnifiedSurgeryForm.validateStep(3);
 
-                    // Switch to chuongtrinh -> ALL main surgeons unlocked (auto >16g), assist still disabled!
+                    // Switch to chuongtrinh -> main surgeon trucKhoa must be disabled & isAfter16h false
                     UnifiedSurgeryForm._setSurgeryType('chuongtrinh');
                     UnifiedSurgeryForm.state.step = 3;
                     UnifiedSurgeryForm._renderAll();
                     const mainTileCt = document.querySelector(`[data-usf-main="${tkMainId}"]`);
-                    const assistTileCt = document.querySelector(`[data-usf-a1="${tkAssistId}"]`);
                     const ctMainDisabled = mainTileCt ? mainTileCt.disabled : null;
-                    const ctAssistDisabled = assistTileCt ? assistTileCt.disabled : null;
                     const payloadCt = UnifiedSurgeryForm.buildPayload();
                     const afterHiddenCt = document.getElementById('usf-btn-after-16h').hidden;
-                    const afterCheckedCt = document.getElementById('usf-btn-after-16h').getAttribute('aria-checked');
-                    const afterDisabledCt = document.getElementById('usf-btn-after-16h').disabled;
 
-                    // Switch to bankhan -> ALL main surgeons unlocked (auto >16g)
-                    UnifiedSurgeryForm._setSurgeryType('bankhan');
+                    // Switch to robot -> main surgeon trucKhoa disabled (if in allowed pool, else not selectable)
+                    UnifiedSurgeryForm._setSurgeryType('robot');
                     UnifiedSurgeryForm.state.step = 3;
                     UnifiedSurgeryForm._renderAll();
-                    const mainTileBk = document.querySelector(`[data-usf-main="${tkMainId}"]`);
-                    const bkMainDisabled = mainTileBk ? mainTileBk.disabled : null;
-                    const payloadBk = UnifiedSurgeryForm.buildPayload();
-
-                    // Switch to robot -> main surgeon (TS Hữu #1 if trucKhoa) unlocked & Ca 1 locked when >16g
-                    UnifiedSurgeryForm._setSurgeryType('robot');
-                    UnifiedSurgeryForm.state.mainSurgeonId = tkMainId;
-                    UnifiedSurgeryForm.state.step = 1;
-                    UnifiedSurgeryForm._renderAll();
-                    const rbCa1Btn = document.querySelector('[data-usf-rslot="Ca 1"]');
-                    const rbCa1Disabled = rbCa1Btn ? rbCa1Btn.disabled : null;
-                    const rbPayload = UnifiedSurgeryForm.buildPayload();
+                    const mainTileRb = document.querySelector(`[data-usf-main="${tkMainId}"]`);
+                    const rbDisabledOrAbsent = !mainTileRb || mainTileRb.disabled;
 
                     UnifiedSurgeryForm.close();
                     return {
@@ -449,16 +455,9 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                         payloadYcAfter: payloadYc.isAfter16h,
                         errsYc,
                         ctMainDisabled,
-                        ctAssistDisabled,
                         payloadCtAfter: payloadCt.isAfter16h,
                         afterHiddenCt,
-                        afterCheckedCt,
-                        afterDisabledCt,
-                        bkMainDisabled,
-                        payloadBkAfter: payloadBk.isAfter16h,
-                        rbCa1Disabled,
-                        rbIsAfter16h: rbPayload.isAfter16h,
-                        rbIsFirstCase: rbPayload.isFirstCase,
+                        rbDisabledOrAbsent,
                     };
                 }""",
                 [self.env.target_date, self.env.tk_main_id, self.env.tk_assist_id, self.env.free_assist_id],
@@ -471,17 +470,10 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
             self.assertTrue(res_usf["firstDisabled"], f"{browser_name}: {res_usf}")
             self.assertTrue(res_usf["payloadYcAfter"], f"{browser_name}: {res_usf}")
             self.assertEqual(res_usf["errsYc"], [], f"{browser_name}: {res_usf}")
-            self.assertFalse(res_usf["ctMainDisabled"], f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["ctAssistDisabled"], f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["payloadCtAfter"], f"{browser_name}: {res_usf}")
-            self.assertFalse(res_usf["afterHiddenCt"], f"{browser_name}: {res_usf}")
-            self.assertEqual(res_usf["afterCheckedCt"], "true", f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["afterDisabledCt"], f"{browser_name}: {res_usf}")
-            self.assertFalse(res_usf["bkMainDisabled"], f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["payloadBkAfter"], f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["rbCa1Disabled"], f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["rbIsAfter16h"], f"{browser_name}: {res_usf}")
-            self.assertFalse(res_usf["rbIsFirstCase"], f"{browser_name}: {res_usf}")
+            self.assertTrue(res_usf["ctMainDisabled"], f"{browser_name}: {res_usf}")
+            self.assertFalse(res_usf["payloadCtAfter"], f"{browser_name}: {res_usf}")
+            self.assertTrue(res_usf["afterHiddenCt"], f"{browser_name}: {res_usf}")
+            self.assertTrue(res_usf["rbDisabledOrAbsent"], f"{browser_name}: {res_usf}")
 
             # B. sortSurgeries & Badge >16g on Desktop card + Case Detail Modal + PNG export single-<strong>
             sort_res = page.evaluate(
@@ -500,13 +492,13 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                         count: sorted.length,
                         hasCardBadge,
                         modalBadgeCount,
-                        hasKhungGio: modalText.includes('Phẫu thuật sau 16 giờ'),
+                        hasKhungGio: modalText.includes('Mổ yêu cầu sau 16 giờ'),
                     };
                 }""",
                 [self.env.target_date],
             )
             self.assertTrue(sort_res["lastIsAfter16h"], f"{browser_name}: {sort_res}")
-            self.assertIn(sort_res["lastType"], ("yeucau", "chuongtrinh", "bankhan", "robot"), f"{browser_name}: {sort_res}")
+            self.assertEqual(sort_res["lastType"], "yeucau", f"{browser_name}: {sort_res}")
             self.assertTrue(sort_res["hasCardBadge"], f"{browser_name}: {sort_res}")
             self.assertGreaterEqual(sort_res["modalBadgeCount"], 1, f"{browser_name}: {sort_res}")
             self.assertTrue(sort_res["hasKhungGio"], f"{browser_name}: {sort_res}")
@@ -606,16 +598,15 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                     })();
                     const mockOnlyAfter16h = [
-                        { id: 1, date: t4Date, surgeryType: 'chuongtrinh', isAfter16h: true, mainSurgeon: tkMainId, assistSurgeon1: freeMainId },
-                        { id: 2, date: t4Date, surgeryType: 'yeucau', isAfter16h: true, mainSurgeon: tkMainId, assistSurgeon1: freeMainId }
+                        { id: 1, date: t4Date, surgeryType: 'yeucau', isAfter16h: true, mainSurgeon: tkMainId, assistSurgeon1: freeMainId }
                     ];
-                    const mockInHoursCt = [
-                        { id: 3, date: t4Date, surgeryType: 'chuongtrinh', isAfter16h: false, mainSurgeon: tkMainId, assistSurgeon1: freeMainId }
+                    const mockInHoursYc = [
+                        { id: 2, date: t4Date, surgeryType: 'yeucau', isAfter16h: false, mainSurgeon: tkMainId, assistSurgeon1: freeMainId }
                     ];
                     const pos = { trucKhoa: { T4_0: tkMainId }, mo: {} };
                     Store.getSurgeries = () => mockOnlyAfter16h;
                     const cAllowed = SchedulePage.checkScheduleConflicts(pos, [], weekKey).filter(x => x.kind === 'truc_khoa_surgery_conflict');
-                    Store.getSurgeries = () => mockInHoursCt;
+                    Store.getSurgeries = () => mockInHoursYc;
                     const cWarn = SchedulePage.checkScheduleConflicts(pos, [], weekKey).filter(x => x.kind === 'truc_khoa_surgery_conflict');
                     // Verify trucKhoa <-> mo still hard blocks
                     const cHard = SchedulePage.checkScheduleConflicts({ trucKhoa: { T4_0: tkMainId }, mo: { T4_0: tkMainId } }, [], weekKey)

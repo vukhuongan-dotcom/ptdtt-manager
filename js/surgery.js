@@ -67,7 +67,7 @@ function sortSurgeries(surgeries, date) {
 
     const priorityDocId = PRIORITY_DOCTOR_BY_DAY[dayOfWeek] || null;
 
-    const isAfter16hCase = (s) => Boolean(s && s.isAfter16h);
+    const isAfter16hCase = (s) => Boolean(s && s.surgeryType === 'yeucau' && s.isAfter16h);
     const inHours = [];
     const after16h = [];
     for (const s of surgeries) {
@@ -824,8 +824,8 @@ const SurgeryPage = {
         const gender = String(s.gender || s.patientGender || (linkedRc && linkedRc.gender) || '').trim();
         const rInfo = isRobot ? this._getRobotSystemSlotInfo(s) : null;
         const slotTag = isRobot
-            ? ((rInfo && rInfo.sys ? `${rInfo.sysLabel || (rInfo.sys === 'H' ? 'Hinotori' : 'Da Vinci')}${rInfo.slot ? ' · ' + rInfo.slot : ''}` : (s.robotCaseSlot || 'Robot')) + (s.isAfter16h ? ' · >16g' : ''))
-            : (s.isAfter16h ? '>16g' : (s.isFirstCase ? 'Ca 1 (Đầu giờ)' : ''));
+            ? (rInfo && rInfo.sys ? `${rInfo.sysLabel || (rInfo.sys === 'H' ? 'Hinotori' : 'Da Vinci')}${rInfo.slot ? ' · ' + rInfo.slot : ''}` : (s.robotCaseSlot || 'Robot'))
+            : ((s.surgeryType === 'yeucau' && s.isAfter16h) ? '>16g' : (s.isFirstCase ? 'Ca 1 (Đầu giờ)' : ''));
 
         // Resolve DVKT code + official name
         let dvktLine = '';
@@ -975,7 +975,7 @@ const SurgeryPage = {
         const rd = (s.robotSyncMeta && s.robotSyncMeta.plannedReadmitDate) ? `${s.robotSyncMeta.plannedReadmitDate.slice(8, 10)}/${s.robotSyncMeta.plannedReadmitDate.slice(5, 7)}` : '';
 
         // Group 3: robot always shows full block; standard shows only when relevant
-        const isAfter16h = Boolean(s.isAfter16h);
+        const isAfter16h = s.surgeryType === 'yeucau' && Boolean(s.isAfter16h);
         const showGroup3 = isRobot || Boolean(s.isFirstCase) || isAfter16h || hasRobotLink || isApprovalEnabled;
 
         // Assist rows (preserve surgery-detail-label compatibility + 2x2 visual grid for Robot)
@@ -1046,7 +1046,7 @@ const SurgeryPage = {
                         <span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
                         <span class="cdm-pill">${Utils.escapeHtml(approachLabel)}</span>
                         ${(!isRobot && s.isFirstCase) ? '<span class="cdm-pill is-accent">Ca 1 · Đầu giờ</span>' : ''}
-                        ${isAfter16h ? '<span class="cdm-pill surg-after16h-badge" title="Phẫu thuật sau 16 giờ">&gt;16g</span>' : ''}
+                        ${isAfter16h ? '<span class="cdm-pill surg-after16h-badge" title="Mổ yêu cầu sau 16 giờ">&gt;16g</span>' : ''}
                         ${rInfo.isRobot ? `<span class="surg-robot-sys-badge ${rCls}">🤖 ${Utils.escapeHtml(rFullTxt)}</span>` : ''}
                         ${(isRobot && wardRoomVal) ? `<span class="cdm-pill">🏥 ${this._formatWardRoom(wardRoomVal)}</span>` : ''}
                     </div>
@@ -1104,7 +1104,7 @@ const SurgeryPage = {
                         </div>` : ''}
                         ${isAfter16h ? `<div class="cdm-row surgery-detail-row">
                             <div class="cdm-label surgery-detail-label">Khung giờ</div>
-                            <div class="cdm-value surgery-detail-value"><span class="surg-after16h-badge">&gt;16g</span> <span class="cdm-submeta">Phẫu thuật sau 16 giờ</span></div>
+                            <div class="cdm-value surgery-detail-value"><span class="surg-after16h-badge">&gt;16g</span> <span class="cdm-submeta">Mổ yêu cầu sau 16 giờ</span></div>
                         </div>` : ''}
                         ${isRobot ? `
                         <div class="cdm-row surgery-detail-row">
@@ -3095,8 +3095,8 @@ const SurgeryPage = {
     },
 
     _renderAfter16hBadge(s) {
-        if (!s || !s.isAfter16h) return '';
-        return '<span class="surg-after16h-badge" title="Phẫu thuật sau 16 giờ">&gt;16g</span>';
+        if (!s || s.surgeryType !== 'yeucau' || !s.isAfter16h) return '';
+        return '<span class="surg-after16h-badge" title="Mổ yêu cầu sau 16 giờ">&gt;16g</span>';
     },
 
     _renderRobotSystemSlotBadge(s) {
@@ -6503,7 +6503,7 @@ const SurgeryPage = {
                 const firstCaseBadge = (!rInfo.isRobot && s.isFirstCase)
                     ? `<span style="background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap">Ca đầu</span>`
                     : '';
-                const after16hBadge = Boolean(s.isAfter16h)
+                const after16hBadge = (s.surgeryType === 'yeucau' && s.isAfter16h)
                     ? `<span style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap">&gt;16g</span>`
                     : '';
                 const mainSurgeonHtml = `<div style="font-weight:700;color:#0f172a">${Utils.escapeHtml(Utils.getStaffName(s.mainSurgeon) || '—')}</div>`;
