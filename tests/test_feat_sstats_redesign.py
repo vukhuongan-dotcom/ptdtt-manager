@@ -442,12 +442,65 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                             activeTab: SurgeryStatsPage.activeTab,
                             primaryDoctorId: String(SurgeryStatsPage.primaryDoctorId || ''),
                             hasHero: Boolean(document.querySelector('.sstats-doc-hero')),
+                            toggleExpanded: document.getElementById('sstats-logbook-toggle-btn')?.getAttribute('aria-expanded'),
+                            hasLogbookBody: Boolean(document.getElementById('sstats-logbook-body')),
                             hasPagination: Boolean(document.querySelector('.sstats-logbook-pagination-bar')),
                         })""")
                         self.assertEqual(doc_state["activeTab"], "radar")
                         self.assertEqual(doc_state["primaryDoctorId"], str(target_doc_id))
                         self.assertTrue(doc_state["hasHero"], "Doctor Profile Hero Card (.sstats-doc-hero) missing")
-                        self.assertTrue(doc_state["hasPagination"], "Logbook pagination bar missing on radar tab")
+                        # FEAT-386: Logbook MUST be collapsed by default
+                        self.assertEqual(doc_state["toggleExpanded"], "false")
+                        self.assertFalse(doc_state["hasLogbookBody"], "Logbook body must be hidden when collapsed")
+                        self.assertFalse(doc_state["hasPagination"], "Logbook pagination bar must be hidden when collapsed")
+
+                        if browser_name == "chromium" and DEFAULT_SCREENSHOT_DIR:
+                            out_dir = pathlib.Path(DEFAULT_SCREENSHOT_DIR)
+                            out_dir.mkdir(parents=True, exist_ok=True)
+                            page.locator("#sstats-logbook-section").scroll_into_view_if_needed()
+                            page.wait_for_timeout(120)
+                            page.screenshot(path=str(out_dir / f"sstats_radar_logbook_collapsed_{theme}.png"), full_page=False)
+
+                        # Manual expand shows body & pagination
+                        page.click("#sstats-logbook-toggle-btn")
+                        page.wait_for_selector("#sstats-logbook-body", timeout=5000)
+                        self.assertEqual(
+                            page.get_attribute("#sstats-logbook-toggle-btn", "aria-expanded"),
+                            "true",
+                        )
+                        self.assertTrue(
+                            page.evaluate("() => Boolean(document.querySelector('.sstats-logbook-pagination-bar'))"),
+                            "Logbook pagination bar missing when expanded",
+                        )
+
+                        # Changing period auto-collapses Logbook
+                        page.evaluate("() => SurgeryStatsPage.setPeriod('all')")
+                        page.wait_for_selector("#sstats-logbook-toggle-btn", timeout=5000)
+                        self.assertEqual(
+                            page.get_attribute("#sstats-logbook-toggle-btn", "aria-expanded"),
+                            "false",
+                        )
+                        page.evaluate("() => SurgeryStatsPage.setPeriod('year')")
+                        page.wait_for_selector("#sstats-logbook-toggle-btn", timeout=5000)
+                        self.assertEqual(
+                            page.get_attribute("#sstats-logbook-toggle-btn", "aria-expanded"),
+                            "false",
+                        )
+
+                        # Clicking "Lọc nhật ký" chip in 6-axis matrix auto-expands Logbook
+                        if page.locator(".sstats-axis-filter-chip").count() > 0:
+                            page.locator(".sstats-axis-filter-chip").first.click()
+                            page.wait_for_selector("#sstats-logbook-body", timeout=5000)
+                            self.assertEqual(
+                                page.get_attribute("#sstats-logbook-toggle-btn", "aria-expanded"),
+                                "true",
+                            )
+                            # Clicking header collapses again
+                            page.click("#sstats-logbook-toggle-btn")
+                            page.wait_for_selector("#sstats-logbook-toggle-btn[aria-expanded='false']", timeout=5000)
+                            self.assertFalse(
+                                page.evaluate("() => Boolean(document.getElementById('sstats-logbook-body'))"),
+                            )
 
                         self.assertEqual(console_errs, [], f"Console errors ({browser_name}/{theme}): {console_errs}")
                         self.assertEqual(page_errs, [], f"Page errors ({browser_name}/{theme}): {page_errs}")
@@ -494,6 +547,21 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                             self.assertTrue(metrics["sameRow"], f"4 tabs wrapped on {vw}px tab={tab_key}")
                             self.assertGreaterEqual(metrics["minTabH"], 44.0, f"Tab touch target <44px on {vw}px tab={tab_key}")
                             self.assertGreaterEqual(metrics["minPeriodH"], 44.0, f"Period touch target <44px on {vw}px tab={tab_key}")
+                            if tab_key == "radar":
+                                log_metrics = page.evaluate("""() => {
+                                    const btn = document.getElementById('sstats-logbook-toggle-btn');
+                                    const pill = document.querySelector('.sstats-logbook-toggle-pill');
+                                    return {
+                                        exists: Boolean(btn),
+                                        expanded: btn ? btn.getAttribute('aria-expanded') : null,
+                                        btnH: btn ? btn.getBoundingClientRect().height : 0,
+                                        pillH: pill ? pill.getBoundingClientRect().height : 0,
+                                    };
+                                }""")
+                                self.assertTrue(log_metrics["exists"], f"Logbook toggle missing on {vw}px")
+                                self.assertEqual(log_metrics["expanded"], "false", f"Logbook must start collapsed on {vw}px")
+                                self.assertGreaterEqual(log_metrics["btnH"], 44.0, f"Logbook toggle height <44px on {vw}px")
+                                self.assertGreaterEqual(log_metrics["pillH"], 44.0, f"Logbook pill height <44px on {vw}px")
 
                         self.assertEqual(console_errs, [])
                         self.assertEqual(page_errs, [])

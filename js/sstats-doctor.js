@@ -6,6 +6,7 @@
     Object.assign(SurgeryStatsPage, {
     logbookPage: 1,
     logbookPageSize: 25,
+    logbookExpanded: false,
     _radarDrillCache: null,
 
     _esc(val) {
@@ -186,6 +187,13 @@
         </button>`;
     },
 
+    toggleLogbookExpanded(forceState) {
+        this.logbookExpanded = (typeof forceState === 'boolean') ? forceState : !this.logbookExpanded;
+        if (typeof App !== 'undefined' && App.renderCurrentPage) {
+            App.renderCurrentPage();
+        }
+    },
+
     toggleShowAllCases() {
         this.showAllLogbookCases = !this.showAllLogbookCases;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
@@ -196,6 +204,7 @@
     setRoleScope(scope) {
         this.roleScope = scope;
         this.logbookPage = 1;
+        this.logbookExpanded = false;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
         }
@@ -228,6 +237,9 @@
         this.logbookFilterAxis = axis;
         this.logbookFilterSubAxis = 'all';
         this.logbookPage = 1;
+        if (axis !== 'all') {
+            this.logbookExpanded = true;
+        }
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
             const el = document.getElementById('sstats-logbook-section');
@@ -897,20 +909,27 @@
             const startIdx = this.showAllLogbookCases ? 0 : (currentPage - 1) * pageSize;
             const endIdx = this.showAllLogbookCases ? totalFiltered : Math.min(startIdx + pageSize, totalFiltered);
             const displayCases = this.showAllLogbookCases ? filteredCases : filteredCases.slice(startIdx, endIdx);
+            const isExpanded = Boolean(this.logbookExpanded);
             const activeFilterCount = (this.logbookFilterAxis !== 'all' ? 1 : 0)
                 + (this.logbookFilterSubAxis !== 'all' ? 1 : 0)
                 + (this.logbookFilterApproach !== 'all' ? 1 : 0)
                 + (this.logbookFilterType !== 'all' ? 1 : 0);
 
             return `
-            <div class="card sstats-logbook-card" id="sstats-logbook-section">
-                <div class="sstats-logbook-header">
-                    <div>
-                        <h3 class="sstats-logbook-title">${this._ico('book-open', 16)} Nhật Ký Phẫu Thuật Chi Tiết — ${esc(name1)} (${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca` : `${p1.total} ca`})</h3>
-                        <p class="sstats-logbook-subtitle">${(p1.doctor.id === 'dept_total' || p1.doctor.id === 'dept_avg') ? `Danh sách toàn bộ ca phẫu thuật của toàn khoa trong khoảng thời gian đã chọn` : `Danh sách ca phẫu thuật của BS mổ chính trong khoảng thời gian đã chọn`}</p>
-                    </div>
-                </div>
+            <div class="card sstats-logbook-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}" id="sstats-logbook-section">
+                <button type="button" id="sstats-logbook-toggle-btn" class="sstats-logbook-toggle-header" aria-expanded="${isExpanded ? 'true' : 'false'}" aria-controls="sstats-logbook-body" onclick="SurgeryStatsPage.toggleLogbookExpanded()">
+                    <span class="sstats-logbook-header-main">
+                        <span class="sstats-logbook-title">${this._ico('book-open', 16)} Nhật Ký Phẫu Thuật Chi Tiết — ${esc(name1)} (${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca` : `${p1.total} ca`})</span>
+                        <span class="sstats-logbook-subtitle">${isExpanded ? ((p1.doctor.id === 'dept_total' || p1.doctor.id === 'dept_avg') ? `Danh sách toàn bộ ca phẫu thuật của toàn khoa trong khoảng thời gian đã chọn` : `Danh sách ca phẫu thuật của BS mổ chính trong khoảng thời gian đã chọn`) : `Nhấn để mở danh sách chi tiết và bộ lọc tìm kiếm ca phẫu thuật`}</span>
+                    </span>
+                    <span class="sstats-logbook-toggle-actions">
+                        ${(!isExpanded && isFiltered) ? `<span class="sstats-logbook-filter-pill">Đang lọc: ${totalFiltered}/${p1.cases.length}</span>` : ''}
+                        <span class="sstats-logbook-toggle-pill">${isExpanded ? 'Thu gọn' : 'Mở rộng'} ${this._ico('chevron-down', 15)}</span>
+                    </span>
+                </button>
 
+                ${isExpanded ? `
+                <div id="sstats-logbook-body" class="sstats-logbook-body">
                 <!-- THANH BỘ LỌC TÌM KIẾM NHANH (STICKY DESKTOP FILTER TOOLBAR) -->
                 <div class="sstats-filter-toolbar sstats-logbook-sticky-bar">
                     <div class="sstats-filter-search-row">
@@ -1073,6 +1092,8 @@
                         </div>
                     `}
                 </div>
+                </div>
+                ` : ''}
             </div>`;
         })()}
         </div>`;
@@ -1255,11 +1276,13 @@
     setPrimaryDoctor(docId) {
         this.primaryDoctorId = docId;
         this.logbookPage = 1;
+        this.logbookExpanded = false;
         App.renderCurrentPage();
     },
 
     setCompareDoctor(docId) {
         this.compareDoctorId = docId;
+        this.logbookExpanded = false;
         App.renderCurrentPage();
     },
 

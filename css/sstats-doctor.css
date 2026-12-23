@@ -303,9 +303,95 @@
     white-space:nowrap;
 }
 
-/* 6. Surgical Logbook Sticky Desktop Filter Toolbar */
+/* 6. Surgical Logbook Collapsible Header & Sticky Desktop Filter Toolbar */
 .sstats-logbook-card{
     overflow:visible;
+}
+.sstats-logbook-card.is-collapsed{
+    padding:14px 20px;
+}
+.sstats-logbook-toggle-header{
+    width:100%;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    min-height:44px;
+    padding:0;
+    background:transparent;
+    border:0;
+    text-align:left;
+    cursor:pointer;
+    font-family:inherit;
+    color:var(--ds-text-primary);
+}
+.sstats-logbook-toggle-header:focus-visible{
+    outline:2px solid var(--ds-accent-focus);
+    outline-offset:4px;
+    border-radius:var(--ds-radius-sm,8px);
+}
+.sstats-logbook-card.is-expanded .sstats-logbook-toggle-header{
+    margin-bottom:14px;
+    padding-bottom:12px;
+    border-bottom:1px solid var(--ds-border-hairline);
+}
+.sstats-logbook-header-main{
+    display:flex;
+    flex-direction:column;
+    gap:3px;
+    min-width:0;
+    flex:1 1 auto;
+}
+.sstats-logbook-header-main .sstats-logbook-title{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    margin:0;
+    flex-wrap:wrap;
+}
+.sstats-logbook-toggle-actions{
+    display:inline-flex;
+    align-items:center;
+    gap:8px;
+    flex:0 0 auto;
+}
+.sstats-logbook-filter-pill{
+    display:inline-flex;
+    align-items:center;
+    padding:4px 10px;
+    border-radius:999px;
+    font-size:0.8rem;
+    font-weight:700;
+    background:rgba(24,120,180,0.12);
+    color:var(--ds-accent-primary);
+    border:1px solid rgba(24,120,180,0.28);
+    white-space:nowrap;
+}
+.sstats-logbook-toggle-pill{
+    display:inline-flex;
+    align-items:center;
+    gap:5px;
+    min-height:36px;
+    padding:6px 12px;
+    border-radius:999px;
+    font-size:0.84rem;
+    font-weight:700;
+    color:var(--ds-text-heading);
+    background:var(--ds-bg-subtle);
+    border:1px solid var(--ds-border-strong);
+    white-space:nowrap;
+    transition:background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.sstats-logbook-toggle-header:hover .sstats-logbook-toggle-pill{
+    background:var(--ds-accent-primary);
+    border-color:var(--ds-accent-primary);
+    color:#FFFFFF;
+}
+.sstats-logbook-toggle-pill svg{
+    transition:transform 0.2s ease;
+}
+.sstats-logbook-toggle-header[aria-expanded="true"] .sstats-logbook-toggle-pill svg{
+    transform:rotate(180deg);
 }
 @media (min-width:769px){
     .sstats-logbook-sticky-bar{
@@ -451,6 +537,21 @@
     color:#FFFFFF;
     border-color:var(--ds-accent-primary);
 }
+[data-theme="dark"] .sstats-logbook-toggle-pill{
+    background:var(--ds-bg-canvas);
+    border-color:rgba(178,193,253,0.28);
+    color:#EEF1FB;
+}
+[data-theme="dark"] .sstats-logbook-toggle-header:hover .sstats-logbook-toggle-pill{
+    background:var(--ds-accent-primary);
+    border-color:var(--ds-accent-primary);
+    color:#FFFFFF;
+}
+[data-theme="dark"] .sstats-logbook-filter-pill{
+    background:rgba(56,189,248,0.16);
+    color:#96CBF5;
+    border-color:rgba(150,203,245,0.34);
+}
 [data-theme="dark"] .sstats-logbook-sticky-bar{
     background:var(--ds-bg-subtle);
     border-bottom-color:var(--ds-border-hairline);
@@ -551,5 +652,21 @@
         min-height:44px;
         width:100%;
         justify-content:center;
+    }
+    .sstats-logbook-card.is-collapsed{
+        padding:12px 14px;
+    }
+    .sstats-logbook-toggle-header{
+        flex-wrap:wrap;
+        gap:8px;
+        min-height:44px;
+    }
+    .sstats-logbook-toggle-actions{
+        width:100%;
+        justify-content:flex-end;
+    }
+    .sstats-logbook-toggle-pill{
+        min-height:44px;
+        padding:8px 14px;
     }
 }

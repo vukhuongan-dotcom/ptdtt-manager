@@ -1175,6 +1175,7 @@ const SurgeryStatsPage = {
             this.dmSearch = '';
         }
         this.activeTab = nextTab;
+        this.logbookExpanded = false;
         this._dmLastSummary = null;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
@@ -1191,6 +1192,7 @@ const SurgeryStatsPage = {
             if (!this.customEnd) this.customEnd = todayStr;
         }
         this.expandedDoctor = null;
+        this.logbookExpanded = false;
         this._dmLastSummary = null;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
@@ -1200,6 +1202,7 @@ const SurgeryStatsPage = {
     prevPeriod() {
         this.offset--;
         this.expandedDoctor = null;
+        this.logbookExpanded = false;
         this._dmLastSummary = null;
         App.renderCurrentPage();
     },
@@ -1207,6 +1210,7 @@ const SurgeryStatsPage = {
     nextPeriod() {
         this.offset++;
         this.expandedDoctor = null;
+        this.logbookExpanded = false;
         this._dmLastSummary = null;
         App.renderCurrentPage();
     },
@@ -1214,6 +1218,7 @@ const SurgeryStatsPage = {
     resetPeriod() {
         this.offset = 0;
         this.expandedDoctor = null;
+        this.logbookExpanded = false;
         this._dmLastSummary = null;
         App.renderCurrentPage();
     },
@@ -1792,6 +1797,7 @@ const SurgeryStatsPage = {
         this.period = 'custom';
         this.offset = 0;
         this.expandedDoctor = null;
+        this.logbookExpanded = false;
         this._dmLastSummary = null;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
