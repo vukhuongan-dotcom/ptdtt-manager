@@ -31,7 +31,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612231315`
+> 📌 **Current Build Stamp:** `2612231413`
 
 ---
 
@@ -124,6 +124,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Đồng bộ bộ màu biểu đồ **Xu hướng phẫu thuật 12 tháng / 12 tuần** (`js/sstats-overview.js`) theo bảng màu chuẩn **Lịch mổ tuần** (`--stype-chuongtrinh` `#1878B4`, `--stype-yeucau` `#FFC107`, `--stype-bankhan` `#AC011A`/`#CB242D`, `--stype-robot` `#333C83`/`#B2C1FD`), tự cập nhật màu cột khi chuyển Sáng/Tối (`#0C1022`), bổ sung kiểm thử Chromium+WebKit và đồng bộ tem bản dựng (`[FEAT-385]`, build `v2612231413`).
 - Ẩn 2 công tắc Ca đầu tiên và Mổ sau 16h ở Bước 1 cho Mổ Yêu cầu & tự động hóa nhãn >16g (`[FEAT-384]`, build `v2612231315`).
 - Thu hẹp mở khóa PTV chính trùng ngày Trực khoa chỉ áp dụng cho Mổ Yêu cầu (>16g) (`[FEAT-381]`, build `v2612231233`).
 - Mở khóa tất cả PTV chính trùng ngày Trực khoa cho mọi loại mổ kèm tự động gắn badge >16g (`[FEAT-380]`, build `v2612231228`).

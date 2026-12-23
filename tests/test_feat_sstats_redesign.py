@@ -313,6 +313,63 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                         if theme == "dark":
                             self.assertEqual(state["themeAttr"], "dark")
 
+                        # FEAT-385: Verify 12-month trend chart palette matches weekly surgery schedule tokens (--stype-*)
+                        expected_palette = (
+                            {
+                                "chuongtrinh": "#1878B4",
+                                "yeucau": "#FFC107",
+                                "bankhan": "#CB242D",
+                                "robot": "#B2C1FD",
+                            }
+                            if theme == "dark"
+                            else {
+                                "chuongtrinh": "#1878B4",
+                                "yeucau": "#FFC107",
+                                "bankhan": "#AC011A",
+                                "robot": "#333C83",
+                            }
+                        )
+                        toggled_palette = {
+                            "chuongtrinh": "#1878B4",
+                            "yeucau": "#FFC107",
+                            "bankhan": "#AC011A" if theme == "dark" else "#CB242D",
+                            "robot": "#333C83" if theme == "dark" else "#B2C1FD",
+                        }
+                        page.wait_for_function(
+                            "() => Boolean(SurgeryStatsPage._trendChartInstance && SurgeryStatsPage._trendChartInstance.data && SurgeryStatsPage._trendChartInstance.data.datasets.length === 4)",
+                            timeout=10000,
+                        )
+                        actual_colors = page.evaluate("""() => {
+                            const out = {};
+                            for (const ds of SurgeryStatsPage._trendChartInstance.data.datasets) {
+                                out[ds._ovTypeKey] = String(ds.backgroundColor || '').toUpperCase();
+                            }
+                            return out;
+                        }""")
+                        self.assertEqual(
+                            actual_colors,
+                            expected_palette,
+                            f"Trend chart palette mismatch ({browser_name}/{theme}): {actual_colors}",
+                        )
+                        # Toggle Light <-> Dark live and verify MutationObserver updates bar colors immediately
+                        alt_theme = "light" if theme == "dark" else "dark"
+                        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", alt_theme)
+                        page.wait_for_timeout(120)
+                        actual_toggled = page.evaluate("""() => {
+                            const out = {};
+                            for (const ds of SurgeryStatsPage._trendChartInstance.data.datasets) {
+                                out[ds._ovTypeKey] = String(ds.backgroundColor || '').toUpperCase();
+                            }
+                            return out;
+                        }""")
+                        self.assertEqual(
+                            actual_toggled,
+                            toggled_palette,
+                            f"Trend chart live theme toggle mismatch ({browser_name} {theme}->{alt_theme}): {actual_toggled}",
+                        )
+                        page.evaluate("(t) => document.documentElement.setAttribute('data-theme', t)", theme)
+                        page.wait_for_timeout(100)
+
                         # Test 1280px overflow
                         page.set_viewport_size({"width": 1280, "height": 800})
                         page.wait_for_timeout(150)

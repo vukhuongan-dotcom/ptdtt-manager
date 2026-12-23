@@ -13,10 +13,10 @@
     ];
 
     const OV_TREND_SERIES = [
-        { key: 'chuongtrinh', label: 'Chương trình', color: '#1878B4' },
-        { key: 'yeucau', label: 'Yêu cầu', color: '#8A307F' },
-        { key: 'bankhan', label: 'Bán khẩn', color: '#CB242D' },
-        { key: 'robot', label: 'Robot', color: '#333C83' }
+        { key: 'chuongtrinh', label: 'Chương trình', cssVar: '--stype-chuongtrinh', lightFallback: '#1878B4', darkFallback: '#1878B4' },
+        { key: 'yeucau', label: 'Yêu cầu', cssVar: '--stype-yeucau', lightFallback: '#FFC107', darkFallback: '#FFC107' },
+        { key: 'bankhan', label: 'Bán khẩn', cssVar: '--stype-bankhan', lightFallback: '#AC011A', darkFallback: '#CB242D' },
+        { key: 'robot', label: 'Robot', cssVar: '--stype-robot', lightFallback: '#333C83', darkFallback: '#B2C1FD' }
     ];
 
     Object.assign(SurgeryStatsPage, {
@@ -24,6 +24,14 @@
         _ovTrendBuckets: [],
         _ovChartSeq: 0,
         _ovThemeObserver: null,
+
+        _ovGetTrendSeriesColor(ser, isDark) {
+            const fromCss = (typeof Utils !== 'undefined' && typeof Utils.cssVar === 'function' && ser && ser.cssVar)
+                ? Utils.cssVar(ser.cssVar)
+                : '';
+            if (fromCss) return fromCss;
+            return isDark ? ser.darkFallback : ser.lightFallback;
+        },
 
         _ovEsc(v) {
             return (typeof Utils !== 'undefined' && Utils.escapeHtml)
@@ -677,7 +685,7 @@
             const datasets = OV_TREND_SERIES.map(ser => ({
                 label: ser.label,
                 data: buckets.map(b => b[ser.key].length),
-                backgroundColor: ser.color,
+                backgroundColor: this._ovGetTrendSeriesColor(ser, isDark),
                 borderColor,
                 borderWidth: 1,
                 borderRadius: 2,
@@ -864,7 +872,11 @@
                         ch.options.plugins.tooltip.borderColor = tooltipBorder;
                     }
                     if (ch.data && Array.isArray(ch.data.datasets)) {
-                        ch.data.datasets.forEach(ds => { ds.borderColor = borderColor; });
+                        ch.data.datasets.forEach((ds, idx) => {
+                            ds.borderColor = borderColor;
+                            const ser = OV_TREND_SERIES[idx];
+                            if (ser) ds.backgroundColor = self._ovGetTrendSeriesColor(ser, isDark);
+                        });
                     }
                     ch.update('none');
                 }
