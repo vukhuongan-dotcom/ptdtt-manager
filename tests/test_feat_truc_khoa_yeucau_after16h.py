@@ -222,7 +222,7 @@ class _IsolatedEnv:
         self.headers = {
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
-            "X-Client-Build": "2612231250",
+            "X-Client-Build": "2612231315",
         }
         self.port = _free_port()
         self.httpd = make_server("127.0.0.1", self.port, self.app, threaded=True)
@@ -268,7 +268,7 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
             "mainSurgeon": self.env.free_main_id,
             "assistSurgeon1": self.env.free_assist_id,
             "notes": "",
-            "_clientBuild": 2612231250,
+            "_clientBuild": 2612231315,
         }
         p.update(overrides)
         return p
@@ -356,6 +356,25 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
         self.assertTrue(rec_ok.get("isAfter16h"))
         self.assertFalse(rec_ok.get("isFirstCase"))
 
+        # 6b. POST yeucau with isFirstCase=True & isAfter16h=False (free main surgeon) auto-forces isFirstCase=False
+        r_yc_force = c.post(
+            "/api/surgeries",
+            headers=h,
+            json=self._base_payload(
+                patientName="BỆNH NHÂN YÊU CẦU ÉP TẮT CA ĐẦU",
+                birthYear=1993,
+                surgeryType="yeucau",
+                mainSurgeon=self.env.free_main_id,
+                assistSurgeon1=self.env.free_assist_id,
+                isAfter16h=False,
+                isFirstCase=True,
+            ),
+        )
+        self.assertIn(r_yc_force.status_code, (200, 201), r_yc_force.get_data(as_text=True))
+        b_force = r_yc_force.get_json()
+        rec_force = b_force.get("surgery") or b_force.get("record") or b_force
+        self.assertFalse(rec_force.get("isFirstCase"))
+
         # 7. Historical PATCH notes-only on case with trucKhoa assistant must succeed (200)
         r_hist = c.patch(
             f"/api/surgeries/{self.env.hist_id}",
@@ -425,10 +444,21 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
 
                     const afterBtn = document.getElementById('usf-btn-after-16h');
                     const firstBtn = document.getElementById('usf-btn-first-case');
+                    const ycAfterHidden = afterBtn ? afterBtn.hidden : null;
+                    const ycFirstHidden = firstBtn ? firstBtn.hidden : null;
                     const payloadYc = UnifiedSurgeryForm.buildPayload();
                     const errsYc = UnifiedSurgeryForm.validateStep(3);
 
-                    // Switch to chuongtrinh -> main surgeon trucKhoa must be disabled & isAfter16h false
+                    // Switch to free main surgeon on yeucau -> isAfter16h auto-clears to false & isFirstCase stays false
+                    UnifiedSurgeryForm.state.mainSurgeonId = null;
+                    UnifiedSurgeryForm._syncAfter16hPolicy();
+                    const payloadYcNoTk = UnifiedSurgeryForm.buildPayload();
+
+                    // Re-select trucKhoa main surgeon on yeucau -> isAfter16h auto-sets back to true
+                    UnifiedSurgeryForm.state.mainSurgeonId = tkMainId;
+                    UnifiedSurgeryForm._syncAfter16hPolicy();
+
+                    // Switch to chuongtrinh -> main surgeon trucKhoa disabled, #usf-btn-first-case visible, #usf-btn-after-16h hidden
                     UnifiedSurgeryForm._setSurgeryType('chuongtrinh');
                     UnifiedSurgeryForm.state.step = 3;
                     UnifiedSurgeryForm._renderAll();
@@ -436,6 +466,14 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                     const ctMainDisabled = mainTileCt ? mainTileCt.disabled : null;
                     const payloadCt = UnifiedSurgeryForm.buildPayload();
                     const afterHiddenCt = document.getElementById('usf-btn-after-16h').hidden;
+                    const firstHiddenCt = document.getElementById('usf-btn-first-case').hidden;
+
+                    // Switch to bankhan -> #usf-btn-first-case visible, #usf-btn-after-16h hidden
+                    UnifiedSurgeryForm._setSurgeryType('bankhan');
+                    UnifiedSurgeryForm.state.step = 1;
+                    UnifiedSurgeryForm._renderAll();
+                    const afterHiddenBk = document.getElementById('usf-btn-after-16h').hidden;
+                    const firstHiddenBk = document.getElementById('usf-btn-first-case').hidden;
 
                     // Switch to robot -> main surgeon trucKhoa disabled (if in allowed pool, else not selectable)
                     UnifiedSurgeryForm._setSurgeryType('robot');
@@ -448,15 +486,19 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                     return {
                         ycMainDisabled,
                         ycAssistDisabled,
-                        afterChecked: afterBtn ? afterBtn.getAttribute('aria-checked') : null,
-                        afterDisabled: afterBtn ? afterBtn.disabled : null,
-                        firstChecked: firstBtn ? firstBtn.getAttribute('aria-checked') : null,
-                        firstDisabled: firstBtn ? firstBtn.disabled : null,
+                        ycAfterHidden,
+                        ycFirstHidden,
                         payloadYcAfter: payloadYc.isAfter16h,
+                        payloadYcFirst: payloadYc.isFirstCase,
+                        payloadYcNoTkAfter: payloadYcNoTk.isAfter16h,
+                        payloadYcNoTkFirst: payloadYcNoTk.isFirstCase,
                         errsYc,
                         ctMainDisabled,
                         payloadCtAfter: payloadCt.isAfter16h,
                         afterHiddenCt,
+                        firstHiddenCt,
+                        afterHiddenBk,
+                        firstHiddenBk,
                         rbDisabledOrAbsent,
                     };
                 }""",
@@ -464,15 +506,19 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
             )
             self.assertFalse(res_usf["ycMainDisabled"], f"{browser_name}: {res_usf}")
             self.assertTrue(res_usf["ycAssistDisabled"], f"{browser_name}: {res_usf}")
-            self.assertEqual(res_usf["afterChecked"], "true", f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["afterDisabled"], f"{browser_name}: {res_usf}")
-            self.assertEqual(res_usf["firstChecked"], "false", f"{browser_name}: {res_usf}")
-            self.assertTrue(res_usf["firstDisabled"], f"{browser_name}: {res_usf}")
+            self.assertTrue(res_usf["ycAfterHidden"], f"{browser_name}: {res_usf}")
+            self.assertTrue(res_usf["ycFirstHidden"], f"{browser_name}: {res_usf}")
             self.assertTrue(res_usf["payloadYcAfter"], f"{browser_name}: {res_usf}")
+            self.assertFalse(res_usf["payloadYcFirst"], f"{browser_name}: {res_usf}")
+            self.assertFalse(res_usf["payloadYcNoTkAfter"], f"{browser_name}: {res_usf}")
+            self.assertFalse(res_usf["payloadYcNoTkFirst"], f"{browser_name}: {res_usf}")
             self.assertEqual(res_usf["errsYc"], [], f"{browser_name}: {res_usf}")
             self.assertTrue(res_usf["ctMainDisabled"], f"{browser_name}: {res_usf}")
             self.assertFalse(res_usf["payloadCtAfter"], f"{browser_name}: {res_usf}")
             self.assertTrue(res_usf["afterHiddenCt"], f"{browser_name}: {res_usf}")
+            self.assertFalse(res_usf["firstHiddenCt"], f"{browser_name}: {res_usf}")
+            self.assertTrue(res_usf["afterHiddenBk"], f"{browser_name}: {res_usf}")
+            self.assertFalse(res_usf["firstHiddenBk"], f"{browser_name}: {res_usf}")
             self.assertTrue(res_usf["rbDisabledOrAbsent"], f"{browser_name}: {res_usf}")
 
             # B. sortSurgeries & Badge >16g on Desktop card + Case Detail Modal + PNG export single-<strong>

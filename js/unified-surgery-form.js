@@ -1116,7 +1116,7 @@
             } else {
                 st.robotCaseSlot = '';
                 st.isAfter16h = (st.surgeryType === 'yeucau') && Boolean(rec.isAfter16h);
-                st.isFirstCase = st.isAfter16h ? false : Boolean(rec.isFirstCase);
+                st.isFirstCase = (st.surgeryType === 'yeucau' || st.isAfter16h) ? false : Boolean(rec.isFirstCase);
             }
             st.diagnosis = rec.diagnosis || '';
             st.method = rec.method || '';
@@ -1975,12 +1975,8 @@
                 this.state.isAfter16h = false;
                 return;
             }
-            if (this._isMainSurgeonTrucKhoa()) {
-                this.state.isAfter16h = true;
-                this.state.isFirstCase = false;
-            } else if (this.state.isAfter16h) {
-                this.state.isFirstCase = false;
-            }
+            this.state.isFirstCase = false;
+            this.state.isAfter16h = this._isMainSurgeonTrucKhoa();
         },
 
         _renderFirstCaseSwitch: function () {
@@ -1990,21 +1986,12 @@
             var btn = this._q('usf-btn-first-case');
             var desc = this._q('usf-first-case-desc');
             var afterBtn = this._q('usf-btn-after-16h');
-            var afterDesc = this._q('usf-after-16h-desc');
             if (afterBtn) {
-                afterBtn.hidden = !isYc;
-                if (isYc) {
-                    var tkRequired = this._isMainSurgeonTrucKhoa();
-                    afterBtn.disabled = tkRequired;
-                    afterBtn.setAttribute('aria-checked', this.state.isAfter16h ? 'true' : 'false');
-                    if (afterDesc) {
-                        afterDesc.textContent = tkRequired
-                            ? ('PTV chính đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — bắt buộc gắn nhãn >16g và xếp cuối ngày.')
-                            : 'Đánh dấu ca mổ yêu cầu ngoài giờ sau 16h (tự động tắt Ca đầu tiên và xếp cuối ngày).';
-                    }
-                }
+                afterBtn.hidden = true;
+                afterBtn.disabled = true;
+                afterBtn.setAttribute('aria-checked', this.state.isAfter16h ? 'true' : 'false');
             }
-            if (isRobot) {
+            if (isRobot || isYc) {
                 btn.hidden = true;
                 this._renderRobotSlotPicker();
                 return;
@@ -2592,7 +2579,7 @@
             var conflicts = this._getDutyConflicts(this.state.date);
             var msgs = [];
             if (this.state.surgeryType === 'yeucau' && conflicts.trucKhoa.has(doc.id)) {
-                msgs.push(doc.name + ' đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — hệ thống tự động gắn nhãn >16g và tắt Ca đầu tiên.');
+                msgs.push(doc.name + ' đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — hệ thống tự động gắn nhãn >16g và xếp cuối ngày.');
             }
             if (conflicts.trucBV.has(doc.id)) {
                 msgs.push(doc.name + ' đang có lịch Trực BV ngày ' + fmtDateVi(this.state.date) + ' (cảnh báo mềm, vẫn cho phép lưu).');
@@ -2847,8 +2834,8 @@
                 approachType: approachType,
                 date: this.state.date,
                 duration: parseInt(this.state.duration, 10),
-                isFirstCase: Boolean(this.state.isFirstCase),
-                isAfter16h: Boolean(this.state.surgeryType === 'yeucau' && this.state.isAfter16h),
+                isFirstCase: (this.state.surgeryType === 'yeucau') ? false : Boolean(this.state.isFirstCase),
+                isAfter16h: (this.state.surgeryType === 'yeucau') ? Boolean(this._isMainSurgeonTrucKhoa()) : false,
                 diagnosis: this.state.diagnosis.trim(),
                 method: this.state.method.trim(),
                 mainSurgeon: Number(this.state.mainSurgeonId),

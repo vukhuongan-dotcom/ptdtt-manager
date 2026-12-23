@@ -6147,6 +6147,8 @@ def prepare_single_surgery_create(
     fresh = initialize_new_surgery_record(raw_clean, catalog, db)
     _normalize_and_guard_unlinked_weekly_robot(fresh, None, db, user=user, r_cfg=r_cfg)
     validate_after16h_and_duty_conflicts(db, fresh, old_rec=None)
+    if str(fresh.get("surgeryType") or "").strip().lower() == "yeucau":
+        fresh["isFirstCase"] = False
 
     surgeries = db.get("surgeries") or []
     validate_and_assign_episode_identity(
@@ -6271,6 +6273,18 @@ def prepare_single_surgery_patch(
     merged["updatedBy"] = uname
 
     validate_after16h_and_duty_conflicts(db, merged, old_rec=old_r)
+    if str(merged.get("surgeryType") or "").strip().lower() == "yeucau":
+        old_st = str(old_r.get("surgeryType") or "chuongtrinh").strip().lower()
+        new_st = "yeucau"
+        old_dt = str(old_r.get("date") or "").strip().split("T")[0]
+        new_dt = str(merged.get("date") or "").strip().split("T")[0]
+        if (
+            old_st != new_st
+            or bool(old_r.get("isFirstCase")) != bool(merged.get("isFirstCase"))
+            or (old_r.get("mainSurgeon") or None) != (merged.get("mainSurgeon") or None)
+            or old_dt != new_dt
+        ):
+            merged["isFirstCase"] = False
 
     surgeries = db.get("surgeries") or []
     validate_and_assign_episode_identity(

@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612231315` (`FEAT-384`, 2026-12-23): Ẩn cả 2 công tắc **`Ca đầu tiên trong ngày`** và **`Mổ sau 16 giờ (>16g)`** ở Bước 1 đối với **Mổ Yêu cầu (`yeucau`)** trên `UnifiedSurgeryForm` (ẩn hẳn công tắc `>16g` trên mọi loại mổ ở Bước 1; giữ nguyên `Ca đầu tiên` cho `Chương trình` & `Bán khẩn` và `Ca 1/2/3` cho `Robot`); chuyển cờ `isAfter16h` trên ca `yeucau` sang **tự động hoàn toàn theo lịch Trực khoa của PTV chính**; luôn ép `isFirstCase = false` đối với Mổ Yêu cầu mới/chuyển loại ở cả Frontend & Backend (giữ nguyên ca cũ khi chỉ sửa ghi chú và giữ đủ 5 mã `HTTP 422`); đồng bộ `js/onboarding.js` và `huong_dan_bao_cao.html`.
 - `v2612231300` (`BUG-383`, 2026-12-23): Khắc phục lỗi **chồng lấn form nhập lịch mổ thống nhất (`UnifiedSurgeryForm`) qua các tab khác trên mobile iOS PWA**: đặt `.ds-sheet-overlay` phủ kín `100%` (`min-height: 100dvh; overflow: hidden` trên mobile); cộng `--safe-top` & `--ios-standalone-top-extra` vào `.ds-sheet-head` tránh che tiêu đề dưới Dynamic Island; ẩn `.sidebar` & `.mobile-header` khi `body.has-sheet-open`; sửa `.ds-input[type='date']` nằm gọn trong khung thẻ; gia cố `_bindVisualViewport()` + xóa `--app-vh` khi đóng; tự đóng `UnifiedSurgeryForm` trong `App.navigate()` khi chuyển tab.
 - `v2612231250` (`BUG-382`, 2026-12-23): Khắc phục lỗi **stale `.gz` sidecar** trên VPS Nginx (`gzip_static on;` + `Cache-Control: immutable`) khiến trình duyệt/iPhone PWA nhận bản `js/unified-surgery-form.js.gz` cũ từ `22/12/2026 17:57` (chưa có `FEAT-379`/`FEAT-381`, vẫn khóa BS Phạm Vĩnh Phú trên Mổ Yêu cầu): tạo `scripts/rebuild_static_gzip.sh` tái tạo 100% sidecar `.gz` kèm kiểm tra parity SHA-256 (fail-closed) và `chown ptdtt:www-data`; làm rõ nhãn `Khóa: Trực Khoa (chỉ mở Mổ Yêu cầu >16g)` tại `js/unified-surgery-form.js`; đẩy tiến 4 tem bản dựng để phá cache `immutable` và cập nhật `ptdtt-deploy.md` (bắt buộc chạy script + kiểm chứng `curl --compressed`).
 - `v2612231233` (`FEAT-381`, 2026-12-23): Thu hẹp lại chính sách mở khóa **PTV chính trùng ngày Trực khoa** **chỉ áp dụng cho Mổ Yêu cầu (`yeucau`)** kèm tự động bật & khóa badge nhẹ nhàng **`>16g`** (tắt `Ca đầu tiên`, xếp cuối ngày); khôi phục chặn cứng `Chương trình`, `Bán khẩn`, `Robot` và toàn bộ BS phụ (`assist1`, Phụ 1–4 Robot) cùng 5 mã lỗi Backend `HTTP 422` (`AFTER16H_ONLY_YEUCAU`, `AFTER16H_FIRST_CASE_CONFLICT`, `TRUC_KHOA_REQUIRES_AFTER16H`, `MAIN_SURGEON_TRUC_KHOA_CONFLICT`, `ASSIST_SURGEON_TRUC_KHOA_CONFLICT`); đồng bộ `js/onboarding.js`, `huong_dan_bao_cao.html` và đẩy tiến tem bản dựng.
@@ -30,7 +31,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612231300`
+> 📌 **Current Build Stamp:** `2612231315`
 
 ---
 
@@ -123,6 +124,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Ẩn 2 công tắc Ca đầu tiên và Mổ sau 16h ở Bước 1 cho Mổ Yêu cầu & tự động hóa nhãn >16g (`[FEAT-384]`, build `v2612231315`).
 - Thu hẹp mở khóa PTV chính trùng ngày Trực khoa chỉ áp dụng cho Mổ Yêu cầu (>16g) (`[FEAT-381]`, build `v2612231233`).
 - Mở khóa tất cả PTV chính trùng ngày Trực khoa cho mọi loại mổ kèm tự động gắn badge >16g (`[FEAT-380]`, build `v2612231228`).
 - Cho phép PTV chính mổ Yêu cầu trùng ngày Trực khoa với badge nhẹ nhàng >16g (`[FEAT-379]`, build `v2612231144`).
