@@ -230,3 +230,5 @@ to{transform:translateY(0);}
 .network-status-banner{position:fixed;top:calc(58px + var(--safe-top,0px) + var(--ios-standalone-top-extra,0px));left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:20px;font-size:0.8rem;font-weight:600;z-index:1002;box-shadow:0 4px 12px rgba(0,0,0,0.15);display:none;align-items:center;gap:6px;animation:fadeIn 0.2s ease}
 .network-status-banner.offline{display:flex;background:var(--ds-danger-bg);color:var(--ds-danger-text);border:1px solid var(--ds-danger-border)}
 .network-status-banner.online{display:flex;background:var(--ds-ok-bg);color:var(--ds-ok-text);border:1px solid var(--ds-ok-border)}
+body.has-sheet-open{overflow:hidden;overscroll-behavior:none}
+@media (max-width:768px){body.has-sheet-open .sidebar,body.has-sheet-open .mobile-header{pointer-events:none;visibility:hidden}}

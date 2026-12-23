@@ -1376,6 +1376,14 @@ const App = {
         }
         this._hideMobileNavTooltip();
         this.closeMobileAccountMenu();
+        if (
+            typeof UnifiedSurgeryForm !== 'undefined'
+            && typeof UnifiedSurgeryForm._isOpen === 'function'
+            && UnifiedSurgeryForm._isOpen()
+            && !(opts && opts.keepSurgeryForm)
+        ) {
+            UnifiedSurgeryForm.close();
+        }
         if (page !== 'robot-schedule' && typeof RobotTutorial !== 'undefined') {
             RobotTutorial.close({ silent: true });
         }

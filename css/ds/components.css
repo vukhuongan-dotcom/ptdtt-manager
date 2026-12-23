@@ -237,6 +237,7 @@
     flex-direction: column;
     gap: 6px;
     min-width: 0;
+    max-width: 100%;
   }
 
   .ds-label {
@@ -276,6 +277,15 @@
     font-size: 0.95rem;
     line-height: 1.4;
     transition: border-color var(--ds-motion-fast), background-color var(--ds-motion-fast);
+  }
+
+  .ds-input[type="date"] {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    -webkit-appearance: none;
+    appearance: none;
   }
 
   .ds-input:disabled,

@@ -1153,11 +1153,24 @@
         },
 
         close: function () {
-            if (this._vvHandler && global.visualViewport) {
-                global.visualViewport.removeEventListener('resize', this._vvHandler);
-                global.visualViewport.removeEventListener('scroll', this._vvHandler);
+            if (this._vvSettleTimers && this._vvSettleTimers.length) {
+                this._vvSettleTimers.forEach(function (tid) { clearTimeout(tid); });
+                this._vvSettleTimers = [];
+            }
+            if (this._vvHandler) {
+                if (global.visualViewport) {
+                    global.visualViewport.removeEventListener('resize', this._vvHandler);
+                    global.visualViewport.removeEventListener('scroll', this._vvHandler);
+                }
+                global.removeEventListener('resize', this._vvHandler);
+                global.removeEventListener('orientationchange', this._vvHandler);
                 this._vvHandler = null;
             }
+            if (this._focusOutHandler && this._overlayEl) {
+                this._overlayEl.removeEventListener('focusout', this._focusOutHandler);
+                this._focusOutHandler = null;
+            }
+            document.documentElement.style.removeProperty('--app-vh');
             if (this._keyHandler) {
                 document.removeEventListener('keydown', this._keyHandler);
                 this._keyHandler = null;
@@ -1474,14 +1487,44 @@
 
         // ===== Events =====
         _bindVisualViewport: function () {
-            if (!global.visualViewport) return;
+            var self = this;
+            this._vvSettleTimers = [];
+            var hasFocusedInputInSheet = function () {
+                var sheet = self._q('usf-sheet');
+                var active = document.activeElement;
+                if (!sheet || !active || !sheet.contains(active)) return false;
+                var tag = String(active.tagName || '').toUpperCase();
+                return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+            };
             var update = function () {
-                document.documentElement.style.setProperty('--app-vh', Math.round(global.visualViewport.height) + 'px');
+                var winH = Math.round(global.innerHeight || (global.document && global.document.documentElement ? global.document.documentElement.clientHeight : 0) || 0);
+                var vvH = (global.visualViewport && global.visualViewport.height) ? Math.round(global.visualViewport.height) : winH;
+                if (!winH && !vvH) return;
+                var effectiveH = (!hasFocusedInputInSheet() && winH > 0 && vvH < winH * 0.85) ? winH : vvH;
+                if (winH > 0 && effectiveH >= winH - 2) {
+                    document.documentElement.style.removeProperty('--app-vh');
+                } else {
+                    document.documentElement.style.setProperty('--app-vh', effectiveH + 'px');
+                }
             };
             update();
             this._vvHandler = update;
-            global.visualViewport.addEventListener('resize', update);
-            global.visualViewport.addEventListener('scroll', update);
+            if (global.visualViewport) {
+                global.visualViewport.addEventListener('resize', update);
+                global.visualViewport.addEventListener('scroll', update);
+            }
+            global.addEventListener('resize', update);
+            global.addEventListener('orientationchange', update);
+            this._focusOutHandler = function () {
+                self._vvSettleTimers.forEach(function (tid) { clearTimeout(tid); });
+                self._vvSettleTimers = [
+                    setTimeout(update, 150),
+                    setTimeout(update, 350)
+                ];
+            };
+            if (this._overlayEl) {
+                this._overlayEl.addEventListener('focusout', this._focusOutHandler);
+            }
         },
 
         _bindShellEvents: function () {
