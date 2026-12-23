@@ -410,7 +410,60 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                         # Close modal
                         page.evaluate("() => { if (typeof Modal !== 'undefined' && Modal.close) Modal.close(); }")
 
-                        # Test custom date range filtering & delta without NaN/Infinity
+                        # FEAT-387: Verify overview trend chart dynamically syncs with selected period (trendTotal === kpiTotal)
+                        def _read_trend():
+                            return page.evaluate("""() => {
+                                const title = (document.querySelector('.sstats-ov-trend-card .sstats-ov-panel-title')?.textContent || '').trim();
+                                const totalPill = (document.querySelector('.sstats-ov-trend-card .sstats-ov-pill-total')?.textContent || '').trim();
+                                const kpiTotal = SurgeryStatsPage.getSurgeriesInRange().length;
+                                const buckets = SurgeryStatsPage._ovTrendBuckets || [];
+                                const trendTotal = buckets.reduce((acc, b) => acc + b.all.length, 0);
+                                const labels = buckets.map(b => b.label);
+                                return { title, totalPill, kpiTotal, trendTotal, bucketCount: buckets.length, labels };
+                            }""")
+
+                        # 1) year (default) -> 12 months
+                        tr_year = _read_trend()
+                        self.assertEqual(tr_year["bucketCount"], 12)
+                        self.assertEqual(tr_year["trendTotal"], tr_year["kpiTotal"])
+                        self.assertIn("Xu hướng phẫu thuật năm", tr_year["title"])
+
+                        # 2) quarter -> 3 months
+                        page.evaluate("() => SurgeryStatsPage.setPeriod('quarter')")
+                        page.wait_for_timeout(150)
+                        tr_q = _read_trend()
+                        self.assertEqual(tr_q["bucketCount"], 3)
+                        self.assertEqual(tr_q["trendTotal"], tr_q["kpiTotal"])
+                        self.assertIn("Xu hướng phẫu thuật theo quý", tr_q["title"])
+                        if browser_name == "chromium" and theme == "light" and DEFAULT_SCREENSHOT_DIR:
+                            page.wait_for_timeout(200)
+                            page.locator(".sstats-ov-trend-card").scroll_into_view_if_needed()
+                            page.screenshot(path=str(pathlib.Path(DEFAULT_SCREENSHOT_DIR) / "sstats_trend_quarter_light.png"), full_page=False)
+
+                        # 3) month -> 4..6 clipped weekly buckets
+                        page.evaluate("() => SurgeryStatsPage.setPeriod('month')")
+                        page.wait_for_timeout(150)
+                        tr_m = _read_trend()
+                        self.assertGreaterEqual(tr_m["bucketCount"], 4)
+                        self.assertLessEqual(tr_m["bucketCount"], 6)
+                        self.assertEqual(tr_m["trendTotal"], tr_m["kpiTotal"])
+                        self.assertIn("Xu hướng phẫu thuật theo tuần", tr_m["title"])
+                        if browser_name == "chromium" and theme == "light" and DEFAULT_SCREENSHOT_DIR:
+                            page.wait_for_timeout(200)
+                            page.locator(".sstats-ov-trend-card").scroll_into_view_if_needed()
+                            page.screenshot(path=str(pathlib.Path(DEFAULT_SCREENSHOT_DIR) / "sstats_trend_month_light.png"), full_page=False)
+
+                        # 4) week -> 7 daily buckets (T2..CN)
+                        page.evaluate("() => SurgeryStatsPage.setPeriod('week')")
+                        page.wait_for_timeout(150)
+                        tr_w = _read_trend()
+                        self.assertEqual(tr_w["bucketCount"], 7)
+                        self.assertEqual(tr_w["trendTotal"], tr_w["kpiTotal"])
+                        self.assertIn("Xu hướng phẫu thuật trong tuần", tr_w["title"])
+                        self.assertTrue(tr_w["labels"][0].startswith("T2 "), tr_w["labels"])
+                        self.assertTrue(tr_w["labels"][-1].startswith("CN "), tr_w["labels"])
+
+                        # 5) custom 30 days (June 2026: Mon 01/06 -> Tue 30/06) -> 5 weekly buckets
                         page.evaluate("""() => {
                             SurgeryStatsPage.setPeriod('custom');
                             SurgeryStatsPage.setCustomDateRange('2026-06-01', '2026-06-30');
@@ -431,6 +484,25 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                         for dt in custom_info["deltas"]:
                             self.assertNotIn("NaN", dt)
                             self.assertNotIn("Infinity", dt)
+                        tr_c30 = _read_trend()
+                        self.assertEqual(tr_c30["bucketCount"], 5)
+                        self.assertEqual(tr_c30["trendTotal"], tr_c30["kpiTotal"])
+                        self.assertIn("Xu hướng phẫu thuật tùy chọn", tr_c30["title"])
+
+                        # 6) custom 10 days -> 10 daily buckets
+                        page.evaluate("() => SurgeryStatsPage.setCustomDateRange('2026-06-01', '2026-06-10')")
+                        page.wait_for_timeout(120)
+                        tr_c10 = _read_trend()
+                        self.assertEqual(tr_c10["bucketCount"], 10)
+                        self.assertEqual(tr_c10["trendTotal"], tr_c10["kpiTotal"])
+
+                        # 7) all -> matches total history
+                        page.evaluate("() => SurgeryStatsPage.setPeriod('all')")
+                        page.wait_for_timeout(120)
+                        tr_all = _read_trend()
+                        self.assertGreaterEqual(tr_all["bucketCount"], 1)
+                        self.assertEqual(tr_all["trendTotal"], tr_all["kpiTotal"])
+                        self.assertIn("Xu hướng phẫu thuật toàn bộ", tr_all["title"])
 
                         # Switch back to 'year', click first Top Surgeon -> jumps to 'radar' for that doctor
                         page.evaluate("() => SurgeryStatsPage.setPeriod('year')")

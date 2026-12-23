@@ -154,107 +154,239 @@
             return { cls, text: `${arrow} ${Math.abs(pct).toFixed(1)}%`, title: prevHint || `Kỳ trước: ${prev}` };
         },
 
-        _ovBuildTrendBuckets() {
-            const allRaw = (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.getAllSurgeries === 'function')
-                ? (SurgeryPage.getAllSurgeries() || [])
-                : [];
-            const todayStr = this.getTodayStr();
+        _ovBuildTrendMeta(periodCases, periodLabel) {
+            const list = Array.isArray(periodCases) ? periodCases : [];
+            const pLabel = String(periodLabel || this.getPeriodLabel() || '').trim();
             const range = this.getDateRange();
-            const rawEnd = (range && range.end && !isNaN(range.end.getTime())) ? range.end : new Date();
-            const rawEndStr = this.formatDateStr(rawEnd);
-            const effEndStr = (rawEndStr && rawEndStr > todayStr) ? todayStr : (rawEndStr || todayStr);
-            const [ey, em, ed] = effEndStr.split('-').map(Number);
-            const endAnchor = new Date(ey || new Date().getFullYear(), (em || 1) - 1, ed || 1, 12, 0, 0, 0);
+            const now = new Date();
+            const toNoon = (dt, fallback) => {
+                const d = (dt && !isNaN(dt.getTime())) ? dt : fallback;
+                return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 12, 0, 0, 0);
+            };
+            const parseIsoNoon = (iso) => {
+                const m = String(iso || '').slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+                if (!m) return null;
+                return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+            };
+            const makeBucket = (key, label, fullLabel, startStr, endStr) => ({
+                key,
+                label,
+                fullLabel,
+                startStr,
+                endStr,
+                chuongtrinh: [],
+                yeucau: [],
+                bankhan: [],
+                robot: [],
+                other: [],
+                all: []
+            });
+            const fmtDM = (d) => `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const wdShort = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+            const wdFull = ['Chủ nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy'];
 
-            const isWeekly = this.period === 'week';
-            const buckets = [];
-
-            if (isWeekly) {
-                const day = endAnchor.getDay();
-                const monAnchor = new Date(endAnchor);
-                monAnchor.setDate(endAnchor.getDate() - (day === 0 ? 6 : day - 1));
-                for (let i = 11; i >= 0; i--) {
-                    const start = new Date(monAnchor);
-                    start.setDate(monAnchor.getDate() - i * 7);
-                    const end = new Date(start);
-                    end.setDate(start.getDate() + 6);
-                    const startStr = this.formatDateStr(start);
-                    const endStr = this.formatDateStr(end);
-                    const cappedEndStr = endStr > effEndStr ? effEndStr : endStr;
-                    const label = `${start.getDate()}/${start.getMonth() + 1}`;
-                    const fullLabel = `Tuần ${start.getDate()}/${start.getMonth() + 1} – ${end.getDate()}/${end.getMonth() + 1}/${end.getFullYear()}`;
-                    buckets.push({
-                        key: startStr,
-                        label,
-                        fullLabel,
-                        startStr,
-                        endStr: cappedEndStr,
-                        chuongtrinh: [],
-                        yeucau: [],
-                        bankhan: [],
-                        robot: [],
-                        other: [],
-                        all: []
-                    });
+            const buildDailyBuckets = (startNoon, endNoon, includeWeekday) => {
+                const out = [];
+                const cur = new Date(startNoon);
+                while (cur <= endNoon) {
+                    const ds = this.formatDateStr(cur);
+                    const dm = `${cur.getDate()}/${cur.getMonth() + 1}`;
+                    const label = includeWeekday ? `${wdShort[cur.getDay()]} ${dm}` : dm;
+                    const fullLabel = includeWeekday
+                        ? `${wdFull[cur.getDay()]}, ${fmtDM(cur)}/${cur.getFullYear()}`
+                        : `Ngày ${fmtDM(cur)}/${cur.getFullYear()}`;
+                    out.push(makeBucket(ds, label, fullLabel, ds, ds));
+                    cur.setDate(cur.getDate() + 1);
                 }
-            } else {
-                for (let i = 11; i >= 0; i--) {
-                    const d = new Date(endAnchor.getFullYear(), endAnchor.getMonth() - i, 1);
-                    const y = d.getFullYear();
-                    const m = d.getMonth();
+                return out;
+            };
+
+            const buildWeeklyClippedBuckets = (startNoon, endNoon) => {
+                const out = [];
+                let cur = new Date(startNoon);
+                let idx = 1;
+                while (cur <= endNoon) {
+                    const dow = cur.getDay();
+                    const daysToSun = dow === 0 ? 0 : (7 - dow);
+                    let wEnd = new Date(cur);
+                    wEnd.setDate(cur.getDate() + daysToSun);
+                    if (wEnd > endNoon) wEnd = new Date(endNoon);
+                    const startStr = this.formatDateStr(cur);
+                    const endStr = this.formatDateStr(wEnd);
+                    let label;
+                    if (startStr === endStr) {
+                        label = `${cur.getDate()}/${cur.getMonth() + 1}`;
+                    } else if (cur.getMonth() === wEnd.getMonth() && cur.getFullYear() === wEnd.getFullYear()) {
+                        label = `${cur.getDate()}–${wEnd.getDate()}/${cur.getMonth() + 1}`;
+                    } else {
+                        label = `${cur.getDate()}/${cur.getMonth() + 1}–${wEnd.getDate()}/${wEnd.getMonth() + 1}`;
+                    }
+                    const fullLabel = `Tuần ${idx} (${fmtDM(cur)} – ${fmtDM(wEnd)}/${wEnd.getFullYear()})`;
+                    out.push(makeBucket(`${startStr}_${endStr}`, label, fullLabel, startStr, endStr));
+                    const next = new Date(wEnd);
+                    next.setDate(wEnd.getDate() + 1);
+                    cur = next;
+                    idx++;
+                }
+                return out;
+            };
+
+            const buildMonthlyBuckets = (sy, sm, ey, em) => {
+                const out = [];
+                let y = sy;
+                let m = sm;
+                while (y < ey || (y === ey && m <= em)) {
                     const lastDay = new Date(y, m + 1, 0).getDate();
-                    const startStr = `${y}-${String(m + 1).padStart(2, '0')}-01`;
-                    const rawMonthEnd = `${y}-${String(m + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
-                    const cappedEndStr = rawMonthEnd > effEndStr ? effEndStr : rawMonthEnd;
-                    const label = `T${m + 1}/${String(y).slice(-2)}`;
-                    const fullLabel = `Tháng ${m + 1}/${y}`;
-                    buckets.push({
-                        key: `${y}-${String(m + 1).padStart(2, '0')}`,
-                        label,
-                        fullLabel,
-                        startStr,
-                        endStr: cappedEndStr,
-                        chuongtrinh: [],
-                        yeucau: [],
-                        bankhan: [],
-                        robot: [],
-                        other: [],
-                        all: []
-                    });
+                    const key = `${y}-${String(m + 1).padStart(2, '0')}`;
+                    const startStr = `${key}-01`;
+                    const endStr = `${key}-${String(lastDay).padStart(2, '0')}`;
+                    out.push(makeBucket(key, `T${m + 1}/${String(y).slice(-2)}`, `Tháng ${m + 1}/${y}`, startStr, endStr));
+                    m++;
+                    if (m > 11) {
+                        m = 0;
+                        y++;
+                    }
                 }
+                return out;
+            };
+
+            const buildQuarterlyBuckets = (sy, sq, ey, eq) => {
+                const out = [];
+                let y = sy;
+                let q = sq;
+                while (y < ey || (y === ey && q <= eq)) {
+                    const mStart = q * 3;
+                    const mEnd = mStart + 2;
+                    const lastDay = new Date(y, mEnd + 1, 0).getDate();
+                    const startStr = `${y}-${String(mStart + 1).padStart(2, '0')}-01`;
+                    const endStr = `${y}-${String(mEnd + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+                    out.push(makeBucket(`${y}-Q${q + 1}`, `Q${q + 1}/${String(y).slice(-2)}`, `Quý ${q + 1}/${y}`, startStr, endStr));
+                    q++;
+                    if (q > 3) {
+                        q = 0;
+                        y++;
+                    }
+                }
+                return out;
+            };
+
+            const startNoon = toNoon(range && range.start, new Date(now.getFullYear(), 0, 1, 12, 0, 0, 0));
+            const endNoon = toNoon(range && range.end, now);
+
+            let buckets = [];
+            let title = 'Xu hướng phẫu thuật';
+            let subtitle = '';
+            let granularity = 'month';
+
+            if (this.period === 'week') {
+                granularity = 'day';
+                buckets = buildDailyBuckets(startNoon, endNoon, true);
+                title = 'Xu hướng phẫu thuật trong tuần';
+                subtitle = `Theo từng ngày (${pLabel}) · Nhấn vào cột để xem danh sách ca`;
+            } else if (this.period === 'month') {
+                granularity = 'week';
+                buckets = buildWeeklyClippedBuckets(startNoon, endNoon);
+                title = 'Xu hướng phẫu thuật theo tuần';
+                subtitle = `Theo từng tuần trong ${pLabel} · Nhấn vào cột để xem danh sách ca`;
+            } else if (this.period === 'quarter') {
+                granularity = 'month';
+                buckets = buildMonthlyBuckets(startNoon.getFullYear(), startNoon.getMonth(), endNoon.getFullYear(), endNoon.getMonth());
+                title = 'Xu hướng phẫu thuật theo quý';
+                subtitle = `${buckets.length} tháng trong ${pLabel} · Nhấn vào cột để xem danh sách ca`;
+            } else if (this.period === 'year') {
+                const yr = startNoon.getFullYear();
+                granularity = 'month';
+                buckets = buildMonthlyBuckets(yr, 0, yr, 11);
+                title = `Xu hướng phẫu thuật năm ${yr}`;
+                subtitle = `12 tháng trong ${pLabel} · Nhấn vào cột để xem danh sách ca`;
+            } else if (this.period === 'all') {
+                let minDt = null;
+                let maxDt = null;
+                for (const s of list) {
+                    const dt = parseIsoNoon(s && s.date);
+                    if (!dt) continue;
+                    if (!minDt || dt < minDt) minDt = dt;
+                    if (!maxDt || dt > maxDt) maxDt = dt;
+                }
+                const sAll = minDt || startNoon;
+                const eAll = maxDt || endNoon;
+                const monthSpan = (eAll.getFullYear() - sAll.getFullYear()) * 12 + (eAll.getMonth() - sAll.getMonth()) + 1;
+                if (monthSpan > 24) {
+                    granularity = 'quarter';
+                    buckets = buildQuarterlyBuckets(sAll.getFullYear(), Math.floor(sAll.getMonth() / 3), eAll.getFullYear(), Math.floor(eAll.getMonth() / 3));
+                    subtitle = `${buckets.length} quý toàn bộ lịch sử · Nhấn vào cột để xem danh sách ca`;
+                } else {
+                    granularity = 'month';
+                    buckets = buildMonthlyBuckets(sAll.getFullYear(), sAll.getMonth(), eAll.getFullYear(), eAll.getMonth());
+                    subtitle = `${buckets.length} tháng toàn bộ lịch sử · Nhấn vào cột để xem danh sách ca`;
+                }
+                title = 'Xu hướng phẫu thuật toàn bộ';
+            } else {
+                // custom
+                const spanDays = Math.max(1, Math.round((endNoon.getTime() - startNoon.getTime()) / 86400000) + 1);
+                if (spanDays <= 14) {
+                    granularity = 'day';
+                    buckets = buildDailyBuckets(startNoon, endNoon, false);
+                    subtitle = `${spanDays} ngày (${pLabel}) · Nhấn vào cột để xem danh sách ca`;
+                } else if (spanDays <= 92) {
+                    granularity = 'week';
+                    buckets = buildWeeklyClippedBuckets(startNoon, endNoon);
+                    subtitle = `${buckets.length} tuần (${pLabel}) · Nhấn vào cột để xem danh sách ca`;
+                } else {
+                    const monthSpan = (endNoon.getFullYear() - startNoon.getFullYear()) * 12 + (endNoon.getMonth() - startNoon.getMonth()) + 1;
+                    if (monthSpan > 24) {
+                        granularity = 'quarter';
+                        buckets = buildQuarterlyBuckets(startNoon.getFullYear(), Math.floor(startNoon.getMonth() / 3), endNoon.getFullYear(), Math.floor(endNoon.getMonth() / 3));
+                        subtitle = `${buckets.length} quý (${pLabel}) · Nhấn vào cột để xem danh sách ca`;
+                    } else {
+                        granularity = 'month';
+                        buckets = buildMonthlyBuckets(startNoon.getFullYear(), startNoon.getMonth(), endNoon.getFullYear(), endNoon.getMonth());
+                        subtitle = `${buckets.length} tháng (${pLabel}) · Nhấn vào cột để xem danh sách ca`;
+                    }
+                }
+                title = 'Xu hướng phẫu thuật tùy chọn';
             }
 
-            if (buckets.length === 0) return buckets;
-            const minStr = buckets[0].startStr;
-            const maxStr = buckets[buckets.length - 1].endStr;
-            const bucketByMonth = isWeekly ? null : new Map(buckets.map(b => [b.key, b]));
-
-            for (const s of allRaw) {
-                if (!s || !s.date) continue;
-                const ds = String(s.date).slice(0, 10);
-                if (ds < minStr || ds > maxStr) continue;
-                let target = null;
-                if (isWeekly) {
-                    for (let i = 0; i < buckets.length; i++) {
-                        const b = buckets[i];
-                        if (ds >= b.startStr && ds <= b.endStr) {
-                            target = b;
-                            break;
+            if (buckets.length > 0 && list.length > 0) {
+                let bucketMap = null;
+                if (granularity === 'day' || granularity === 'month' || granularity === 'quarter') {
+                    bucketMap = new Map(buckets.map(b => [b.key, b]));
+                }
+                for (const s of list) {
+                    if (!s || !s.date) continue;
+                    const ds = String(s.date).slice(0, 10);
+                    let target = null;
+                    if (granularity === 'day') {
+                        target = bucketMap.get(ds) || null;
+                    } else if (granularity === 'month') {
+                        target = bucketMap.get(ds.slice(0, 7)) || null;
+                    } else if (granularity === 'quarter') {
+                        const y = ds.slice(0, 4);
+                        const mNum = parseInt(ds.slice(5, 7), 10);
+                        if (Number.isFinite(mNum) && mNum >= 1 && mNum <= 12) {
+                            target = bucketMap.get(`${y}-Q${Math.floor((mNum - 1) / 3) + 1}`) || null;
+                        }
+                    } else {
+                        for (let i = 0; i < buckets.length; i++) {
+                            const b = buckets[i];
+                            if (ds >= b.startStr && ds <= b.endStr) {
+                                target = b;
+                                break;
+                            }
                         }
                     }
-                } else {
-                    target = bucketByMonth.get(ds.slice(0, 7)) || null;
-                }
-                if (!target) continue;
-                target.all.push(s);
-                const t = this._ovResolveType(s);
-                if (t === 'chuongtrinh' || t === 'yeucau' || t === 'bankhan' || t === 'robot') {
-                    target[t].push(s);
-                } else {
-                    target.other.push(s);
+                    if (!target) continue;
+                    target.all.push(s);
+                    const t = this._ovResolveType(s);
+                    if (t === 'chuongtrinh' || t === 'yeucau' || t === 'bankhan' || t === 'robot') {
+                        target[t].push(s);
+                    } else {
+                        target.other.push(s);
+                    }
                 }
             }
-            return buckets;
+
+            return { buckets, title, subtitle, granularity };
         },
 
         _ovRenderAvatar(doc) {
@@ -407,11 +539,12 @@
             }
             this._ovDrillCache = { kpis: kpiDrills, axes: axisDrills };
 
-            // Build 12-period trend buckets for _afterRenderTab_overview()
-            this._ovTrendBuckets = this._ovBuildTrendBuckets();
-            const trendSubtitle = this.period === 'week'
-                ? '12 tuần liên tiếp theo loại phẫu thuật · Nhấn vào cột để xem danh sách ca'
-                : '12 tháng liên tiếp theo loại phẫu thuật · Nhấn vào cột để xem danh sách ca';
+            // Build dynamic trend buckets strictly inside the selected period (trendTotal === list.length)
+            const trendMeta = this._ovBuildTrendMeta(list, periodLabel);
+            this._ovTrendBuckets = trendMeta.buckets;
+            this._ovTrendEmptyText = `Chưa có dữ liệu phẫu thuật trong ${periodLabel}.`;
+            const trendTitle = trendMeta.title;
+            const trendSubtitle = trendMeta.subtitle;
             const trendTotal = this._ovTrendBuckets.reduce((acc, b) => acc + b.all.length, 0);
 
             // Top Main Surgeons (Top 5–11 active in period; prioritize internal_attending)
@@ -534,14 +667,14 @@
                 <div class="card sstats-ov-panel sstats-ov-trend-card">
                     <div class="sstats-ov-panel-head">
                         <div class="sstats-ov-panel-titles">
-                            <h2 class="sstats-ov-panel-title">${this._ico('bar-chart', 16)} Xu hướng phẫu thuật ${this.period === 'week' ? '12 tuần' : '12 tháng'}</h2>
+                            <h2 class="sstats-ov-panel-title">${this._ico('bar-chart', 16)} ${esc(trendTitle)}</h2>
                             <p class="sstats-ov-panel-sub">${esc(trendSubtitle)}</p>
                         </div>
                         <span class="sstats-ov-pill-total">${esc(this._ovFmtInt(trendTotal))} ca</span>
                     </div>
                     <div class="sstats-ov-chart-wrap">
                         <canvas id="sstats-ov-trend-canvas" aria-label="Biểu đồ xu hướng số ca phẫu thuật"></canvas>
-                        <div id="sstats-ov-trend-status" class="sstats-ov-chart-status" ${trendTotal === 0 ? '' : 'hidden'}>${trendTotal === 0 ? 'Chưa có dữ liệu phẫu thuật trong 12 kỳ gần nhất.' : 'Đang tải biểu đồ…'}</div>
+                        <div id="sstats-ov-trend-status" class="sstats-ov-chart-status" ${trendTotal === 0 ? '' : 'hidden'}>${trendTotal === 0 ? esc(this._ovTrendEmptyText) : 'Đang tải biểu đồ…'}</div>
                     </div>
                 </div>
 
@@ -639,7 +772,7 @@
             const totalInChart = buckets.reduce((sum, b) => sum + b.all.length, 0);
             if (totalInChart === 0) {
                 if (statusEl) {
-                    statusEl.textContent = 'Chưa có dữ liệu phẫu thuật trong 12 kỳ gần nhất.';
+                    statusEl.textContent = this._ovTrendEmptyText || 'Chưa có dữ liệu phẫu thuật trong kỳ đã chọn.';
                     statusEl.hidden = false;
                 }
                 return;
@@ -682,6 +815,7 @@
             const tooltipBorder = isDark ? 'rgba(178, 193, 253, 0.28)' : 'rgba(255, 255, 255, 0.12)';
             const self = this;
 
+            const dynamicBarMax = buckets.length <= 5 ? 56 : (buckets.length <= 8 ? 44 : 36);
             const datasets = OV_TREND_SERIES.map(ser => ({
                 label: ser.label,
                 data: buckets.map(b => b[ser.key].length),
@@ -689,7 +823,7 @@
                 borderColor,
                 borderWidth: 1,
                 borderRadius: 2,
-                maxBarThickness: 36,
+                maxBarThickness: dynamicBarMax,
                 _ovTypeKey: ser.key
             }));
 
@@ -803,7 +937,7 @@
                                 color: tickColor,
                                 maxRotation: 0,
                                 autoSkip: true,
-                                maxTicksLimit: 12,
+                                maxTicksLimit: Math.min(24, Math.max(7, buckets.length)),
                                 font: {
                                     family: "'JetBrains Mono', ui-monospace, monospace",
                                     size: 11,
