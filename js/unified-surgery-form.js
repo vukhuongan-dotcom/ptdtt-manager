@@ -223,7 +223,8 @@
         star: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>',
         info: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>',
         robot: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 4v4M9 14h.01M15 14h.01"/></svg>',
-        lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+        lock: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+        clock: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
     };
 
     // ===== Pure helpers =====
@@ -402,6 +403,7 @@
             phone: '',
             date: defaultDate || todayIso(),
             isFirstCase: false,
+            isAfter16h: false,
             robotCaseSlot: '',
             diagnosis: '',
             diagExpanded: false,
@@ -1113,7 +1115,8 @@
                 st.isFirstCase = (st.robotCaseSlot === 'Ca 1');
             } else {
                 st.robotCaseSlot = '';
-                st.isFirstCase = Boolean(rec.isFirstCase);
+                st.isAfter16h = (st.surgeryType === 'yeucau') && Boolean(rec.isAfter16h);
+                st.isFirstCase = st.isAfter16h ? false : Boolean(rec.isFirstCase);
             }
             st.diagnosis = rec.diagnosis || '';
             st.method = rec.method || '';
@@ -1346,6 +1349,13 @@
                 '    <span class="ds-switch-copy">' +
                 '      <strong>' + ICON_PATHS.star + ' Ca đầu tiên trong ngày</strong>' +
                 '      <span id="usf-first-case-desc"></span>' +
+                '    </span>' +
+                '    <span class="ds-switch-pill" aria-hidden="true"><span class="ds-switch-thumb"></span></span>' +
+                '  </button>' +
+                '  <button type="button" class="ds-switch-tile" id="usf-btn-after-16h" role="switch" aria-checked="false" hidden>' +
+                '    <span class="ds-switch-copy">' +
+                '      <strong>' + ICON_PATHS.clock + ' Mổ sau 16 giờ (&gt;16g)</strong>' +
+                '      <span id="usf-after-16h-desc"></span>' +
                 '    </span>' +
                 '    <span class="ds-switch-pill" aria-hidden="true"><span class="ds-switch-thumb"></span></span>' +
                 '  </button>' +
@@ -1593,6 +1603,7 @@
                     }
                     self.state.date = ev.target.value;
                     if (self.state.surgeryType === 'robot') self._syncRobotSlotForDate();
+                    self._syncAfter16hPolicy();
                     self._renderStep1();
                     self._renderStep3();
                 }
@@ -1603,6 +1614,16 @@
                 if (btn.disabled) return;
                 self.state.isFirstCase = !self.state.isFirstCase;
                 self._renderFirstCaseSwitch();
+            });
+
+            this._q('usf-btn-after-16h').addEventListener('click', function () {
+                var btn = self._q('usf-btn-after-16h');
+                if (!btn || btn.disabled) return;
+                self.state.isAfter16h = !self.state.isAfter16h;
+                if (self.state.isAfter16h) self.state.isFirstCase = false;
+                self._syncAfter16hPolicy();
+                self._renderFirstCaseSwitch();
+                self._renderColumnCheck();
             });
 
             // Step 2 inputs
@@ -1726,6 +1747,7 @@
                 this.state.assist4 = null;
                 this.state.legacyRobotSystem = '';
             }
+            this._syncAfter16hPolicy();
             this._renderAll();
         },
 
@@ -1898,10 +1920,47 @@
             }
         },
 
+        _isMainSurgeonTrucKhoa: function () {
+            var mainId = Number(this.state.mainSurgeonId || 0);
+            if (!mainId || !this.state.date) return false;
+            var conflicts = this._getDutyConflicts(this.state.date);
+            return Boolean(conflicts && conflicts.trucKhoa && conflicts.trucKhoa.has(mainId));
+        },
+
+        _syncAfter16hPolicy: function () {
+            if (this.state.surgeryType !== 'yeucau') {
+                this.state.isAfter16h = false;
+                return;
+            }
+            if (this._isMainSurgeonTrucKhoa()) {
+                this.state.isAfter16h = true;
+                this.state.isFirstCase = false;
+            } else if (this.state.isAfter16h) {
+                this.state.isFirstCase = false;
+            }
+        },
+
         _renderFirstCaseSwitch: function () {
+            this._syncAfter16hPolicy();
             var isRobot = this.state.surgeryType === 'robot';
+            var isYc = this.state.surgeryType === 'yeucau';
             var btn = this._q('usf-btn-first-case');
             var desc = this._q('usf-first-case-desc');
+            var afterBtn = this._q('usf-btn-after-16h');
+            var afterDesc = this._q('usf-after-16h-desc');
+            if (afterBtn) {
+                afterBtn.hidden = !isYc;
+                if (isYc) {
+                    var tkRequired = this._isMainSurgeonTrucKhoa();
+                    afterBtn.disabled = tkRequired;
+                    afterBtn.setAttribute('aria-checked', this.state.isAfter16h ? 'true' : 'false');
+                    if (afterDesc) {
+                        afterDesc.textContent = tkRequired
+                            ? ('PTV chính đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — bắt buộc gắn nhãn >16g và xếp cuối ngày.')
+                            : 'Đánh dấu ca mổ yêu cầu ngoài giờ sau 16h (tự động tắt Ca đầu tiên và xếp cuối ngày).';
+                    }
+                }
+            }
             if (isRobot) {
                 btn.hidden = true;
                 this._renderRobotSlotPicker();
@@ -1911,10 +1970,13 @@
             this._renderRobotSlotPicker();
             var used = this._firstCaseUsed(this.state.date, false);
             var max = FIRST_CASE_MAX_STD;
-            var locked = used.length >= max && !this.state.isFirstCase;
+            var lockedByAfter16h = Boolean(this.state.isAfter16h);
+            var locked = lockedByAfter16h || (used.length >= max && !this.state.isFirstCase);
             btn.disabled = locked;
             btn.setAttribute('aria-checked', this.state.isFirstCase ? 'true' : 'false');
-            if (locked) {
+            if (lockedByAfter16h) {
+                desc.textContent = 'Ca mổ >16g không thể đặt làm Ca đầu tiên trong ngày.';
+            } else if (locked) {
                 desc.textContent = 'Đã có ca đầu tiên nhóm thường: ' +
                     used.map(function (x) { return upperVi(x.patientName || ''); }).join(', ');
             } else {
@@ -2064,6 +2126,7 @@
                     }
                     self.state.date = picked;
                     if (self.state.surgeryType === 'robot') self._syncRobotSlotForDate();
+                    self._syncAfter16hPolicy();
                     self._renderStep1();
                     self._renderStep3();
                 });
@@ -2326,6 +2389,8 @@
             mainGrid.innerHTML = mainList.map(function (d) {
                 var isTK = conflicts.trucKhoa.has(d.id);
                 var isTB = conflicts.trucBV.has(d.id);
+                var allowTkAfter16h = (self.state.surgeryType === 'yeucau' && isTK);
+                var isDisabled = isTK && !allowTkAfter16h;
                 var active = Number(self.state.mainSurgeonId) === d.id;
                 var colInfo = self._resolveAttendingColumn(d.id, self.state.date);
                 var tags = [];
@@ -2335,9 +2400,11 @@
                 } else if (d.id === prioId) {
                     tags.push('Ưu tiên ngày');
                 }
-                if (isTK) tags.push('Khóa: Trực Khoa');
+                if (allowTkAfter16h) tags.push('Trực Khoa · Bắt buộc >16g');
+                else if (isTK) tags.push('Khóa: Trực Khoa');
                 if (isTB) tags.push('Cảnh báo: Trực BV');
-                return '<button type="button" class="ds-doc-tile' + (isTB ? ' is-warn' : '') + '" data-usf-main="' + d.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (isTK ? ' disabled' : '') + '>' +
+                var extraCls = allowTkAfter16h ? ' is-after16h-req' : (isTB ? ' is-warn' : '');
+                return '<button type="button" class="ds-doc-tile' + extraCls + '" data-usf-main="' + d.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (isDisabled ? ' disabled' : '') + '>' +
                     '<span class="ds-doc-name">' + esc(d.name) + '</span>' +
                     '<span class="ds-doc-meta">' + esc(tags.join(' · ') || d.role) + '</span>' +
                     '</button>';
@@ -2345,12 +2412,15 @@
 
             mainGrid.querySelectorAll('[data-usf-main]').forEach(function (btn) {
                 btn.addEventListener('click', function () {
+                    if (btn.disabled) return;
                     var id = Number(btn.getAttribute('data-usf-main'));
                     self.state.mainSurgeonId = (Number(self.state.mainSurgeonId) === id) ? null : id;
                     if (Number(self.state.assist1) === id) self.state.assist1 = null;
                     if (Number(self.state.assist2) === id) self.state.assist2 = null;
                     if (Number(self.state.assist3) === id) self.state.assist3 = null;
                     if (Number(self.state.assist4) === id) self.state.assist4 = null;
+                    self._syncAfter16hPolicy();
+                    self._renderFirstCaseSwitch();
                     self._renderStep3();
                     self._renderFooter();
                 });
@@ -2478,6 +2548,9 @@
 
             var conflicts = this._getDutyConflicts(this.state.date);
             var msgs = [];
+            if (this.state.surgeryType === 'yeucau' && conflicts.trucKhoa.has(doc.id)) {
+                msgs.push(doc.name + ' đang trực khoa ngày ' + fmtDateVi(this.state.date) + ' — hệ thống tự động gắn nhãn >16g và tắt Ca đầu tiên.');
+            }
             if (conflicts.trucBV.has(doc.id)) {
                 msgs.push(doc.name + ' đang có lịch Trực BV ngày ' + fmtDateVi(this.state.date) + ' (cảnh báo mềm, vẫn cho phép lưu).');
             }
@@ -2604,7 +2677,14 @@
                 if (!mainId) {
                     errs.push('Chọn bác sĩ mổ chính');
                 } else if (conflicts.trucKhoa.has(mainId)) {
-                    errs.push('BS mổ chính đang có lịch Trực Khoa ngày ' + fmtDateVi(this.state.date));
+                    if (this.state.surgeryType !== 'yeucau') {
+                        errs.push('BS mổ chính đang có lịch Trực Khoa ngày ' + fmtDateVi(this.state.date));
+                    } else if (!this.state.isAfter16h) {
+                        errs.push('BS mổ chính trực khoa bắt buộc bật chế độ >16g');
+                    }
+                }
+                if (this.state.isAfter16h && this.state.isFirstCase) {
+                    errs.push('Ca mổ >16g không thể đồng thời là Ca đầu tiên trong ngày');
                 }
                 if (!isRobot && !this.state.assist1) {
                     errs.push('Chọn bác sĩ phụ 1');
@@ -2725,6 +2805,7 @@
                 date: this.state.date,
                 duration: parseInt(this.state.duration, 10),
                 isFirstCase: Boolean(this.state.isFirstCase),
+                isAfter16h: Boolean(this.state.surgeryType === 'yeucau' && this.state.isAfter16h),
                 diagnosis: this.state.diagnosis.trim(),
                 method: this.state.method.trim(),
                 mainSurgeon: Number(this.state.mainSurgeonId),
@@ -2798,6 +2879,7 @@
         save: async function (saveOpts) {
             saveOpts = saveOpts || {};
             if (this.state.saving) return;
+            this._syncAfter16hPolicy();
 
             // Validate all 3 steps; auto-jump to FIRST step containing error!
             for (var s = 1; s <= 3; s++) {

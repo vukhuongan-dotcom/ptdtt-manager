@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612231144` (`FEAT-379`, 2026-12-23): Cho phép ngoại lệ **PTV chính** trên ca **Mổ Yêu cầu (`yeucau`)** mổ trùng ngày **Trực khoa** với điều kiện bắt buộc tự động bật & khóa badge nhẹ nhàng **`>16g`** (tự tắt & khóa **Ca đầu tiên**; giữ chặn cứng Chương trình/Bán khẩn/Robot và toàn bộ BS phụ `assist1`, Phụ 1–4 Robot); hiển thị đồng bộ badge `>16g` trên **Lịch mổ tuần** (Desktop/Mobile), **Chi tiết ca mổ** và **ảnh PNG** (dùng `<span>` bảo toàn 1 `<strong>`/dòng); xếp toàn bộ ca `>16g` xuống **cuối ngày**; bổ sung **cảnh báo mềm ngược** trên tab **Phân công tuần** (`js/schedule.js`, không cảnh báo ca `yeucau` đã gắn `>16g`); khóa cưỡng chế 2 lớp **Frontend + Backend `HTTP 422`** (5 mã lỗi tường minh tại `surgery_approval_engine.py`, bảo toàn sửa ca lịch sử); đồng bộ `js/onboarding.js` và `huong_dan_bao_cao.html`.
 - `v2612222034` (`BUG-378`, 2026-12-22): Khắc phục triệt để lỗi tính năng tự đăng xuất sau **15 phút** không hoạt động bị bỏ sót trên Desktop và PWA di động (`js/app.js`, `js/auth.js`, `js/store.js`): kiểm tra quá hạn ngay trong `App.init()` trước khi vào app khi tải lại trang/mở lại PWA; kiểm tra `_isIdleExpired()` trước khi reset trong `resetIdle()` (kèm throttle `5s`); bổ sung sự kiện `pageshow`/`resume` cho iOS `bfcache`; cô lập khóa hoạt động `sessionStorage` theo tab và `localStorage` cho thiết bị ghi nhớ; rút chu kỳ quét còn `5s` kèm thanh cảnh báo đếm ngược từng giây ở mốc `14` phút; gửi `POST /api/auth/logout` (`keepalive: true`), đồng bộ broadcast `reason: 'idle'` đa tab và chặn `Store._checkForUpdates()` khi phiên đã quá `15` phút.
 - `v2612222007` (`FEAT-377`, 2026-12-22): Tái thiết kế toàn diện trang **Thống kê phẫu thuật** thành **4 tab** (`Tổng quan khoa`, `Bác sĩ`, `Bảng tổng hợp & Xếp cột`, `Mô hình bệnh tật`) với kiến trúc tách module (`js/surgery-stats.js` Core + `js/sstats-overview.js`, `js/sstats-doctor.js`, `js/sstats-summary.js`, `js/sstats-disease.js` + 4 stylesheet `css/sstats-*.css`); mặc định mở **Tổng quan khoa** kỳ `Năm`, tải lười **Chart.js** cho biểu đồ xu hướng 12 kỳ, bộ lọc ngày `Tùy chọn từ–đến`, so sánh kỳ trước cùng số ngày (0 `NaN`/`Infinity`), menu **Xuất báo cáo ▾** hợp nhất (PNG 2K / Excel / In theo từng tab), thẻ chân dung Bác sĩ + phân trang Sổ ca mổ (`25/50/100`), thanh tỷ trọng & nút `Hồ sơ →` trên Bảng tổng hợp, sửa `#sstats-dm-kpi-total` trả chuỗi số nguyên thuần, và đồng bộ `huong_dan_bao_cao.html`.
 
@@ -25,7 +26,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612222034`
+> 📌 **Current Build Stamp:** `2612231144`
 
 ---
 
@@ -116,6 +117,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Cho phép PTV chính mổ Yêu cầu trùng ngày Trực khoa với badge nhẹ nhàng >16g (`[FEAT-379]`, build `v2612231144`).
 - Tái thiết kế Tab Thống kê phẫu thuật 4 tab (Tổng quan khoa, Bác sĩ, Bảng tổng hợp & Xếp cột, Mô hình bệnh tật) (`[FEAT-377]`, build `v2612222007`).
 - Mặc định tự thu gọn dải trạng thái ghi chú vắng và cảnh báo xung đột Lịch phân công tuần (`[FEAT-376]`, build `v2612221900`).
 - Tái thiết kế giao diện Lịch phân công tuần (thanh sticky, 4 nhóm, thu gọn Mổ, dải trạng thái, cảnh báo chưa lưu) (`[FEAT-375]`, build `v2612221838`).

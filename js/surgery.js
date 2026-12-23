@@ -67,94 +67,108 @@ function sortSurgeries(surgeries, date) {
 
     const priorityDocId = PRIORITY_DOCTOR_BY_DAY[dayOfWeek] || null;
 
-    // 1. Group surgeries by surgeryType
-    const typeGroups = {};
+    const isAfter16hCase = (s) => Boolean(s && s.surgeryType === 'yeucau' && s.isAfter16h);
+    const inHours = [];
+    const after16h = [];
     for (const s of surgeries) {
-        const t = s.surgeryType || 'chuongtrinh';
-        if (!typeGroups[t]) typeGroups[t] = [];
-        typeGroups[t].push(s);
+        if (isAfter16hCase(s)) after16h.push(s);
+        else inHours.push(s);
     }
 
-    const sortedTypes = Object.keys(typeGroups).sort((a, b) => {
-        return (_typePriority[a] ?? 9) - (_typePriority[b] ?? 9);
-    });
+    const sortBucket = (items) => {
+        if (!items.length) return [];
+        const bucketResult = [];
 
-    const result = [];
-
-    for (const type of sortedTypes) {
-        const typeSurgeries = typeGroups[type];
-
-        // 2. Group by doctor (mainSurgeon)
-        const docGroups = new Map();
-        for (const s of typeSurgeries) {
-            const docId = s.mainSurgeon || 0;
-            if (!docGroups.has(docId)) docGroups.set(docId, []);
-            docGroups.get(docId).push(s);
+        // 1. Group surgeries by surgeryType
+        const typeGroups = {};
+        for (const s of items) {
+            const t = s.surgeryType || 'chuongtrinh';
+            if (!typeGroups[t]) typeGroups[t] = [];
+            typeGroups[t].push(s);
         }
 
-        // Sort each doctor's cases: for Robot sort by Ca 1/2/3 first; else isFirstCase first, then duration desc
-        for (const [docId, cases] of docGroups.entries()) {
-            cases.sort((a, b) => {
-                if (type === 'robot') {
-                    const ra = _robotSlotRank(a);
-                    const rb = _robotSlotRank(b);
-                    if (ra !== rb) return ra - rb;
-                }
-                const aFirst = a.isFirstCase ? 0 : 1;
-                const bFirst = b.isFirstCase ? 0 : 1;
-                if (aFirst !== bFirst) return aFirst - bFirst;
-                const aDur = parseInt(a.duration, 10) || 0;
-                const bDur = parseInt(b.duration, 10) || 0;
-                if (bDur !== aDur) return bDur - aDur;
-                return (a.id || 0) - (b.id || 0);
-            });
-        }
-
-        // 3. Order doctor groups
-        const sortedDocs = [...docGroups.keys()].sort((docA, docB) => {
-            // Unassigned doctor (0) always goes last
-            if (!docA && docB) return 1;
-            if (docA && !docB) return -1;
-
-            const casesA = docGroups.get(docA);
-            const casesB = docGroups.get(docB);
-
-            if (type === 'robot') {
-                const aMinSlot = Math.min(...casesA.map(c => _robotSlotRank(c)));
-                const bMinSlot = Math.min(...casesB.map(c => _robotSlotRank(c)));
-                if (aMinSlot !== bMinSlot) return aMinSlot - bMinSlot;
-            }
-
-            // A doctor with "Ca đầu tiên" (isFirstCase) goes first
-            const aHasFirst = casesA.some(c => c.isFirstCase) ? 0 : 1;
-            const bHasFirst = casesB.some(c => c.isFirstCase) ? 0 : 1;
-            if (aHasFirst !== bHasFirst) return aHasFirst - bHasFirst;
-
-            // Priority doctor of the day (BS chính kíp mổ ngày đó theo ghi nhớ)
-            if (priorityDocId) {
-                const aIsPriority = docA === priorityDocId ? 0 : 1;
-                const bIsPriority = docB === priorityDocId ? 0 : 1;
-                if (aIsPriority !== bIsPriority) return aIsPriority - bIsPriority;
-            }
-
-            // Doctor with longest single surgery first
-            const aMaxDur = Math.max(...casesA.map(c => parseInt(c.duration, 10) || 0));
-            const bMaxDur = Math.max(...casesB.map(c => parseInt(c.duration, 10) || 0));
-            if (bMaxDur !== aMaxDur) return bMaxDur - aMaxDur;
-
-            // Doctor with larger total duration
-            const aTotalDur = casesA.reduce((sum, c) => sum + (parseInt(c.duration, 10) || 0), 0);
-            const bTotalDur = casesB.reduce((sum, c) => sum + (parseInt(c.duration, 10) || 0), 0);
-            if (bTotalDur !== aTotalDur) return bTotalDur - aTotalDur;
-
-            return (parseInt(docA, 10) || 0) - (parseInt(docB, 10) || 0);
+        const sortedTypes = Object.keys(typeGroups).sort((a, b) => {
+            return (_typePriority[a] ?? 9) - (_typePriority[b] ?? 9);
         });
 
-        // 4. Flatten doctor cases into result
-        for (const docId of sortedDocs) {
-            result.push(...docGroups.get(docId));
+        for (const type of sortedTypes) {
+            const typeSurgeries = typeGroups[type];
+
+            // 2. Group by doctor (mainSurgeon)
+            const docGroups = new Map();
+            for (const s of typeSurgeries) {
+                const docId = s.mainSurgeon || 0;
+                if (!docGroups.has(docId)) docGroups.set(docId, []);
+                docGroups.get(docId).push(s);
+            }
+
+            // Sort each doctor's cases: for Robot sort by Ca 1/2/3 first; else isFirstCase first, then duration desc
+            for (const [docId, cases] of docGroups.entries()) {
+                cases.sort((a, b) => {
+                    if (type === 'robot') {
+                        const ra = _robotSlotRank(a);
+                        const rb = _robotSlotRank(b);
+                        if (ra !== rb) return ra - rb;
+                    }
+                    const aFirst = a.isFirstCase ? 0 : 1;
+                    const bFirst = b.isFirstCase ? 0 : 1;
+                    if (aFirst !== bFirst) return aFirst - bFirst;
+                    const aDur = parseInt(a.duration, 10) || 0;
+                    const bDur = parseInt(b.duration, 10) || 0;
+                    if (bDur !== aDur) return bDur - aDur;
+                    return (a.id || 0) - (b.id || 0);
+                });
+            }
+
+            // 3. Order doctor groups
+            const sortedDocs = [...docGroups.keys()].sort((docA, docB) => {
+                // Unassigned doctor (0) always goes last
+                if (!docA && docB) return 1;
+                if (docA && !docB) return -1;
+
+                const casesA = docGroups.get(docA);
+                const casesB = docGroups.get(docB);
+
+                if (type === 'robot') {
+                    const aMinSlot = Math.min(...casesA.map(c => _robotSlotRank(c)));
+                    const bMinSlot = Math.min(...casesB.map(c => _robotSlotRank(c)));
+                    if (aMinSlot !== bMinSlot) return aMinSlot - bMinSlot;
+                }
+
+                // A doctor with "Ca đầu tiên" (isFirstCase) goes first
+                const aHasFirst = casesA.some(c => c.isFirstCase) ? 0 : 1;
+                const bHasFirst = casesB.some(c => c.isFirstCase) ? 0 : 1;
+                if (aHasFirst !== bHasFirst) return aHasFirst - bHasFirst;
+
+                // Priority doctor of the day (BS chính kíp mổ ngày đó theo ghi nhớ)
+                if (priorityDocId) {
+                    const aIsPriority = docA === priorityDocId ? 0 : 1;
+                    const bIsPriority = docB === priorityDocId ? 0 : 1;
+                    if (aIsPriority !== bIsPriority) return aIsPriority - bIsPriority;
+                }
+
+                // Doctor with longest single surgery first
+                const aMaxDur = Math.max(...casesA.map(c => parseInt(c.duration, 10) || 0));
+                const bMaxDur = Math.max(...casesB.map(c => parseInt(c.duration, 10) || 0));
+                if (bMaxDur !== aMaxDur) return bMaxDur - aMaxDur;
+
+                // Doctor with larger total duration
+                const aTotalDur = casesA.reduce((sum, c) => sum + (parseInt(c.duration, 10) || 0), 0);
+                const bTotalDur = casesB.reduce((sum, c) => sum + (parseInt(c.duration, 10) || 0), 0);
+                if (bTotalDur !== aTotalDur) return bTotalDur - aTotalDur;
+
+                return (parseInt(docA, 10) || 0) - (parseInt(docB, 10) || 0);
+            });
+
+            // 4. Flatten doctor cases into result
+            for (const docId of sortedDocs) {
+                bucketResult.push(...docGroups.get(docId));
+            }
         }
-    }
+        return bucketResult;
+    };
+
+    const result = [...sortBucket(inHours), ...sortBucket(after16h)];
 
     surgeries.length = 0;
     surgeries.push(...result);
@@ -586,6 +600,7 @@ const SurgeryPage = {
                                     <div class="surg-mc-top-left">
                                         <span class="surgery-card-order">${idx + 1}</span>
                                         <span class="surgery-card-type-tag" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
+                                        ${SurgeryPage._renderAfter16hBadge(s)}
                                         ${robotSysBadge}
                                         ${SurgeryPage._renderRobotCardDvktBadgeHtml(s)}
                                     </div>
@@ -633,6 +648,7 @@ const SurgeryPage = {
                                     <span class="surgery-type-dot" style="background:${typeInfo.color}" title="${typeInfo.label}"></span>
                                     <span class="surgery-card-compact-name">${Utils.normalizePatientName(s.patientName)}</span>
                                     <span class="surgery-card-yob">${s.birthYear ? `(${s.birthYear})` : ''}</span>
+                                    ${SurgeryPage._renderAfter16hBadge(s)}
                                     ${SurgeryPage._renderOverColumnWarningBadge(s)}
                                 </div>
                                 ${desktopRobotSysBadge ? `<div class="surg-card-robot-line">${desktopRobotSysBadge}</div>` : ''}
@@ -809,7 +825,7 @@ const SurgeryPage = {
         const rInfo = isRobot ? this._getRobotSystemSlotInfo(s) : null;
         const slotTag = isRobot
             ? (rInfo && rInfo.sys ? `${rInfo.sysLabel || (rInfo.sys === 'H' ? 'Hinotori' : 'Da Vinci')}${rInfo.slot ? ' · ' + rInfo.slot : ''}` : (s.robotCaseSlot || 'Robot'))
-            : (s.isFirstCase ? 'Ca 1 (Đầu giờ)' : '');
+            : ((s.surgeryType === 'yeucau' && s.isAfter16h) ? '>16g' : (s.isFirstCase ? 'Ca 1 (Đầu giờ)' : ''));
 
         // Resolve DVKT code + official name
         let dvktLine = '';
@@ -959,7 +975,8 @@ const SurgeryPage = {
         const rd = (s.robotSyncMeta && s.robotSyncMeta.plannedReadmitDate) ? `${s.robotSyncMeta.plannedReadmitDate.slice(8, 10)}/${s.robotSyncMeta.plannedReadmitDate.slice(5, 7)}` : '';
 
         // Group 3: robot always shows full block; standard shows only when relevant
-        const showGroup3 = isRobot || Boolean(s.isFirstCase) || hasRobotLink || isApprovalEnabled;
+        const isAfter16h = s.surgeryType === 'yeucau' && Boolean(s.isAfter16h);
+        const showGroup3 = isRobot || Boolean(s.isFirstCase) || isAfter16h || hasRobotLink || isApprovalEnabled;
 
         // Assist rows (preserve surgery-detail-label compatibility + 2x2 visual grid for Robot)
         const assistRowsHtml = isRobot ? `
@@ -1029,6 +1046,7 @@ const SurgeryPage = {
                         <span class="surgery-type-badge" style="background:${typeInfo.color};color:${typeInfo.onColor}">${typeInfo.label}</span>
                         <span class="cdm-pill">${Utils.escapeHtml(approachLabel)}</span>
                         ${(!isRobot && s.isFirstCase) ? '<span class="cdm-pill is-accent">Ca 1 · Đầu giờ</span>' : ''}
+                        ${isAfter16h ? '<span class="cdm-pill surg-after16h-badge" title="Mổ yêu cầu sau 16 giờ">&gt;16g</span>' : ''}
                         ${rInfo.isRobot ? `<span class="surg-robot-sys-badge ${rCls}">🤖 ${Utils.escapeHtml(rFullTxt)}</span>` : ''}
                         ${(isRobot && wardRoomVal) ? `<span class="cdm-pill">🏥 ${this._formatWardRoom(wardRoomVal)}</span>` : ''}
                     </div>
@@ -1083,6 +1101,10 @@ const SurgeryPage = {
                         ${(!isRobot && s.isFirstCase) ? `<div class="cdm-row surgery-detail-row">
                             <div class="cdm-label surgery-detail-label">Ca 1 đầu giờ</div>
                             <div class="cdm-value surgery-detail-value"><span class="cdm-pill is-accent">Có · Xếp ưu tiên đầu giờ</span></div>
+                        </div>` : ''}
+                        ${isAfter16h ? `<div class="cdm-row surgery-detail-row">
+                            <div class="cdm-label surgery-detail-label">Khung giờ</div>
+                            <div class="cdm-value surgery-detail-value"><span class="surg-after16h-badge">&gt;16g</span> <span class="cdm-submeta">Mổ yêu cầu sau 16 giờ</span></div>
                         </div>` : ''}
                         ${isRobot ? `
                         <div class="cdm-row surgery-detail-row">
@@ -3070,6 +3092,11 @@ const SurgeryPage = {
         const rawSlot = String(s.robotCaseSlot || (s.robotSyncMeta && s.robotSyncMeta.caseSlot) || '').trim();
         const slot = ['Ca 1', 'Ca 2', 'Ca 3'].includes(rawSlot) ? rawSlot : '';
         return { isRobot: true, sys, sysLabel, slot };
+    },
+
+    _renderAfter16hBadge(s) {
+        if (!s || s.surgeryType !== 'yeucau' || !s.isAfter16h) return '';
+        return '<span class="surg-after16h-badge" title="Mổ yêu cầu sau 16 giờ">&gt;16g</span>';
     },
 
     _renderRobotSystemSlotBadge(s) {
@@ -6476,6 +6503,9 @@ const SurgeryPage = {
                 const firstCaseBadge = (!rInfo.isRobot && s.isFirstCase)
                     ? `<span style="background:#e0f2fe;color:#0c4a6e;border:1px solid #7dd3fc;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap">Ca đầu</span>`
                     : '';
+                const after16hBadge = (s.surgeryType === 'yeucau' && s.isAfter16h)
+                    ? `<span style="background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe;padding:1px 6px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap">&gt;16g</span>`
+                    : '';
                 const mainSurgeonHtml = `<div style="font-weight:700;color:#0f172a">${Utils.escapeHtml(Utils.getStaffName(s.mainSurgeon) || '—')}</div>`;
                 let assistHtml = '';
                 if (rInfo.isRobot) {
@@ -6499,7 +6529,7 @@ const SurgeryPage = {
                     : '';
                 rows += `<tr style="background:${bgColor};border-bottom:1px solid #cbd5e1">
                     <td style="padding:12px 10px;text-align:center;font-weight:700;color:#000;font-size:14px">${i + 1}</td>
-                    <td style="padding:12px 10px;width:245px;min-width:235px;font-size:13.5px;line-height:1.32;letter-spacing:-0.01em;word-break:normal;overflow-wrap:break-word;hyphens:none"><strong style="color:#000">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</strong><div style="margin-top:3px;font-size:12px;color:#475569;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>${Utils.escapeHtml(String(s.birthYear || '—'))} · <span style="color:${genderColor}">${Utils.escapeHtml(genderLabel)}</span></span>${firstCaseBadge}</div></td>
+                    <td style="padding:12px 10px;width:245px;min-width:235px;font-size:13.5px;line-height:1.32;letter-spacing:-0.01em;word-break:normal;overflow-wrap:break-word;hyphens:none"><strong style="color:#000">${Utils.escapeHtml(Utils.normalizePatientName(s.patientName || ''))}</strong><div style="margin-top:3px;font-size:12px;color:#475569;font-weight:600;display:flex;align-items:center;gap:6px;flex-wrap:wrap"><span>${Utils.escapeHtml(String(s.birthYear || '—'))} · <span style="color:${genderColor}">${Utils.escapeHtml(genderLabel)}</span></span>${firstCaseBadge}${after16hBadge}</div></td>
                     <td style="padding:12px 10px;font-size:13px;color:#0a1628;font-weight:600">${Utils.escapeHtml(s.diagnosis || '—')}</td>
                     <td style="padding:12px 10px;font-size:13px;color:#111;font-style:italic">${Utils.escapeHtml(s.method || '—')}</td>
                     <td style="padding:12px 10px;text-align:center"><span style="background:${typeInfo.color};color:${typeInfo.onColor};padding:4px 12px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap">${Utils.escapeHtml(typeInfo.label)}</span>${rExportSub ? `<div style="margin-top:4px;font-size:11px;font-weight:700;color:#1e3a5f;white-space:nowrap">${Utils.escapeHtml(rExportSub)}</div>` : ''}</td>

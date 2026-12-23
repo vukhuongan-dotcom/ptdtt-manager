@@ -421,6 +421,25 @@
     border-color: var(--ds-warn-border);
   }
 
+  .ds-doc-tile.is-after16h-req {
+    border-color: var(--ds-info-border);
+    background-color: var(--ds-accent-primary-soft);
+  }
+
+  .ds-doc-tile.is-after16h-req .ds-doc-meta {
+    color: var(--ds-info-text);
+  }
+
+  .ds-doc-tile.is-after16h-req[aria-pressed="true"] {
+    background-color: var(--ds-accent-primary);
+    border-color: var(--ds-accent-primary);
+    color: var(--ds-text-inverse);
+  }
+
+  .ds-doc-tile.is-after16h-req[aria-pressed="true"] .ds-doc-meta {
+    color: var(--ds-text-inverse);
+  }
+
   .ds-doc-tile:disabled {
     cursor: not-allowed;
     opacity: 0.62;

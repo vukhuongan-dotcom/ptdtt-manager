@@ -45,6 +45,11 @@
 .cdm-hero-pills{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .cdm-pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:.8rem;font-weight:600;line-height:1.35;background:var(--ds-bg-surface);color:var(--ds-text-secondary);border:1px solid var(--ds-border-hairline);white-space:nowrap}
 .cdm-pill.is-accent{background:var(--ds-info-bg);color:var(--ds-info-text);border-color:var(--ds-info-border)}
+.surg-after16h-badge{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:var(--ds-accent-primary-soft);color:var(--ds-info-text);border:1px solid var(--ds-border-hairline);font-size:.7rem;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1;white-space:nowrap;flex-shrink:0;vertical-align:middle}
+[data-theme="dark"] .surg-after16h-badge{background:var(--ds-accent-primary-soft);color:var(--ds-info-text);border-color:var(--ds-border-strong)}
+.surgery-week-grid .surgery-card-compact-row .surg-after16h-badge{margin-left:3px;position:relative;top:-1px}
+.cdm-pill.surg-after16h-badge{background:var(--ds-accent-primary-soft);color:var(--ds-info-text);border-color:var(--ds-border-hairline);font-size:.76rem;padding:2px 8px}
+[data-theme="dark"] .cdm-pill.surg-after16h-badge{background:var(--ds-accent-primary-soft);color:var(--ds-info-text);border-color:var(--ds-border-strong)}
 .cdm-gender-pill.is-male{background:var(--ds-info-bg);color:var(--ds-info-text);border-color:var(--ds-info-border)}
 .cdm-gender-pill.is-female{background:var(--ds-danger-bg);color:var(--ds-danger-text);border-color:var(--ds-danger-border)}
 .cdm-gender-pill.is-unknown{background:var(--ds-bg-surface);color:var(--ds-text-muted);border-color:var(--ds-border-hairline)}

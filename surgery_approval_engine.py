@@ -1272,6 +1272,114 @@ def validate_robot_assistants_and_conflicts(
     return norm_ids
 
 
+def validate_after16h_and_duty_conflicts(db: dict, rec: dict, old_rec: dict | None = None) -> None:
+    """Enforce >16g policy and Trực Khoa hard blocks for POST/PATCH /api/surgeries."""
+    stype = str(rec.get("surgeryType") or "chuongtrinh").strip().lower()
+    is_after_16h = bool(rec.get("isAfter16h"))
+    is_first_case = bool(rec.get("isFirstCase"))
+    sdate = str(rec.get("date") or "").strip().split("T")[0]
+
+    if is_after_16h and stype != "yeucau":
+        raise ApprovalEngineError(
+            422,
+            "AFTER16H_ONLY_YEUCAU",
+            "Nhãn >16g chỉ áp dụng cho ca Mổ Yêu cầu.",
+        )
+
+    if is_after_16h and is_first_case:
+        raise ApprovalEngineError(
+            422,
+            "AFTER16H_FIRST_CASE_CONFLICT",
+            "Ca mổ >16g không được đồng thời là Ca đầu tiên trong ngày.",
+        )
+
+    if old_rec is not None:
+        watch_fields = (
+            "date",
+            "surgeryType",
+            "approachType",
+            "mainSurgeon",
+            "assistSurgeon1",
+            "assistSurgeon2",
+            "assistSurgeon3",
+            "assistSurgeon4",
+            "isAfter16h",
+            "isFirstCase",
+        )
+        changed = False
+        for fld in watch_fields:
+            old_v = old_rec.get(fld)
+            new_v = rec.get(fld)
+            if fld in ("isAfter16h", "isFirstCase"):
+                if bool(old_v) != bool(new_v):
+                    changed = True
+                    break
+            elif fld == "date":
+                if str(old_v or "").strip().split("T")[0] != str(new_v or "").strip().split("T")[0]:
+                    changed = True
+                    break
+            elif fld == "surgeryType":
+                if str(old_v or "chuongtrinh").strip().lower() != str(new_v or "chuongtrinh").strip().lower():
+                    changed = True
+                    break
+            else:
+                if (old_v or None) != (new_v or None):
+                    changed = True
+                    break
+        if not changed:
+            return
+
+    if not is_valid_iso_date(sdate):
+        return
+
+    duty = get_duty_staff_for_date(db, sdate)
+    tk_set = duty.get("trucKhoa") or set()
+    if not tk_set:
+        return
+
+    main_raw = rec.get("mainSurgeon")
+    main_id = int(main_raw) if is_pos_int(main_raw) else None
+    if main_id is not None and main_id in tk_set:
+        main_name = resolve_staff_name_by_id(db, main_id) or f"BS #{main_id}"
+        if stype == "yeucau":
+            if not is_after_16h:
+                raise ApprovalEngineError(
+                    422,
+                    "TRUC_KHOA_REQUIRES_AFTER16H",
+                    f"PTV chính ({main_name}) đang trực khoa ngày {sdate}. Ca Mổ Yêu cầu bắt buộc gắn nhãn >16g và tắt Ca đầu tiên.",
+                )
+        else:
+            raise ApprovalEngineError(
+                422,
+                "MAIN_SURGEON_TRUC_KHOA_CONFLICT",
+                f"PTV chính ({main_name}) đang có lịch Trực Khoa ngày {sdate}. Không thể xếp ca mổ không phải Yêu cầu.",
+            )
+
+    assist_conflicts = []
+    for idx in range(1, 5):
+        ak = f"assistSurgeon{idx}"
+        av = rec.get(ak)
+        aid = int(av) if is_pos_int(av) else None
+        if aid is not None and aid in tk_set:
+            a_name = resolve_staff_name_by_id(db, aid) or f"BS #{aid}"
+            assist_conflicts.append({
+                "slot": idx,
+                "staffId": aid,
+                "staffName": a_name,
+                "dutyType": "Trực khoa",
+                "date": sdate,
+                "dayKey": duty.get("dayKey"),
+            })
+    if assist_conflicts:
+        summary_txt = ", ".join(f"Phụ {c['slot']}: {c['staffName']}" for c in assist_conflicts)
+        raise ApprovalEngineError(
+            422,
+            "ASSIST_SURGEON_TRUC_KHOA_CONFLICT",
+            f"Xung đột lịch Trực Khoa ngày {sdate}: {summary_txt}. Bác sĩ phụ mổ không được trùng ngày Trực Khoa.",
+            {"conflicts": assist_conflicts, "conflictType": "ASSIST_SURGEON_TRUC_KHOA_CONFLICT"},
+        )
+
+
 def resolve_robot_case_slot(rec: dict | None, *, fallback_first_case: bool = True) -> str:
     """Resolve effective Robot slot ('Ca 1', 'Ca 2', 'Ca 3', or '') from surgery/robotCase record."""
     if not isinstance(rec, dict):
@@ -5073,6 +5181,8 @@ def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
         r.pop(alias, None)
 
     if old_rec is not None:
+        if "isAfter16h" not in r and "isAfter16h" in old_rec:
+            r["isAfter16h"] = bool(old_rec.get("isAfter16h"))
         if "robotSystem" not in r and "robotSystem" in old_rec:
             r["robotSystem"] = old_rec.get("robotSystem")
         if "robotCaseSlot" not in r and "robotCaseSlot" in old_rec:
@@ -5091,6 +5201,8 @@ def normalize_surgery_aliases(new_rec: dict, old_rec: dict = None) -> dict:
                 r[ak] = None
             elif isinstance(av, str) and av.strip().isdigit():
                 r[ak] = int(av.strip()) or None
+
+    r["isAfter16h"] = bool(r.get("isAfter16h"))
 
     if is_pos_int(r.get("mainSurgeon")):
         r["mainSurgeonStaffId"] = int(r["mainSurgeon"])
@@ -6034,6 +6146,7 @@ def prepare_single_surgery_create(
 
     fresh = initialize_new_surgery_record(raw_clean, catalog, db)
     _normalize_and_guard_unlinked_weekly_robot(fresh, None, db, user=user, r_cfg=r_cfg)
+    validate_after16h_and_duty_conflicts(db, fresh, old_rec=None)
 
     surgeries = db.get("surgeries") or []
     validate_and_assign_episode_identity(
@@ -6156,6 +6269,8 @@ def prepare_single_surgery_patch(
 
     uname = str((user or {}).get("username") or (user or {}).get("sub") or "unknown")
     merged["updatedBy"] = uname
+
+    validate_after16h_and_duty_conflicts(db, merged, old_rec=old_r)
 
     surgeries = db.get("surgeries") or []
     validate_and_assign_episode_identity(

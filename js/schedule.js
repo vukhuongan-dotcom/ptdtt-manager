@@ -744,10 +744,40 @@ const SchedulePage = {
         return `${baseName}${absTag}${symbol}`;
     },
 
-    checkScheduleConflicts(positions, noteItems = []) {
+    checkScheduleConflicts(positions, noteItems = [], weekKeyOverride = null) {
         if (!positions) return [];
         const days = DAYS;
         const dayNames = { T2: 'Thứ 2', T3: 'Thứ 3', T4: 'Thứ 4', T5: 'Thứ 5', T6: 'Thứ 6', T7: 'Thứ 7', CN: 'Chủ nhật' };
+        const effWeekKey = (weekKeyOverride && /^\d{4}-\d{2}-\d{2}$/.test(String(weekKeyOverride)))
+            ? String(weekKeyOverride)
+            : ((typeof this.getWeekKey === 'function' && typeof this.getWeekDates === 'function')
+                ? this.getWeekKey(this.getWeekDates(this.weekOffset || 0))
+                : '');
+        const dayIsoByKey = {};
+        if (effWeekKey && /^\d{4}-\d{2}-\d{2}$/.test(effWeekKey)) {
+            const parts = effWeekKey.split('-').map(n => parseInt(n, 10));
+            days.forEach((dk, idx) => {
+                const dObj = new Date(parts[0], parts[1] - 1, parts[2] + idx);
+                const yy = dObj.getFullYear();
+                const mm = String(dObj.getMonth() + 1).padStart(2, '0');
+                const dd = String(dObj.getDate()).padStart(2, '0');
+                dayIsoByKey[dk] = `${yy}-${mm}-${dd}`;
+            });
+        }
+        const allSurgeries = (typeof Store !== 'undefined' && typeof Store.getSurgeries === 'function')
+            ? (Store.getSurgeries() || [])
+            : ((typeof Store !== 'undefined' && Store.data && Array.isArray(Store.data.surgeries))
+                ? Store.data.surgeries
+                : ((typeof SurgeryPage !== 'undefined' && typeof SurgeryPage.getAllSurgeries === 'function')
+                    ? (SurgeryPage.getAllSurgeries() || [])
+                    : []));
+        const surgeriesByDate = {};
+        for (const s of allSurgeries) {
+            if (!s || s.isTestSandboxCase || !s.date) continue;
+            const sd = String(s.date).split('T')[0];
+            if (!surgeriesByDate[sd]) surgeriesByDate[sd] = [];
+            surgeriesByDate[sd].push(s);
+        }
         const posLabels = {
             trucKhoa: 'Trực Khoa',
             sieuAm: 'Siêu âm',
@@ -881,6 +911,43 @@ const SchedulePage = {
                     });
                 }
 
+                // Quy tắc 6 (Cảnh báo mềm ngược): BS Trực Khoa đang có ca mổ trong giờ hoặc phụ mổ trong Lịch mổ tuần
+                const dayIso = dayIsoByKey[d];
+                const daySurgs = (tkDuties.length > 0 && dayIso) ? (surgeriesByDate[dayIso] || []) : [];
+                if (tkDuties.length > 0 && daySurgs.length > 0) {
+                    const hitReasons = [];
+                    let hasNonAfter16hYc = false;
+                    for (const s of daySurgs) {
+                        const sType = String(s.surgeryType || 'chuongtrinh').toLowerCase();
+                        const isMain = Number(s.mainSurgeon) === sid;
+                        const isAssist = [s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4]
+                            .some(aid => Number(aid) === sid);
+                        const isAllowedYcAfter16h = (isMain && sType === 'yeucau' && Boolean(s.isAfter16h));
+                        if (isMain && !isAllowedYcAfter16h) {
+                            if (sType === 'yeucau') hasNonAfter16hYc = true;
+                            const lbl = (typeof SURGERY_TYPES !== 'undefined' && SURGERY_TYPES[sType]) ? SURGERY_TYPES[sType].label : sType;
+                            hitReasons.push(`PTV chính ca ${lbl}${sType === 'yeucau' ? ' (chưa gắn >16g)' : ''}`);
+                        } else if (isAssist) {
+                            const lbl = (typeof SURGERY_TYPES !== 'undefined' && SURGERY_TYPES[sType]) ? SURGERY_TYPES[sType].label : sType;
+                            hitReasons.push(`BS phụ ca ${lbl}`);
+                        }
+                    }
+                    if (hitReasons.length > 0) {
+                        const hint = hasNonAfter16hYc ? ' — nếu mổ sau 16h hãy gắn nhãn >16g ở Lịch mổ tuần.' : '';
+                        conflicts.push({
+                            kind: 'truc_khoa_surgery_conflict',
+                            ruleLabel: 'Trực Khoa trùng Ca mổ trong giờ',
+                            day: d,
+                            dayName: dayNames[d],
+                            staffId: sid,
+                            staffName,
+                            duties: tkDuties,
+                            isHardBlock: false,
+                            details: `${tkDuties.map(x => x.shortLabel).join(' & ')} — đã có ${hitReasons.length} ca (${hitReasons.slice(0, 2).join('; ')}${hitReasons.length > 2 ? '; ...' : ''})${hint}`,
+                        });
+                    }
+                }
+
                 // Quy tắc 5 (Cảnh báo mềm nổi bật): Vắng mặt theo Thẻ Ghi chú nhưng còn tên ở vị trí lịch
                 if (Array.isArray(noteItems) && noteItems.length > 0) {
                     duties.forEach(duty => {
@@ -948,7 +1015,7 @@ const SchedulePage = {
         });
 
         const notesState = this._getEffectiveNotesState(weekKey, schedule);
-        const activeConflicts = this.checkScheduleConflicts(effectivePositions, notesState.noteItems);
+        const activeConflicts = this.checkScheduleConflicts(effectivePositions, notesState.noteItems, weekKey);
         const dirtyCellSet = this._getDirtyCellKeys(weekKey, schedule, effectivePositions);
         const dirtyCount = isDirty ? (dirtyCellSet.size || (this._dirtyNotesByWeek?.[weekKey] ? 1 : 0)) : 0;
         const absNotesCount = (notesState.noteItems || []).filter(it => it && it.isAbsence !== false).length;
@@ -1274,12 +1341,15 @@ const SchedulePage = {
         const hardCount = conflicts.filter(c => c.isHardBlock).length;
         const absCount = conflicts.filter(c => c.kind === 'absent_note_violation').length;
         const bvCount = conflicts.filter(c => c.kind === 'truc_bv_mo').length;
+        const surgCount = conflicts.filter(c => c.kind === 'truc_khoa_surgery_conflict').length;
         const itemsHtml = conflicts.map(c => {
             const tagHtml = c.isHardBlock
                 ? '<strong style="color:#b91c1c">[CẤM LƯU 🛑]</strong>'
                 : (c.kind === 'absent_note_violation'
                     ? '<strong style="color:#c2410c">[VẮNG MẶT ⚠]</strong>'
-                    : '<span style="color:#b45309">[CẢNH BÁO *]</span>');
+                    : (c.kind === 'truc_khoa_surgery_conflict'
+                        ? '<span style="color:#3730a3">[TRÙNG CA MỔ *]</span>'
+                        : '<span style="color:#b45309">[CẢNH BÁO *]</span>'));
             const clearBtns = isAdmin
                 ? (c.duties || []).map(dt => `
                     <button type="button" class="sched-conflict-clear-btn" data-clear-pos="${dt.posKey}" data-clear-cell="${dt.cellKey}" onclick="SchedulePage.quickClearConflictCell('${dt.posKey}', '${dt.cellKey}')" title="Gỡ ${this._escapeNoteHtml(c.staffName)} khỏi ${this._escapeNoteHtml(dt.shortLabel)}">✕ Gỡ ${this._escapeNoteHtml(dt.shortLabel)}</button>
@@ -1302,6 +1372,8 @@ const SchedulePage = {
             subMsg = `⚠️ Có ${absCount} trường hợp trùng lịch vắng theo Ghi chú và ${bvCount} trường hợp Trực BV trùng Mổ (*). Hệ thống sẽ hỏi xác nhận trước khi lưu.`;
         } else if (absCount > 0) {
             subMsg = `⚠️ Phát hiện nhân sự đang vắng theo Ghi chú nhưng còn tên ở vị trí lịch. Có thể bấm "✕ Gỡ" ngay tại đây hoặc xác nhận giữ nguyên khi Lưu.`;
+        } else if (surgCount > 0) {
+            subMsg = `⚠️ Có ${surgCount} trường hợp Trực Khoa trùng ca mổ trong giờ / phụ mổ trên Lịch mổ tuần (ca Yêu cầu đã gắn >16g không bị cảnh báo).`;
         } else {
             subMsg = '⚠️ Trực BV trùng với Lịch mổ: Đã đánh dấu (*) cảnh báo nhưng vẫn cho phép lưu lịch.';
         }
@@ -1769,7 +1841,7 @@ const SchedulePage = {
         Modal.close();
         App.renderCurrentPage();
 
-        const conflicts = this.checkScheduleConflicts(livePositions, curState.noteItems);
+        const conflicts = this.checkScheduleConflicts(livePositions, curState.noteItems, weekKey);
         const absViol = conflicts.filter(c => c.kind === 'absent_note_violation');
         if (absViol.length > 0) {
             Toast.warning(`⚠️ Phát hiện ${absViol.length} vị trí trong bảng đang trùng với lịch vắng — bấm "✕ Gỡ" trên cảnh báo để xóa nhanh!`);
@@ -2070,7 +2142,7 @@ const SchedulePage = {
         });
         const schedule = this.getScheduleData(weekKey);
         const notesState = this._getEffectiveNotesState(weekKey, schedule);
-        const conflicts = this.checkScheduleConflicts(currentPositions, notesState.noteItems);
+        const conflicts = this.checkScheduleConflicts(currentPositions, notesState.noteItems, weekKey);
 
         const slotsHtml = [];
         for (let slot = 0; slot < pos.slots; slot++) {
@@ -2254,7 +2326,7 @@ const SchedulePage = {
         const schedule = this.getScheduleData(weekKey);
         const notesState = this._getEffectiveNotesState(weekKey, schedule);
         const noteItems = notesState.noteItems || [];
-        const conflicts = this.checkScheduleConflicts(currentPositions, noteItems);
+        const conflicts = this.checkScheduleConflicts(currentPositions, noteItems, weekKey);
         const isAdmin = this.canEditSchedule(weekKey);
 
         document.querySelectorAll('.schedule-select').forEach(sel => {
@@ -2376,7 +2448,11 @@ const SchedulePage = {
                 <p style="font-size:0.85rem;color:var(--text-secondary);margin-bottom:14px;line-height:1.5">${introText}</p>
                 <div style="background:var(--bg-tertiary);border:1px solid var(--border);border-radius:10px;padding:14px 16px;max-height:280px;overflow-y:auto">
                     ${conflicts.map(c => {
-                        const badgeText = c.isHardBlock ? `🛑 ${c.ruleLabel || 'Cấm lưu'}` : (c.kind === 'absent_note_violation' ? '⚠ Vắng theo Ghi chú' : 'Trùng mổ/trực *');
+                        const badgeText = c.isHardBlock
+                            ? `🛑 ${c.ruleLabel || 'Cấm lưu'}`
+                            : (c.kind === 'absent_note_violation'
+                                ? '⚠ Vắng theo Ghi chú'
+                                : (c.kind === 'truc_khoa_surgery_conflict' ? 'Trùng ca mổ trong giờ' : 'Trùng mổ/trực *'));
                         const clearBtns = (c.duties || []).map(dt => `
                             <button type="button" class="sched-conflict-clear-btn" onclick="Modal.close();SchedulePage.quickClearConflictCell('${dt.posKey}', '${dt.cellKey}')">✕ Gỡ ${this._escapeNoteHtml(dt.shortLabel)}</button>
                         `).join('');
@@ -2416,7 +2492,7 @@ const SchedulePage = {
         const notesEl = document.getElementById('schedule-notes');
         if (notesEl) notesState.freeNotes = notesEl.value || '';
 
-        const conflicts = this.checkScheduleConflicts(positions, notesState.noteItems);
+        const conflicts = this.checkScheduleConflicts(positions, notesState.noteItems, weekKey);
         const hardBlocks = conflicts.filter(c => c.isHardBlock);
         const softWarnings = conflicts.filter(c => !c.isHardBlock);
 
