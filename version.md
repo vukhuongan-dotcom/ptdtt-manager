@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612231250` (`BUG-382`, 2026-12-23): Khắc phục lỗi **stale `.gz` sidecar** trên VPS Nginx (`gzip_static on;` + `Cache-Control: immutable`) khiến trình duyệt/iPhone PWA nhận bản `js/unified-surgery-form.js.gz` cũ từ `22/12/2026 17:57` (chưa có `FEAT-379`/`FEAT-381`, vẫn khóa BS Phạm Vĩnh Phú trên Mổ Yêu cầu): tạo `scripts/rebuild_static_gzip.sh` tái tạo 100% sidecar `.gz` kèm kiểm tra parity SHA-256 (fail-closed) và `chown ptdtt:www-data`; làm rõ nhãn `Khóa: Trực Khoa (chỉ mở Mổ Yêu cầu >16g)` tại `js/unified-surgery-form.js`; đẩy tiến 4 tem bản dựng để phá cache `immutable` và cập nhật `ptdtt-deploy.md` (bắt buộc chạy script + kiểm chứng `curl --compressed`).
 - `v2612231233` (`FEAT-381`, 2026-12-23): Thu hẹp lại chính sách mở khóa **PTV chính trùng ngày Trực khoa** **chỉ áp dụng cho Mổ Yêu cầu (`yeucau`)** kèm tự động bật & khóa badge nhẹ nhàng **`>16g`** (tắt `Ca đầu tiên`, xếp cuối ngày); khôi phục chặn cứng `Chương trình`, `Bán khẩn`, `Robot` và toàn bộ BS phụ (`assist1`, Phụ 1–4 Robot) cùng 5 mã lỗi Backend `HTTP 422` (`AFTER16H_ONLY_YEUCAU`, `AFTER16H_FIRST_CASE_CONFLICT`, `TRUC_KHOA_REQUIRES_AFTER16H`, `MAIN_SURGEON_TRUC_KHOA_CONFLICT`, `ASSIST_SURGEON_TRUC_KHOA_CONFLICT`); đồng bộ `js/onboarding.js`, `huong_dan_bao_cao.html` và đẩy tiến tem bản dựng.
 - `v2612231228` (`FEAT-380`, 2026-12-23): Mở khóa **tất cả PTV chính (`mainSurgeon`)** trùng ngày **Trực khoa** cho **mọi loại mổ** (`Chương trình`, `Yêu cầu`, `Bán khẩn`, `Robot`) với điều kiện tự động bật & khóa badge nhẹ nhàng **`>16g`** (tự tắt `Ca đầu tiên`, khóa `Ca 1` trên Robot và xếp toàn bộ ca `>16g` xuống cuối ngày); giữ nguyên khóa cứng Trực khoa đối với **toàn bộ BS phụ** (`assist1`, Phụ 1–4 Robot) và cặp `Trực Khoa ↔ Mổ` trên Phân công tuần; cập nhật `surgery_approval_engine.py` (bỏ `AFTER16H_ONLY_YEUCAU`, áp dụng `TRUC_KHOA_REQUIRES_AFTER16H` cho mọi loại mổ), `js/surgery.js`, `js/schedule.js`, `js/onboarding.js` và `huong_dan_bao_cao.html`.
 - `v2612231144` (`FEAT-379`, 2026-12-23): Cho phép ngoại lệ **PTV chính** trên ca **Mổ Yêu cầu (`yeucau`)** mổ trùng ngày **Trực khoa** với điều kiện bắt buộc tự động bật & khóa badge nhẹ nhàng **`>16g`** (tự tắt & khóa **Ca đầu tiên**; giữ chặn cứng Chương trình/Bán khẩn/Robot và toàn bộ BS phụ `assist1`, Phụ 1–4 Robot); hiển thị đồng bộ badge `>16g` trên **Lịch mổ tuần** (Desktop/Mobile), **Chi tiết ca mổ** và **ảnh PNG** (dùng `<span>` bảo toàn 1 `<strong>`/dòng); xếp toàn bộ ca `>16g` xuống **cuối ngày**; bổ sung **cảnh báo mềm ngược** trên tab **Phân công tuần** (`js/schedule.js`, không cảnh báo ca `yeucau` đã gắn `>16g`); khóa cưỡng chế 2 lớp **Frontend + Backend `HTTP 422`** (5 mã lỗi tường minh tại `surgery_approval_engine.py`, bảo toàn sửa ca lịch sử); đồng bộ `js/onboarding.js` và `huong_dan_bao_cao.html`.
@@ -28,7 +29,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612231233`
+> 📌 **Current Build Stamp:** `2612231250`
 
 ---
 
@@ -80,6 +81,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Stale .gz sidecar trên VPS bị Nginx gzip_static phát đè gây kẹt bản JS/CSS cũ (`[BUG-382]`, build `v2612231250`).
 - Khắc phục lỗi tự đăng xuất không đúng hạn 15 phút trên Desktop và PWA di động (`[BUG-378]`, build `v2612222034`).
 - BUG-368 (Phương án A): Bật renotify cho thông báo gộp dedup_*, cắt hoàn toàn tiếng chuông phát muộn khi đăng nhập hoặc quay lại app từ màn hình khóa, sửa AudioContext suspended oscillator và cập nhật hướng dẫn iOS/Android (`[BUG-368]`, commit `cbe4984`, build `v2612221317`).
 - BUG-370 (P0): Khắc phục lỗi không lưu được ca mổ trùng Họ tên & Năm sinh 365 ngày; đồng bộ schema duplicateOverride, tương thích ngược legacy PWA và thêm nút chọn hướng xử lý 1 chạm ngay trên banner lỗi 409 ở Bước 3 (`[BUG-370]`, commit `6f04dc3`, build `v2612220902`).

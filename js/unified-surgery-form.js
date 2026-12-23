@@ -2401,7 +2401,7 @@
                     tags.push('Ưu tiên ngày');
                 }
                 if (allowTkAfter16h) tags.push('Trực Khoa · Bắt buộc >16g');
-                else if (isTK) tags.push('Khóa: Trực Khoa');
+                else if (isTK) tags.push('Khóa: Trực Khoa (chỉ mở Mổ Yêu cầu >16g)');
                 if (isTB) tags.push('Cảnh báo: Trực BV');
                 var extraCls = allowTkAfter16h ? ' is-after16h-req' : (isTB ? ' is-warn' : '');
                 return '<button type="button" class="ds-doc-tile' + extraCls + '" data-usf-main="' + d.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (isDisabled ? ' disabled' : '') + '>' +

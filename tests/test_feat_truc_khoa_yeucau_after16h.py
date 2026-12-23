@@ -222,7 +222,7 @@ class _IsolatedEnv:
         self.headers = {
             "Authorization": f"Bearer {self.token}",
             "Content-Type": "application/json",
-            "X-Client-Build": "2612231233",
+            "X-Client-Build": "2612231250",
         }
         self.port = _free_port()
         self.httpd = make_server("127.0.0.1", self.port, self.app, threaded=True)
@@ -268,7 +268,7 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
             "mainSurgeon": self.env.free_main_id,
             "assistSurgeon1": self.env.free_assist_id,
             "notes": "",
-            "_clientBuild": 2612231233,
+            "_clientBuild": 2612231250,
         }
         p.update(overrides)
         return p
