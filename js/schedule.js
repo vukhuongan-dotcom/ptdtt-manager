@@ -57,6 +57,9 @@ const SchedulePage = {
         const body = document.getElementById('sched-status-strip-body');
         const btn = document.getElementById('sched-status-strip-toggle');
         if (body) body.classList.toggle('is-collapsed', this._statusStripCollapsed);
+        if (!this._statusStripCollapsed && body && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.animateReveal === 'function') {
+            MotionPrimitives.animateReveal(body);
+        }
         if (btn) {
             btn.setAttribute('aria-expanded', this._statusStripCollapsed ? 'false' : 'true');
             btn.textContent = this._statusStripCollapsed ? '▾ Chi tiết' : '▴ Thu gọn';
@@ -67,7 +70,12 @@ const SchedulePage = {
         this._statusStripCollapsed = false;
         const body = document.getElementById('sched-status-strip-body');
         const btn = document.getElementById('sched-status-strip-toggle');
-        if (body) body.classList.remove('is-collapsed');
+        if (body) {
+            body.classList.remove('is-collapsed');
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.animateReveal === 'function') {
+                MotionPrimitives.animateReveal(body);
+            }
+        }
         if (btn) {
             btn.setAttribute('aria-expanded', 'true');
             btn.textContent = '▴ Thu gọn';
@@ -1547,6 +1555,10 @@ const SchedulePage = {
                 ta.select();
                 document.execCommand('copy');
                 document.body.removeChild(ta);
+            }
+            const copyBtn = (document.activeElement && document.activeElement.tagName === 'BUTTON') ? document.activeElement : null;
+            if (copyBtn && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.flashCopied === 'function') {
+                MotionPrimitives.flashCopied(copyBtn);
             }
             Toast.success('Đã chép nội dung ghi chú tuần!');
         } catch (_) {

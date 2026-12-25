@@ -238,7 +238,7 @@
                                         <div class="sstats-doc-name">${docNameEsc} ${extBadge}</div>
                                         <div class="sstats-doc-role">${docRoleEsc}</div>
                                         <div class="sstats-vol-row" title="Tỷ trọng ${sharePct}% tổng số ca toàn khoa">
-                                            <span class="sstats-vol-track"><span class="sstats-vol-fill" style="width:${relPct}%"></span></span>
+                                            <span class="sstats-vol-track"><span class="sstats-vol-fill" data-mp-bar-key="sstats:sum-vol-${docIdJs}" data-mp-bar-pct="${relPct}" style="width:${relPct}%"></span></span>
                                             <span class="sstats-vol-pct">${sharePct}%</span>
                                         </div>
                                     </div>
@@ -695,7 +695,7 @@
                                     <td class="sstats-td-num">
                                         <div class="sstats-pct-bar-cell">
                                             <span>${r.pct.toFixed(1)}%</span>
-                                            <span class="sstats-rank-track"><span class="sstats-rank-fill is-${esc(slug)}" style="width:${pctClamped}%"></span></span>
+                                            <span class="sstats-rank-track"><span class="sstats-rank-fill is-${esc(slug)}" data-mp-bar-key="sstats:sum-rank-${esc(slug)}" data-mp-bar-pct="${pctClamped}" style="width:${pctClamped}%"></span></span>
                                         </div>
                                     </td>
                                     <td class="sstats-td-num ${r.mo === 0 ? 'zero' : ''}">${r.mo}</td>
@@ -747,7 +747,7 @@
                                 <td class="sstats-td-num sstats-td-num-bold">
                                     <div class="sstats-pct-bar-cell">
                                         <span>${row.highPct.toFixed(1)}%</span>
-                                        <span class="sstats-rank-track"><span class="sstats-rank-fill is-high" style="width:${highPctClamped}%"></span></span>
+                                        <span class="sstats-rank-track"><span class="sstats-rank-fill is-high" data-mp-bar-key="sstats:sum-high-${esc(String(row.doctor.id))}" data-mp-bar-pct="${highPctClamped}" style="width:${highPctClamped}%"></span></span>
                                     </div>
                                 </td>
                             </tr>`;

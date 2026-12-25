@@ -479,12 +479,12 @@
                 ${hasCompare ? `
                 <div class="sstats-kpi-values">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : p1.total}</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-total-p1" data-mp-value="${p1.total}" data-mp-decimals="${p1.doctor.id === 'dept_avg' ? 1 : 0}">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : p1.total}</span>
                         <span class="sstats-kpi-sub">${esc(shortName1)}</span>
                     </div>
                     <div class="sstats-kpi-divider"></div>
                     <div class="sstats-kpi-val sstats-val-compare">
-                        <span class="sstats-kpi-num">${p2.doctor.id === 'dept_avg' ? p2.total.toFixed(1) : p2.total}</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-total-p2" data-mp-value="${p2.total}" data-mp-decimals="${p2.doctor.id === 'dept_avg' ? 1 : 0}">${p2.doctor.id === 'dept_avg' ? p2.total.toFixed(1) : p2.total}</span>
                         <span class="sstats-kpi-sub">${esc(shortName2)}</span>
                     </div>
                 </div>
@@ -494,7 +494,7 @@
                 ` : `
                 <div class="sstats-kpi-values single-val">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : `<span data-mp-num-key="sstats:cmp-total-p1">${p1.total}</span>`}</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-total-p1" data-mp-value="${p1.total}" data-mp-decimals="${p1.doctor.id === 'dept_avg' ? 1 : 0}">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : p1.total}</span>
                         ${(p1.doctor.id === 'dept_avg' || p1.doctor.id === 'dept_total') ? `<span class="sstats-kpi-sub">${p1.doctor.id === 'dept_avg' ? `Trung bình ${p1.benchmarkDocCount || 0} BS cơ hữu mổ chính` : `Toàn Khoa (${p1.total} ca)`}</span>` : ''}
                     </div>
                 </div>
@@ -514,12 +514,12 @@
                 ${hasCompare ? `
                 <div class="sstats-kpi-values">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.misPct.toFixed(1)}%</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-mis-p1" data-mp-value="${p1.misPct.toFixed(1)}" data-mp-decimals="1" data-mp-suffix="%">${p1.misPct.toFixed(1)}%</span>
                         <span class="sstats-kpi-sub">${p1.misCases} ca (NS: ${p1.noisoiCases} · Rb: ${p1.robotCases})</span>
                     </div>
                     <div class="sstats-kpi-divider"></div>
                     <div class="sstats-kpi-val sstats-val-compare">
-                        <span class="sstats-kpi-num">${p2.misPct.toFixed(1)}%</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-mis-p2" data-mp-value="${p2.misPct.toFixed(1)}" data-mp-decimals="1" data-mp-suffix="%">${p2.misPct.toFixed(1)}%</span>
                         <span class="sstats-kpi-sub">${p2.misCases} ca (NS: ${p2.noisoiCases} · Rb: ${p2.robotCases})</span>
                     </div>
                 </div>
@@ -529,7 +529,7 @@
                 ` : `
                 <div class="sstats-kpi-values single-val">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.misPct.toFixed(1)}%</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-mis-p1" data-mp-value="${p1.misPct.toFixed(1)}" data-mp-decimals="1" data-mp-suffix="%">${p1.misPct.toFixed(1)}%</span>
                         <span class="sstats-kpi-sub">${p1.misCases} ca (Nội soi: ${p1.noisoiCases} · Robot: ${p1.robotCases})</span>
                     </div>
                 </div>
@@ -549,12 +549,12 @@
                 ${hasCompare ? `
                 <div class="sstats-kpi-values">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.validDurCount > 0 ? `${p1.medianDur || p1.meanDur}p` : '—'}</span>
+                        <span class="sstats-kpi-num">${p1.validDurCount > 0 ? `<span data-mp-num-key="sstats:cmp-dur-p1" data-mp-value="${p1.medianDur || p1.meanDur}" data-mp-suffix="p">${p1.medianDur || p1.meanDur}p</span>` : '—'}</span>
                         <span class="sstats-kpi-sub">${esc(shortName1)} (Mẫu ${p1.validDurCount}/${p1.totalRaw})</span>
                     </div>
                     <div class="sstats-kpi-divider"></div>
                     <div class="sstats-kpi-val sstats-val-compare">
-                        <span class="sstats-kpi-num">${p2.validDurCount > 0 ? `${p2.medianDur || p2.meanDur}p` : '—'}</span>
+                        <span class="sstats-kpi-num">${p2.validDurCount > 0 ? `<span data-mp-num-key="sstats:cmp-dur-p2" data-mp-value="${p2.medianDur || p2.meanDur}" data-mp-suffix="p">${p2.medianDur || p2.meanDur}p</span>` : '—'}</span>
                         <span class="sstats-kpi-sub">${esc(shortName2)} (Mẫu ${p2.validDurCount}/${p2.totalRaw})</span>
                     </div>
                 </div>
@@ -564,7 +564,7 @@
                 ` : `
                 <div class="sstats-kpi-values single-val">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.validDurCount > 0 ? `${p1.medianDur || p1.meanDur}p` : '—'}</span>
+                        <span class="sstats-kpi-num">${p1.validDurCount > 0 ? `<span data-mp-num-key="sstats:cmp-dur-p1" data-mp-value="${p1.medianDur || p1.meanDur}" data-mp-suffix="p">${p1.medianDur || p1.meanDur}p</span>` : '—'}</span>
                         <span class="sstats-kpi-sub">${p1.validDurCount > 0 ? `Trung vị [IQR: ${p1.iqrDur.q1}–${p1.iqrDur.q3}p] · TB: ${p1.meanDur}p · Mẫu: ${p1.validDurCount}/${p1.totalRaw} (${p1.validDurCoveragePct}%)` : `Mẫu: 0/${p1.totalRaw} (0%)`}</span>
                     </div>
                 </div>
@@ -584,12 +584,12 @@
                 ${hasCompare ? `
                 <div class="sstats-kpi-values">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.yeucauPct.toFixed(0)}%</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-yc-p1" data-mp-value="${p1.yeucauPct.toFixed(0)}" data-mp-suffix="%">${p1.yeucauPct.toFixed(0)}%</span>
                         <span class="sstats-kpi-sub">YC: ${p1.electiveReq} · Robot: ${p1.typeRobot || 0}</span>
                     </div>
                     <div class="sstats-kpi-divider"></div>
                     <div class="sstats-kpi-val sstats-val-compare">
-                        <span class="sstats-kpi-num">${p2.yeucauPct.toFixed(0)}%</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-yc-p2" data-mp-value="${p2.yeucauPct.toFixed(0)}" data-mp-suffix="%">${p2.yeucauPct.toFixed(0)}%</span>
                         <span class="sstats-kpi-sub">YC: ${p2.electiveReq} · Robot: ${p2.typeRobot || 0}</span>
                     </div>
                 </div>
@@ -599,7 +599,7 @@
                 ` : `
                 <div class="sstats-kpi-values single-val">
                     <div class="sstats-kpi-val sstats-val-primary">
-                        <span class="sstats-kpi-num">${p1.yeucauPct.toFixed(0)}%</span>
+                        <span class="sstats-kpi-num" data-mp-num-key="sstats:cmp-yc-p1" data-mp-value="${p1.yeucauPct.toFixed(0)}" data-mp-suffix="%">${p1.yeucauPct.toFixed(0)}%</span>
                         <span class="sstats-kpi-sub">Yêu cầu: ${p1.electiveReq} ca · Chương trình: ${p1.electiveRoutine} ca</span>
                     </div>
                 </div>
@@ -929,7 +929,7 @@
                 </button>
 
                 ${isExpanded ? `
-                <div id="sstats-logbook-body" class="sstats-logbook-body">
+                <div id="sstats-logbook-body" class="sstats-logbook-body" data-mp-reveal="true">
                 <!-- THANH BỘ LỌC TÌM KIẾM NHANH (STICKY DESKTOP FILTER TOOLBAR) -->
                 <div class="sstats-filter-toolbar sstats-logbook-sticky-bar">
                     <div class="sstats-filter-search-row">

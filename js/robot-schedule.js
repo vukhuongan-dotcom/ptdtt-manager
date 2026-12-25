@@ -4133,6 +4133,10 @@
                     document.execCommand('copy');
                     document.body.removeChild(ta);
                 }
+                const copyBtn = (document.activeElement && document.activeElement.tagName === 'BUTTON') ? document.activeElement : null;
+                if (copyBtn && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.flashCopied === 'function') {
+                    MotionPrimitives.flashCopied(copyBtn);
+                }
                 notifyToast('Đã sao chép tóm tắt hồ sơ (không kèm SĐT).', 'success');
             } catch (err) {
                 notifyToast('Không thể sao chép tự động. Vui lòng thử lại.', 'error');

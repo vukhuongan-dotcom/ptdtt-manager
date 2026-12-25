@@ -204,7 +204,7 @@ const DashboardPage = {
                         </svg>
                     </div>
                 </div>
-                <div class="stat-value tnum">${(plans || []).filter(p => p.date && p.date.startsWith(today.slice(0, 7))).length}</div>
+                <div class="stat-value tnum" data-mp-num-key="dash:plans">${(plans || []).filter(p => p.date && p.date.startsWith(today.slice(0, 7))).length}</div>
                 <div class="stat-change">${this._ico('calendar', 13)} Lịch SHCM &amp; công tác khoa</div>
             </div>
         </div>

@@ -27,6 +27,9 @@
     var activeObservers = new Set(); // { host, ro, refresh }
     var lastPillRects = new Map();   // groupKey -> { x, y, w, h }
     var prevNumMap = new Map();      // numKey -> number
+    var prevBarMap = new Map();      // barKey -> number
+    var activeNumRafs = new Map();   // el -> { rafId, finalText }
+    var activeWaapiAnims = new Set(); // Animation
     var copyTimers = new WeakMap();
     var mutationObserver = null;
     var hydrateRaf = 0;
@@ -47,7 +50,11 @@
         { selector: '.rm-pod-pills', itemSelector: ':scope > .rm-pod-pill', style: 'bar', key: 'rm-pod-pills' },
         { selector: '.staff-subtabs', itemSelector: ':scope > .staff-subtab', style: 'bar', key: '' },
         { selector: '.sstats-view-tabs', itemSelector: ':scope > .sstats-view-tab', style: 'bar', key: 'sstats-view-tabs' },
+        { selector: '.sstats-period-tabs', itemSelector: ':scope > .sstats-period-btn', style: 'bar', key: 'sstats-period-tabs' },
+        { selector: '.sstats-dm-filter-pills', itemSelector: ':scope > .sstats-dm-pill', style: 'bar', key: '' },
+        { selector: '.sstats-dm-sort-bar', itemSelector: ':scope > .sstats-dm-sort-chip', style: 'bar', key: 'sstats-dm-sort' },
         { selector: '.sstats-dm-mobile-segbar', itemSelector: ':scope > .sstats-dm-mobile-segbtn', style: 'bar', key: 'sstats-dm-segbar' },
+        { selector: '.staff-filters', itemSelector: ':scope > button', style: 'bar', key: '' },
         { selector: '.pln-mobile-view-switch', itemSelector: ':scope > .pln-view-tab', style: 'bar', key: 'pln-view-switch' },
         { selector: '.rsch-filter-pills', itemSelector: ':scope > .rsch-pill-btn', style: 'bar', key: 'rsch-filter-pills' },
         { selector: '.conf-time-tabs', itemSelector: ':scope > .conf-time-tab', style: 'bar', key: 'conf-time-tabs' },
@@ -72,9 +79,33 @@
         root.style.setProperty('--mp-tempo', String(currentTempo));
     }
 
+    function stopAllTransientAnimations() {
+        activeNumRafs.forEach(function (rec, el) {
+            try {
+                if (typeof global.cancelAnimationFrame === 'function') global.cancelAnimationFrame(rec.rafId);
+            } catch (_) { /* ignore */ }
+            if (el && el.isConnected) {
+                el.textContent = rec.finalText;
+                el.setAttribute('data-mp-rendered', rec.finalText);
+                el.setAttribute('aria-label', rec.finalText);
+            }
+        });
+        activeNumRafs.clear();
+
+        activeWaapiAnims.forEach(function (anim) {
+            try {
+                anim.finish();
+            } catch (_) {
+                try { anim.cancel(); } catch (__) { /* ignore */ }
+            }
+        });
+        activeWaapiAnims.clear();
+    }
+
     function setReducedMotion(flag) {
         manualReduced = Boolean(flag);
         root.dataset.mpReducedMotion = manualReduced ? 'true' : 'false';
+        if (manualReduced) stopAllTransientAnimations();
         syncHighlights(document, true);
     }
 
@@ -82,6 +113,7 @@
         exportFrozen = Boolean(flag);
         root.classList.toggle('mp-export-freeze', exportFrozen);
         if (exportFrozen) {
+            stopAllTransientAnimations();
             syncHighlights(document, true);
         }
     }
@@ -318,82 +350,121 @@
     }
 
     /* ------------------------------------------------------------------------
-       M5. Sliding Number Odometer (animates ONLY when key value changes)
+       M5. Unified Sliding Number Interpolation (int + decimal/suffix, clean innerText)
+       Animates smoothly across digit-length changes (e.g. 3.199 -> 812 -> 0)
+       and decimal percentages (e.g. 60.6% -> 48.2%) with zero 0->N initial flicker.
        ------------------------------------------------------------------------ */
-    function parseViInt(text) {
-        var cleaned = String(text == null ? '' : text).replace(/[^\d]/g, '');
-        if (!cleaned) return null;
-        var n = parseInt(cleaned, 10);
-        return Number.isFinite(n) ? n : null;
-    }
-
     function formatViInt(val) {
         var n = Math.max(0, Math.round(Number(val) || 0));
         return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     }
 
-    function buildOdometerDom(el, numVal) {
-        var formatted = formatViInt(numVal);
-        el.innerHTML = '';
-        for (var i = 0; i < formatted.length; i += 1) {
-            var ch = formatted[i];
-            if (/\d/.test(ch)) {
-                var vp = document.createElement('span');
-                vp.className = 'mp-digit-viewport';
-                vp.setAttribute('aria-hidden', 'true');
-                var track = document.createElement('span');
-                track.className = 'mp-digit-track';
-                track.style.setProperty('--mp-digit', ch);
-                for (var d = 0; d <= 9; d += 1) {
-                    var cell = document.createElement('span');
-                    cell.textContent = String(d);
-                    track.appendChild(cell);
-                }
-                vp.appendChild(track);
-                el.appendChild(vp);
-            } else {
-                var sep = document.createElement('span');
-                sep.className = 'mp-digit-sep';
-                sep.setAttribute('aria-hidden', 'true');
-                sep.textContent = ch;
-                el.appendChild(sep);
-            }
+    function parseMpNumber(raw, decimals) {
+        var d = Math.max(0, parseInt(decimals, 10) || 0);
+        if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+        var s = String(raw == null ? '' : raw).trim();
+        if (!s) return null;
+        if (d > 0) {
+            var norm = s.replace(/[^\d.,-]/g, '').replace(',', '.');
+            var num = parseFloat(norm);
+            return Number.isFinite(num) ? num : null;
         }
-        el.setAttribute('data-mp-rendered', formatted);
+        var cleaned = s.replace(/[^\d-]/g, '');
+        if (!cleaned) return null;
+        var n = parseInt(cleaned, 10);
+        return Number.isFinite(n) ? n : null;
+    }
+
+    function formatMpNumber(val, decimals, suffix) {
+        var d = Math.max(0, parseInt(decimals, 10) || 0);
+        var suf = suffix || '';
+        var num = Number(val);
+        if (!Number.isFinite(num)) num = 0;
+        if (d > 0) {
+            return num.toFixed(d) + suf;
+        }
+        return formatViInt(num) + suf;
+    }
+
+    function animateNumberText(el, fromVal, toVal, decimals, suffix) {
+        if (!el) return;
+        var prevRec = activeNumRafs.get(el);
+        if (prevRec) {
+            try {
+                if (typeof global.cancelAnimationFrame === 'function') global.cancelAnimationFrame(prevRec.rafId);
+            } catch (_) { /* ignore */ }
+            activeNumRafs.delete(el);
+        }
+
+        var d = Math.max(0, parseInt(decimals, 10) || 0);
+        var suf = suffix || '';
+        var finalText = formatMpNumber(toVal, d, suf);
+        el.setAttribute('aria-label', finalText);
         el.setAttribute('data-mp-sliding-number', 'true');
-        el.setAttribute('aria-label', formatted);
+        el.setAttribute('data-mp-rendered', finalText);
+
+        var dur = scaledMs(220);
+        if (dur <= 0 || fromVal === toVal || typeof global.requestAnimationFrame !== 'function') {
+            el.textContent = finalText;
+            return;
+        }
+
+        var startTs = (global.performance && typeof global.performance.now === 'function')
+            ? global.performance.now()
+            : Date.now();
+        el.textContent = formatMpNumber(fromVal, d, suf);
+
+        var step = function (now) {
+            if (!el.isConnected || exportFrozen || isReducedMotion()) {
+                activeNumRafs.delete(el);
+                if (el.isConnected) el.textContent = finalText;
+                return;
+            }
+            var curTs = (typeof now === 'number') ? now : Date.now();
+            var t = Math.max(0, Math.min(1, (curTs - startTs) / dur));
+            var ease = 1 - Math.pow(1 - t, 3);
+            if (t >= 1) {
+                activeNumRafs.delete(el);
+                el.textContent = finalText;
+                return;
+            }
+            el.textContent = formatMpNumber(fromVal + (toVal - fromVal) * ease, d, suf);
+            var nextRaf = global.requestAnimationFrame(step);
+            activeNumRafs.set(el, { rafId: nextRaf, finalText: finalText });
+        };
+
+        var rafId = global.requestAnimationFrame(step);
+        activeNumRafs.set(el, { rafId: rafId, finalText: finalText });
     }
 
     function updateSlidingNumber(el, nextValue, animate) {
         if (!el) return;
-        var n = Math.max(0, Math.round(Number(nextValue) || 0));
-        var formatted = formatViInt(n);
-        el.dataset.mpValue = String(n);
-        el.setAttribute('aria-label', formatted);
+        var d = Math.max(0, parseInt(el.dataset.mpDecimals || '0', 10) || 0);
+        var suf = el.dataset.mpSuffix || '';
+        var prevRaw = el.dataset.mpValue !== undefined ? el.dataset.mpValue : el.textContent;
+        var prevVal = parseMpNumber(prevRaw, d);
+        var nextVal = parseMpNumber(nextValue, d);
+        if (nextVal === null) nextVal = 0;
+        var finalText = formatMpNumber(nextVal, d, suf);
+        el.dataset.mpValue = String(nextVal);
+        if (el.dataset.mpNumKey) prevNumMap.set(el.dataset.mpNumKey, nextVal);
 
-        if (!animate || isReducedMotion()) {
-            el.removeAttribute('data-mp-sliding-number');
-            el.removeAttribute('data-mp-rendered');
-            el.textContent = formatted;
-            return;
-        }
-
-        var existing = el.getAttribute('data-mp-rendered') || '';
-        if (existing.length !== formatted.length || el.getAttribute('data-mp-sliding-number') !== 'true') {
-            buildOdometerDom(el, n);
-            return;
-        }
-
-        var tracks = el.querySelectorAll('.mp-digit-track');
-        var tIdx = 0;
-        for (var i = 0; i < formatted.length; i += 1) {
-            var ch = formatted[i];
-            if (/\d/.test(ch) && tracks[tIdx]) {
-                tracks[tIdx].style.setProperty('--mp-digit', ch);
-                tIdx += 1;
+        if (!animate || isReducedMotion() || prevVal === null || prevVal === nextVal) {
+            var prevRec = activeNumRafs.get(el);
+            if (prevRec) {
+                try {
+                    if (typeof global.cancelAnimationFrame === 'function') global.cancelAnimationFrame(prevRec.rafId);
+                } catch (_) { /* ignore */ }
+                activeNumRafs.delete(el);
             }
+            el.setAttribute('aria-label', finalText);
+            el.setAttribute('data-mp-rendered', finalText);
+            el.setAttribute('data-mp-sliding-number', 'true');
+            el.textContent = finalText;
+            return;
         }
-        el.setAttribute('data-mp-rendered', formatted);
+
+        animateNumberText(el, prevVal, nextVal, d, suf);
     }
 
     function hydrateSlidingNumbers(scope) {
@@ -404,52 +475,91 @@
             el.dataset.mpNumHydrated = 'true';
 
             var key = el.dataset.mpNumKey;
-            var nextVal = parseViInt(el.dataset.mpValue || el.textContent);
+            var d = Math.max(0, parseInt(el.dataset.mpDecimals || '0', 10) || 0);
+            var suf = el.dataset.mpSuffix || '';
+            var rawSrc = el.dataset.mpValue !== undefined ? el.dataset.mpValue : el.textContent;
+            var nextVal = parseMpNumber(rawSrc, d);
             if (!key || nextVal === null) continue;
 
             if (!prevNumMap.has(key)) {
                 // First render: keep static value (zero 0->N flicker)
                 prevNumMap.set(key, nextVal);
                 el.dataset.mpValue = String(nextVal);
+                el.setAttribute('data-mp-sliding-number', 'true');
                 continue;
             }
 
             var prevVal = prevNumMap.get(key);
             prevNumMap.set(key, nextVal);
+            el.dataset.mpValue = String(nextVal);
 
             if (prevVal === nextVal || isReducedMotion()) {
-                el.dataset.mpValue = String(nextVal);
+                el.setAttribute('data-mp-sliding-number', 'true');
+                el.setAttribute('data-mp-rendered', formatMpNumber(nextVal, d, suf));
                 continue;
             }
 
-            var prevStr = formatViInt(prevVal);
-            var nextStr = formatViInt(nextVal);
-            if (prevStr.length !== nextStr.length) {
-                buildOdometerDom(el, nextVal);
-                el.dataset.mpValue = String(nextVal);
-                continue;
-            }
-
-            buildOdometerDom(el, prevVal);
-            el.dataset.mpValue = String(nextVal);
-            el.setAttribute('aria-label', nextStr);
-            (function (targetEl, targetNum) {
-                var run = function () {
-                    if (targetEl.isConnected) updateSlidingNumber(targetEl, targetNum, true);
-                };
-                if (typeof global.requestAnimationFrame === 'function') {
-                    global.requestAnimationFrame(function () {
-                        global.requestAnimationFrame(run);
-                    });
-                } else {
-                    run();
-                }
-            })(el, nextVal);
+            animateNumberText(el, prevVal, nextVal, d, suf);
         }
     }
 
     function resetNumberCache() {
         prevNumMap.clear();
+        stopAllTransientAnimations();
+    }
+
+    /* ------------------------------------------------------------------------
+       M7. GPU Progress Bar ScaleX Transition (scaleX only, zero layout thrash)
+       ------------------------------------------------------------------------ */
+    function trackWaapiAnim(anim) {
+        if (!anim) return;
+        activeWaapiAnims.add(anim);
+        var done = function () { activeWaapiAnims.delete(anim); };
+        if (typeof anim.addEventListener === 'function') {
+            anim.addEventListener('finish', done, { once: true });
+            anim.addEventListener('cancel', done, { once: true });
+        } else {
+            anim.onfinish = done;
+            anim.oncancel = done;
+        }
+    }
+
+    function hydrateBars(scope) {
+        var bars = queryAllInclusive(scope, '[data-mp-bar-key]');
+        for (var i = 0; i < bars.length; i += 1) {
+            var el = bars[i];
+            if (el.dataset.mpBarHydrated === 'true') continue;
+            el.dataset.mpBarHydrated = 'true';
+            var key = el.dataset.mpBarKey;
+            var nextPct = Number(el.dataset.mpBarPct);
+            if (!key || !Number.isFinite(nextPct)) continue;
+
+            if (!prevBarMap.has(key)) {
+                prevBarMap.set(key, nextPct);
+                continue;
+            }
+            var prevPct = prevBarMap.get(key);
+            prevBarMap.set(key, nextPct);
+
+            if (prevPct === nextPct || Math.abs(prevPct - nextPct) < 0.5 || nextPct <= 0) continue;
+            if (isReducedMotion() || typeof el.animate !== 'function') continue;
+
+            var ratio = Math.max(0.02, Math.min(4, prevPct / nextPct));
+            if (el.dataset.mpBarOrigin === 'right') {
+                el.style.transformOrigin = 'right center';
+            } else {
+                el.style.transformOrigin = 'left center';
+            }
+            var anim = el.animate(
+                [{ transform: 'scaleX(' + ratio.toFixed(4) + ')' }, { transform: 'scaleX(1)' }],
+                { duration: scaledMs(240), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+            );
+            trackWaapiAnim(anim);
+        }
+    }
+
+    function resetBarCache() {
+        prevBarMap.clear();
     }
 
     /* ------------------------------------------------------------------------
@@ -544,6 +654,27 @@
                 activeObservers.add({ host: targetBox, ro: ro, refresh: function () {} });
             })(box);
         }
+        var revealBoxes = queryAllInclusive(scope, '[data-mp-reveal="true"]');
+        for (var r = 0; r < revealBoxes.length; r += 1) {
+            var revEl = revealBoxes[r];
+            if (revEl.dataset.mpRevealed === 'true') continue;
+            revEl.dataset.mpRevealed = 'true';
+            animateReveal(revEl);
+        }
+    }
+
+    function animateReveal(el) {
+        if (!el || isReducedMotion() || typeof el.animate !== 'function' || hasTooManyRows(el)) {
+            return;
+        }
+        var anim = el.animate(
+            [
+                { opacity: 0, transform: 'translateY(-4px)' },
+                { opacity: 1, transform: 'translateY(0)' }
+            ],
+            { duration: scaledMs(160), easing: 'cubic-bezier(0.22, 1, 0.36, 1)' }
+        );
+        trackWaapiAnim(anim);
     }
 
     function hydrate(scope) {
@@ -552,6 +683,7 @@
         hydrateHighlights(target);
         hydrateControls(target);
         hydrateSlidingNumbers(target);
+        hydrateBars(target);
         hydrateAccordions(target);
     }
 
@@ -645,10 +777,12 @@
         flashCopied: flashCopied,
         freezeForExport: freezeForExport,
         updateSlidingNumber: updateSlidingNumber,
+        animateReveal: animateReveal,
         setTempo: setTempo,
         setReducedMotion: setReducedMotion,
         isReducedMotion: isReducedMotion,
-        resetNumberCache: resetNumberCache
+        resetNumberCache: resetNumberCache,
+        resetBarCache: resetBarCache
     };
 
     if (document.readyState === 'loading') {

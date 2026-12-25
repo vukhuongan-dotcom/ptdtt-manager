@@ -334,13 +334,13 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
 
                         # Test malignancy filter toggle -> Ác tính (SAMPLE_CASES id=13 TD carcinomatosis moved to suspected)
                         page.click('.sstats-dm-pill[data-dm-filter="malignant"]')
-                        page.wait_for_timeout(120)
+                        page.wait_for_timeout(320)
                         mal_total = page.inner_text("#sstats-dm-kpi-total").strip()
                         self.assertEqual(mal_total, "4")
 
                         # Test suspected filter toggle -> Nghi ác – chưa GPB (D37-D48)
                         page.click('.sstats-dm-pill[data-dm-filter="suspected"]')
-                        page.wait_for_timeout(120)
+                        page.wait_for_timeout(320)
                         sus_total = page.inner_text("#sstats-dm-kpi-total").strip()
                         self.assertEqual(sus_total, "2")
 
@@ -421,7 +421,7 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
 
                         # Reset drilldown & switch period to 'all'
                         page.evaluate("() => SurgeryStatsPage.setPeriod('all')")
-                        page.wait_for_timeout(100)
+                        page.wait_for_timeout(320)
                         self.assertEqual(page.inner_text("#sstats-dm-kpi-total").strip(), "21")
 
                         self.assertEqual(console_errs, [])

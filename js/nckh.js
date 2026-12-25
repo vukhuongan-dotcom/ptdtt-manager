@@ -605,7 +605,7 @@ const NckhPage = {
                         <span class="nckh-kpi-title">Đề tài xét duyệt</span>
                         <span class="nckh-kpi-icon">${this._ico('clipboard', 18)}</span>
                     </div>
-                    <div class="nckh-kpi-value">${topicApproved.length}</div>
+                    <div class="nckh-kpi-value" data-mp-num-key="nckh:topic-approved">${topicApproved.length}</div>
                     <div class="nckh-kpi-sub">Đề cương cấp cơ sở đã duyệt</div>
                 </button>
 
@@ -614,7 +614,7 @@ const NckhPage = {
                         <span class="nckh-kpi-title">Đề tài nghiệm thu</span>
                         <span class="nckh-kpi-icon">${this._ico('check-circle', 18)}</span>
                     </div>
-                    <div class="nckh-kpi-value">${topicAccepted.length}</div>
+                    <div class="nckh-kpi-value" data-mp-num-key="nckh:topic-accepted">${topicAccepted.length}</div>
                     <div class="nckh-kpi-sub">${topicApproved.length > 0 ? `Hoàn thành ${Math.min(100, Math.round((topicAccepted.length / topicApproved.length) * 100))}% đề tài duyệt` : 'Đã nghiệm thu đạt yêu cầu'}</div>
                 </button>
 
@@ -623,7 +623,7 @@ const NckhPage = {
                         <span class="nckh-kpi-title">SKCT xét duyệt</span>
                         <span class="nckh-kpi-icon">${this._ico('lightbulb', 18)}</span>
                     </div>
-                    <div class="nckh-kpi-value">${initApproved.length}</div>
+                    <div class="nckh-kpi-value" data-mp-num-key="nckh:init-approved">${initApproved.length}</div>
                     <div class="nckh-kpi-sub">Sáng kiến cải tiến xét duyệt</div>
                 </button>
 
@@ -632,7 +632,7 @@ const NckhPage = {
                         <span class="nckh-kpi-title">SKCT được công nhận</span>
                         <span class="nckh-kpi-icon">${this._ico('award', 18)}</span>
                     </div>
-                    <div class="nckh-kpi-value">${initRecognized.length}</div>
+                    <div class="nckh-kpi-value" data-mp-num-key="nckh:init-recognized">${initRecognized.length}</div>
                     <div class="nckh-kpi-sub">Công nhận theo QĐ Bệnh viện</div>
                 </button>
             </div>

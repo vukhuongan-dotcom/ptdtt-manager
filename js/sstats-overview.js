@@ -605,7 +605,7 @@
                     key: 'mis',
                     accent: 'ocean',
                     label: 'Tỷ lệ MIS',
-                    numHtml: `<span class="sstats-ov-kpi-num-wrap" aria-label="${misPct}%"><span class="sstats-ov-kpi-num" data-mp-num-key="sstats:ov-mis-int" data-mp-value="${misInt}">${misInt}</span><span class="sstats-ov-kpi-dec">.${misDec}%</span></span>`,
+                    numHtml: `<span class="sstats-ov-kpi-num" data-mp-num-key="sstats:ov-mis" data-mp-value="${misPct}" data-mp-decimals="1" data-mp-suffix="%" aria-label="${misPct}%">${misPct}%</span>`,
                     delta: dMis,
                     sub: `${this._ovFmtInt(misCases.length)} ca (${noisoiCount} NS · ${robotCases.length} Robot)`
                 },

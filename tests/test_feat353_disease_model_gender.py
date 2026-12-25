@@ -310,22 +310,22 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
 
                                 # Test gender cross-filtering
                                 page.click('.sstats-dm-pill[data-dm-gender-filter="female"]')
-                                page.wait_for_timeout(120)
+                                page.wait_for_timeout(320)
                                 self.assertEqual(page.inner_text("#sstats-dm-kpi-total").strip(), "2")
                                 self.assertNotIn("NaN", page.inner_text("#sstats-dm-kpi-gender"))
 
                                 page.click('.sstats-dm-pill[data-dm-filter="malignant"]')
-                                page.wait_for_timeout(120)
+                                page.wait_for_timeout(320)
                                 self.assertEqual(page.inner_text("#sstats-dm-kpi-total").strip(), "1")
 
                                 page.click('.sstats-dm-pill[data-dm-gender-filter="unknown"]')
-                                page.wait_for_timeout(120)
+                                page.wait_for_timeout(320)
                                 self.assertNotIn("NaN", page.inner_text("#sstats-dm-kpi-gender"))
 
                                 # Reset filters
                                 page.click('.sstats-dm-pill[data-dm-filter="all"]')
                                 page.click('.sstats-dm-pill[data-dm-gender-filter="all"]')
-                                page.wait_for_timeout(120)
+                                page.wait_for_timeout(320)
 
                                 if w > 768:
                                     # Expand ICD-10 matrix panel (FEAT-391 defaults collapsed)

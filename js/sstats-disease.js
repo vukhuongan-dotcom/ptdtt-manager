@@ -462,29 +462,29 @@
             <div class="sstats-dm-kpi-grid">
                 <div class="card sstats-dm-kpi-card">
                     <div class="sstats-dm-kpi-label">Tổng số ca phân tích</div>
-                    <div class="sstats-dm-kpi-value" id="sstats-dm-kpi-total">${summary.total.toLocaleString('vi-VN')}</div>
+                    <div class="sstats-dm-kpi-value" id="sstats-dm-kpi-total" data-mp-num-key="sstats:dm-total" data-mp-value="${summary.total}">${summary.total.toLocaleString('vi-VN')}</div>
                     <div class="sstats-dm-kpi-sub">MIS: <strong>${summary.misPct}%</strong> (${summary.misCount} ca · Robot: ${summary.byApproach.robot || 0})</div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-malignant">
                     <div class="sstats-dm-kpi-label">Ác tính xác định (Ung thư)</div>
-                    <div class="sstats-dm-kpi-value"><span data-mp-num-key="sstats:dm-mal">${summary.malignantCount.toLocaleString('vi-VN')}</span> <span class="sstats-dm-kpi-pct">(${summary.malignantPct}%)</span></div>
+                    <div class="sstats-dm-kpi-value"><span data-mp-num-key="sstats:dm-mal" data-mp-value="${summary.malignantCount}">${summary.malignantCount.toLocaleString('vi-VN')}</span> <span class="sstats-dm-kpi-pct">(<span data-mp-num-key="sstats:dm-mal-pct" data-mp-value="${summary.malignantPct}" data-mp-decimals="${Number.isInteger(Number(summary.malignantPct)) ? 0 : 1}" data-mp-suffix="%">${summary.malignantPct}%</span>)</span></div>
                     <div class="sstats-dm-kpi-sub" id="sstats-dm-mal-incl-suspected">Nghi ác – chưa GPB (phân loại tạm): <strong>${summary.suspectedCount}</strong> (${summary.suspectedPct}%) · Tỷ trọng ác tính nếu tính cả nghi ác: <strong>${summary.malignantInclSuspectedPct}%</strong> (${summary.malignantInclSuspectedCount} ca)</div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-benign">
                     <div class="sstats-dm-kpi-label">Bệnh lý Lành tính</div>
-                    <div class="sstats-dm-kpi-value"><span data-mp-num-key="sstats:dm-ben">${summary.benignCount.toLocaleString('vi-VN')}</span> <span class="sstats-dm-kpi-pct">(${summary.benignPct}%)</span></div>
+                    <div class="sstats-dm-kpi-value"><span data-mp-num-key="sstats:dm-ben" data-mp-value="${summary.benignCount}">${summary.benignCount.toLocaleString('vi-VN')}</span> <span class="sstats-dm-kpi-pct">(<span data-mp-num-key="sstats:dm-ben-pct" data-mp-value="${summary.benignPct}" data-mp-decimals="${Number.isInteger(Number(summary.benignPct)) ? 0 : 1}" data-mp-suffix="%">${summary.benignPct}%</span>)</span></div>
                     <div class="sstats-dm-kpi-sub">Gồm ${summary.stomaCancerHistoryCount} ca đóng/mở HMNT tiền sử ung thư</div>
                 </div>
                 <div class="card sstats-dm-kpi-card">
                     <div class="sstats-dm-kpi-label">Tuổi trung vị &amp; Độ phủ ICD-10</div>
-                    <div class="sstats-dm-kpi-value">${summary.medianAge != null ? summary.medianAge + ' tuổi' : '—'}</div>
+                    <div class="sstats-dm-kpi-value">${summary.medianAge != null ? `<span data-mp-num-key="sstats:dm-age" data-mp-value="${summary.medianAge}" data-mp-decimals="${Number.isInteger(Number(summary.medianAge)) ? 0 : 1}">${summary.medianAge}</span> tuổi` : '—'}</div>
                     <div class="sstats-dm-kpi-sub">Tuổi TB: <strong>${summary.meanAge != null ? summary.meanAge : '—'}</strong> · Độ phủ mã bệnh: <strong>${summary.classifiedPct}%</strong></div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-gender" id="sstats-dm-kpi-gender">
                     <div class="sstats-dm-kpi-label">Cơ cấu Giới tính (n_valid)</div>
-                    <div class="sstats-dm-kpi-value sstats-dm-kpi-gender-val">${summary.genderFilledCount > 0 ? `<span class="sstats-dm-g-male-txt">Nam ${summary.malePct}%</span> <span class="sstats-dm-g-sep">/</span> <span class="sstats-dm-g-female-txt">Nữ ${summary.femalePct}%</span>` : '<span class="sstats-dm-g-empty">Chưa có dữ liệu</span>'}</div>
+                    <div class="sstats-dm-kpi-value sstats-dm-kpi-gender-val">${summary.genderFilledCount > 0 ? `<span class="sstats-dm-g-male-txt">Nam <span data-mp-num-key="sstats:dm-male-pct" data-mp-value="${summary.malePct}" data-mp-decimals="${Number.isInteger(Number(summary.malePct)) ? 0 : 1}" data-mp-suffix="%">${summary.malePct}%</span></span> <span class="sstats-dm-g-sep">/</span> <span class="sstats-dm-g-female-txt">Nữ <span data-mp-num-key="sstats:dm-female-pct" data-mp-value="${summary.femalePct}" data-mp-decimals="${Number.isInteger(Number(summary.femalePct)) ? 0 : 1}" data-mp-suffix="%">${summary.femalePct}%</span></span>` : '<span class="sstats-dm-g-empty">Chưa có dữ liệu</span>'}</div>
                     <div class="sstats-dm-gender-mini-bar" aria-hidden="true">
-                        ${summary.genderFilledCount > 0 ? `<div class="sstats-dm-gseg is-male" style="width:${summary.malePct}%"></div><div class="sstats-dm-gseg is-female" style="width:${summary.femalePct}%"></div>` : ''}
+                        ${summary.genderFilledCount > 0 ? `<div class="sstats-dm-gseg is-male" data-mp-bar-key="sstats:dm-gbar-m" data-mp-bar-pct="${summary.malePct}" style="width:${summary.malePct}%"></div><div class="sstats-dm-gseg is-female" data-mp-bar-key="sstats:dm-gbar-f" data-mp-bar-pct="${summary.femalePct}" style="width:${summary.femalePct}%"></div>` : ''}
                     </div>
                     <div class="sstats-dm-kpi-sub">Nam: <strong>${summary.maleCount}</strong> · Nữ: <strong>${summary.femaleCount}</strong> · Tỷ số: <strong>${Utils.escapeHtml(summary.maleFemaleRatioText)}</strong> · Độ phủ: <strong>${summary.genderFilledCount}/${summary.total}</strong> (${summary.genderCoveragePct}%${summary.unknownGenderCount > 0 ? `, chưa rõ ${summary.unknownGenderCount}` : ''})</div>
                     ${(isAdminUser && summary.unknownGenderCount > 0) ? `<button type="button" id="sstats-dm-gender-backfill-btn" class="sstats-dm-backfill-link" onclick="SurgeryStatsPage.openGenderBackfillModal()">Bổ sung ${summary.unknownGenderCount} ca thiếu giới tính</button>` : ''}
@@ -538,7 +538,7 @@
                                     <span class="sstats-dm-gender-mal-ratio">Tỷ số Nam:Nữ: <strong>${Utils.escapeHtml(r.maleFemaleRatioText)}</strong> <span class="sstats-dm-muted">(n=${r.genderValidCount}/${r.total})</span></span>
                                 </div>
                                 <div class="sstats-dm-gender-split-track" title="Nam: ${r.male} (${r.malePct}%) · Nữ: ${r.female} (${r.femalePct}%) · Chưa rõ: ${r.unknown}">
-                                    ${r.genderValidCount > 0 ? `<div class="sstats-dm-gseg is-male" style="width:${r.malePct}%"></div><div class="sstats-dm-gseg is-female" style="width:${r.femalePct}%"></div>` : ''}
+                                    ${r.genderValidCount > 0 ? `<div class="sstats-dm-gseg is-male" data-mp-bar-key="sstats:dm-mbar-${r.key}-m" data-mp-bar-pct="${r.malePct}" style="width:${r.malePct}%"></div><div class="sstats-dm-gseg is-female" data-mp-bar-key="sstats:dm-mbar-${r.key}-f" data-mp-bar-pct="${r.femalePct}" style="width:${r.femalePct}%"></div>` : ''}
                                 </div>
                                 <div class="sstats-dm-gender-mal-sub">Nam: <strong>${r.male}</strong> (${r.malePct}%) · Nữ: <strong>${r.female}</strong> (${r.femalePct}%)${r.unknown > 0 ? ` · Chưa rõ: ${r.unknown}` : ''}</div>
                             </div>`).join('')}
@@ -563,11 +563,11 @@
                                 <div class="sstats-dm-pyramid-row" title="Nam: ${ag.male || 0} (${ag.malePct || 0}%) · Nữ: ${ag.female || 0} (${ag.femalePct || 0}%) · Chưa rõ: ${ag.unknown || 0}">
                                     <div class="sstats-dm-pyr-left">
                                         <span class="sstats-dm-pyr-num">${ag.male || 0}</span>
-                                        <div class="sstats-dm-pyr-track is-left">${mw > 0 ? `<div class="sstats-dm-pyr-bar is-male" style="width:${mw}%"></div>` : ''}</div>
+                                        <div class="sstats-dm-pyr-track is-left">${mw > 0 ? `<div class="sstats-dm-pyr-bar is-male" data-mp-bar-key="sstats:dm-pyr-${Utils.escapeHtml(ag.key || ag.label)}-m" data-mp-bar-pct="${mw}" data-mp-bar-origin="right" style="width:${mw}%"></div>` : ''}</div>
                                     </div>
                                     <div class="sstats-dm-pyr-age">${Utils.escapeHtml(ag.label)}</div>
                                     <div class="sstats-dm-pyr-right">
-                                        <div class="sstats-dm-pyr-track is-right">${fw > 0 ? `<div class="sstats-dm-pyr-bar is-female" style="width:${fw}%"></div>` : ''}</div>
+                                        <div class="sstats-dm-pyr-track is-right">${fw > 0 ? `<div class="sstats-dm-pyr-bar is-female" data-mp-bar-key="sstats:dm-pyr-${Utils.escapeHtml(ag.key || ag.label)}-f" data-mp-bar-pct="${fw}" style="width:${fw}%"></div>` : ''}</div>
                                         <span class="sstats-dm-pyr-num">${ag.female || 0}</span>
                                     </div>
                                 </div>`;
@@ -599,7 +599,7 @@
                                     <span class="sstats-dm-bar-right">${(c.genderValidCount || 0) > 0 ? `<span class="sstats-dm-bar-gender" title="Nam: ${c.male} (${c.malePct}%) · Nữ: ${c.female} (${c.femalePct}%) · Tỷ số Nam:Nữ: ${Utils.escapeHtml(c.maleFemaleRatioText)} · Chưa rõ: ${c.unknown}">N ${c.malePct}%</span>` : ''}<span class="sstats-dm-bar-num">${c.count} ca (${c.pct}%)</span><span class="sstats-dm-mobile-chevron" aria-hidden="true">›</span></span>
                                 </div>
                                 <div class="sstats-dm-bar-track">
-                                    <div class="sstats-dm-bar-fill ${malClass(c.malignancy)}" style="width:${wPct}%"></div>
+                                    <div class="sstats-dm-bar-fill ${malClass(c.malignancy)}" data-mp-bar-key="sstats:dm-top-${idx}" data-mp-bar-pct="${wPct}" style="width:${wPct}%"></div>
                                 </div>
                             </div>`;
                         }).join('')}
@@ -625,10 +625,10 @@
                             <div class="sstats-dm-age-row">
                                 <div class="sstats-dm-age-label">${Utils.escapeHtml(ag.label)}</div>
                                 <div class="sstats-dm-age-track" title="Ác tính xác định: ${ag.malignant} · Nghi ác – chưa GPB: ${ag.suspected || 0} · Lành tính: ${ag.benign}">
-                                    ${malW > 0 ? `<div class="sstats-dm-age-seg is-malignant" style="width:${malW}%"></div>` : ''}
-                                    ${susW > 0 ? `<div class="sstats-dm-age-seg is-suspected" style="width:${susW}%"></div>` : ''}
-                                    ${benW > 0 ? `<div class="sstats-dm-age-seg is-benign" style="width:${benW}%"></div>` : ''}
-                                    ${othW > 0 ? `<div class="sstats-dm-age-seg is-other" style="width:${othW}%"></div>` : ''}
+                                    ${malW > 0 ? `<div class="sstats-dm-age-seg is-malignant" data-mp-bar-key="sstats:dm-age-${Utils.escapeHtml(ag.key || ag.label)}-mal" data-mp-bar-pct="${malW}" style="width:${malW}%"></div>` : ''}
+                                    ${susW > 0 ? `<div class="sstats-dm-age-seg is-suspected" data-mp-bar-key="sstats:dm-age-${Utils.escapeHtml(ag.key || ag.label)}-sus" data-mp-bar-pct="${susW}" style="width:${susW}%"></div>` : ''}
+                                    ${benW > 0 ? `<div class="sstats-dm-age-seg is-benign" data-mp-bar-key="sstats:dm-age-${Utils.escapeHtml(ag.key || ag.label)}-ben" data-mp-bar-pct="${benW}" style="width:${benW}%"></div>` : ''}
+                                    ${othW > 0 ? `<div class="sstats-dm-age-seg is-other" data-mp-bar-key="sstats:dm-age-${Utils.escapeHtml(ag.key || ag.label)}-oth" data-mp-bar-pct="${othW}" style="width:${othW}%"></div>` : ''}
                                 </div>
                                 <div class="sstats-dm-age-val">${ag.total} (${ag.pct}%)</div>
                                 <div class="sstats-dm-mobile-age-detail">Ác: ${ag.malignant}${ag.suspected ? ` · Nghi: ${ag.suspected}` : ''} · Lành: ${ag.benign}</div>
@@ -641,7 +641,7 @@
                         <div class="sstats-dm-approach-strip">
                             ${appItems.map(it => {
                                 const w = ((it.count * 100) / appTotal).toFixed(1);
-                                return it.count > 0 ? `<div class="sstats-dm-app-seg ${it.cls}" style="width:${w}%" title="${it.label}: ${it.count} ca (${w}%)"></div>` : '';
+                                return it.count > 0 ? `<div class="sstats-dm-app-seg ${it.cls}" data-mp-bar-key="sstats:dm-app-${it.key}" data-mp-bar-pct="${w}" style="width:${w}%" title="${it.label}: ${it.count} ca (${w}%)"></div>` : '';
                             }).join('')}
                         </div>
                         <div class="sstats-dm-approach-legend">
@@ -665,7 +665,7 @@
                         <span class="sstats-dm-collapse-pill">${isIcdExpanded ? 'Thu gọn' : 'Mở rộng'} ${this._ico('chevron-down', 15)}</span>
                     </span>
                 </button>
-                ${isIcdExpanded ? `<div id="sstats-dm-icd-body" class="sstats-dm-collapse-body">
+                ${isIcdExpanded ? `<div id="sstats-dm-icd-body" class="sstats-dm-collapse-body" data-mp-reveal="true">
                 <div class="sstats-dm-mobile-only sstats-dm-mobile-icd-wrap">
                     <div class="sstats-dm-mobile-controls">
                         <div class="sstats-dm-mobile-search-box">
@@ -787,7 +787,7 @@
                         <span class="sstats-dm-collapse-pill">${isMonthlyExpanded ? 'Thu gọn' : 'Mở rộng'} ${this._ico('chevron-down', 15)}</span>
                     </span>
                 </button>
-                ${isMonthlyExpanded ? `<div id="sstats-dm-monthly-body" class="sstats-dm-collapse-body">
+                ${isMonthlyExpanded ? `<div id="sstats-dm-monthly-body" class="sstats-dm-collapse-body" data-mp-reveal="true">
                 <div class="sstats-dm-mobile-only">
                     ${this._renderDiseaseMobileMonthCards(summary.byMonth)}
                 </div>

@@ -224,6 +224,18 @@ details[data-mp-details="true"] > summary {
 }
 
 /* --------------------------------------------------------------------------
+   M7. GPU Progress Bar ScaleX (FEAT-392)
+   -------------------------------------------------------------------------- */
+[data-mp-bar-key] {
+    transform-origin: left center;
+    will-change: transform;
+}
+
+[data-mp-bar-origin="right"] {
+    transform-origin: right center;
+}
+
+/* --------------------------------------------------------------------------
    Reduced Motion & Export PNG Freeze (X4)
    Kept outside css/base.css so css/base.css retains its single locked block.
    -------------------------------------------------------------------------- */
