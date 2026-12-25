@@ -296,6 +296,15 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                             const items = Array.from(c.querySelectorAll('.team-member-item'));
                             const first = items[0];
                             const badge = first ? first.querySelector('.team-leader-badge') : null;
+                            const firstAv = first ? first.querySelector('.avatar, [class^="staff-avatar-"]') : null;
+                            const firstLeft = firstAv ? firstAv.getBoundingClientRect().left : null;
+                            let maxAvatarLeftDelta = 0;
+                            for (let i = 1; i < items.length; i++) {
+                                const av = items[i].querySelector('.avatar, [class^="staff-avatar-"]');
+                                if (firstLeft !== null && av) {
+                                    maxAvatarLeftDelta = Math.max(maxAvatarLeftDelta, Math.abs(av.getBoundingClientRect().left - firstLeft));
+                                }
+                            }
                             return {
                                 id: c.getAttribute('data-team-id'),
                                 memberCount: items.length,
@@ -304,6 +313,7 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                                 badgeText: badge ? badge.textContent.trim() : '',
                                 badgesInCard: c.querySelectorAll('.team-leader-badge').length,
                                 name: (c.querySelector('.team-card-name')?.textContent || '').trim(),
+                                maxAvatarLeftDelta,
                             };
                         });
                     }"""
@@ -314,6 +324,7 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                     self.assertTrue(row["firstIsLeader"], f"[{theme}] first member must have .is-leader: {row}")
                     self.assertEqual(row["badgeText"], "Tổ trưởng", f"[{theme}] badge text mismatch: {row}")
                     self.assertEqual(row["badgesInCard"], 1, f"[{theme}] expected 1 leader badge per card: {row}")
+                    self.assertLessEqual(row["maxAvatarLeftDelta"], 0.5, f"[{theme}] leader avatar misaligned vertically in card {row['id']}: delta={row['maxAvatarLeftDelta']}px")
                 cong_doan = next(x for x in info if x["id"] == "4")
                 self.assertEqual(cong_doan["memberCount"], 2, "Tổ Công đoàn must have 2 members (Phú & Danh)")
 
@@ -373,9 +384,20 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                                 }
                                 const html = target.outerHTML;
                                 const dataImgs = Array.from(target.querySelectorAll('img[src^="data:image/png;base64,"]'));
+                                const exportCards = Array.from(target.querySelectorAll('[style*="break-inside:avoid"]'));
+                                let maxExportAvatarDelta = 0;
+                                for (const card of exportCards) {
+                                    const imgs = Array.from(card.querySelectorAll('img[src^="data:image/png;base64,"]'));
+                                    if (imgs.length >= 2) {
+                                        const baseLeft = imgs[0].getBoundingClientRect().left;
+                                        for (let i = 1; i < imgs.length; i++) {
+                                            maxExportAvatarDelta = Math.max(maxExportAvatarDelta, Math.abs(imgs[i].getBoundingClientRect().left - baseLeft));
+                                        }
+                                    }
+                                }
                                 captured = {
                                     html,
-                                    cardCount: target.querySelectorAll('[style*="break-inside:avoid"]').length,
+                                    cardCount: exportCards.length,
                                     leaderBadgeCount: (html.match(/>Tổ trưởng</g) || []).length,
                                     subtitle: target.textContent.includes('6 tổ · 16 nhân sự (22 lượt)'),
                                     deptLineCount: tops.length,
@@ -384,6 +406,7 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                                     hasExternalGoogleFonts: html.includes('fonts.googleapis.com'),
                                     dataImgCount: dataImgs.length,
                                     allImgsReady: dataImgs.every(im => im.complete && im.naturalWidth === 144),
+                                    maxExportAvatarDelta,
                                 };
                                 const realCanvas = document.createElement('canvas');
                                 realCanvas.width = 1100;
@@ -405,10 +428,11 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                     self.assertFalse(export_res["hasExternalGoogleFonts"], "Export PNG should not depend on external Google Fonts")
                     self.assertEqual(export_res["dataImgCount"], 22, "Export PNG must embed all 22 staff portrait data URLs")
                     self.assertTrue(export_res["allImgsReady"], "All embedded staff portrait images must be decoded at 144x144")
+                    self.assertLessEqual(export_res["maxExportAvatarDelta"], 0.5, f"Export PNG leader avatar misaligned vertically: delta={export_res['maxExportAvatarDelta']}px")
 
                     # Check fallback initials when a member is missing from STAFF_PHOTO_IDS
                     fb_res = page.evaluate(
-                        """async () => {
+                        r"""async () => {
                             const origLoad = Utils.loadScript.bind(Utils);
                             const origH2C = window.html2canvas;
                             const hadId = STAFF_PHOTO_IDS.has(28);

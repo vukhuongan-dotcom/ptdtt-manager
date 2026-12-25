@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612251503` (`BUG-390`, 2026-12-25): Căn thẳng hàng dọc tuyệt đối (`delta <= 0.5px`) ảnh đại diện **Tổ trưởng** với ảnh các tổ viên trên cả ảnh xuất 2K PNG (`js/staff.js`, bù `margin:0 -8px 8px -8px` cho khung `padding:5px 7px;border:1px`) và giao diện web thẻ tổ (`css/staff.css`, bù `margin:-4px -9px 2px` cho khung `padding:6px 8px;border:1px`).
 - `v2612251458` (`BUG-389`, 2026-12-25): Khắc phục lỗi ảnh xuất 2K PNG **Các tổ đặc trách** (`StaffPage.exportTeamImage()` tại `js/staff.js`) chỉ hiện chữ viết tắt thay vì ảnh chân dung nhân sự — bổ sung helper `_loadExportAvatarDataUrl(staffId)` tiền nạp song song `img/staff/{id}.webp` lên offscreen canvas `144×144` (crop cover `1:1` sắc nét, xuất PNG data URL chống méo `object-fit` và chờ giải mã đầy đủ trước khi chụp `html2canvas`), kèm fallback chữ viết tắt chuẩn màu AA cho nhân sự chưa có ảnh.
 - `v2612251445` (`FEAT-388`, 2026-12-25): Tinh gọn **7 xuống 6 tổ đặc trách** (gộp `QLCL` + `Hồ sơ bệnh án điện tử`; Tổ **Công đoàn** gọn 2 người `BS. Phạm Vĩnh Phú` & `ĐD. Trần Thanh Danh`), cân bằng tải kiêm nhiệm toàn bộ BS chính `<= 2` tổ/người (miễn `BS. Bùi Hồng Minh Hậu`), bổ sung 2 Điều dưỡng mới vào `Văn thể mỹ` (`ĐD. Lý Hoàng Duy`, `ĐD. Nguyễn Hoàng Diệu Trâm`); bổ sung trường **Tổ trưởng (`leaderId`)** và badge `Tổ trưởng` trên Desktop/Mobile/Sheet/ảnh xuất 2K PNG (`js/staff.js`, `css/staff.css` thuần DS v2 tokens), ưu tiên gọi điện Tổ trưởng trên Mobile và sửa thiếu icon `📢` trong `openTeamForm()`.
 - `v2612231315` (`FEAT-384`, 2026-12-23): Ẩn cả 2 công tắc **`Ca đầu tiên trong ngày`** và **`Mổ sau 16 giờ (>16g)`** ở Bước 1 đối với **Mổ Yêu cầu (`yeucau`)** trên `UnifiedSurgeryForm` (ẩn hẳn công tắc `>16g` trên mọi loại mổ ở Bước 1; giữ nguyên `Ca đầu tiên` cho `Chương trình` & `Bán khẩn` và `Ca 1/2/3` cho `Robot`); chuyển cờ `isAfter16h` trên ca `yeucau` sang **tự động hoàn toàn theo lịch Trực khoa của PTV chính**; luôn ép `isFirstCase = false` đối với Mổ Yêu cầu mới/chuyển loại ở cả Frontend & Backend (giữ nguyên ca cũ khi chỉ sửa ghi chú và giữ đủ 5 mã `HTTP 422`); đồng bộ `js/onboarding.js` và `huong_dan_bao_cao.html`.
@@ -33,7 +34,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612251458`
+> 📌 **Current Build Stamp:** `2612251503`
 
 ---
 
@@ -85,6 +86,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Ảnh chân dung Tổ trưởng bị lệch phải so với trục dọc ảnh các tổ viên trên ảnh xuất 2K PNG và thẻ tổ (`[BUG-390]`, build `v2612251503`).
 - Ảnh xuất 2K PNG Các tổ đặc trách không hiển thị ảnh chân dung nhân sự (chỉ hiện chữ viết tắt) (`[BUG-389]`, build `v2612251458`).
 - Chồng lấn form nhập lịch mổ qua các tab khác trên mobile iOS PWA (`[BUG-383]`, build `v2612231300`).
 - Stale .gz sidecar trên VPS bị Nginx gzip_static phát đè gây kẹt bản JS/CSS cũ (`[BUG-382]`, build `v2612231250`).

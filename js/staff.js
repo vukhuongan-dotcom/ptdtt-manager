@@ -1737,7 +1737,7 @@ const StaffPage = {
                 const leaderBadge = isLeader
                     ? `<span style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;white-space:nowrap">Tổ trưởng</span>`
                     : '';
-                return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px${isLeader ? ';padding:5px 7px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0' : ''}">
+                return `<div style="display:flex;align-items:center;gap:10px;${isLeader ? 'margin:0 -8px 8px -8px;padding:5px 7px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0' : 'margin-bottom:8px'}">
                     ${avatarHtml}
                     <div style="min-width:0">
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
