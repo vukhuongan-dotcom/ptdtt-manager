@@ -1656,6 +1656,47 @@ const StaffPage = {
         Toast.success(id ? 'Đã cập nhật tổ đặc trách' : 'Đã thêm tổ đặc trách mới');
     },
 
+    async _loadExportAvatarDataUrl(staffId) {
+        const sid = Number(staffId);
+        if (!Number.isFinite(sid) || sid <= 0) return null;
+        if (typeof STAFF_PHOTO_IDS === 'undefined' || !STAFF_PHOTO_IDS.has(sid)) return null;
+        const photoVer = (typeof window !== 'undefined' && window.REQUIRED_VER) ? `?v=${window.REQUIRED_VER}` : '';
+        const url = `img/staff/${sid}.webp${photoVer}`;
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(val);
+            };
+            const timer = setTimeout(() => finish(null), 5000);
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    const nw = img.naturalWidth || img.width;
+                    const nh = img.naturalHeight || img.height;
+                    if (!nw || !nh) return finish(null);
+                    const side = Math.min(nw, nh);
+                    const sx = Math.round((nw - side) / 2);
+                    const sy = nw === nh ? 0 : Math.round((nh - side) * 0.18);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = 144;
+                    canvas.height = 144;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return finish(null);
+                    ctx.drawImage(img, sx, sy, side, side, 0, 0, 144, 144);
+                    finish(canvas.toDataURL('image/png'));
+                } catch (_err) {
+                    finish(null);
+                }
+            };
+            img.onerror = () => finish(null);
+            img.src = url;
+        });
+    },
+
     async exportTeamImage() {
         const teams = (Store.getAll('specialTeams') || []).sort((a, b) => (a.order || 0) - (b.order || 0));
         const allStaff = Utils.sortStaffByRole(Store.getAll('staff'));
@@ -1667,22 +1708,37 @@ const StaffPage = {
         const distinctStaffCount = new Set(teams.flatMap(t => (t.members || []).map(Number))).size;
         const totalSlots = teams.reduce((sum, t) => sum + (t.members?.length || 0), 0);
 
+        const uniqueIds = Array.from(new Set(teams.flatMap(t => this._orderTeamMembers(t, allStaff).map(s => Number(s.id)))));
+        const avatarMap = new Map();
+        await Promise.all(uniqueIds.map(async (sid) => {
+            const dataUrl = await this._loadExportAvatarDataUrl(sid);
+            if (dataUrl) avatarMap.set(sid, dataUrl);
+        }));
+
         // Build card HTML cho từng tổ
         const cardHtml = teams.map(t => {
             const ordered = this._orderTeamMembers(t, allStaff);
             const leaderId = t.leaderId ? Number(t.leaderId) : null;
             const memberRows = ordered.map(s => {
                 const isLeader = Boolean(leaderId && Number(s.id) === leaderId);
-                // Initials cho avatar
-                const parts = String(s.name || '').trim().split(/\s+/);
-                const initials = parts.length >= 2
-                    ? parts[parts.length - 2][0] + parts[parts.length - 1][0]
-                    : String(s.name || '').substring(0, 2);
+                const photoUrl = avatarMap.get(Number(s.id));
+                const avatarHtml = photoUrl
+                    ? `<img src="${photoUrl}" alt="" width="36" height="36" style="width:36px;height:36px;border-radius:50%;object-fit:cover;display:block;flex-shrink:0;border:1.5px solid ${isLeader ? '#93c5fd' : '#cbd5e1'}">`
+                    : (() => {
+                        const parts = String(s.name || '').trim().split(/\s+/);
+                        const initials = parts.length >= 2
+                            ? parts[parts.length - 2][0] + parts[parts.length - 1][0]
+                            : String(s.name || '').substring(0, 2);
+                        const bg = (typeof Utils !== 'undefined' && Utils.safeAvatarColor)
+                            ? Utils.safeAvatarColor(s.color || '#1D2357')
+                            : (s.color || '#1D2357');
+                        return `<div style="width:36px;height:36px;border-radius:50%;background:${bg};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0">${Utils.escapeHtml(initials.toUpperCase())}</div>`;
+                    })();
                 const leaderBadge = isLeader
                     ? `<span style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;white-space:nowrap">Tổ trưởng</span>`
                     : '';
                 return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px${isLeader ? ';padding:5px 7px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0' : ''}">
-                    <div style="width:34px;height:34px;border-radius:50%;background:${s.color || '#6366f1'};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0">${Utils.escapeHtml(initials.toUpperCase())}</div>
+                    ${avatarHtml}
                     <div style="min-width:0">
                         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
                             <span style="font-size:13px;font-weight:600;color:#0f172a;line-height:1.3">${Utils.escapeHtml(s.name)}</span>
@@ -1744,6 +1800,21 @@ const StaffPage = {
 
         document.body.appendChild(container);
         const target = container.querySelector('#team-export-target');
+        const exportImgs = Array.from(target.querySelectorAll('img'));
+        await Promise.all(exportImgs.map(img => new Promise((resolve) => {
+            if (img.complete && img.naturalWidth > 0) {
+                if (typeof img.decode === 'function') {
+                    img.decode().then(resolve, resolve);
+                } else {
+                    resolve();
+                }
+                return;
+            }
+            const t = setTimeout(resolve, 2000);
+            const done = () => { clearTimeout(t); resolve(); };
+            img.addEventListener('load', done, { once: true });
+            img.addEventListener('error', done, { once: true });
+        })));
         try {
             await Utils.loadScript('html2canvas');
             const EXPORT_SCALE = Math.max(Math.ceil(2560 / 1100), 3); // ≥ 2640px (2K)

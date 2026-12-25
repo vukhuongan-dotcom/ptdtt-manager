@@ -372,6 +372,7 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                                     if (!tops.some(t => Math.abs(t - r.top) < 4)) tops.push(r.top);
                                 }
                                 const html = target.outerHTML;
+                                const dataImgs = Array.from(target.querySelectorAll('img[src^="data:image/png;base64,"]'));
                                 captured = {
                                     html,
                                     cardCount: target.querySelectorAll('[style*="break-inside:avoid"]').length,
@@ -381,6 +382,8 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                                     deptScrollWidth: dept.scrollWidth,
                                     deptClientWidth: dept.clientWidth,
                                     hasExternalGoogleFonts: html.includes('fonts.googleapis.com'),
+                                    dataImgCount: dataImgs.length,
+                                    allImgsReady: dataImgs.every(im => im.complete && im.naturalWidth === 144),
                                 };
                                 const realCanvas = document.createElement('canvas');
                                 realCanvas.width = 1100;
@@ -400,6 +403,39 @@ class TestFeat388SpecialTeamsLeaderAnd6Teams(unittest.TestCase):
                     self.assertEqual(export_res["deptLineCount"], 1, "Dept title must stay on 1 line in export PNG")
                     self.assertLessEqual(export_res["deptScrollWidth"], export_res["deptClientWidth"] + 1)
                     self.assertFalse(export_res["hasExternalGoogleFonts"], "Export PNG should not depend on external Google Fonts")
+                    self.assertEqual(export_res["dataImgCount"], 22, "Export PNG must embed all 22 staff portrait data URLs")
+                    self.assertTrue(export_res["allImgsReady"], "All embedded staff portrait images must be decoded at 144x144")
+
+                    # Check fallback initials when a member is missing from STAFF_PHOTO_IDS
+                    fb_res = page.evaluate(
+                        """async () => {
+                            const origLoad = Utils.loadScript.bind(Utils);
+                            const origH2C = window.html2canvas;
+                            const hadId = STAFF_PHOTO_IDS.has(28);
+                            STAFF_PHOTO_IDS.delete(28);
+                            let res = null;
+                            Utils.loadScript = async (name) => { if (name === 'html2canvas') return; return origLoad(name); };
+                            window.html2canvas = async (target) => {
+                                const dataImgs = Array.from(target.querySelectorAll('img[src^="data:image/png;base64,"]'));
+                                const html = target.outerHTML;
+                                res = {
+                                    dataImgCount: dataImgs.length,
+                                    hasFallbackTD: />TD<\/div>/.test(html),
+                                };
+                                const realCanvas = document.createElement('canvas');
+                                realCanvas.width = 1100;
+                                realCanvas.height = 700;
+                                return realCanvas;
+                            };
+                            await StaffPage.exportTeamImage();
+                            if (hadId) STAFF_PHOTO_IDS.add(28);
+                            Utils.loadScript = origLoad;
+                            window.html2canvas = origH2C;
+                            return res;
+                        }"""
+                    )
+                    self.assertEqual(fb_res["dataImgCount"], 21, "Fallback case must keep 21 photos when 1 member has no photo")
+                    self.assertTrue(fb_res["hasFallbackTD"], "Fallback initials 'TD' must render for member #28 without photo")
 
                 self.assertEqual(page_errors, [], f"[{theme}] page errors: {page_errors}")
                 self.assertEqual(console_errors, [], f"[{theme}] console errors: {console_errors}")
