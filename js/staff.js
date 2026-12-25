@@ -1457,32 +1457,54 @@ const StaffPage = {
     },
 
     // ===== CÁC TỔ ĐẶC TRÁCH =====
+    _orderTeamMembers(team, allStaff) {
+        const leaderId = team && team.leaderId ? Number(team.leaderId) : null;
+        const rawIds = Array.isArray(team?.members) ? team.members.map(Number).filter(n => Number.isFinite(n) && n > 0) : [];
+        const uniqueIds = [];
+        const seen = new Set();
+        if (leaderId && Number.isFinite(leaderId) && allStaff.some(x => Number(x.id) === leaderId)) {
+            uniqueIds.push(leaderId);
+            seen.add(leaderId);
+        }
+        for (const id of rawIds) {
+            if (!seen.has(id)) {
+                uniqueIds.push(id);
+                seen.add(id);
+            }
+        }
+        return uniqueIds.map(sid => allStaff.find(x => Number(x.id) === sid)).filter(Boolean);
+    },
+
     renderTeams() {
         const teams = (Store.getAll('specialTeams') || []).sort((a, b) => (a.order || 0) - (b.order || 0));
         const allStaff = Store.getAll('staff');
         const isAdmin = Auth.getSession()?.isAdmin;
 
-        const memberHtml = (memberIds) => {
-            if (!memberIds || !memberIds.length) return '<span class="team-member-empty">Chưa có thành viên</span>';
-            return memberIds.map(sid => {
-                const s = allStaff.find(x => x.id === sid);
-                if (!s) return '';
-                return `<div class="team-member-item">
+        const memberHtml = (team) => {
+            const ordered = this._orderTeamMembers(team, allStaff);
+            if (!ordered.length) return '<span class="team-member-empty">Chưa có thành viên</span>';
+            const leaderId = team.leaderId ? Number(team.leaderId) : null;
+            return ordered.map(s => {
+                const isLeader = Boolean(leaderId && Number(s.id) === leaderId);
+                return `<div class="team-member-item${isLeader ? ' is-leader' : ''}">
                     ${Utils.renderAvatar(s, 'sm')}
                     <div class="team-member-info">
-                        <span class="team-member-name">${s.name}</span>
-                        <span class="team-member-title">${s.title || ''}</span>
+                        <div class="team-member-name-row">
+                            <span class="team-member-name">${Utils.escapeHtml(s.name)}</span>
+                            ${isLeader ? '<span class="team-leader-badge">Tổ trưởng</span>' : ''}
+                        </div>
+                        <span class="team-member-title">${Utils.escapeHtml(s.title || '')}</span>
                     </div>
                 </div>`;
             }).join('');
         };
 
         const teamCards = teams.length ? teams.map(t => `
-            <div class="team-card">
+            <div class="team-card" data-team-id="${t.id}">
                 <div class="team-card-header">
                     <div class="team-card-title-row">
                         <span class="team-card-icon">${t.icon || '🏷️'}</span>
-                        <h3 class="team-card-name">${t.name.replace(' & ', '<br>& ')}</h3>
+                        <h3 class="team-card-name">${Utils.escapeHtml(t.name || '').replace(' &amp; ', '<br>&amp; ')}</h3>
                     </div>
                     ${isAdmin ? `<div class="team-card-actions">
                         <button class="btn-icon" onclick="StaffPage.openTeamForm(${t.id})" title="Sửa tổ">${Utils.editIcon()}</button>
@@ -1490,16 +1512,22 @@ const StaffPage = {
                     </div>` : ''}
                 </div>
                 <div class="team-member-list">
-                    ${memberHtml(t.members)}
+                    ${memberHtml(t)}
                 </div>
-                ${t.note ? `<div class="team-card-note">📝 ${t.note}</div>` : ''}
+                ${t.note ? `<div class="team-card-note">📝 ${Utils.escapeHtml(t.note)}</div>` : ''}
             </div>
         `).join('') : `<div class="empty-state"><p>Chưa có tổ đặc trách nào</p></div>`;
 
         const teamMobileCards = teams.length ? teams.map(t => {
-            const members = (t.members || []).map(sid => allStaff.find(x => x.id === sid)).filter(Boolean);
-            const namesLine = members.length ? members.map(m => m.name).join(', ') : 'Chưa có thành viên';
-            const leadPhone = members.map(m => this._cleanDialPhone(m.phone)).find(Boolean);
+            const members = this._orderTeamMembers(t, allStaff);
+            const leaderId = t.leaderId ? Number(t.leaderId) : null;
+            const leader = leaderId ? (members.find(m => Number(m.id) === leaderId) || null) : null;
+            const others = leader ? members.filter(m => Number(m.id) !== Number(leader.id)) : members;
+            const namesLine = leader
+                ? (`Tổ trưởng: ${leader.name}` + (others.length ? ` · ${others.map(m => m.name).join(', ')}` : ''))
+                : (members.length ? members.map(m => m.name).join(', ') : 'Chưa có thành viên');
+            const leadPhone = (leader ? this._cleanDialPhone(leader.phone) : '')
+                || members.map(m => this._cleanDialPhone(m.phone)).find(Boolean);
             return `
             <div class="staff-card-item stf-dir-card" role="button" tabindex="0" data-stf-team="${t.id}" onclick="StaffPage.openMobileStaffSheet(${t.id}, 'team')">
                 <div class="stf-dir-team-icon">${t.icon || '🏷️'}</div>
@@ -1513,7 +1541,7 @@ const StaffPage = {
                     </div>
                 </div>
                 <div class="stf-dir-actions">
-                    ${leadPhone ? `<a href="tel:${leadPhone}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi phụ trách ${Utils.escapeHtml(t.name)}" title="Gọi thành viên đầu tổ">${this._ico('phone', 16)}</a>` : ''}
+                    ${leadPhone ? `<a href="tel:${leadPhone}" class="stf-call-btn" onclick="event.stopPropagation()" aria-label="Gọi phụ trách ${Utils.escapeHtml(t.name)}" title="Gọi Tổ trưởng / đầu mối tổ">${this._ico('phone', 16)}</a>` : ''}
                     <span class="stf-dir-chevron" aria-hidden="true">›</span>
                 </div>
             </div>`;
@@ -1541,13 +1569,18 @@ const StaffPage = {
         const teams = Store.getAll('specialTeams') || [];
         const t = id ? teams.find(x => x.id === id) : null;
         const allStaff = Utils.sortStaffByRole(Store.getAll('staff'));
-        const memberIds = t?.members || [];
+        const memberIds = (t?.members || []).map(Number);
+        const currentLeaderId = t?.leaderId ? Number(t.leaderId) : null;
 
-        const staffOptions = allStaff.map(s =>
-            `<option value="${s.id}" ${memberIds.includes(s.id) ? 'selected' : ''}>${s.title} ${s.name} — ${s.role}</option>`
+        const leaderOptions = `<option value="">— Chưa chỉ định —</option>` + allStaff.map(s =>
+            `<option value="${s.id}" ${currentLeaderId === Number(s.id) ? 'selected' : ''}>${Utils.escapeHtml(s.title)} ${Utils.escapeHtml(s.name)} — ${Utils.escapeHtml(s.role)}</option>`
         ).join('');
 
-        const ICONS = ['🔬','📋','📅','🤝','🎨','💻','🏥','📊','🔑','⚕️','📌','🩺'];
+        const staffOptions = allStaff.map(s =>
+            `<option value="${s.id}" ${memberIds.includes(Number(s.id)) ? 'selected' : ''}>${Utils.escapeHtml(s.title)} ${Utils.escapeHtml(s.name)} — ${Utils.escapeHtml(s.role)}</option>`
+        ).join('');
+
+        const ICONS = ['🔬','📋','📅','🤝','🎨','📢','💻','🏥','📊','🔑','⚕️','📌','🩺'];
         const iconOptions = ICONS.map(ic =>
             `<option value="${ic}" ${(t?.icon || '') === ic ? 'selected' : ''}>${ic}</option>`
         ).join('');
@@ -1561,18 +1594,22 @@ const StaffPage = {
                     </div>
                     <div class="form-group">
                         <label class="form-label">Tên tổ</label>
-                        <input class="form-input" name="name" value="${t?.name || ''}" required placeholder="VD: Nghiên cứu khoa học">
+                        <input class="form-input" name="name" value="${Utils.escapeHtml(t?.name || '')}" required placeholder="VD: Nghiên cứu khoa học">
                     </div>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Thành viên <span style="color:var(--text-muted);font-weight:400">(giữ Ctrl/Cmd để chọn nhiều)</span></label>
+                    <label class="form-label">Tổ trưởng</label>
+                    <select class="form-select" name="leaderId" id="team-leader-sel">${leaderOptions}</select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Thành viên <span style="color:var(--text-muted);font-weight:400">(giữ Ctrl/Cmd để chọn nhiều; Tổ trưởng tự động nằm trong tổ)</span></label>
                     <select class="form-select" name="members" id="team-members-sel" multiple size="8" style="height:auto">
                         ${staffOptions}
                     </select>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Ghi chú</label>
-                    <textarea class="form-input" name="note" rows="4" placeholder="Ghi chú thêm nếu có..." style="resize:vertical">${t?.note || ''}</textarea>
+                    <textarea class="form-input" name="note" rows="4" placeholder="Ghi chú thêm nếu có..." style="resize:vertical">${Utils.escapeHtml(t?.note || '')}</textarea>
                 </div>
                 <div class="form-group">
                     <label class="form-label">Thứ tự hiển thị</label>
@@ -1590,14 +1627,23 @@ const StaffPage = {
         if (!Auth.getSession()?.isAdmin) return;
         e.preventDefault();
         const form = new FormData(e.target);
+        const leaderIdRaw = parseInt(form.get('leaderId'), 10);
+        const leaderId = Number.isFinite(leaderIdRaw) && leaderIdRaw > 0 ? leaderIdRaw : null;
         const sel = document.getElementById('team-members-sel');
-        const memberIds = sel ? Array.from(sel.selectedOptions).map(o => parseInt(o.value)) : [];
+        let memberIds = sel
+            ? Array.from(sel.selectedOptions).map(o => parseInt(o.value, 10)).filter(n => Number.isFinite(n) && n > 0)
+            : [];
+        memberIds = Array.from(new Set(memberIds));
+        if (leaderId) {
+            memberIds = [leaderId, ...memberIds.filter(x => x !== leaderId)];
+        }
         const data = {
-            name: form.get('name'),
+            name: String(form.get('name') || '').trim(),
             icon: form.get('icon') || '🏷️',
+            leaderId,
             members: memberIds,
             note: form.get('note') || '',
-            order: parseInt(form.get('order')) || 1
+            order: parseInt(form.get('order'), 10) || 1
         };
         if (id) {
             Store.update('specialTeams', id, data);
@@ -1617,35 +1663,44 @@ const StaffPage = {
         const now = new Date();
         const dateLabel = now.toLocaleDateString('vi-VN');
         const timeLabel = now.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-        const userName = session?.name || session?.username || 'Hệ thống';
+        const userName = Utils.escapeHtml(session?.name || session?.username || 'Hệ thống');
+        const distinctStaffCount = new Set(teams.flatMap(t => (t.members || []).map(Number))).size;
+        const totalSlots = teams.reduce((sum, t) => sum + (t.members?.length || 0), 0);
 
         // Build card HTML cho từng tổ
         const cardHtml = teams.map(t => {
-            const memberRows = (t.members || []).map(sid => {
-                const s = allStaff.find(x => x.id === sid);
-                if (!s) return '';
+            const ordered = this._orderTeamMembers(t, allStaff);
+            const leaderId = t.leaderId ? Number(t.leaderId) : null;
+            const memberRows = ordered.map(s => {
+                const isLeader = Boolean(leaderId && Number(s.id) === leaderId);
                 // Initials cho avatar
-                const parts = s.name.split(' ');
+                const parts = String(s.name || '').trim().split(/\s+/);
                 const initials = parts.length >= 2
                     ? parts[parts.length - 2][0] + parts[parts.length - 1][0]
-                    : s.name.substring(0, 2);
-                return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
-                    <div style="width:34px;height:34px;border-radius:50%;background:${s.color || '#6366f1'};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0">${initials.toUpperCase()}</div>
-                    <div>
-                        <div style="font-size:13px;font-weight:600;color:#0f172a;line-height:1.3">${s.name}</div>
-                        <div style="font-size:11px;color:#64748b">${s.title || ''}</div>
+                    : String(s.name || '').substring(0, 2);
+                const leaderBadge = isLeader
+                    ? `<span style="display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:#dbeafe;color:#1d4ed8;border:1px solid #93c5fd;white-space:nowrap">Tổ trưởng</span>`
+                    : '';
+                return `<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px${isLeader ? ';padding:5px 7px;border-radius:8px;background:#f8fafc;border:1px solid #e2e8f0' : ''}">
+                    <div style="width:34px;height:34px;border-radius:50%;background:${s.color || '#6366f1'};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:11px;color:#fff;flex-shrink:0">${Utils.escapeHtml(initials.toUpperCase())}</div>
+                    <div style="min-width:0">
+                        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+                            <span style="font-size:13px;font-weight:600;color:#0f172a;line-height:1.3">${Utils.escapeHtml(s.name)}</span>
+                            ${leaderBadge}
+                        </div>
+                        <div style="font-size:11px;color:#64748b">${Utils.escapeHtml(s.title || '')}</div>
                     </div>
                 </div>`;
             }).join('');
 
             return `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;break-inside:avoid">
-                <div style="background:var(--primary-a10);border-bottom:1px solid #e2e8f0;padding:14px 16px 10px;display:flex;align-items:flex-start;gap:8px;min-height:64px">
+                <div style="background:#e7ecff;border-bottom:1px solid #e2e8f0;padding:14px 16px 10px;display:flex;align-items:flex-start;gap:8px;min-height:64px">
                     <span style="font-size:20px;line-height:1.2;flex-shrink:0">${t.icon || '🏷️'}</span>
-                    <div style="font-size:13px;font-weight:700;color:var(--primary);line-height:1.4">${t.name.replace(' & ', '<br>& ')}</div>
+                    <div style="font-size:13px;font-weight:700;color:#1d2357;line-height:1.4">${Utils.escapeHtml(t.name || '').replace(' &amp; ', '<br>&amp; ')}</div>
                 </div>
                 <div style="padding:12px 16px">
                     ${memberRows || '<div style="font-size:12px;color:#94a3b8;font-style:italic">Chưa có thành viên</div>'}
-                    ${t.note ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:11px;color:#64748b;white-space:pre-line;line-height:1.4">📝 ${t.note}</div>` : ''}
+                    ${t.note ? `<div style="margin-top:8px;padding-top:8px;border-top:1px dashed #e2e8f0;font-size:11px;color:#64748b;white-space:pre-line;line-height:1.4">📝 ${Utils.escapeHtml(t.note)}</div>` : ''}
                 </div>
             </div>`;
         }).join('');
@@ -1654,7 +1709,6 @@ const StaffPage = {
         container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
         container.innerHTML = `
         <div id="team-export-target" style="width:1100px;padding:0;background:#fff;font-family:'Be Vietnam Pro','Noto Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;">
-            <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700;800&family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
             <!-- Header -->
             <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px">
                 <div style="flex:0 0 auto">
@@ -1663,14 +1717,14 @@ const StaffPage = {
                 </div>
                 <div style="text-align:right;min-width:0">
                     <div style="font-size:20px;font-weight:700;color:#ffffff;letter-spacing:normal">CÁC TỔ ĐẶC TRÁCH</div>
-                    <div style="font-size:14px;color:#67e8f9;font-weight:600">${teams.length} tổ · ${teams.reduce((sum, t) => sum + (t.members?.length || 0), 0)} thành viên</div>
+                    <div style="font-size:14px;color:#93c5fd;font-weight:600">${teams.length} tổ · ${distinctStaffCount} nhân sự (${totalSlots} lượt)</div>
                 </div>
             </div>
 
             <!-- Summary bar -->
-            <div style="padding:12px 36px;background:#f0f9ff;border-bottom:2px solid #bae6fd;display:flex;align-items:center;gap:12px">
+            <div style="padding:12px 36px;background:#f0f9ff;border-bottom:2px solid #bae6fd;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
                 ${teams.map(t => `<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#0f172a;font-weight:600">
-                    <span>${t.icon || '🏷️'}</span>${t.name.split('&')[0].trim()}
+                    <span>${t.icon || '🏷️'}</span>${Utils.escapeHtml(String(t.name || '').split('&')[0].trim())}
                 </span>`).join('<span style="color:#cbd5e1">·</span>')}
             </div>
 
@@ -2080,17 +2134,21 @@ const StaffPage = {
             const t = (Store.getAll('specialTeams') || []).find(x => Number(x.id) === Number(id));
             if (!t) return;
             const allStaff = Store.getAll('staff') || [];
-            const memberRows = (t.members || []).map(sid => allStaff.find(x => x.id === sid)).filter(Boolean);
+            const memberRows = this._orderTeamMembers(t, allStaff);
+            const leaderId = t.leaderId ? Number(t.leaderId) : null;
             Modal.open(`${t.icon || '🏷️'} ${Utils.escapeHtml(t.name || 'Tổ đặc trách')}`, `
                 <div class="stf-sheet-meta">
-                    <div>${memberRows.length} thành viên${t.note ? ` · ${Utils.escapeHtml(t.note)}` : ''}</div>
+                    <div>${memberRows.length} thành viên</div>
+                    ${t.note ? `<div style="white-space:pre-line;margin-top:4px;font-weight:400">${Utils.escapeHtml(t.note)}</div>` : ''}
                 </div>
                 <div class="stf-sheet-actions">
                     ${memberRows.map(m => {
+                        const isLeader = Boolean(leaderId && Number(m.id) === leaderId);
+                        const leaderBadge = isLeader ? ' <span class="team-leader-badge">Tổ trưởng</span>' : '';
                         const dial = this._cleanDialPhone(m.phone);
                         return dial
-                            ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>${this._ico('user', 15)} ${Utils.escapeHtml(m.name)}</span><span>${this._ico('phone', 14)} Gọi</span></a>`
-                            : `<div class="stf-sheet-btn is-static"><span>${this._ico('user', 15)} ${Utils.escapeHtml(m.name)}</span><span>${Utils.escapeHtml(m.title || '')}</span></div>`;
+                            ? `<a href="tel:${dial}" class="stf-sheet-btn"><span>${this._ico('user', 15)} ${Utils.escapeHtml(m.name)}${leaderBadge}</span><span>${this._ico('phone', 14)} Gọi</span></a>`
+                            : `<div class="stf-sheet-btn is-static"><span>${this._ico('user', 15)} ${Utils.escapeHtml(m.name)}${leaderBadge}</span><span>${Utils.escapeHtml(m.title || '')}</span></div>`;
                     }).join('')}
                     ${isAdmin ? `
                     <button type="button" class="stf-sheet-btn" onclick="Modal.close();StaffPage.openTeamForm(${t.id})">
