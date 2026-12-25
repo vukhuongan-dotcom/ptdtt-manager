@@ -1176,6 +1176,8 @@ const SurgeryStatsPage = {
         }
         this.activeTab = nextTab;
         this.logbookExpanded = false;
+        this.dmIcdExpanded = false;
+        this.dmMonthlyExpanded = false;
         this._dmLastSummary = null;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
@@ -1193,6 +1195,8 @@ const SurgeryStatsPage = {
         }
         this.expandedDoctor = null;
         this.logbookExpanded = false;
+        this.dmIcdExpanded = false;
+        this.dmMonthlyExpanded = false;
         this._dmLastSummary = null;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();
@@ -1203,6 +1207,8 @@ const SurgeryStatsPage = {
         this.offset--;
         this.expandedDoctor = null;
         this.logbookExpanded = false;
+        this.dmIcdExpanded = false;
+        this.dmMonthlyExpanded = false;
         this._dmLastSummary = null;
         App.renderCurrentPage();
     },
@@ -1211,6 +1217,8 @@ const SurgeryStatsPage = {
         this.offset++;
         this.expandedDoctor = null;
         this.logbookExpanded = false;
+        this.dmIcdExpanded = false;
+        this.dmMonthlyExpanded = false;
         this._dmLastSummary = null;
         App.renderCurrentPage();
     },
@@ -1219,6 +1227,8 @@ const SurgeryStatsPage = {
         this.offset = 0;
         this.expandedDoctor = null;
         this.logbookExpanded = false;
+        this.dmIcdExpanded = false;
+        this.dmMonthlyExpanded = false;
         this._dmLastSummary = null;
         App.renderCurrentPage();
     },
@@ -1798,6 +1808,8 @@ const SurgeryStatsPage = {
         this.offset = 0;
         this.expandedDoctor = null;
         this.logbookExpanded = false;
+        this.dmIcdExpanded = false;
+        this.dmMonthlyExpanded = false;
         this._dmLastSummary = null;
         if (typeof App !== 'undefined' && App.renderCurrentPage) {
             App.renderCurrentPage();

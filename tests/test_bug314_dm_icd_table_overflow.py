@@ -170,6 +170,8 @@ class TestBug314DmIcdTableOverflow(unittest.TestCase):
                 page.evaluate("() => App.navigate('surgery-stats')")
                 page.wait_for_selector("#surgery-stats-page", timeout=15000)
                 page.evaluate("() => SurgeryStatsPage.setActiveTab('disease_model')")
+                page.wait_for_selector("#sstats-dm-icd-toggle-btn", timeout=15000)
+                page.click("#sstats-dm-icd-toggle-btn")
                 page.wait_for_selector(".sstats-dm-icd-table", timeout=15000)
 
                 geom = page.evaluate("""() => {
@@ -221,6 +223,8 @@ class TestBug314DmIcdTableOverflow(unittest.TestCase):
             page.evaluate("() => App.navigate('surgery-stats')")
             page.wait_for_selector("#surgery-stats-page", timeout=15000)
             page.evaluate("() => SurgeryStatsPage.setActiveTab('disease_model')")
+            page.wait_for_selector("#sstats-dm-icd-toggle-btn", timeout=15000)
+            page.click("#sstats-dm-icd-toggle-btn")
             page.wait_for_selector(".sstats-dm-icd-table", timeout=15000)
             geom = page.evaluate("""() => {
                 const panel = document.querySelector('.sstats-dm-panel[data-dm-mobile-sec="icd"]');
@@ -248,6 +252,8 @@ class TestBug314DmIcdTableOverflow(unittest.TestCase):
             page.evaluate("() => App.navigate('surgery-stats')")
             page.wait_for_selector("#surgery-stats-page", timeout=15000)
             page.evaluate("() => SurgeryStatsPage.setActiveTab('disease_model')")
+            page.wait_for_selector("#sstats-dm-icd-toggle-btn", timeout=15000)
+            page.click("#sstats-dm-icd-toggle-btn")
             page.wait_for_selector(".sstats-dm-icd-card", timeout=15000)
             mob = page.evaluate("""() => {
                 const cards = Array.from(document.querySelectorAll('.sstats-dm-icd-card'));

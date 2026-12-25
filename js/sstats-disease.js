@@ -4,6 +4,19 @@
     if (typeof SurgeryStatsPage === 'undefined') return;
 
     Object.assign(SurgeryStatsPage, {
+    dmIcdExpanded: false,
+    dmMonthlyExpanded: false,
+
+    toggleDiseaseIcdPanel() {
+        this.dmIcdExpanded = !this.dmIcdExpanded;
+        App.renderCurrentPage();
+    },
+
+    toggleDiseaseMonthlyPanel() {
+        this.dmMonthlyExpanded = !this.dmMonthlyExpanded;
+        App.renderCurrentPage();
+    },
+
     _renderTab_disease_model(surgeries) {
         return this._renderDiseaseModelTab(surgeries);
     },
@@ -406,6 +419,8 @@
 
         const hasMonthly = (summary.byMonth || []).length >= 2;
         const effMobileSec = (this.dmMobileSection === 'monthly' && !hasMonthly) ? 'icd' : (this.dmMobileSection || 'icd');
+        const isIcdExpanded = Boolean(this.dmIcdExpanded);
+        const isMonthlyExpanded = Boolean(this.dmMonthlyExpanded);
 
         const selectedGrp = this.dmSelectedIcd
             ? (summary.byIcdGroup || []).find(g => g.key === this.dmSelectedIcd)
@@ -640,12 +655,17 @@
             </div>
 
             <!-- 2-Tier Matrix Table: ICD-10 x 6 Clinical Axes & MIS -->
-            <div class="card sstats-dm-panel" data-dm-mobile-sec="icd">
-                <div class="sstats-dm-panel-hdr">
-                    <h3>Ma Trận 2 Tầng: Nhóm Bệnh ICD-10 × Đường Mổ &amp; 6 Trục Năng Lực</h3>
-                    <span class="sstats-dm-panel-hint sstats-dm-desktop-only">Bấm vào từng dòng nhóm bệnh để xem danh sách ca</span>
-                    <span class="sstats-dm-panel-hint sstats-dm-mobile-only">Chạm vào thẻ nhóm bệnh để xem danh sách ca</span>
-                </div>
+            <div id="sstats-dm-icd-panel" class="card sstats-dm-panel sstats-dm-collapsible-panel ${isIcdExpanded ? 'is-expanded' : 'is-collapsed'}" data-dm-mobile-sec="icd">
+                <button type="button" id="sstats-dm-icd-toggle-btn" class="sstats-dm-collapse-header" aria-expanded="${isIcdExpanded ? 'true' : 'false'}" aria-controls="sstats-dm-icd-body" onclick="SurgeryStatsPage.toggleDiseaseIcdPanel()">
+                    <span class="sstats-dm-collapse-main">
+                        <span class="sstats-dm-collapse-title">Ma Trận 2 Tầng: Nhóm Bệnh ICD-10 × Đường Mổ &amp; 6 Trục Năng Lực <span class="sstats-dm-collapse-count">(${(summary.byIcdGroup || []).length} nhóm · ${summary.total} ca)</span></span>
+                        <span class="sstats-dm-collapse-sub">${isIcdExpanded ? '<span class="sstats-dm-desktop-only">Bấm vào từng dòng nhóm bệnh để xem danh sách ca</span><span class="sstats-dm-mobile-only">Chạm vào thẻ nhóm bệnh để xem danh sách ca</span>' : 'Nhấn để mở bảng chi tiết nhóm bệnh ICD-10, đường mổ và 6 trục năng lực'}</span>
+                    </span>
+                    <span class="sstats-dm-collapse-actions">
+                        <span class="sstats-dm-collapse-pill">${isIcdExpanded ? 'Thu gọn' : 'Mở rộng'} ${this._ico('chevron-down', 15)}</span>
+                    </span>
+                </button>
+                ${isIcdExpanded ? `<div id="sstats-dm-icd-body" class="sstats-dm-collapse-body">
                 <div class="sstats-dm-mobile-only sstats-dm-mobile-icd-wrap">
                     <div class="sstats-dm-mobile-controls">
                         <div class="sstats-dm-mobile-search-box">
@@ -752,14 +772,22 @@
                         </tbody>
                     </table>
                 </div>
+                </div>` : ''}
             </div>
 
             ${hasMonthly ? `
             <!-- Monthly Trend Table -->
-            <div class="card sstats-dm-panel" data-dm-mobile-sec="monthly">
-                <div class="sstats-dm-panel-hdr">
-                    <h3>Xu Hướng Mô Hình Bệnh Tật Theo Tháng</h3>
-                </div>
+            <div id="sstats-dm-monthly-panel" class="card sstats-dm-panel sstats-dm-collapsible-panel ${isMonthlyExpanded ? 'is-expanded' : 'is-collapsed'}" data-dm-mobile-sec="monthly">
+                <button type="button" id="sstats-dm-monthly-toggle-btn" class="sstats-dm-collapse-header" aria-expanded="${isMonthlyExpanded ? 'true' : 'false'}" aria-controls="sstats-dm-monthly-body" onclick="SurgeryStatsPage.toggleDiseaseMonthlyPanel()">
+                    <span class="sstats-dm-collapse-main">
+                        <span class="sstats-dm-collapse-title">Xu Hướng Mô Hình Bệnh Tật Theo Tháng <span class="sstats-dm-collapse-count">(${summary.byMonth.length} tháng · ${summary.total} ca)</span></span>
+                        <span class="sstats-dm-collapse-sub">${isMonthlyExpanded ? 'Thống kê số ca ác tính, lành tính, đường mổ và giới tính theo từng tháng' : 'Nhấn để mở bảng xu hướng mô hình bệnh tật theo từng tháng'}</span>
+                    </span>
+                    <span class="sstats-dm-collapse-actions">
+                        <span class="sstats-dm-collapse-pill">${isMonthlyExpanded ? 'Thu gọn' : 'Mở rộng'} ${this._ico('chevron-down', 15)}</span>
+                    </span>
+                </button>
+                ${isMonthlyExpanded ? `<div id="sstats-dm-monthly-body" class="sstats-dm-collapse-body">
                 <div class="sstats-dm-mobile-only">
                     ${this._renderDiseaseMobileMonthCards(summary.byMonth)}
                 </div>
@@ -800,6 +828,7 @@
                         </tbody>
                     </table>
                 </div>
+                </div>` : ''}
             </div>` : ''}
         </div>`;
     },

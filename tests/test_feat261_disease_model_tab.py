@@ -348,6 +348,9 @@ class TestFeat261DiseaseModelTab(unittest.TestCase):
                         combined_text = page.inner_text("#sstats-dm-mal-incl-suspected")
                         self.assertIn("Tỷ trọng ác tính nếu tính cả nghi ác", combined_text)
                         self.assertIn("phân loại tạm", combined_text.lower())
+                        # Expand ICD-10 matrix panel (FEAT-391 defaults collapsed) so table badge is visible
+                        page.click("#sstats-dm-icd-toggle-btn")
+                        page.wait_for_selector("#sstats-dm-icd-body", timeout=3000)
                         contrast_ratio = page.evaluate("""() => {
                             const parseRgb = (str) => {
                                 const m = String(str || '').match(/[\\d.]+/g);

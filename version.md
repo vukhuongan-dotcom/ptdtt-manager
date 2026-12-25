@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612252115` (`FEAT-391`, 2026-12-25): Đặt 2 bảng lớn trên tab **Thống kê PT → Mô hình bệnh tật** gồm **Ma Trận 2 Tầng: Nhóm Bệnh ICD-10 × Đường Mổ & 6 Trục Năng Lực** (`#sstats-dm-icd-panel`) và **Xu Hướng Mô Hình Bệnh Tật Theo Tháng** (`#sstats-dm-monthly-panel`) luôn **mặc định thu gọn** khi mở tab hoặc đổi khung thời gian (`js/sstats-disease.js`, `js/surgery-stats.js`, `css/sstats-disease.css` thuần DS v2 tokens); người dùng bấm thanh tiêu đề / nút `Mở rộng` để xem độc lập từng phần.
 - `v2612251503` (`BUG-390`, 2026-12-25): Căn thẳng hàng dọc tuyệt đối (`delta <= 0.5px`) ảnh đại diện **Tổ trưởng** với ảnh các tổ viên trên cả ảnh xuất 2K PNG (`js/staff.js`, bù `margin:0 -8px 8px -8px` cho khung `padding:5px 7px;border:1px`) và giao diện web thẻ tổ (`css/staff.css`, bù `margin:-4px -9px 2px` cho khung `padding:6px 8px;border:1px`).
 - `v2612251458` (`BUG-389`, 2026-12-25): Khắc phục lỗi ảnh xuất 2K PNG **Các tổ đặc trách** (`StaffPage.exportTeamImage()` tại `js/staff.js`) chỉ hiện chữ viết tắt thay vì ảnh chân dung nhân sự — bổ sung helper `_loadExportAvatarDataUrl(staffId)` tiền nạp song song `img/staff/{id}.webp` lên offscreen canvas `144×144` (crop cover `1:1` sắc nét, xuất PNG data URL chống méo `object-fit` và chờ giải mã đầy đủ trước khi chụp `html2canvas`), kèm fallback chữ viết tắt chuẩn màu AA cho nhân sự chưa có ảnh.
 - `v2612251445` (`FEAT-388`, 2026-12-25): Tinh gọn **7 xuống 6 tổ đặc trách** (gộp `QLCL` + `Hồ sơ bệnh án điện tử`; Tổ **Công đoàn** gọn 2 người `BS. Phạm Vĩnh Phú` & `ĐD. Trần Thanh Danh`), cân bằng tải kiêm nhiệm toàn bộ BS chính `<= 2` tổ/người (miễn `BS. Bùi Hồng Minh Hậu`), bổ sung 2 Điều dưỡng mới vào `Văn thể mỹ` (`ĐD. Lý Hoàng Duy`, `ĐD. Nguyễn Hoàng Diệu Trâm`); bổ sung trường **Tổ trưởng (`leaderId`)** và badge `Tổ trưởng` trên Desktop/Mobile/Sheet/ảnh xuất 2K PNG (`js/staff.js`, `css/staff.css` thuần DS v2 tokens), ưu tiên gọi điện Tổ trưởng trên Mobile và sửa thiếu icon `📢` trong `openTeamForm()`.
@@ -34,7 +35,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612251503`
+> 📌 **Current Build Stamp:** `2612252115`
 
 ---
 
@@ -129,6 +130,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Mặc định thu gọn 2 bảng Ma trận 2 tầng ICD-10 và Xu hướng mô hình bệnh tật theo tháng, bấm để mở rộng (`[FEAT-391]`, build `v2612252115`).
 - Tinh gọn 7 xuống 6 tổ đặc trách, cân bằng tải kiêm nhiệm, bổ sung trường Tổ trưởng (leaderId) & badge trên Desktop/Mobile/Sheet/2K PNG và sửa thiếu icon loa (`[FEAT-388]`, build `v2612251445`).
 - Đồng bộ động biểu đồ **Xu hướng phẫu thuật** tại tab *Tổng quan khoa* (`js/sstats-overview.js`) theo đúng khung thời gian đang chọn (tổng ca biểu đồ khớp `100%` thẻ KPI `Tổng ca PT`): **Tuần** (`7` cột `T2–CN`), **Tháng** (`4–6` cột tuần cắt gọn), **Quý** (`3` cột tháng), **Năm** (`12` cột `T1–T12`), **Toàn bộ** (tháng, hoặc quý khi `> 24` tháng), **Tùy chọn** (tự chia ngày/tuần/tháng/quý theo số ngày); tiêu đề, phụ đề và thông báo trống thay đổi đồng bộ (`[FEAT-387]`, commit `af73951`, build `v2612231447`).
 - Luôn thu gọn **Nhật Ký Phẫu Thuật Chi Tiết (LOGBOOK)** mặc định thành 1 thanh tiêu đề gọn (`#sstats-logbook-toggle-btn`) trên tab *Hồ sơ & So sánh Bác sĩ*; tự thu gọn khi chuyển tab/đổi bác sĩ/đổi kỳ, chỉ mở khi bấm **Mở rộng** hoặc nút **Lọc nhật ký** từ Ma trận 6 trục (đồng bộ Light/Dark `#0C1022`, touch target `>= 44px`) (`[FEAT-386]`, commit `78e038b`, build `v2612231432`).

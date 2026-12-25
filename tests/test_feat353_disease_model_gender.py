@@ -328,6 +328,9 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
                                 page.wait_for_timeout(120)
 
                                 if w > 768:
+                                    # Expand ICD-10 matrix panel (FEAT-391 defaults collapsed)
+                                    page.click("#sstats-dm-icd-toggle-btn")
+                                    page.wait_for_selector(".sstats-dm-icd-table", timeout=3000)
                                     # Desktop 12-col matrix geometry check (BUG-314)
                                     geom = page.evaluate("""() => {
                                         const panel = document.querySelector('.sstats-dm-panel[data-dm-mobile-sec="icd"]');
@@ -397,6 +400,8 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
 
                                     # Bottom Sheet search by 'nữ'
                                     page.evaluate("() => SurgeryStatsPage.setDiseaseMobileSection('icd')")
+                                    page.click("#sstats-dm-icd-toggle-btn")
+                                    page.wait_for_selector(".sstats-dm-icd-card", timeout=3000)
                                     page.locator(".sstats-dm-icd-card").first.click()
                                     page.wait_for_selector("#sstats-dm-sheet-search", timeout=3000)
                                     page.fill("#sstats-dm-sheet-search", "nữ")

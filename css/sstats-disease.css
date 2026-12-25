@@ -1337,6 +1337,138 @@
   color: #E2E8F0;
 }
 
+/* --- Collapsible Panels (FEAT-391) --- */
+.sstats-dm-collapsible-panel.is-collapsed {
+  padding: 14px 20px;
+}
+
+.sstats-dm-collapse-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--ds-text-primary);
+}
+
+.sstats-dm-collapse-header:focus-visible {
+  outline: 2px solid var(--ds-accent-focus);
+  outline-offset: 4px;
+  border-radius: var(--ds-radius-sm);
+}
+
+.sstats-dm-collapsible-panel.is-expanded .sstats-dm-collapse-header {
+  margin-bottom: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--ds-border-subtle);
+}
+
+.sstats-dm-collapse-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.sstats-dm-collapse-title {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--ds-text-heading);
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.sstats-dm-collapse-count {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ds-text-muted);
+}
+
+.sstats-dm-collapse-sub {
+  font-size: 0.8rem;
+  color: var(--ds-text-muted);
+  line-height: 1.4;
+}
+
+.sstats-dm-collapse-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+}
+
+.sstats-dm-collapse-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--ds-radius-pill);
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ds-text-heading);
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border-strong);
+  white-space: nowrap;
+  transition: background-color var(--ds-motion-fast), border-color var(--ds-motion-fast), color var(--ds-motion-fast);
+}
+
+.sstats-dm-collapse-header:hover .sstats-dm-collapse-pill {
+  background: var(--ds-accent-primary);
+  border-color: var(--ds-accent-primary);
+  color: var(--ds-text-inverse);
+}
+
+.sstats-dm-collapse-pill svg {
+  transition: transform 0.2s ease;
+}
+
+.sstats-dm-collapse-header[aria-expanded="true"] .sstats-dm-collapse-pill svg {
+  transform: rotate(180deg);
+}
+
+[data-theme="dark"] .sstats-dm-collapse-pill {
+  background: var(--ds-bg-canvas);
+  border-color: var(--ds-border-strong);
+  color: var(--ds-text-heading);
+}
+
+[data-theme="dark"] .sstats-dm-collapse-header:hover .sstats-dm-collapse-pill {
+  background: var(--ds-accent-primary);
+  border-color: var(--ds-accent-primary);
+  color: var(--ds-text-inverse);
+}
+
+@media (max-width: 768px) {
+  .sstats-dm-collapsible-panel.is-collapsed {
+    padding: 12px 14px;
+  }
+
+  .sstats-dm-collapse-header {
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 44px;
+  }
+
+  .sstats-dm-collapse-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .sstats-dm-collapse-pill {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}
+
 /* --- Print --- */
 @media print {
   #sstats-disease-model-root .sstats-dm-scroll-wrap,
