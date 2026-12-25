@@ -1008,12 +1008,27 @@ const SurgeryPage = {
                     <div class="cdm-value surgery-detail-value"><span class="surg-robot-trucbv-badge">⚠️ Trực BV${rSlot ? ` (${Utils.escapeHtml(rSlot)})` : ''}</span> <span style="margin-left:6px;">${Utils.escapeHtml(txt)} đang có lịch Trực BV cùng ngày.</span></div>
                 </div>`;
             })()}
-        ` : `
+        ` : (() => {
+            const a1Id = s.assistSurgeon1;
+            let a1Html = '—';
+            if (a1Id) {
+                const extA1 = (Store.getAll('externalDoctors') || []).find(d => Number(d.id) === Number(a1Id));
+                const rawName = extA1 ? (extA1.name || Utils.getStaffName(Number(a1Id))) : Utils.getStaffName(a1Id);
+                const baseName = Utils.escapeHtml(rawName);
+                if (extA1) {
+                    const extDept = extA1.department || extA1.specialty || 'Ngoài khoa';
+                    a1Html = `${baseName} <span class="cdm-ext-dept" style="color:var(--ds-text-muted);font-weight:500">(${Utils.escapeHtml(extDept)})</span>`;
+                } else {
+                    a1Html = baseName;
+                }
+            }
+            return `
             <div class="cdm-row surgery-detail-row">
                 <div class="cdm-label surgery-detail-label">BS phụ 1</div>
-                <div class="cdm-value surgery-detail-value">${s.assistSurgeon1 ? Utils.escapeHtml(Utils.getStaffName(s.assistSurgeon1)) : '—'}</div>
+                <div class="cdm-value surgery-detail-value">${a1Html}</div>
             </div>
         `;
+        })();
 
         // Duplicate override fix: support .resolution || .type || .mode
         const dupHtml = s.duplicateOverride ? (() => {

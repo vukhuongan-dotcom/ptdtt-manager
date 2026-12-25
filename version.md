@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612252142` (`FEAT-393`, 2026-12-25): Bổ sung lựa chọn **bác sĩ ngoài khoa (`externalDoctors`, ID `>= 101`)** cho mục **Bác sĩ phụ 1 (`assistSurgeon1`)** trên form thêm/sửa ca mổ thống nhất (`UnifiedSurgeryForm` — `js/unified-surgery-form.js`), chỉ áp dụng cho các ca mổ thường (`Chương trình`, `Yêu cầu`, `Bán khẩn`): thêm cặp nút `Trong khoa | Ngoài khoa` (`#usf-a1-tabs`), tìm nhanh theo tên hoặc khoa/chuyên khoa, tự chuyển tab `Ngoài khoa` khi sửa ca có Phụ 1 ngoài khoa, chặn trùng PTV chính và không áp dụng khóa Trực Khoa/Trực BV cho BS ngoài khoa (giữ nguyên nhóm Phụ 1–4 nội bộ cho mổ Robot). Hộp thoại **Chi tiết ca mổ** (`js/surgery.js`) hiển thị thêm `(Khoa / Chuyên khoa)`; Lịch mổ tuần & ảnh PNG giữ tên gọn sạch.
 - `v2612252130` (`FEAT-392`, 2026-12-25): Đồng bộ toàn diện hệ thống **Animation Track 1 Clinical** toàn website (`js/motion-primitives.js`, `css/motion-primitives.css`): nâng cấp lõi **`M5` cuộn số** (rAF `220ms`, hỗ trợ cả số nguyên & thập phân/suffix, chạy mượt mọi thay đổi số chữ số `3.199 → 812 → 0`, không phá `innerText`, chốt tức thì khi `freezeForExport`); bổ sung **`M7` giãn mượt thanh ngang GPU (`scaleX`)** cho thanh Nam/Nữ, Top 12 mặt bệnh, Tháp tuổi, Đường mổ và Bảng tổng hợp; phủ kín `M5` lên `5/5` KPI Mô hình bệnh tật, `6/6` Tổng quan, `4/4` Bác sĩ (đơn & so sánh), `4/4` Dashboard, `4/4` NCKH; mở rộng thanh trượt **`M1/M2`** (chọn kỳ & bộ lọc pill), **`M6` mở mượt `<= 180ms`** (4 khung thu gọn) và **`M3` dấu tích Copy** (Robot & Lịch tuần).
 - `v2612252115` (`FEAT-391`, 2026-12-25): Đặt 2 bảng lớn trên tab **Thống kê PT → Mô hình bệnh tật** gồm **Ma Trận 2 Tầng: Nhóm Bệnh ICD-10 × Đường Mổ & 6 Trục Năng Lực** (`#sstats-dm-icd-panel`) và **Xu Hướng Mô Hình Bệnh Tật Theo Tháng** (`#sstats-dm-monthly-panel`) luôn **mặc định thu gọn** khi mở tab hoặc đổi khung thời gian (`js/sstats-disease.js`, `js/surgery-stats.js`, `css/sstats-disease.css` thuần DS v2 tokens); người dùng bấm thanh tiêu đề / nút `Mở rộng` để xem độc lập từng phần.
 - `v2612251503` (`BUG-390`, 2026-12-25): Căn thẳng hàng dọc tuyệt đối (`delta <= 0.5px`) ảnh đại diện **Tổ trưởng** với ảnh các tổ viên trên cả ảnh xuất 2K PNG (`js/staff.js`, bù `margin:0 -8px 8px -8px` cho khung `padding:5px 7px;border:1px`) và giao diện web thẻ tổ (`css/staff.css`, bù `margin:-4px -9px 2px` cho khung `padding:6px 8px;border:1px`).
@@ -36,7 +37,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612252130`
+> 📌 **Current Build Stamp:** `2612252142`
 
 ---
 
@@ -131,6 +132,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Bổ sung lựa chọn bác sĩ ngoài khoa cho Bác sĩ phụ 1 (ca thường) (`[FEAT-393]`, build `v2612252142`).
 - Đồng bộ toàn diện Animation Track 1 Clinical toàn website (nâng cấp M5 hỗ trợ thập phân & đổi số chữ số, thêm M7 thanh ngang GPU, phủ M1/M2/M3/M6) (`[FEAT-392]`, build `v2612252130`).
 - Mặc định thu gọn 2 bảng Ma trận 2 tầng ICD-10 và Xu hướng mô hình bệnh tật theo tháng, bấm để mở rộng (`[FEAT-391]`, build `v2612252115`).
 - Tinh gọn 7 xuống 6 tổ đặc trách, cân bằng tải kiêm nhiệm, bổ sung trường Tổ trưởng (leaderId) & badge trên Desktop/Mobile/Sheet/2K PNG và sửa thiếu icon loa (`[FEAT-388]`, build `v2612251445`).

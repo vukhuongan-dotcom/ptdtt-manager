@@ -620,6 +620,7 @@ class TestFeatTrucKhoaYeucauAfter16h(unittest.TestCase):
                     App.navigate('surgery');
                     const parts = targetDate.split('-').map(Number);
                     SurgeryPage._mobileSelectedDate = new Date(parts[0], parts[1] - 1, parts[2]);
+                    SurgeryPage._selectedDayStr = targetDate;
                     SurgeryPage._mobileViewMode = 'day';
                     App.renderCurrentPage();
                 }""",

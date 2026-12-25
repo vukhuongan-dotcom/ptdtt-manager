@@ -423,6 +423,7 @@
             assist2: null,
             assist3: null,
             assist4: null,
+            a1Tab: 'khoa',
             a1Search: '',
             notes: '',
             dupOverrideMode: '', // '' | 'different_patient' | 'staged_procedure'
@@ -1141,6 +1142,10 @@
                 var doc = this._getDoctorById(st.mainSurgeonId);
                 if (doc && doc.scope === 'ext') st.docTab = 'ext';
             }
+            if (st.assist1 && !isRobot) {
+                var a1Doc = this._getDoctorById(st.assist1);
+                if (a1Doc && a1Doc.scope === 'ext') st.a1Tab = 'ext';
+            }
 
             this.state = st;
             this._mount();
@@ -1464,8 +1469,12 @@
                 '  <div id="usf-std-assist-wrap" class="ds-doc-box">' +
                 '    <div class="ds-doc-toolbar">' +
                 '      <span class="ds-label">Bác sĩ phụ 1 <span class="ds-req">*</span></span>' +
+                '      <div class="ds-tab-pair" id="usf-a1-tabs" role="tablist" aria-label="Nguồn bác sĩ phụ 1">' +
+                '        <button type="button" class="ds-chip" id="usf-a1-tab-khoa" aria-pressed="true">Trong khoa</button>' +
+                '        <button type="button" class="ds-chip" id="usf-a1-tab-ext" aria-pressed="false">Ngoài khoa</button>' +
+                '      </div>' +
                 '    </div>' +
-                '    <input id="usf-inp-a1-search" type="search" class="ds-input" placeholder="Tìm nhanh bác sĩ phụ 1..." aria-label="Tìm nhanh bác sĩ phụ 1" />' +
+                '    <input id="usf-inp-a1-search" type="search" class="ds-input" placeholder="Tìm nhanh bác sĩ phụ 1 (tên hoặc khoa)..." aria-label="Tìm nhanh bác sĩ phụ 1" />' +
                 '    <div id="usf-std-assist-grid" class="ds-doc-grid" role="group" aria-label="Danh sách bác sĩ phụ 1"></div>' +
                 '  </div>' +
                 '  <div id="usf-robot-assist-wrap" class="ds-doc-box" hidden>' +
@@ -1735,6 +1744,14 @@
                 self.state.docTab = 'ext';
                 self._renderStep3();
             });
+            this._q('usf-a1-tab-khoa').addEventListener('click', function () {
+                self.state.a1Tab = 'khoa';
+                self._renderStep3();
+            });
+            this._q('usf-a1-tab-ext').addEventListener('click', function () {
+                self.state.a1Tab = 'ext';
+                self._renderStep3();
+            });
             this._q('usf-inp-main-search').addEventListener('input', function (ev) {
                 self.state.mainSearch = ev.target.value;
                 self._renderStep3();
@@ -1773,6 +1790,10 @@
                     }
                 }
                 // Select valid Hinotori/legacy slot for date & sync isFirstCase
+                if (this.state.assist1) {
+                    var prevA1 = this._getDoctorById(this.state.assist1);
+                    if (prevA1 && prevA1.scope === 'ext') this.state.assist1 = null;
+                }
                 this._syncRobotSlotForDate();
             } else if (prevRobot) {
                 this.state.robotCaseSlot = '';
@@ -2467,19 +2488,29 @@
 
             if (!isRobot) {
                 if (slotsHost) slotsHost.innerHTML = '';
+                var a1TabKhoa = this._q('usf-a1-tab-khoa');
+                var a1TabExt = this._q('usf-a1-tab-ext');
+                if (a1TabKhoa) a1TabKhoa.setAttribute('aria-pressed', this.state.a1Tab !== 'ext' ? 'true' : 'false');
+                if (a1TabExt) a1TabExt.setAttribute('aria-pressed', this.state.a1Tab === 'ext' ? 'true' : 'false');
                 if (a1SearchInp && a1SearchInp.value !== this.state.a1Search) {
                     a1SearchInp.value = this.state.a1Search || '';
                 }
                 var a1q = norm(this.state.a1Search || '');
-                var assists = this._getInternalDoctors().filter(function (d) {
-                    return d.id !== Number(self.state.mainSurgeonId) && (!a1q || norm(d.name).indexOf(a1q) >= 0);
+                var a1Pool = this.state.a1Tab === 'ext' ? this._getExternalDoctors() : this._getInternalDoctors();
+                var assists = a1Pool.filter(function (d) {
+                    if (d.id === Number(self.state.mainSurgeonId)) return false;
+                    if (!a1q) return true;
+                    return norm(d.name).indexOf(a1q) >= 0 || norm(d.role || '').indexOf(a1q) >= 0;
                 });
                 stdGrid.hidden = false;
                 stdGrid.innerHTML = assists.map(function (a) {
-                    var isTK = conflicts.trucKhoa.has(a.id);
-                    var isTB = conflicts.trucBV.has(a.id);
+                    var isExt = a.scope === 'ext';
+                    var isTK = !isExt && conflicts.trucKhoa.has(a.id);
+                    var isTB = !isExt && conflicts.trucBV.has(a.id);
                     var active = Number(self.state.assist1) === a.id;
-                    var meta = a.role + (isTK ? ' · Khóa: Trực Khoa' : (isTB ? ' · Cảnh báo: Trực BV' : ''));
+                    var meta = isExt
+                        ? (a.role || 'Ngoài khoa')
+                        : (a.role + (isTK ? ' · Khóa: Trực Khoa' : (isTB ? ' · Cảnh báo: Trực BV' : '')));
                     return '<button type="button" class="ds-doc-tile' + (isTB ? ' is-warn' : '') + '" data-usf-a1="' + a.id + '" aria-pressed="' + (active ? 'true' : 'false') + '"' + (isTK ? ' disabled' : '') + '>' +
                         '<span class="ds-doc-name">' + esc(a.name) + '</span>' +
                         '<span class="ds-doc-meta">' + esc(meta) + '</span>' +
@@ -2587,8 +2618,9 @@
             [this.state.assist1, this.state.assist2, this.state.assist3, this.state.assist4].forEach(function (aid, idx) {
                 if (!aid) return;
                 var nid = Number(aid);
+                var aDoc = self._getDoctorById(nid);
+                if (aDoc && aDoc.scope === 'ext') return;
                 if (conflicts.trucBV.has(nid)) {
-                    var aDoc = self._getDoctorById(nid);
                     msgs.push('BS phụ ' + (idx + 1) + ' (' + (aDoc ? aDoc.name : '#' + nid) + ') đang có lịch Trực BV ngày ' + fmtDateVi(self.state.date) + '.');
                 }
             });
@@ -2734,7 +2766,9 @@
                     uniq[chosen[i]] = true;
                     if (conflicts.trucKhoa.has(chosen[i])) {
                         var aDoc = this._getDoctorById(chosen[i]);
-                        errs.push((aDoc ? aDoc.name : 'BS #' + chosen[i]) + ' đang Trực Khoa ngày ' + fmtDateVi(this.state.date));
+                        if (!aDoc || aDoc.scope !== 'ext') {
+                            errs.push((aDoc ? aDoc.name : 'BS #' + chosen[i]) + ' đang Trực Khoa ngày ' + fmtDateVi(this.state.date));
+                        }
                     }
                 }
             }
