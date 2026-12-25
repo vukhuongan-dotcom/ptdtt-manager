@@ -1468,7 +1468,7 @@
                 '  <div id="usf-duty-banner" class="ds-banner ds-banner-warn" role="status" hidden></div>' +
                 '  <div id="usf-std-assist-wrap" class="ds-doc-box">' +
                 '    <div class="ds-doc-toolbar">' +
-                '      <span class="ds-label">Bác sĩ phụ 1 <span class="ds-req">*</span></span>' +
+                '      <span class="ds-label" id="usf-a1-label">Bác sĩ phụ 1 <span class="ds-req">*</span></span>' +
                 '      <div class="ds-tab-pair" id="usf-a1-tabs" role="tablist" aria-label="Nguồn bác sĩ phụ 1">' +
                 '        <button type="button" class="ds-chip" id="usf-a1-tab-khoa" aria-pressed="true">Trong khoa</button>' +
                 '        <button type="button" class="ds-chip" id="usf-a1-tab-ext" aria-pressed="false">Ngoài khoa</button>' +
@@ -2474,10 +2474,11 @@
                     self._renderFirstCaseSwitch();
                     self._renderStep3();
                     self._renderFooter();
+                    self._renderStepperHeader();
                 });
             });
 
-            // Standard Assistant 1 (always open & required for non-Robot) vs Robot Assistants 1-3
+            // Standard Assistant 1 (required unless main surgeon is external or approach is NSTH) vs Robot Assistants 1-4
             var stdWrap = this._q('usf-std-assist-wrap');
             var robotWrap = this._q('usf-robot-assist-wrap');
             var stdGrid = this._q('usf-std-assist-grid');
@@ -2488,6 +2489,12 @@
 
             if (!isRobot) {
                 if (slotsHost) slotsHost.innerHTML = '';
+                var a1Label = this._q('usf-a1-label');
+                if (a1Label) {
+                    a1Label.innerHTML = this._isAssist1Required()
+                        ? 'Bác sĩ phụ 1 <span class="ds-req">*</span>'
+                        : 'Bác sĩ phụ 1 <span class="ds-help" style="display:inline;font-weight:400">(tùy chọn — BS ngoài khoa / NSTH)</span>';
+                }
                 var a1TabKhoa = this._q('usf-a1-tab-khoa');
                 var a1TabExt = this._q('usf-a1-tab-ext');
                 if (a1TabKhoa) a1TabKhoa.setAttribute('aria-pressed', this.state.a1Tab !== 'ext' ? 'true' : 'false');
@@ -2683,6 +2690,16 @@
         },
 
         // ===== Validation =====
+        _isAssist1Required: function () {
+            if (this.state.surgeryType === 'robot') return false;
+            if (this.state.approach === 'nsth') return false;
+            if (this.state.mainSurgeonId) {
+                var mainDoc = this._getDoctorById(this.state.mainSurgeonId);
+                if (mainDoc && mainDoc.scope === 'ext') return false;
+            }
+            return true;
+        },
+
         validateStep: function (stepNum) {
             var errs = [];
             var maxY = currentYear();
@@ -2748,7 +2765,7 @@
                 if (this.state.isAfter16h && this.state.isFirstCase) {
                     errs.push('Ca mổ >16g không thể đồng thời là Ca đầu tiên trong ngày');
                 }
-                if (!isRobot && !this.state.assist1) {
+                if (this._isAssist1Required() && !this.state.assist1) {
                     errs.push('Chọn bác sĩ phụ 1');
                 }
                 var chosen = [this.state.assist1, this.state.assist2, this.state.assist3, this.state.assist4]
