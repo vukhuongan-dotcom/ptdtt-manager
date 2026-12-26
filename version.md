@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612261724` (`BUG-396`, 2026-12-26): Bỏ dòng chú thích `"Badge chỉ hiển thị trên web, tự ẩn khi xuất ảnh PNG."` khỏi chú giải Lịch mổ tuần (`js/surgery.js`, `css/surgery.css`) và thiết kế lại gọn gàng bottom sheet **Tổng kết tuần & Chú giải** trên Mobile bằng **CSS Grid `2` cột** với thẻ bo góc token `--ds-*` (tách riêng nhãn `LOẠI MỔ` / `ĐƯỜNG MỔ` trọn chiều rộng, nhãn căn trái & số căn phải `tabular-nums`, dòng chú giải loại mổ trải ngang, `2` dòng badge `!` / `>16g` căn cột `44px`); build lại `css/app.bundle.css` và kiểm chứng Playwright Chromium + WebKit (`360x800`, `390x844`, Light & Dark `#0C1022`).
 - `v2612261700` (`FEAT-395`, 2026-12-26): Thiết kế gọn cảnh báo vượt cột và tạo bảng chú giải badge trên **Lịch mổ tuần** (`js/surgery.js`, `css/surgery.css` → `css/app.bundle.css`): bỏ khung đỏ lớn `.surgery-overcol-legend`, thay bằng nút gọn **`Chú giải`** (mở popover trên Desktop / mục **Chú giải** trong bottom sheet `Tuần: N ca` trên Mobile) liệt kê đúng 3 nhóm badge (`Màu loại mổ`, `!` vượt cột, `>16g`); chỉ hiển thị pill **`! N ca vượt cột`** khi tuần đang xem có `>= 1` ca vượt cột; gom thanh thống kê tuần thành 2 nhóm có nhãn **`Loại mổ`** (`CT · YC · BK · Robot`) | **`Đường mổ`** (`Mổ mở · Nội soi · NSTH`) | **`Tổng tuần`** và bỏ chip `Robot` trùng.
 - `v2612260630` (`FEAT-394`, 2026-12-26): Miễn bắt buộc chọn **Bác sĩ phụ 1 (`assistSurgeon1`)** trên `UnifiedSurgeryForm` (`js/unified-surgery-form.js`) khi **PTV chính là bác sĩ ngoài khoa (`scope === 'ext'`)** hoặc đường mổ **Nội soi tiêu hóa (`approach === 'nsth'`)** (giữ nguyên bắt buộc đối với các ca mổ thường của BS trong khoa); cập nhật động nhãn `#usf-a1-label` và trạng thái stepper header khi đổi PTV chính; giới hạn chiều cao lưới `.ds-doc-grid` (`max-height: 280px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain`) trong `css/ds/surgery-form.css` để danh sách `31` BS ngoài khoa không đẩy khuất mục Bác sĩ phụ 1.
 - `v2612252142` (`FEAT-393`, 2026-12-25): Bổ sung lựa chọn **bác sĩ ngoài khoa (`externalDoctors`, ID `>= 101`)** cho mục **Bác sĩ phụ 1 (`assistSurgeon1`)** trên form thêm/sửa ca mổ thống nhất (`UnifiedSurgeryForm` — `js/unified-surgery-form.js`), chỉ áp dụng cho các ca mổ thường (`Chương trình`, `Yêu cầu`, `Bán khẩn`): thêm cặp nút `Trong khoa | Ngoài khoa` (`#usf-a1-tabs`), tìm nhanh theo tên hoặc khoa/chuyên khoa, tự chuyển tab `Ngoài khoa` khi sửa ca có Phụ 1 ngoài khoa, chặn trùng PTV chính và không áp dụng khóa Trực Khoa/Trực BV cho BS ngoài khoa (giữ nguyên nhóm Phụ 1–4 nội bộ cho mổ Robot). Hộp thoại **Chi tiết ca mổ** (`js/surgery.js`) hiển thị thêm `(Khoa / Chuyên khoa)`; Lịch mổ tuần & ảnh PNG giữ tên gọn sạch.
@@ -39,7 +40,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612261700`
+> 📌 **Current Build Stamp:** `2612261724`
 
 ---
 
@@ -91,6 +92,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Bỏ dòng chú thích PNG và sửa vỡ bố cục bảng Tổng kết tuần & Chú giải trên Mobile (`[BUG-396]`, build `v2612261724`).
 - Ảnh chân dung Tổ trưởng bị lệch phải so với trục dọc ảnh các tổ viên trên ảnh xuất 2K PNG và thẻ tổ (`[BUG-390]`, build `v2612251503`).
 - Ảnh xuất 2K PNG Các tổ đặc trách không hiển thị ảnh chân dung nhân sự (chỉ hiện chữ viết tắt) (`[BUG-389]`, build `v2612251458`).
 - Chồng lấn form nhập lịch mổ qua các tab khác trên mobile iOS PWA (`[BUG-383]`, build `v2612231300`).

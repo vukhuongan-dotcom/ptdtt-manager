@@ -308,6 +308,8 @@ class TestFeat395BadgeLegendCompact(unittest.TestCase):
             pop_txt = page.inner_text("#surg-legend-popover")
             for kw in ("Chương trình", "!", ">16g"):
                 self.assertIn(kw, pop_txt)
+            self.assertEqual(page.locator("#surg-legend-popover .surg-legend-note").count(), 0)
+            self.assertNotIn("Badge chỉ hiển thị trên web", pop_txt)
 
             # Escape closes popover
             page.keyboard.press("Escape")
@@ -374,11 +376,53 @@ class TestFeat395BadgeLegendCompact(unittest.TestCase):
             mpage.wait_for_selector(".surg-summary-sheet .surg-badge-legend", timeout=5000)
             self.assertEqual(mpage.locator(".surg-summary-sheet .surg-legend-row").count(), 3)
             self.assertEqual(mpage.locator(".surg-summary-sheet .surgery-overcol-legend").count(), 0)
+            self.assertEqual(mpage.locator(".surg-summary-sheet .surg-legend-note").count(), 0)
+            self.assertNotIn("Badge chỉ hiển thị trên web", mpage.inner_text(".surg-summary-sheet"))
             m_robot_chips = mpage.eval_on_selector_all(
                 ".surg-summary-sheet .surgery-summary-chip .surgery-summary-label",
                 "els => els.filter(e => e.textContent.trim() === 'Robot').length",
             )
             self.assertEqual(m_robot_chips, 1)
+
+            # BUG-396: Verify CSS Grid 2-col layout and full-width group labels in both Light & Dark
+            for theme in ("light", "dark"):
+                mpage.evaluate(f"() => document.documentElement.setAttribute('data-theme', '{theme}')")
+                grid_info = mpage.evaluate(
+                    """() => {
+                        const grid = document.querySelector('.surg-summary-sheet-grid');
+                        const gr = grid.getBoundingClientRect();
+                        const labels = Array.from(grid.querySelectorAll('.surg-sheet-group-label')).map(el => {
+                            const r = el.getBoundingClientRect();
+                            return { text: el.textContent.trim(), width: r.width, top: r.top, bottom: r.bottom };
+                        });
+                        const chips = Array.from(grid.querySelectorAll('.surgery-summary-chip')).map(el => {
+                            const r = el.getBoundingClientRect();
+                            const lbl = el.querySelector('.surgery-summary-label').getBoundingClientRect();
+                            const cnt = el.querySelector('.surgery-summary-count').getBoundingClientRect();
+                            return { top: r.top, bottom: r.bottom, labelRight: lbl.right, countLeft: cnt.left };
+                        });
+                        return {
+                            display: getComputedStyle(grid).display,
+                            gridWidth: gr.width,
+                            labels,
+                            chips,
+                            overflow: document.documentElement.scrollWidth - window.innerWidth,
+                        };
+                    }"""
+                )
+                self.assertEqual(grid_info["display"], "grid", f"{theme}: expected grid")
+                self.assertEqual(len(grid_info["labels"]), 2, f"{theme}: expected 2 group labels")
+                for lbl in grid_info["labels"]:
+                    self.assertGreaterEqual(lbl["width"], grid_info["gridWidth"] * 0.9, f"{theme}: label too narrow: {lbl}")
+                # No chip should overlap the same vertical band as either group label
+                l1, l2 = grid_info["labels"][0], grid_info["labels"][1]
+                for ch in grid_info["chips"]:
+                    overlaps_l1 = not (ch["top"] >= l1["bottom"] - 1 or ch["bottom"] <= l1["top"] + 1)
+                    overlaps_l2 = not (ch["top"] >= l2["bottom"] - 1 or ch["bottom"] <= l2["top"] + 1)
+                    self.assertFalse(overlaps_l1 or overlaps_l2, f"{theme}: chip overlaps group label: {ch}")
+                    self.assertLessEqual(ch["labelRight"], ch["countLeft"] + 1, f"{theme}: label/count overlap: {ch}")
+                self.assertLessEqual(grid_info["overflow"], 1, f"{theme}: overflow {grid_info['overflow']}px")
+
             mpage.evaluate("() => Modal.close()")
 
             ov_m = mpage.evaluate("() => document.documentElement.scrollWidth - window.innerWidth")

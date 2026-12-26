@@ -206,21 +206,83 @@
   color: var(--ds-text-secondary);
   line-height: 1.4;
 }
-.surg-legend-note {
-  margin: 6px 0 0;
-  font-size: 0.72rem;
-  color: var(--ds-text-muted);
-  line-height: 1.35;
+.surg-legend-row.is-types {
+  grid-template-columns: 1fr;
+  gap: 5px;
+}
+.surg-legend-row.is-types .surg-legend-key {
+  max-width: none;
+  gap: 6px 12px;
+}
+.surg-summary-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.surg-summary-sheet-total {
+  padding: 9px 12px;
+  border-radius: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.surg-summary-sheet-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 .surg-sheet-group-label {
   grid-column: 1 / -1;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   color: var(--ds-text-muted);
-  margin-top: 4px;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--ds-border-hairline);
+}
+.surg-sheet-group-label:first-child {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+}
+.surg-summary-sheet-grid .surgery-summary-chip {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex: initial;
+  min-width: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border-hairline);
+}
+.surg-summary-sheet-grid .surgery-summary-dot {
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+}
+.surg-summary-sheet-grid .surgery-summary-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.surg-summary-sheet-grid .surgery-summary-count {
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--ds-text-heading, var(--ds-text-primary));
+  font-variant-numeric: tabular-nums;
 }
 .surg-sheet-legend {
-  margin-top: 10px;
+  margin-top: 2px;
   padding-top: 10px;
   border-top: 1px solid var(--ds-border-hairline);
 }
@@ -229,4 +291,14 @@
   font-weight: 700;
   color: var(--ds-text-heading);
   margin-bottom: 4px;
+}
+.surg-summary-sheet .surg-legend-row:not(.is-types) {
+  grid-template-columns: 44px 1fr;
+  align-items: start;
+  gap: 10px;
+}
+.surg-summary-sheet .surg-legend-row:not(.is-types) .surg-legend-key {
+  justify-content: center;
+  min-width: 44px;
+  max-width: 44px;
 }

@@ -6763,7 +6763,7 @@ const SurgeryPage = {
         )).join('');
         return `
             <div class="surg-badge-legend">
-                <div class="surg-legend-row">
+                <div class="surg-legend-row is-types">
                     <span class="surg-legend-key">${typeItems}</span>
                     <span class="surg-legend-desc">Màu chấm / nhãn loại mổ trên thẻ ca</span>
                 </div>
@@ -6775,7 +6775,6 @@ const SurgeryPage = {
                     <span class="surg-legend-key"><span class="surg-after16h-badge">&gt;16g</span></span>
                     <span class="surg-legend-desc">Mổ yêu cầu sau 16 giờ (PTV chính trực khoa)</span>
                 </div>
-                <p class="surg-legend-note">Badge chỉ hiển thị trên web, tự ẩn khi xuất ảnh PNG.</p>
             </div>
         `;
     },

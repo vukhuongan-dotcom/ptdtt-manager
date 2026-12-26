@@ -6,7 +6,7 @@
     <script>
         (function () {
             var SCHEMA_MIGRATION_VER = '2609281105';
-            var SW_BUILD_VER = '2612261700';
+            var SW_BUILD_VER = '2612261724';
             var SW_PROTOCOL = 'ptdtt-smart-sw-v1';
             var ATTEMPT_KEY = 'ptdtt_sw_transition_attempt';
             window.SW_BUILD_VER = SW_BUILD_VER;
@@ -194,9 +194,9 @@
         html[data-theme="dark"] .lp-foot{color:#94A3B8}
     </style>
     <!-- P2.1: CSS bundle (33 files → 1 request). Non-blocking on Login, blocking when authenticated (0 FOUC). Build: bash build-css.sh -->
-    <link rel="stylesheet" id="ptdtt-bundle-css" href="css/app.bundle.css?v=2612261700" media="print" onload="this.media='all'">
+    <link rel="stylesheet" id="ptdtt-bundle-css" href="css/app.bundle.css?v=2612261724" media="print" onload="this.media='all'">
     <script>if (_ptdttHasJwt) { var _bc = document.getElementById('ptdtt-bundle-css'); if (_bc) _bc.media = 'all'; }</script>
-    <noscript><link rel="stylesheet" href="css/app.bundle.css?v=2612261700"></noscript>
+    <noscript><link rel="stylesheet" href="css/app.bundle.css?v=2612261724"></noscript>
     <!-- U0 BUG-2: @keyframes shake + pulse chuyển vào base.css — xóa inline để tránh xung đột -->
 </head>
 
@@ -470,23 +470,23 @@
 
     <!-- Auth-Gated Clinical Scripts (loaded immediately when JWT exists or on login success; skipped on Login screen for LCP <= 2.5s) -->
     <template id="ptdtt-clinical-scripts">
-        <span data-src="js/staff-photos.js?v=2612261700"></span>
-        <span data-src="js/surgery-metrics.js?v=2612261700"></span>
-        <span data-src="js/dashboard.js?v=2612261700"></span>
-        <span data-src="js/staff.js?v=2612261700"></span>
-        <span data-src="js/schedule.js?v=2612261700"></span>
-        <span data-src="js/unified-surgery-form.js?v=2612261700"></span>
-        <span data-src="js/surgery.js?v=2612261700"></span>
-        <span data-src="js/robot-schedule.js?v=2612261700"></span>
-        <span data-src="js/surgery-approval.js?v=2612261700"></span>
-        <span data-src="js/emr.js?v=2612261700"></span>
-        <span data-src="js/notifications.js?v=2612261700"></span>
-        <span data-src="js/search.js?v=2612261700"></span>
-        <span data-src="js/motion-primitives.js?v=2612261700"></span>
-        <span data-src="js/onboarding.js?v=2612261700"></span>
+        <span data-src="js/staff-photos.js?v=2612261724"></span>
+        <span data-src="js/surgery-metrics.js?v=2612261724"></span>
+        <span data-src="js/dashboard.js?v=2612261724"></span>
+        <span data-src="js/staff.js?v=2612261724"></span>
+        <span data-src="js/schedule.js?v=2612261724"></span>
+        <span data-src="js/unified-surgery-form.js?v=2612261724"></span>
+        <span data-src="js/surgery.js?v=2612261724"></span>
+        <span data-src="js/robot-schedule.js?v=2612261724"></span>
+        <span data-src="js/surgery-approval.js?v=2612261724"></span>
+        <span data-src="js/emr.js?v=2612261724"></span>
+        <span data-src="js/notifications.js?v=2612261724"></span>
+        <span data-src="js/search.js?v=2612261724"></span>
+        <span data-src="js/motion-primitives.js?v=2612261724"></span>
+        <span data-src="js/onboarding.js?v=2612261724"></span>
     </template>
     <script>
-        var REQUIRED_VER = '2612261700';
+        var REQUIRED_VER = '2612261724';
         if (typeof window !== 'undefined') window.REQUIRED_VER = REQUIRED_VER;
         window.__ptdttEnsureClinicalScripts = (function () {
             var _p = null;
@@ -539,14 +539,14 @@
     </script>
 
     <!-- Core: defer — execute in order after DOM parsed (7 lightweight files) -->
-    <script defer src="js/data.js?v=2612261700"></script>
-    <script defer src="js/store.js?v=2612261700"></script>
-    <script defer src="js/auth.js?v=2612261700"></script>
-    <script defer src="js/icons.js?v=2612261700"></script>
-    <script defer src="js/utils.js?v=2612261700"></script>
-    <script defer src="js/telemetry.js?v=2612261700"></script>
+    <script defer src="js/data.js?v=2612261724"></script>
+    <script defer src="js/store.js?v=2612261724"></script>
+    <script defer src="js/auth.js?v=2612261724"></script>
+    <script defer src="js/icons.js?v=2612261724"></script>
+    <script defer src="js/utils.js?v=2612261724"></script>
+    <script defer src="js/telemetry.js?v=2612261724"></script>
     <!-- app.js must be last — initializes after all eager core modules -->
-    <script defer src="js/app.js?v=2612261700"></script>
+    <script defer src="js/app.js?v=2612261724"></script>
 
     <!-- Offline Banner -->
     <div id="offline-banner"
