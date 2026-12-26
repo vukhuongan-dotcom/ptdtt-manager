@@ -25,7 +25,7 @@
 }
 
 @media (max-width: 768px) {#surgery-page{display:flex;flex-direction:column;gap:8px;min-width:0;max-width:100%}#surgery-page .surgery-sticky-header{position:static;margin:0;padding:0;background:transparent;display:flex;flex-direction:column;gap:5px;min-width:0}#surgery-page .surgery-sticky-header>.page-header{flex-direction:row !important;align-items:center !important;justify-content:space-between;gap:8px;padding:4px 10px;min-height:46px;border-radius:12px;background:var(--ds-navy-800);color:var(--ds-text-inverse);margin-bottom:0;box-shadow:var(--ds-shadow-card)}#surgery-page .surgery-sticky-header>.page-header>div:first-child{min-width:0;flex:1 1 auto}#surgery-page .surgery-sticky-header>.page-header .page-title{background:none;-webkit-background-clip:border-box;background-clip:border-box;-webkit-text-fill-color:var(--ds-text-inverse);color:var(--ds-text-inverse);font-size:.96rem;margin:0;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#surgery-page .surgery-sticky-header>.page-header .page-subtitle{display:none}#surgery-page .surg-header-actions,#surgery-page .surgery-filters-bar,#surgery-page .surgery-mobile-view-toggle,#surgery-page .surgery-summary-panel{display:none !important}#surgery-page .surg-mobile-hdr-tools{display:flex;align-items:center;gap:6px;flex-shrink:0}.surg-mobile-primary-btn{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid rgba(255, 255, 255, .28);background:rgba(255, 255, 255, .18);color:var(--ds-text-inverse);font-size:.82rem;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap;touch-action:manipulation}.surg-mobile-more-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid rgba(255, 255, 255, .25);background:rgba(255, 255, 255, .14);color:var(--ds-text-inverse);font-size:1.25rem;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;touch-action:manipulation}#surgery-page .surgery-controls{flex-direction:column;align-items:stretch;gap:4px;margin-bottom:0}#surgery-page .surgery-controls .calendar-nav{width:100%;justify-content:space-between;align-items:center;flex-wrap:nowrap;gap:4px;min-width:0}#surgery-page .surgery-controls .calendar-month-label{min-width:0;flex:1 1 auto;font-size:.8rem;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#surgery-page .surgery-controls .calendar-nav .btn-icon,#surgery-page .surgery-controls .calendar-nav .btn{min-height:44px;min-width:44px;flex-shrink:0}#surgery-page .surgery-controls .calendar-nav .btn.btn-sm{padding:0 9px;font-size:.8rem;white-space:nowrap}#surgery-page .surg-mobile-filter-btn{display:inline-flex;align-items:center;justify-content:center;gap:4px}#surgery-page .surg-mobile-filter-btn.has-active{background:var(--ds-navy-800);border-color:var(--ds-accent-primary);color:var(--ds-text-inverse)}#surgery-page .surgery-mobile-day-picker{margin-bottom:0}#surgery-page .surgery-day-pills-row{gap:4px;padding-bottom:0}#surgery-page .surgery-day-pill{min-width:46px;min-height:48px;padding:4px 2px;gap:1px}#surgery-page .surg-pill-badge{margin-top:0}#surgery-page .surgery-filter-select{min-width:0;height:44px;min-height:44px;font-size:16px !important;-webkit-appearance:none;appearance:none;padding:8px 32px 8px 12px;background-color:var(--ds-text-inverse);background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;background-size:16px}#surgery-page .surgery-summary-panel{margin-bottom:0;min-width:0;max-width:100%}#surgery-page .surgery-summary-chips{flex-wrap:nowrap !important;overflow-x:auto;scrollbar-width:none;gap:6px;width:100%;padding-bottom:2px}#surgery-page .surgery-summary-chips::-webkit-scrollbar,#surgery-page .surg-mobile-quick-filters::-webkit-scrollbar{display:none}#surgery-page .surgery-summary-chip{flex-shrink:0;white-space:nowrap}#surgery-page .surg-mobile-quick-filters{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;margin-top:5px;padding-bottom:0;scrollbar-width:none}.surg-qfilter-pill{min-height:44px;padding:8px 14px;border-radius:9999px;border:1px solid var(--border-default, var(--ds-border-hairline));background:var(--surface-1, var(--ds-bg-surface));color:var(--ds-text-secondary);font-size:.8rem;font-weight:600;font-family:inherit;white-space:nowrap;flex-shrink:0;display:inline-flex;align-items:center;gap:5px;cursor:pointer;touch-action:manipulation;font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}.surg-qfilter-pill.active{background:var(--ds-navy-800);border-color:var(--ds-accent-primary);color:var(--ds-text-inverse)}.surg-mobile-full-card{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-radius:12px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-surface);cursor:pointer;min-width:0;max-width:100%}.surg-mc-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}.surg-mc-top-left,.surg-mc-top-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}.surg-mc-mid{display:flex;flex-direction:column;gap:3px;min-width:0}.surg-mc-patient{font-size:.9rem;font-weight:800;letter-spacing:-0.01em;color:var(--ds-text-primary);line-height:1.3;word-break:normal;overflow-wrap:break-word;hyphens:none}.surg-mc-clinical{font-size:.8rem;color:var(--ds-text-secondary);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}.surg-mc-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px dashed var(--ds-border-hairline);padding-top:6px;min-width:0}.surg-mc-surgeon{flex:1 1 auto;min-width:0;font-size:.8rem;color:var(--ds-text-secondary);line-height:1.3;word-break:break-word}.surg-card-more-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--ds-border-hairline);background:var(--ds-bg-canvas);color:var(--ds-text-primary);font-size:1.2rem;font-weight:800;flex-shrink:0;cursor:pointer;touch-action:manipulation}
-}.surg-overcol-badge{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;min-width:17px;border-radius:999px;background:#DC2626;color:var(--ds-text-inverse);font-size:.8rem;font-weight:800;line-height:1;margin-left:4px;vertical-align:middle;box-shadow:0 1px 3px rgba(220, 38, 38, .35);flex-shrink:0;cursor:help}.surg-overcol-badge.is-legend{margin-left:0;cursor:default}.surgery-overcol-legend{display:flex;align-items:center;gap:7px;margin-top:6px;padding:5px 10px;border-radius:8px;background:rgba(220, 38, 38, .07);border:1px solid rgba(220, 38, 38, .22);color:var(--ds-danger-text);font-size:.8rem;line-height:1.35}.surg-proc-class-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:.8rem;font-weight:700;border:1px solid transparent}.surg-proc-class-badge--db{background:rgba(124, 58, 237, .12);color:#5B21B6;border-color:rgba(124, 58, 237, .28)}.surg-proc-class-badge--i{background:rgba(29, 78, 216, .12);color:var(--ds-info-text);border-color:rgba(29, 78, 216, .28)}.surg-proc-class-badge--ii{background:rgba(24, 120, 180, .12);color:#006095;border-color:rgba(24, 120, 180, .28)}.surg-proc-class-badge--iii{background:rgba(100, 116, 139, .14);color:var(--ds-text-secondary);border-color:rgba(100, 116, 139, .28)}.surg-proc-class-muted,.surg-col-external-tag{color:var(--ds-text-muted);font-size:.82rem;font-style:italic}.surgery-detail-doc-line{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.surgery-detail-overcol-alert{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:8px;background:rgba(220, 38, 38, .08);border:1px solid rgba(220, 38, 38, .28);color:var(--ds-danger-text);font-size:.84rem;font-weight:600;line-height:1.35}.surg-robot-trucbv-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.8rem;font-weight:700;line-height:1.35;background:rgba(217, 119, 6, .14);border:1px solid rgba(217, 119, 6, .42);color:var(--ds-warn-text);white-space:nowrap}.surgery-detail-row--warn{background:rgba(217, 119, 6, .08);border-radius:8px;padding:8px 10px}.surg-card-robot-line{margin-top:3px;display:flex;flex-wrap:wrap;gap:4px}.surg-robot-sys-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;font-size:.8rem;font-weight:700;line-height:1.25;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.surg-robot-sys-badge--h,.surg-robot-sys-badge--h1{background:rgba(3, 105, 161, .12);color:#0369A1;border:1px solid rgba(3, 105, 161, .28)}.surg-robot-lbl-short{display:none}
+}.surg-overcol-badge{display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;min-width:17px;border-radius:999px;background:#DC2626;color:var(--ds-text-inverse);font-size:.8rem;font-weight:800;line-height:1;margin-left:4px;vertical-align:middle;box-shadow:0 1px 3px rgba(220, 38, 38, .35);flex-shrink:0;cursor:help}.surg-overcol-badge.is-legend{margin-left:0;cursor:default}.surg-proc-class-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:999px;font-size:.8rem;font-weight:700;border:1px solid transparent}.surg-proc-class-badge--db{background:rgba(124, 58, 237, .12);color:#5B21B6;border-color:rgba(124, 58, 237, .28)}.surg-proc-class-badge--i{background:rgba(29, 78, 216, .12);color:var(--ds-info-text);border-color:rgba(29, 78, 216, .28)}.surg-proc-class-badge--ii{background:rgba(24, 120, 180, .12);color:#006095;border-color:rgba(24, 120, 180, .28)}.surg-proc-class-badge--iii{background:rgba(100, 116, 139, .14);color:var(--ds-text-secondary);border-color:rgba(100, 116, 139, .28)}.surg-proc-class-muted,.surg-col-external-tag{color:var(--ds-text-muted);font-size:.82rem;font-style:italic}.surgery-detail-doc-line{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px}.surgery-detail-overcol-alert{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:8px;background:rgba(220, 38, 38, .08);border:1px solid rgba(220, 38, 38, .28);color:var(--ds-danger-text);font-size:.84rem;font-weight:600;line-height:1.35}.surg-robot-trucbv-badge{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;font-size:.8rem;font-weight:700;line-height:1.35;background:rgba(217, 119, 6, .14);border:1px solid rgba(217, 119, 6, .42);color:var(--ds-warn-text);white-space:nowrap}.surgery-detail-row--warn{background:rgba(217, 119, 6, .08);border-radius:8px;padding:8px 10px}.surg-card-robot-line{margin-top:3px;display:flex;flex-wrap:wrap;gap:4px}.surg-robot-sys-badge{display:inline-flex;align-items:center;gap:3px;padding:2px 7px;border-radius:999px;font-size:.8rem;font-weight:700;line-height:1.25;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}.surg-robot-sys-badge--h,.surg-robot-sys-badge--h1{background:rgba(3, 105, 161, .12);color:#0369A1;border:1px solid rgba(3, 105, 161, .28)}.surg-robot-lbl-short{display:none}
 @media (max-width: 479px) {.surg-robot-lbl-full{display:none}.surg-robot-lbl-short{display:inline}
 }.surg-robot-sys-badge--h2{background:rgba(4, 120, 87, .12);color:#047857;border:1px solid rgba(4, 120, 87, .28)}.surg-robot-sys-badge--d{background:rgba(109, 40, 217, .12);color:#6D28D9;border:1px solid rgba(109, 40, 217, .28)}.surg-robot-sys-badge--unset{background:rgba(180, 83, 9, .12);color:var(--ds-warn-text);border:1px solid rgba(180, 83, 9, .28)}.surg-robot-slot-group{margin-top:10px}.surg-robot-slot-card{padding:10px 12px;border:none;border-top:1px solid var(--ds-border-subtle);border-left:3px solid var(--ds-accent-focus);border-radius:0 8px 8px 0;background:var(--ds-bg-subtle)}.surg-robot-slot-head{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px}.surg-robot-slot-title{font-size:.84rem;font-weight:700;color:var(--ds-text-heading)}.surg-robot-row{display:grid;grid-template-columns:1.5fr 1fr;gap:10px}
 @media (max-width: 680px) {.surg-robot-row{grid-template-columns:1fr}
@@ -78,3 +78,155 @@
 .cdm-footer-secondary,.cdm-footer-primary{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .cdm-footer-primary{justify-content:flex-end}
 .cdm-footer .btn{min-height:38px;display:inline-flex;align-items:center;justify-content:center;gap:5px}
+
+/* ===== FEAT-395: Compact summary groups, over-column pill & badge legend ===== */
+.surgery-summary-panel {
+  justify-content: space-between;
+  gap: 10px 16px;
+  flex-wrap: wrap;
+}
+.surgery-summary-chips {
+  justify-content: flex-start;
+  gap: 8px 12px;
+}
+.surg-sum-group-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ds-text-muted);
+  white-space: nowrap;
+}
+.surg-sum-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--ds-border-hairline);
+  flex-shrink: 0;
+}
+.surg-legend-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.surg-legend-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-border-hairline);
+  background: var(--ds-bg-surface);
+  color: var(--ds-text-secondary);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.surg-legend-btn:hover {
+  background: var(--ds-bg-subtle);
+  color: var(--ds-text-primary);
+}
+.surg-overcol-count-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ds-danger-border, rgba(220, 38, 38, 0.28));
+  background: var(--ds-danger-bg, rgba(220, 38, 38, 0.08));
+  color: var(--ds-danger-text);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.surg-overcol-count-pill:hover {
+  background: rgba(220, 38, 38, 0.14);
+}
+.surg-qfilter-pill.surg-overcol-count-pill {
+  min-height: 44px;
+  border-color: var(--ds-danger-border, rgba(220, 38, 38, 0.28));
+  background: var(--ds-danger-bg, rgba(220, 38, 38, 0.08));
+  color: var(--ds-danger-text);
+}
+.surg-legend-popover {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 40;
+  width: min(360px, 90vw);
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--ds-bg-surface);
+  border: 1px solid var(--ds-border-hairline);
+  box-shadow: var(--shadow-md);
+  text-align: left;
+}
+.surg-legend-popover[hidden] {
+  display: none;
+}
+.surg-badge-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.surg-legend-row {
+  display: grid;
+  grid-template-columns: minmax(0, auto) 1fr;
+  align-items: start;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--ds-border-hairline);
+}
+.surg-legend-row:last-of-type {
+  border-bottom: none;
+}
+.surg-legend-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 44px;
+  max-width: 140px;
+}
+.surg-legend-type {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ds-text-primary);
+  white-space: nowrap;
+}
+.surg-legend-desc {
+  font-size: 0.8rem;
+  color: var(--ds-text-secondary);
+  line-height: 1.4;
+}
+.surg-legend-note {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+  color: var(--ds-text-muted);
+  line-height: 1.35;
+}
+.surg-sheet-group-label {
+  grid-column: 1 / -1;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--ds-text-muted);
+  margin-top: 4px;
+}
+.surg-sheet-legend {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--ds-border-hairline);
+}
+.surg-sheet-legend-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ds-text-heading);
+  margin-bottom: 4px;
+}

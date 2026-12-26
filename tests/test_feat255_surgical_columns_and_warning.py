@@ -622,7 +622,8 @@ class TestFeat255SurgicalColumnsAndWarning(unittest.TestCase):
                     # TC-02: Weekly Surgery schedule over-column badges & legend
                     page.evaluate("() => App.navigate('surgery')")
                     page.wait_for_selector(".surgery-week-grid .surgery-card")
-                    self.assertGreater(page.locator(".surgery-overcol-legend").count(), 0)
+                    self.assertGreater(page.locator("#surg-legend-btn").count(), 0)
+                    self.assertGreater(page.locator("#surg-overcol-count-pill").count(), 0)
 
                     card_checks = page.evaluate(
                         """() => Array.from(document.querySelectorAll('.surgery-week-grid .surgery-card')).map(el => ({
@@ -717,7 +718,7 @@ class TestFeat255SurgicalColumnsAndWarning(unittest.TestCase):
 
             page_doc.evaluate("() => App.navigate('surgery')")
             page_doc.wait_for_selector(".surg-mobile-full-card")
-            self.assertGreater(page_doc.locator(".surgery-overcol-legend").count(), 0)
+            self.assertGreater(page_doc.locator("#surg-mobile-overcol-pill").count(), 0)
             self.assertEqual(page_doc.locator(".surg-mobile-full-card .surg-overcol-badge").count(), 3)
         finally:
             ctx_doc.close()

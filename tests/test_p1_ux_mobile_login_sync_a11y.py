@@ -364,7 +364,7 @@ class TestP1UxMobileLoginSyncA11y(unittest.TestCase):
 
                 # Open Summary & overcol legend sheet
                 page.click("#surg-mobile-summary-toggle")
-                page.wait_for_selector(".surg-summary-sheet .surgery-overcol-legend", timeout=5000)
+                page.wait_for_selector(".surg-summary-sheet .surg-badge-legend", timeout=5000)
                 page.evaluate("() => Modal.close()")
 
                 self.assertEqual(console_errs, [], f"Console errors ({theme}): {console_errs}")

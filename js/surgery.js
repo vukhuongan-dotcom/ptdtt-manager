@@ -382,6 +382,7 @@ const SurgeryPage = {
 
     render() {
         if (!this.currentWeekStart) this.init();
+        this.closeBadgeLegend();
         const weekKey = this.getWeekKey();
         const locked = isWeekLocked(weekKey);
         const canEdit = canEditSurgery(weekKey);
@@ -405,6 +406,7 @@ const SurgeryPage = {
         const totalCases = filteredSurgeries.length;
         const totalUnfiltered = surgeries.length;
         const todayCases = filteredSurgeries.filter(s => s.date === todayStr).length;
+        const overColCount = filteredSurgeries.filter(s => this.evaluateCaseColumnStatus(s).isOverColumn).length;
 
         // Doctors for filter dropdown
         const allStaff = Store.getAll('staff') || [];
@@ -516,11 +518,15 @@ const SurgeryPage = {
                 <button type="button" id="surg-mobile-summary-toggle" class="surg-qfilter-pill surg-summary-pill-btn" onclick="SurgeryPage.openMobileSummarySheet()" aria-label="Xem thống kê tổng tuần và chú giải vượt cột">
                     ${this._ico('bar-chart', 14)} Tuần: ${totalCases} ca
                 </button>
+                ${overColCount > 0 ? `<button type="button" id="surg-mobile-overcol-pill" class="surg-qfilter-pill surg-overcol-count-pill" onclick="SurgeryPage.openMobileSummarySheet()" aria-label="${overColCount} ca vượt cột — mở tổng kết và chú giải">
+                    <span class="surg-overcol-badge is-legend" aria-hidden="true">!</span> ${overColCount} ca vượt cột
+                </button>` : ''}
             </div>
         </div>
 
         <div class="surgery-summary-panel">
             <div class="surgery-summary-chips">
+                <span class="surg-sum-group-label">Loại mổ</span>
                 ${Object.entries(SURGERY_TYPES).map(([key, t]) => {
                     const cnt = filteredSurgeries.filter(s => s.surgeryType === key).length;
                     return `<div class="surgery-summary-chip">
@@ -529,11 +535,12 @@ const SurgeryPage = {
                                 <span class="surgery-summary-count">${cnt}</span>
                             </div>`;
                 }).join('')}
+                <span class="surg-sum-divider" aria-hidden="true"></span>
+                <span class="surg-sum-group-label">Đường mổ</span>
                 ${[
                     { key: 'mo', label: 'Mổ mở', color: Utils.cssVar('--surgery-mo') || '#A90042' },
                     { key: 'noisoi', label: 'Nội soi', color: Utils.cssVar('--surgery-noisoi') || '#34A357' },
-                    { key: 'nsth', label: 'NSTH', color: Utils.cssVar('--surgery-nsth') || '#7C4CD5' },
-                    { key: 'robot', label: 'Robot', color: Utils.cssVar('--surgery-robot') || '#333C83' }
+                    { key: 'nsth', label: 'NSTH', color: Utils.cssVar('--surgery-nsth') || '#7C4CD5' }
                 ].map(a => {
                     const cnt = filteredSurgeries.filter(s => s.approachType === a.key).length;
                     return `<div class="surgery-summary-chip">
@@ -542,14 +549,20 @@ const SurgeryPage = {
                                 <span class="surgery-summary-count">${cnt}</span>
                             </div>`;
                 }).join('')}
+                <span class="surg-sum-divider" aria-hidden="true"></span>
                 <div class="surgery-summary-chip surgery-summary-total">
                     <span class="surgery-summary-label"><strong>${this._filterDoctor !== 'all' || this._filterType !== 'all' ? 'Tổng đã lọc' : 'Tổng tuần'}</strong></span>
                     <span class="surgery-summary-count"><strong>${totalCases}</strong>${(this._filterDoctor !== 'all' || this._filterType !== 'all') ? `<span style="font-size:0.7rem;font-weight:400;opacity:0.75;margin-left:3px;">/${totalUnfiltered}</span>` : ''}</span>
                 </div>
             </div>
-            <div class="surgery-overcol-legend" role="note" aria-label="Chú giải cảnh báo vượt cột">
-                <span class="surg-overcol-badge is-legend" aria-hidden="true">!</span>
-                <span><strong>Cảnh báo vượt cột:</strong> Ca mổ có xếp loại vượt cột BS mổ chính hoặc mổ Robot chưa đủ chứng chỉ (theo xếp cột năm hiện hành — ẩn khi xuất ảnh).</span>
+            <div class="surg-legend-bar">
+                ${overColCount > 0 ? `<button type="button" id="surg-overcol-count-pill" class="surg-overcol-count-pill" onclick="SurgeryPage.toggleBadgeLegend(event)" aria-label="${overColCount} ca vượt cột — mở chú giải"><span class="surg-overcol-badge is-legend" aria-hidden="true">!</span> ${overColCount} ca vượt cột</button>` : ''}
+                <button type="button" id="surg-legend-btn" class="surg-legend-btn" aria-expanded="false" aria-controls="surg-legend-popover" onclick="SurgeryPage.toggleBadgeLegend(event)">
+                    ${this._ico('info', 14)} Chú giải
+                </button>
+                <div id="surg-legend-popover" class="surg-legend-popover" role="dialog" aria-label="Chú giải badge lịch mổ tuần" hidden>
+                    ${this._renderBadgeLegendHtml()}
+                </div>
             </div>
         </div>
         </div><!-- end .surgery-sticky-header -->
@@ -6742,6 +6755,74 @@ const SurgeryPage = {
         App.renderCurrentPage();
     },
 
+    _legendCloseHandlers: null,
+
+    _renderBadgeLegendHtml() {
+        const typeItems = Object.entries(SURGERY_TYPES).map(([, t]) => (
+            `<span class="surg-legend-type"><span class="surgery-summary-dot" style="background:${t.color}"></span>${t.label}</span>`
+        )).join('');
+        return `
+            <div class="surg-badge-legend">
+                <div class="surg-legend-row">
+                    <span class="surg-legend-key">${typeItems}</span>
+                    <span class="surg-legend-desc">Màu chấm / nhãn loại mổ trên thẻ ca</span>
+                </div>
+                <div class="surg-legend-row">
+                    <span class="surg-legend-key"><span class="surg-overcol-badge is-legend" aria-hidden="true">!</span></span>
+                    <span class="surg-legend-desc">Vượt cột: xếp loại PT vượt cột BS mổ chính hoặc mổ Robot chưa đủ chứng chỉ (theo xếp cột năm hiện hành)</span>
+                </div>
+                <div class="surg-legend-row">
+                    <span class="surg-legend-key"><span class="surg-after16h-badge">&gt;16g</span></span>
+                    <span class="surg-legend-desc">Mổ yêu cầu sau 16 giờ (PTV chính trực khoa)</span>
+                </div>
+                <p class="surg-legend-note">Badge chỉ hiển thị trên web, tự ẩn khi xuất ảnh PNG.</p>
+            </div>
+        `;
+    },
+
+    closeBadgeLegend() {
+        const popover = document.getElementById('surg-legend-popover');
+        const btn = document.getElementById('surg-legend-btn');
+        if (popover) popover.hidden = true;
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+        if (this._legendCloseHandlers) {
+            document.removeEventListener('click', this._legendCloseHandlers.onClick);
+            document.removeEventListener('keydown', this._legendCloseHandlers.onKeydown);
+            this._legendCloseHandlers = null;
+        }
+    },
+
+    toggleBadgeLegend(ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        const popover = document.getElementById('surg-legend-popover');
+        const btn = document.getElementById('surg-legend-btn');
+        const panel = popover ? popover.closest('.surgery-summary-panel') : null;
+        if (!popover || !panel || window.getComputedStyle(panel).display === 'none') {
+            this.openMobileSummarySheet();
+            return;
+        }
+        if (!popover.hidden) {
+            this.closeBadgeLegend();
+            return;
+        }
+        popover.hidden = false;
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+        const onClick = (e) => {
+            const bar = popover.closest('.surg-legend-bar');
+            if (!bar || !bar.contains(e.target)) {
+                this.closeBadgeLegend();
+            }
+        };
+        const onKeydown = (e) => {
+            if (e.key === 'Escape') {
+                this.closeBadgeLegend();
+            }
+        };
+        this._legendCloseHandlers = { onClick, onKeydown };
+        document.addEventListener('click', onClick);
+        document.addEventListener('keydown', onKeydown);
+    },
+
     openMobileSummarySheet() {
         const surgeries = this.getSurgeries();
         const filteredSurgeries = this.getFilteredSurgeries();
@@ -6751,8 +6832,7 @@ const SurgeryPage = {
         const approachChips = [
             { key: 'mo', label: 'Mổ mở', color: Utils.cssVar('--surgery-mo') || '#A90042' },
             { key: 'noisoi', label: 'Nội soi', color: Utils.cssVar('--surgery-noisoi') || '#34A357' },
-            { key: 'nsth', label: 'NSTH', color: Utils.cssVar('--surgery-nsth') || '#7C4CD5' },
-            { key: 'robot', label: 'Robot', color: Utils.cssVar('--surgery-robot') || '#333C83' }
+            { key: 'nsth', label: 'NSTH', color: Utils.cssVar('--surgery-nsth') || '#7C4CD5' }
         ];
         Modal.open('Tổng kết tuần & Chú giải', `
             <div class="surg-summary-sheet">
@@ -6761,6 +6841,7 @@ const SurgeryPage = {
                     <strong>${totalCases}${isFiltered ? ` / ${totalUnfiltered}` : ''} ca</strong>
                 </div>
                 <div class="surg-summary-sheet-grid">
+                    <div class="surg-sheet-group-label">Loại mổ</div>
                     ${Object.entries(SURGERY_TYPES).map(([key, t]) => {
                         const cnt = filteredSurgeries.filter(s => s.surgeryType === key).length;
                         return `<div class="surgery-summary-chip">
@@ -6769,6 +6850,7 @@ const SurgeryPage = {
                             <span class="surgery-summary-count">${cnt}</span>
                         </div>`;
                     }).join('')}
+                    <div class="surg-sheet-group-label">Đường mổ</div>
                     ${approachChips.map(a => {
                         const cnt = filteredSurgeries.filter(s => s.approachType === a.key).length;
                         return `<div class="surgery-summary-chip">
@@ -6778,9 +6860,9 @@ const SurgeryPage = {
                         </div>`;
                     }).join('')}
                 </div>
-                <div class="surgery-overcol-legend" role="note" aria-label="Chú giải cảnh báo vượt cột">
-                    <span class="surg-overcol-badge is-legend" aria-hidden="true">!</span>
-                    <span><strong>Cảnh báo vượt cột:</strong> Ca mổ có xếp loại vượt cột BS mổ chính hoặc mổ Robot chưa đủ chứng chỉ (theo xếp cột năm hiện hành — ẩn khi xuất ảnh).</span>
+                <div class="surg-sheet-legend">
+                    <div class="surg-sheet-legend-title">Chú giải</div>
+                    ${this._renderBadgeLegendHtml()}
                 </div>
             </div>
         `);

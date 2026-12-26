@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612261700` (`FEAT-395`, 2026-12-26): Thiết kế gọn cảnh báo vượt cột và tạo bảng chú giải badge trên **Lịch mổ tuần** (`js/surgery.js`, `css/surgery.css` → `css/app.bundle.css`): bỏ khung đỏ lớn `.surgery-overcol-legend`, thay bằng nút gọn **`Chú giải`** (mở popover trên Desktop / mục **Chú giải** trong bottom sheet `Tuần: N ca` trên Mobile) liệt kê đúng 3 nhóm badge (`Màu loại mổ`, `!` vượt cột, `>16g`); chỉ hiển thị pill **`! N ca vượt cột`** khi tuần đang xem có `>= 1` ca vượt cột; gom thanh thống kê tuần thành 2 nhóm có nhãn **`Loại mổ`** (`CT · YC · BK · Robot`) | **`Đường mổ`** (`Mổ mở · Nội soi · NSTH`) | **`Tổng tuần`** và bỏ chip `Robot` trùng.
 - `v2612260630` (`FEAT-394`, 2026-12-26): Miễn bắt buộc chọn **Bác sĩ phụ 1 (`assistSurgeon1`)** trên `UnifiedSurgeryForm` (`js/unified-surgery-form.js`) khi **PTV chính là bác sĩ ngoài khoa (`scope === 'ext'`)** hoặc đường mổ **Nội soi tiêu hóa (`approach === 'nsth'`)** (giữ nguyên bắt buộc đối với các ca mổ thường của BS trong khoa); cập nhật động nhãn `#usf-a1-label` và trạng thái stepper header khi đổi PTV chính; giới hạn chiều cao lưới `.ds-doc-grid` (`max-height: 280px; overflow-y: auto; padding-right: 4px; overscroll-behavior: contain`) trong `css/ds/surgery-form.css` để danh sách `31` BS ngoài khoa không đẩy khuất mục Bác sĩ phụ 1.
 - `v2612252142` (`FEAT-393`, 2026-12-25): Bổ sung lựa chọn **bác sĩ ngoài khoa (`externalDoctors`, ID `>= 101`)** cho mục **Bác sĩ phụ 1 (`assistSurgeon1`)** trên form thêm/sửa ca mổ thống nhất (`UnifiedSurgeryForm` — `js/unified-surgery-form.js`), chỉ áp dụng cho các ca mổ thường (`Chương trình`, `Yêu cầu`, `Bán khẩn`): thêm cặp nút `Trong khoa | Ngoài khoa` (`#usf-a1-tabs`), tìm nhanh theo tên hoặc khoa/chuyên khoa, tự chuyển tab `Ngoài khoa` khi sửa ca có Phụ 1 ngoài khoa, chặn trùng PTV chính và không áp dụng khóa Trực Khoa/Trực BV cho BS ngoài khoa (giữ nguyên nhóm Phụ 1–4 nội bộ cho mổ Robot). Hộp thoại **Chi tiết ca mổ** (`js/surgery.js`) hiển thị thêm `(Khoa / Chuyên khoa)`; Lịch mổ tuần & ảnh PNG giữ tên gọn sạch.
 - `v2612252130` (`FEAT-392`, 2026-12-25): Đồng bộ toàn diện hệ thống **Animation Track 1 Clinical** toàn website (`js/motion-primitives.js`, `css/motion-primitives.css`): nâng cấp lõi **`M5` cuộn số** (rAF `220ms`, hỗ trợ cả số nguyên & thập phân/suffix, chạy mượt mọi thay đổi số chữ số `3.199 → 812 → 0`, không phá `innerText`, chốt tức thì khi `freezeForExport`); bổ sung **`M7` giãn mượt thanh ngang GPU (`scaleX`)** cho thanh Nam/Nữ, Top 12 mặt bệnh, Tháp tuổi, Đường mổ và Bảng tổng hợp; phủ kín `M5` lên `5/5` KPI Mô hình bệnh tật, `6/6` Tổng quan, `4/4` Bác sĩ (đơn & so sánh), `4/4` Dashboard, `4/4` NCKH; mở rộng thanh trượt **`M1/M2`** (chọn kỳ & bộ lọc pill), **`M6` mở mượt `<= 180ms`** (4 khung thu gọn) và **`M3` dấu tích Copy** (Robot & Lịch tuần).
@@ -38,7 +39,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612260630`
+> 📌 **Current Build Stamp:** `2612261700`
 
 ---
 
@@ -133,6 +134,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Thiết kế gọn cảnh báo vượt cột & bảng chú giải badge Lịch mổ tuần (`[FEAT-395]`, build `v2612261700`).
 - Miễn bắt buộc Bác sĩ phụ 1 khi PTV chính ngoài khoa hoặc NSTH và giới hạn chiều cao lưới BS (`[FEAT-394]`, build `v2612260630`).
 - Bổ sung lựa chọn bác sĩ ngoài khoa cho Bác sĩ phụ 1 (ca thường) (`[FEAT-393]`, build `v2612252142`).
 - Đồng bộ toàn diện Animation Track 1 Clinical toàn website (nâng cấp M5 hỗ trợ thập phân & đổi số chữ số, thêm M7 thanh ngang GPU, phủ M1/M2/M3/M6) (`[FEAT-392]`, build `v2612252130`).
