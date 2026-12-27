@@ -1761,10 +1761,12 @@ const StaffPage = {
             </div>`;
         }).join('');
 
+        const gridCols = (teams.length === 8 || (teams.length >= 7 && teams.length % 4 === 0)) ? 4 : (teams.length <= 2 ? Math.max(1, teams.length) : 3);
+        const exportWidth = gridCols === 4 ? 1360 : 1100;
         const container = document.createElement('div');
         container.style.cssText = 'position:fixed;left:-9999px;top:0;z-index:-1;';
         container.innerHTML = `
-        <div id="team-export-target" style="width:1100px;padding:0;background:#fff;font-family:'Be Vietnam Pro','Noto Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;">
+        <div id="team-export-target" style="width:${exportWidth}px;padding:0;background:#fff;font-family:'Be Vietnam Pro','Noto Sans',-apple-system,BlinkMacSystemFont,sans-serif;color:#0f172a;">
             <!-- Header -->
             <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:24px 36px;display:flex;justify-content:space-between;align-items:center;gap:24px">
                 <div style="flex:0 0 auto">
@@ -1786,7 +1788,7 @@ const StaffPage = {
 
             <!-- Cards grid -->
             <div style="padding:20px 36px 24px">
-                <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+                <div data-export-grid-cols="${gridCols}" style="display:grid;grid-template-columns:repeat(${gridCols},1fr);gap:14px">
                     ${cardHtml}
                 </div>
             </div>
@@ -1817,7 +1819,7 @@ const StaffPage = {
         })));
         try {
             await Utils.loadScript('html2canvas');
-            const EXPORT_SCALE = Math.max(Math.ceil(2560 / 1100), 3); // ≥ 2640px (2K)
+            const EXPORT_SCALE = Math.max(Math.ceil(2560 / exportWidth), 2); // >= 2640px (2K)
             if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
                 MotionPrimitives.freezeForExport(true);
             }

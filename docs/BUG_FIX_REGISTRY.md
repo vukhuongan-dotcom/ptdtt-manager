@@ -8,10 +8,10 @@
 
 ## 📊 TỔNG QUAN THỐNG KÊ LỖI & TÍNH NĂNG ĐÃ KHẮC PHỤC (SCHEMA V3.1)
 
-- **Tổng số sự cố & tính năng ghi nhận:** **401 mục** (257 BUG, 144 FEAT).
+- **Tổng số sự cố & tính năng ghi nhận:** **402 mục** (257 BUG, 145 FEAT).
 - **Lịch sử kế thừa chưa thẩm tra (`UNVERIFIED_HISTORICAL`):** **153 mục** (Kế thừa bảng cũ, chưa có sign-off riêng).
 - **Đã sửa, chờ kiểm chứng độc lập (`FIXED_PENDING_VERIFY`):** **11 mục** (BUG-154 đến FEAT-164).
-- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **236 mục** (BUG-163 đến FEAT-396 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
+- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **237 mục** (BUG-163 đến FEAT-397 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
 - **Đang xử lý (`OPEN`):** 0
 - **Đã phong tỏa an toàn (`CONTAINED`):** 0
 - **Mở lại sau đóng (`REOPENED`):** 0
@@ -131,7 +131,7 @@
 
 ---
 
-## 📋 PHẦN II: MA TRẬN TOÀN BỘ 401 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
+## 📋 PHẦN II: MA TRẬN TOÀN BỘ 402 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
 
 | STT | Mã định danh | Ngày ghi nhận | Commit Link | Phân hệ ảnh hưởng | Tiêu đề tóm tắt | Hiện tượng / Bối cảnh | Mức độ | Trạng thái RCA | Giải pháp & Build | Trạng thái kỹ thuật | Biên lai xác minh | Rủi ro tồn dư | Ngày đóng & Người duyệt |
 |:---:|:---:|:---:|:---:|:---:|---|---|:---:|:---:|---|:---:|---|---|:---:|
@@ -536,6 +536,7 @@
 | 399 | `FEAT-395` | 2026-12-26 | `COMMITTED` | **PTDTT Manager / Weekly Surgery Schedule Summary & Badge Legend** | Thiết kế gọn cảnh báo vượt cột & bảng chú giải badge Lịch mổ tuần | Khung đỏ lớn Cảnh báo vượt cột chiếm diện tích trên thanh thống kê tuần, chip Robot bị lặp 2 lần và chưa có bảng chú giải gọn cho các badge màu loại mổ / ! / >16g. | P2 - Medium | N/A | Thay khung đỏ bằng nút gọn Chú giải (popover Desktop / bottom sheet Tuần: N ca trên Mobile) liệt kê 3 nhóm badge (Màu loại mổ, ! vượt cột, >16g); thêm pill ! N ca vượt cột chỉ hiện khi N >= 1; gom thanh thống kê thành Loại mổ \| Đường mổ \| Tổng tuần và bỏ chip Robot trùng; gỡ rule cũ .surgery-overcol-legend và build lại css/app.bundle.css. Build v2612261700. | VERIFIED_CLOSED | `RCPT-20261226T100437Z-FEAT-395-7db3a4f9` (exit=0, src=`d2d705ca`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat395_badge_legend_compact.py tests/test_feat255_surgical_columns_and_warning.py`) — node --check JS PASS + pytest 5 suites (test_feat395, test_feat255, test_p1_ux_mobile_login_sync_a11y, test_feat_truc_khoa_yeucau_after16h, test_ds_v2_contract) exit_code=0 (25477ms) | Không | 2026-12-26 — BSCKII. Vũ Khương An |
 | 400 | `BUG-396` | 2026-12-26 | [`f9a0cde`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/f9a0cde) | **PTDTT Manager / Weekly Surgery Mobile Summary Sheet** | Bỏ dòng chú thích PNG và sửa vỡ bố cục bảng Tổng kết tuần & Chú giải trên Mobile | Dòng 'Badge chỉ hiển thị trên web, tự ẩn khi xuất ảnh PNG.' thừa trên chú giải; bottom sheet Tổng kết tuần & Chú giải bị dính nhãn Loại mổ/Đường mổ vào hàng chip do .surg-summary-sheet-grid dùng display:flex làm vô hiệu grid-column: 1 / -1. | P2 - Medium | VERIFIED_ROOT_CAUSE | Xóa .surg-legend-note và đổi .surg-summary-sheet-grid sang CSS Grid 2 cột với thẻ chỉ số bo góc token --ds-*, tách nhóm Loại mổ / Đường mổ trọn hàng và căn lại khối Chú giải. Build v2612261724. | VERIFIED_CLOSED | `RCPT-20261226T102519Z-BUG-396-b64fb146` (exit=0, src=`efc4d607`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_feat395_badge_legend_compact.py tests/test_p1_ux_mobile_login_sync_a11y.py -v`) — node --check js/*.js PASS + bash build-css.sh PASS + pytest test_feat395 & test_p1_ux_mobile_login_sync_a11y exit 0 (13895ms) + WebKit 360x800/390x844 Light & Dark #0C1022 0px overflow & screenshot verified. | Không có | 2026-12-26 — BSCKII. Vũ Khương An |
 | 401 | `FEAT-396` | 2026-12-27 | `COMMITTED` | **PTDTT Manager / SurgeryStats Gender Backfill Feature Flag** | Tắt giao diện bổ sung giới tính hàng loạt sau khi phủ 100% ca thực | Toàn bộ 3.208/3.208 ca thực đã có giới tính (100%); người dùng yêu cầu tắt chức năng bổ sung giới tính hàng loạt nhưng vẫn giữ nguyên thống kê/bộ lọc/biểu đồ giới tính và nhập giới tính từng ca mới. | P3 - Low | N/A | Thêm cờ cấu hình SurgeryStatsPage.GENDER_BACKFILL_ENABLED = false để ẩn cả 3 nút mở modal bổ sung giới tính (header desktop, mobile tools sheet, KPI thứ 5 Mô hình bệnh tật) và chặn trong openGenderBackfillModal(), dễ bật lại chỉ bằng 1 dòng nếu cần. Build v2612270925. | VERIFIED_CLOSED | `RCPT-20261227T022311Z-FEAT-396-cd5cd079` (exit=0, src=`e965ade1`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat396_disable_gender_backfill.py tests/test_feat353_disease_model_gender.py`) — node --check JS PASS + pytest 3 suites (test_feat396, test_feat353, test_feat_sstats_redesign) exit_code=0 (50161ms) | Không | 2026-12-27 — BSCKII. Vũ Khương An |
+| 402 | `FEAT-397` | 2026-12-27 | `COMMITTED` | **PTDTT Manager / StaffPage Special Teams 2K PNG Export** | Đổi lưới xuất ảnh 2K PNG Các tổ đặc trách sang 4x2 cân đối cho 8 tổ | Sau khi nâng Các tổ đặc trách lên 8 tổ (tách CLB HMNT & thêm tổ 5S), ảnh xuất 2K PNG cố định lưới 3 cột khiến bố cục lệch thành 3+3+2. | P3 - Low | N/A | Tính động số cột gridCols = 4 và exportWidth = 1360px khi có 8 tổ (hoặc >=7 chia hết cho 4), giữ 3 cột / 1100px cho 6 tổ, EXPORT_SCALE = Math.max(Math.ceil(2560 / exportWidth), 2) (>= 2720px); bảo toàn căn thẳng hàng dọc ảnh Tổ trưởng, tiền nạp avatar và tiêu đề khoa 1 dòng. Build v2612270935. | VERIFIED_CLOSED | `RCPT-20261227T023045Z-FEAT-397-9821e706` (exit=0, src=`367d56ae`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat397_special_teams_8teams_4x2_export.py tests/test_feat388_special_teams_leader_and_6teams.py`) — node --check JS PASS + pytest 2 suites (test_feat397, test_feat388) exit_code=0 (12459ms) | Không | 2026-12-27 — BSCKII. Vũ Khương An |
 
 ---
 

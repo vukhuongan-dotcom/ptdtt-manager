@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612270935` (`FEAT-397`, 2026-12-27): Chuyển bố cục xuất ảnh 2K PNG **Các tổ đặc trách** (`StaffPage.exportTeamImage()` tại `js/staff.js`) sang lưới **`4×2` cân đối** (`data-export-grid-cols="4"`, rộng `1360px`, `EXPORT_SCALE = 2` → `2720px`) khi có `8` tổ (hoặc `>= 7` chia hết cho `4`), giữ nguyên lưới `3` cột / `1100px` cho `6` tổ, bảo toàn ảnh Tổ trưởng thẳng hàng dọc và tiêu đề khoa 1 dòng.
 - `v2612270925` (`FEAT-396`, 2026-12-27): Tắt giao diện **bổ sung giới tính hàng loạt** sau khi hoàn tất phủ `100%` ca thực (`3.208 / 3.208`) bằng cờ `SurgeryStatsPage.GENDER_BACKFILL_ENABLED = false` (`js/surgery-stats.js`, `js/sstats-disease.js`): ẩn cả 3 nút mở modal (`#sstats-gender-backfill-btn`, `#sstats-dm-gender-backfill-btn`, mục trong Mobile tools sheet) và chặn trong `openGenderBackfillModal()`; giữ nguyên 100% thống kê/bộ lọc/biểu đồ giới tính và nhập giới tính từng ca mới.
 - `v2612261724` (`BUG-396`, 2026-12-26): Bỏ dòng chú thích `"Badge chỉ hiển thị trên web, tự ẩn khi xuất ảnh PNG."` khỏi chú giải Lịch mổ tuần (`js/surgery.js`, `css/surgery.css`) và thiết kế lại gọn gàng bottom sheet **Tổng kết tuần & Chú giải** trên Mobile bằng **CSS Grid `2` cột** với thẻ bo góc token `--ds-*` (tách riêng nhãn `LOẠI MỔ` / `ĐƯỜNG MỔ` trọn chiều rộng, nhãn căn trái & số căn phải `tabular-nums`, dòng chú giải loại mổ trải ngang, `2` dòng badge `!` / `>16g` căn cột `44px`); build lại `css/app.bundle.css` và kiểm chứng Playwright Chromium + WebKit (`360x800`, `390x844`, Light & Dark `#0C1022`).
 - `v2612261700` (`FEAT-395`, 2026-12-26): Thiết kế gọn cảnh báo vượt cột và tạo bảng chú giải badge trên **Lịch mổ tuần** (`js/surgery.js`, `css/surgery.css` → `css/app.bundle.css`): bỏ khung đỏ lớn `.surgery-overcol-legend`, thay bằng nút gọn **`Chú giải`** (mở popover trên Desktop / mục **Chú giải** trong bottom sheet `Tuần: N ca` trên Mobile) liệt kê đúng 3 nhóm badge (`Màu loại mổ`, `!` vượt cột, `>16g`); chỉ hiển thị pill **`! N ca vượt cột`** khi tuần đang xem có `>= 1` ca vượt cột; gom thanh thống kê tuần thành 2 nhóm có nhãn **`Loại mổ`** (`CT · YC · BK · Robot`) | **`Đường mổ`** (`Mổ mở · Nội soi · NSTH`) | **`Tổng tuần`** và bỏ chip `Robot` trùng.
@@ -41,7 +42,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612270925`
+> 📌 **Current Build Stamp:** `2612270935`
 
 ---
 
@@ -137,6 +138,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Đổi lưới xuất ảnh 2K PNG Các tổ đặc trách sang 4x2 cân đối cho 8 tổ (`[FEAT-397]`, build `v2612270935`).
 - Tắt giao diện bổ sung giới tính hàng loạt sau khi phủ 100% ca thực (`[FEAT-396]`, build `v2612270925`).
 - Thiết kế gọn cảnh báo vượt cột & bảng chú giải badge Lịch mổ tuần (`[FEAT-395]`, build `v2612261700`).
 - Miễn bắt buộc Bác sĩ phụ 1 khi PTV chính ngoài khoa hoặc NSTH và giới hạn chiều cao lưới BS (`[FEAT-394]`, build `v2612260630`).
