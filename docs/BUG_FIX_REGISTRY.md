@@ -8,14 +8,14 @@
 
 ## 📊 TỔNG QUAN THỐNG KÊ LỖI & TÍNH NĂNG ĐÃ KHẮC PHỤC (SCHEMA V3.1)
 
-- **Tổng số sự cố & tính năng ghi nhận:** **400 mục** (257 BUG, 143 FEAT).
+- **Tổng số sự cố & tính năng ghi nhận:** **401 mục** (257 BUG, 144 FEAT).
 - **Lịch sử kế thừa chưa thẩm tra (`UNVERIFIED_HISTORICAL`):** **153 mục** (Kế thừa bảng cũ, chưa có sign-off riêng).
 - **Đã sửa, chờ kiểm chứng độc lập (`FIXED_PENDING_VERIFY`):** **11 mục** (BUG-154 đến FEAT-164).
-- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **235 mục** (BUG-163 đến BUG-396 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
+- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **236 mục** (BUG-163 đến FEAT-396 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
 - **Đang xử lý (`OPEN`):** 0
 - **Đã phong tỏa an toàn (`CONTAINED`):** 0
 - **Mở lại sau đóng (`REOPENED`):** 0
-- **Thời gian ghi nhận:** Từ **26/03/2026** đến **26/12/2026** (toàn bộ lịch sử mã nguồn).
+- **Thời gian ghi nhận:** Từ **26/03/2026** đến **27/12/2026** (toàn bộ lịch sử mã nguồn).
 - **Tỷ lệ phân bổ theo phân hệ:**
   1. **Nghiệp vụ Phẫu thuật & Thống kê lâm sàng:** ~35% (Lọc số liệu, gom nhóm ca mổ, kíp trực, phân loại mổ).
   2. **Giao diện UI/UX, Dark Mode & Trải nghiệm Di động:** ~24% (WCAG contrast, touch targets 44px, responsive, font).
@@ -131,7 +131,7 @@
 
 ---
 
-## 📋 PHẦN II: MA TRẬN TOÀN BỘ 400 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
+## 📋 PHẦN II: MA TRẬN TOÀN BỘ 401 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
 
 | STT | Mã định danh | Ngày ghi nhận | Commit Link | Phân hệ ảnh hưởng | Tiêu đề tóm tắt | Hiện tượng / Bối cảnh | Mức độ | Trạng thái RCA | Giải pháp & Build | Trạng thái kỹ thuật | Biên lai xác minh | Rủi ro tồn dư | Ngày đóng & Người duyệt |
 |:---:|:---:|:---:|:---:|:---:|---|---|:---:|:---:|---|:---:|---|---|:---:|
@@ -535,6 +535,7 @@
 | 398 | `FEAT-394` | 2026-12-26 | `COMMITTED` | **PTDTT Manager / UnifiedSurgeryForm Step 3** | Miễn bắt buộc Bác sĩ phụ 1 khi PTV chính ngoài khoa hoặc NSTH và giới hạn chiều cao lưới BS | Khi chọn PTV chính ngoài khoa (VD TS.BS Đỗ Lệnh Hùng id=212) hoặc thủ thuật NSTH, form vẫn khóa cứng bắt buộc chọn BS phụ 1; đồng thời lưới 31 BS ngoài khoa dài làm đẩy mục Phụ 1 xuống khuất màn hình. | P2 - Medium | N/A | Thêm helper _isAssist1Required() miễn bắt buộc assistSurgeon1 khi mainSurgeon là externalDoctors hoặc approach==='nsth', cập nhật động nhãn #usf-a1-label và stepper header, giữ bắt buộc cho ca thường nội bộ; thêm max-height:280px;overflow-y:auto;padding-right:4px;overscroll-behavior:contain cho .ds-doc-grid (rebuild css/app.bundle.css). Build v2612260630. | VERIFIED_CLOSED | `RCPT-20261225T232735Z-FEAT-394-bf2de47e` (exit=0, src=`318c141f`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat394_optional_assist1_ext_nsth.py tests/test_feat393_assist1_external_doctor.py`) — node --check JS PASS + pytest 4 suites (test_feat394, test_feat393, test_unified_surgery_form_lane2, test_ds_v2_contract) exit_code=0 (12892ms) | Không (backend POST /api/surgeries chấp nhận assistSurgeon1=null cho cả bankhan ngoài khoa và nsth) | 2026-12-26 — BSCKII. Vũ Khương An |
 | 399 | `FEAT-395` | 2026-12-26 | `COMMITTED` | **PTDTT Manager / Weekly Surgery Schedule Summary & Badge Legend** | Thiết kế gọn cảnh báo vượt cột & bảng chú giải badge Lịch mổ tuần | Khung đỏ lớn Cảnh báo vượt cột chiếm diện tích trên thanh thống kê tuần, chip Robot bị lặp 2 lần và chưa có bảng chú giải gọn cho các badge màu loại mổ / ! / >16g. | P2 - Medium | N/A | Thay khung đỏ bằng nút gọn Chú giải (popover Desktop / bottom sheet Tuần: N ca trên Mobile) liệt kê 3 nhóm badge (Màu loại mổ, ! vượt cột, >16g); thêm pill ! N ca vượt cột chỉ hiện khi N >= 1; gom thanh thống kê thành Loại mổ \| Đường mổ \| Tổng tuần và bỏ chip Robot trùng; gỡ rule cũ .surgery-overcol-legend và build lại css/app.bundle.css. Build v2612261700. | VERIFIED_CLOSED | `RCPT-20261226T100437Z-FEAT-395-7db3a4f9` (exit=0, src=`d2d705ca`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat395_badge_legend_compact.py tests/test_feat255_surgical_columns_and_warning.py`) — node --check JS PASS + pytest 5 suites (test_feat395, test_feat255, test_p1_ux_mobile_login_sync_a11y, test_feat_truc_khoa_yeucau_after16h, test_ds_v2_contract) exit_code=0 (25477ms) | Không | 2026-12-26 — BSCKII. Vũ Khương An |
 | 400 | `BUG-396` | 2026-12-26 | [`f9a0cde`](https://github.com/vukhuongan-dotcom/ptdtt-manager/commit/f9a0cde) | **PTDTT Manager / Weekly Surgery Mobile Summary Sheet** | Bỏ dòng chú thích PNG và sửa vỡ bố cục bảng Tổng kết tuần & Chú giải trên Mobile | Dòng 'Badge chỉ hiển thị trên web, tự ẩn khi xuất ảnh PNG.' thừa trên chú giải; bottom sheet Tổng kết tuần & Chú giải bị dính nhãn Loại mổ/Đường mổ vào hàng chip do .surg-summary-sheet-grid dùng display:flex làm vô hiệu grid-column: 1 / -1. | P2 - Medium | VERIFIED_ROOT_CAUSE | Xóa .surg-legend-note và đổi .surg-summary-sheet-grid sang CSS Grid 2 cột với thẻ chỉ số bo góc token --ds-*, tách nhóm Loại mổ / Đường mổ trọn hàng và căn lại khối Chú giải. Build v2612261724. | VERIFIED_CLOSED | `RCPT-20261226T102519Z-BUG-396-b64fb146` (exit=0, src=`efc4d607`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest tests/test_feat395_badge_legend_compact.py tests/test_p1_ux_mobile_login_sync_a11y.py -v`) — node --check js/*.js PASS + bash build-css.sh PASS + pytest test_feat395 & test_p1_ux_mobile_login_sync_a11y exit 0 (13895ms) + WebKit 360x800/390x844 Light & Dark #0C1022 0px overflow & screenshot verified. | Không có | 2026-12-26 — BSCKII. Vũ Khương An |
+| 401 | `FEAT-396` | 2026-12-27 | `COMMITTED` | **PTDTT Manager / SurgeryStats Gender Backfill Feature Flag** | Tắt giao diện bổ sung giới tính hàng loạt sau khi phủ 100% ca thực | Toàn bộ 3.208/3.208 ca thực đã có giới tính (100%); người dùng yêu cầu tắt chức năng bổ sung giới tính hàng loạt nhưng vẫn giữ nguyên thống kê/bộ lọc/biểu đồ giới tính và nhập giới tính từng ca mới. | P3 - Low | N/A | Thêm cờ cấu hình SurgeryStatsPage.GENDER_BACKFILL_ENABLED = false để ẩn cả 3 nút mở modal bổ sung giới tính (header desktop, mobile tools sheet, KPI thứ 5 Mô hình bệnh tật) và chặn trong openGenderBackfillModal(), dễ bật lại chỉ bằng 1 dòng nếu cần. Build v2612270925. | VERIFIED_CLOSED | `RCPT-20261227T022311Z-FEAT-396-cd5cd079` (exit=0, src=`e965ade1`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat396_disable_gender_backfill.py tests/test_feat353_disease_model_gender.py`) — node --check JS PASS + pytest 3 suites (test_feat396, test_feat353, test_feat_sstats_redesign) exit_code=0 (50161ms) | Không | 2026-12-27 — BSCKII. Vũ Khương An |
 
 ---
 

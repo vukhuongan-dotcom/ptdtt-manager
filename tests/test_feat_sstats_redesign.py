@@ -305,7 +305,7 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                         self.assertGreaterEqual(len(chart_reqs), 1, "Chart.js must lazy-load on overview")
                         self.assertTrue(state["hasMenuBtn"])
                         if state["missCnt"] > 0:
-                            self.assertTrue(state["hasGenderBtn"], "#sstats-gender-backfill-btn must stay top-level when missing gender > 0")
+                            self.assertFalse(state["hasGenderBtn"], "#sstats-gender-backfill-btn must stay hidden when GENDER_BACKFILL_ENABLED is false")
                         for dt in state["deltaTexts"]:
                             self.assertNotIn("NaN", dt)
                             self.assertNotIn("Infinity", dt)

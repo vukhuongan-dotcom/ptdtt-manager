@@ -487,7 +487,7 @@
                         ${summary.genderFilledCount > 0 ? `<div class="sstats-dm-gseg is-male" data-mp-bar-key="sstats:dm-gbar-m" data-mp-bar-pct="${summary.malePct}" style="width:${summary.malePct}%"></div><div class="sstats-dm-gseg is-female" data-mp-bar-key="sstats:dm-gbar-f" data-mp-bar-pct="${summary.femalePct}" style="width:${summary.femalePct}%"></div>` : ''}
                     </div>
                     <div class="sstats-dm-kpi-sub">Nam: <strong>${summary.maleCount}</strong> · Nữ: <strong>${summary.femaleCount}</strong> · Tỷ số: <strong>${Utils.escapeHtml(summary.maleFemaleRatioText)}</strong> · Độ phủ: <strong>${summary.genderFilledCount}/${summary.total}</strong> (${summary.genderCoveragePct}%${summary.unknownGenderCount > 0 ? `, chưa rõ ${summary.unknownGenderCount}` : ''})</div>
-                    ${(isAdminUser && summary.unknownGenderCount > 0) ? `<button type="button" id="sstats-dm-gender-backfill-btn" class="sstats-dm-backfill-link" onclick="SurgeryStatsPage.openGenderBackfillModal()">Bổ sung ${summary.unknownGenderCount} ca thiếu giới tính</button>` : ''}
+                    ${(this.GENDER_BACKFILL_ENABLED && isAdminUser && summary.unknownGenderCount > 0) ? `<button type="button" id="sstats-dm-gender-backfill-btn" class="sstats-dm-backfill-link" onclick="SurgeryStatsPage.openGenderBackfillModal()">Bổ sung ${summary.unknownGenderCount} ca thiếu giới tính</button>` : ''}
                 </div>
             </div>
 

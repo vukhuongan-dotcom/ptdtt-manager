@@ -3,6 +3,8 @@
 const SurgeryStatsPage = {
     period: 'year', // week | month | quarter | year | all | custom
 
+    GENDER_BACKFILL_ENABLED: false, // FEAT-396: Tắt chức năng bổ sung giới tính hàng loạt sau khi phủ 100% ca thực
+
     offset: 0, // 0 = current, -1 = previous, 1 = next, etc.
 
     activeTab: 'overview', // 'overview' | 'radar' | 'summary' | 'disease_model'
@@ -1103,7 +1105,7 @@ const SurgeryStatsPage = {
                 <p class="page-subtitle">Phân tích năng lực lâm sàng & Cơ cấu phẫu thuật 6 trục — ${esc(this.getPeriodLabel())}</p>
             </div>
             <div class="sstats-header-actions">
-                ${missCnt > 0 ? `<button id="sstats-gender-backfill-btn" type="button" class="export-btn sstats-gender-btn" onclick="SurgeryStatsPage.openGenderBackfillModal()" title="Bổ sung giới tính cho các ca mổ cũ (2025–2026)">👤 Bổ sung giới tính (còn ${missCnt} ca)</button>` : ''}
+                ${(this.GENDER_BACKFILL_ENABLED && missCnt > 0) ? `<button id="sstats-gender-backfill-btn" type="button" class="export-btn sstats-gender-btn" onclick="SurgeryStatsPage.openGenderBackfillModal()" title="Bổ sung giới tính cho các ca mổ cũ (2025–2026)">👤 Bổ sung giới tính (còn ${missCnt} ca)</button>` : ''}
                 ${exportItemsHtml ? `
                 <div id="sstats-export-menu-wrap" class="sstats-export-menu-wrap">
                     <button id="sstats-export-menu-btn" type="button" class="export-btn sstats-export-menu-btn" aria-haspopup="menu" aria-expanded="${this._exportMenuOpen ? 'true' : 'false'}" onclick="SurgeryStatsPage.toggleExportMenu(event)">Xuất báo cáo ▾</button>
@@ -1295,7 +1297,7 @@ const SurgeryStatsPage = {
         }
         Modal.open('Tiện ích Thống kê PT', `
             <div class="sstats-sheet-actions">
-                ${missCnt > 0 ? `
+                ${(this.GENDER_BACKFILL_ENABLED && missCnt > 0) ? `
                 <button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.openGenderBackfillModal()">
                     <span>👤 Bổ sung giới tính</span><span>Còn ${missCnt} ca</span>
                 </button>` : ''}
@@ -1340,6 +1342,10 @@ const SurgeryStatsPage = {
     },
 
     openGenderBackfillModal() {
+        if (!this.GENDER_BACKFILL_ENABLED) {
+            if (typeof Toast !== 'undefined') Toast.info('Chức năng bổ sung giới tính hàng loạt đã tắt (dữ liệu đã đạt 100%).');
+            return;
+        }
         const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
         if (!sess || !sess.isAdmin) {
             if (typeof Toast !== 'undefined') Toast.warning('Chỉ Admin / Ban Chủ nhiệm Khoa mới có quyền bổ sung giới tính hàng loạt.');

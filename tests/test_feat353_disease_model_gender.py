@@ -306,7 +306,7 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
                                 self.assertIn("Nữ 50%", kpi_text)
                                 self.assertIn("1.00:1", kpi_text)
                                 self.assertIn("4/6", kpi_text)
-                                self.assertTrue(page.locator("#sstats-dm-gender-backfill-btn").is_visible())
+                                self.assertEqual(page.locator("#sstats-dm-gender-backfill-btn").count(), 0)
 
                                 # Test gender cross-filtering
                                 page.click('.sstats-dm-pill[data-dm-gender-filter="female"]')
@@ -417,6 +417,9 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
                     # 3) Live Auto-Refresh after Admin saves Gender Backfill (NO reload!)
                     ctx_a, page_a, cerr_a, perr_a = _make_ctx(browser, "vkan", 1440, 900, "light")
                     try:
+                        # Temporarily re-enable feature flag to regression-test dormant backfill flow
+                        page_a.evaluate("() => { SurgeryStatsPage.GENDER_BACKFILL_ENABLED = true; App.renderCurrentPage(); }")
+                        page_a.wait_for_selector("#sstats-dm-gender-backfill-btn", timeout=5000)
                         page_a.click("#sstats-dm-gender-backfill-btn")
                         page_a.wait_for_selector("#gb-modal-root", timeout=5000)
                         page_a.select_option("#gb-year", "all")
