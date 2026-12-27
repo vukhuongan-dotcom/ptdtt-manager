@@ -305,7 +305,10 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
                                 self.assertIn("Nam 50%", kpi_text)
                                 self.assertIn("Nữ 50%", kpi_text)
                                 self.assertIn("1.00:1", kpi_text)
-                                self.assertIn("4/6", kpi_text)
+                                self.assertIn("Nam: 2", kpi_text)
+                                self.assertIn("Nữ: 2", kpi_text)
+                                self.assertNotIn("n_valid", kpi_text.lower())
+                                self.assertNotIn("Độ phủ", kpi_text)
                                 self.assertEqual(page.locator("#sstats-dm-gender-backfill-btn").count(), 0)
 
                                 # Test gender cross-filtering
@@ -433,8 +436,9 @@ class TestFeat353DiseaseModelGender(unittest.TestCase):
                         # Verify immediate live refresh without reload
                         self.assertEqual(page_a.locator("#sstats-dm-gender-backfill-btn").count(), 0)
                         kpi_after = page_a.inner_text("#sstats-dm-kpi-gender")
-                        self.assertIn("6/6", kpi_after)
-                        self.assertIn("100%", kpi_after)
+                        self.assertIn("Nam: 3", kpi_after)
+                        self.assertIn("Nữ: 3", kpi_after)
+                        self.assertNotIn("Độ phủ", kpi_after)
                         self.assertEqual(cerr_a, [])
                         self.assertEqual(perr_a, [])
                     finally:

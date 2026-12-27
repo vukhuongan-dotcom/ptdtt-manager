@@ -481,12 +481,12 @@
                     <div class="sstats-dm-kpi-sub">Tuổi TB: <strong>${summary.meanAge != null ? summary.meanAge : '—'}</strong> · Độ phủ mã bệnh: <strong>${summary.classifiedPct}%</strong></div>
                 </div>
                 <div class="card sstats-dm-kpi-card is-gender" id="sstats-dm-kpi-gender">
-                    <div class="sstats-dm-kpi-label">Cơ cấu Giới tính (n_valid)</div>
+                    <div class="sstats-dm-kpi-label">Cơ cấu Giới tính</div>
                     <div class="sstats-dm-kpi-value sstats-dm-kpi-gender-val">${summary.genderFilledCount > 0 ? `<span class="sstats-dm-g-male-txt">Nam <span data-mp-num-key="sstats:dm-male-pct" data-mp-value="${summary.malePct}" data-mp-decimals="${Number.isInteger(Number(summary.malePct)) ? 0 : 1}" data-mp-suffix="%">${summary.malePct}%</span></span> <span class="sstats-dm-g-sep">/</span> <span class="sstats-dm-g-female-txt">Nữ <span data-mp-num-key="sstats:dm-female-pct" data-mp-value="${summary.femalePct}" data-mp-decimals="${Number.isInteger(Number(summary.femalePct)) ? 0 : 1}" data-mp-suffix="%">${summary.femalePct}%</span></span>` : '<span class="sstats-dm-g-empty">Chưa có dữ liệu</span>'}</div>
                     <div class="sstats-dm-gender-mini-bar" aria-hidden="true">
                         ${summary.genderFilledCount > 0 ? `<div class="sstats-dm-gseg is-male" data-mp-bar-key="sstats:dm-gbar-m" data-mp-bar-pct="${summary.malePct}" style="width:${summary.malePct}%"></div><div class="sstats-dm-gseg is-female" data-mp-bar-key="sstats:dm-gbar-f" data-mp-bar-pct="${summary.femalePct}" style="width:${summary.femalePct}%"></div>` : ''}
                     </div>
-                    <div class="sstats-dm-kpi-sub">Nam: <strong>${summary.maleCount}</strong> · Nữ: <strong>${summary.femaleCount}</strong> · Tỷ số: <strong>${Utils.escapeHtml(summary.maleFemaleRatioText)}</strong> · Độ phủ: <strong>${summary.genderFilledCount}/${summary.total}</strong> (${summary.genderCoveragePct}%${summary.unknownGenderCount > 0 ? `, chưa rõ ${summary.unknownGenderCount}` : ''})</div>
+                    <div class="sstats-dm-kpi-sub">Nam: <strong>${summary.maleCount}</strong> · Nữ: <strong>${summary.femaleCount}</strong> · Tỷ số: <strong>${Utils.escapeHtml(summary.maleFemaleRatioText)}</strong></div>
                     ${(this.GENDER_BACKFILL_ENABLED && isAdminUser && summary.unknownGenderCount > 0) ? `<button type="button" id="sstats-dm-gender-backfill-btn" class="sstats-dm-backfill-link" onclick="SurgeryStatsPage.openGenderBackfillModal()">Bổ sung ${summary.unknownGenderCount} ca thiếu giới tính</button>` : ''}
                 </div>
             </div>
@@ -525,7 +525,6 @@
                         <div class="sstats-dm-legend">
                             <span><i class="sstats-dm-dot is-male"></i>Nam</span>
                             <span><i class="sstats-dm-dot is-female"></i>Nữ</span>
-                            <span class="sstats-dm-legend-note">(% trên n_valid)</span>
                         </div>
                     </div>
                     ${summary.genderFilledCount === 0
