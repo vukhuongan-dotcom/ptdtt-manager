@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612290200` (`BUG-405`, 2026-12-29): Khắc phục lỗi P0 **split-brain `localStorage` / ETag** trên iOS Safari khi `data/db.json` đạt `6,33 MiB` UTF-16 (vượt trần `5 MiB` của WebKit) khiến Tab **Xác minh cột** hiển thị `0 / 0 (100.0%)`: trong `js/store.js`, bổ sung cờ `_localPersistSucceeded` và `_handleLocalStorageQuotaFailure()` tự xóa cả `ptdtt_manager` lẫn `ptdtt_data_etag_v1` khi `QuotaExceededError`, không ghi `ETAG_KEY` mồ côi khi snapshot không lưu được, gắn cờ `_localSnapshotComplete` + `surgeriesCount` Zero-PHI để đối chiếu tính toàn vẹn khi `_restorePersistedEtag()` và tự phục hồi bằng full snapshot `/api/data` cho mọi thiết bị đang dính lỗi; bổ sung guard trong `_buildDeltaHeaders()` và `_applyDeltaPayload()` (tự chuyển sang `forceFull`). Trong `js/sstats-column-verify.js`, chặn hiển thị `100.0%` giả khi `eligibleCount === 0`, thêm trạng thái đang đồng bộ & nút *Tải lại dữ liệu từ máy chủ*, đồng thời đồng bộ `_serverSyncedData.surgeries` + `_invalidateEtagKeepDeltaMeta()` sau `_postCvApi()`.
 - `v2612290145` (`FEAT-404`, 2026-12-29): Chuẩn hóa quy tắc gợi ý và đồng bộ các cụm **đóng hồi tràng** sang **`MO-074`** (*Cắt đoạn ruột non, lập lại lưu thông*, `PT-I`): mở rộng từ khóa `STD-MO-11A` (`hau mon nhan tao hoi trang`, `hmnt hoi trang`, `lo mo hoi trang`, `dong mo thong ruot non`, `deprioritizeIds: ["MO-080", "MO-SUP-01", "MO-111", "MO-112"]`, `excludeKeywords` tránh ca mở/làm hồi tràng); thêm `excludeKeywords` cho `STD-MO-12A`/`STD-MO-12B` (`MO-SUP-01`) và `STD-MO-13` (`MO-111`); nâng cấp `_suggestTopStandardDvktScored()` (`js/surgery.js`) hỗ trợ `excludeKeywords`/`deprioritizeIds` sau Tầng 3 và ưu tiên khớp `methodKeywords` (`140`) / chẩn đoán chính trước `/` (`105`) cao hơn chẩn đoán tiền sử sau `/` (`75`) để tránh `.../ K trực tràng đã mổ` kéo nhầm `MO-116`. Đồng thời đồng bộ dữ liệu live VPS qua API `/api/surgeries/column-verify/batch` lô `cv-dong-hoi-trang-mo074-20261229`.
 - `v2612290135` (`FEAT-403`, 2026-12-29): Chuẩn hóa quy tắc gợi ý và đồng bộ các cụm **condyloma / đốt sùi hậu môn** sang **`MO-154`** (*Cắt u lành tính ống hậu môn (u cơ, polyp…)*, `PT-II`, `CA0888`): đổi mẫu `STD-MO-09` trong `data/procedure_catalog_2026_v1.json` từ `MO-153` sang `MO-154` (giữ nguyên danh mục `MO-153`), mở rộng từ khóa (`comdyloma`, `condylom`, `u sui`, `dot sui`, `khoi sui`, `sui hau mon`), chuẩn hóa biến thể chính tả trong `SurgeryPage._expandClinicalAbbreviations()` (`js/surgery.js`), đồng thời đồng bộ live VPS qua API `/api/surgeries/column-verify/batch` lô `cv-condyloma-mo154-20261229` (giữ nguyên các ca khác thủ thuật).
 - `v2612290020` (`FEAT-402`, 2026-12-29): Bổ sung nút **Ngoài danh mục** cho **Hàng đợi 1 (Duyệt theo cụm rõ ràng)** trong Tab **Xác minh cột** (`js/sstats-column-verify.js`, `css/sstats-column-verify.css`): thêm nút `Ngoài danh mục` trên từng thẻ cụm (`.sstats-cv-cluster-outside-btn`) và nút `Ngoài danh mục (N ca)` trên thanh duyệt hàng loạt (`#sstats-cv-outside-selected-btn`); tái cấu trúc hộp thoại lý do dùng chung (`_openCvOutsideModalBase`, `submitCvOutsideModal` theo ngữ cảnh `case` / `cluster` / `selected`), giữ tương thích phím tắt `O` ở Hàng đợi 2, sao lưu tự động khi lô `>= 20` ca hoặc duyệt hàng loạt cụm đã chọn và hỗ trợ Hoàn tác cả lô tại Hàng đợi 3.
@@ -49,7 +50,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612290145`
+> 📌 **Current Build Stamp:** `2612290200`
 
 ---
 
@@ -101,6 +102,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Khắc phục lỗi split-brain localStorage/ETag trên iOS Safari khi db.json vượt 5 MiB khiến Tab Xác minh hiển thị 0/0 (100%) (`[BUG-405]`, build `v2612290200`).
 - Khắc phục lỗi chồng hình khi cuộn dọc trên Lịch phân công tuần và Lịch mổ tuần (`[BUG-400]`, commit `c12107e`, build `v2612281541`).
 - Bỏ dòng chú thích PNG và sửa vỡ bố cục bảng Tổng kết tuần & Chú giải trên Mobile (`[BUG-396]`, commit `f9a0cde`, build `v2612261724`).
 - Ảnh chân dung Tổ trưởng bị lệch phải so với trục dọc ảnh các tổ viên trên ảnh xuất 2K PNG và thẻ tổ (`[BUG-390]`, build `v2612251503`).

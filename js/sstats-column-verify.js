@@ -241,9 +241,20 @@ Object.assign(SurgeryStatsPage, {
             return `<div class="card sstats-cv-guard"><p>Đang tải danh mục 321 DVKT BVBD…</p></div>`;
         }
 
+        const allSurgsRaw = (typeof Store !== 'undefined' && Store._data && Array.isArray(Store._data.surgeries)) ? Store._data.surgeries : [];
+        if (typeof Store !== 'undefined' && allSurgsRaw.length === 0 && (!Store._hasLoadedServerOnce || Store._syncing)) {
+            return `<div class="card sstats-cv-guard"><p>Đang đồng bộ dữ liệu phẫu thuật từ máy chủ…</p></div>`;
+        }
+
         const esc = (v) => (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(v) : String(v == null ? '' : v);
         const data = this._getColumnVerifyData();
-        const pct = data.eligibleCount > 0 ? Math.round((data.classifiedCount / data.eligibleCount) * 1000) / 10 : 100;
+        const pct = data.eligibleCount > 0 ? Math.round((data.classifiedCount / data.eligibleCount) * 1000) / 10 : 0;
+        const emptySyncWarning = (data.eligibleCount === 0 && allSurgsRaw.length === 0)
+            ? `<div class="card sstats-cv-guard">
+                <p>Chưa tải được dữ liệu ca phẫu thuật từ máy chủ.</p>
+                <button type="button" id="sstats-cv-force-reload-btn" class="btn btn-primary btn-sm" onclick="Store._syncFromServer(false, { forceFull: true })">Tải lại dữ liệu từ máy chủ</button>
+               </div>`
+            : '';
 
         let bodyHtml = '';
         if (this._cvQueue === 'batch') {
@@ -256,6 +267,7 @@ Object.assign(SurgeryStatsPage, {
 
         return `
         <div id="sstats-column-verify-root" class="sstats-cv-root">
+            ${emptySyncWarning}
             <div class="card sstats-cv-overview">
                 <div class="sstats-cv-progress-head">
                     <div>
@@ -648,8 +660,13 @@ Object.assign(SurgeryStatsPage, {
                 const fresh = await sResp.json().catch(() => null);
                 if (fresh && Array.isArray(fresh.items) && typeof Store !== 'undefined' && Store._data) {
                     Store._data.surgeries = fresh.items;
+                    if (Store._serverSyncedData) {
+                        Store._serverSyncedData.surgeries = Store._clone(fresh.items);
+                    }
                     if (Store._serverRevisions && fresh.revision != null) Store._serverRevisions.surgeries = fresh.revision;
                     if (Store._revisions && fresh.revision != null) Store._revisions.surgeries = fresh.revision;
+                    if (typeof Store._invalidateEtagKeepDeltaMeta === 'function') Store._invalidateEtagKeepDeltaMeta();
+                    if (typeof Store._scheduleLocalPersist === 'function') Store._scheduleLocalPersist();
                 }
             }
             this._cvCache = null;

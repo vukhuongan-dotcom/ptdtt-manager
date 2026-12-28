@@ -5,7 +5,7 @@ const PENDING_KEY = 'ptdtt_pending_v1';
 const PENDING_ISOLATED_PREFIX = 'ptdtt_pending_v1:';
 const REJECTED_DRAFTS_PREFIX = 'ptdtt_rejected_drafts_v1:';
 const DATA_VERSION = 13; // Increment this when SAMPLE data changes (v13: BS. HV Tu departed 21/12/2026)
-const CLIENT_BUILD = 2612290145;
+const CLIENT_BUILD = 2612290200;
 
 const COLLECTION_SYNC_ORDER = [
     'staff', 'departedStaff', 'externalDoctors', 'specialTeams', 'staffStatuses',
@@ -40,6 +40,7 @@ const Store = {
     _lastContentHash: null,  // FEAT-318: mã băm 24 khóa đồng bộ để phát hiện thay đổi out-of-band
     _activeSyncPromise: null,
     _loadedFromLocalStorage: false,
+    _localPersistSucceeded: true,
     _localPersistTimer: null,
     _localPersistIdleId: null,
     _pendingLocalPersist: false,
@@ -57,14 +58,26 @@ const Store = {
         }
     },
 
+    _handleLocalStorageQuotaFailure(context, err) {
+        this._localPersistSucceeded = false;
+        this._loadedFromLocalStorage = false;
+        try { localStorage.removeItem(STORE_KEY); } catch (_) {}
+        try { localStorage.removeItem(ETAG_KEY); } catch (_) {}
+        console.warn(`[Store] localStorage write failed in ${context}:`, err && err.message ? err.message : err);
+    },
+
     // Save to localStorage only (no server push) — used on mutations & sync flush
     _saveLocal() {
         this._cancelScheduledLocalPersist();
         try {
+            if (this._hasLoadedServerOnce && this._data && typeof this._data === 'object') {
+                this._data._localSnapshotComplete = true;
+            }
             localStorage.setItem(STORE_KEY, JSON.stringify(this._data));
             this._loadedFromLocalStorage = true;
+            this._localPersistSucceeded = true;
         } catch (e) {
-            console.warn('[Store] localStorage write failed in _saveLocal:', e.message);
+            this._handleLocalStorageQuotaFailure('_saveLocal', e);
         }
     },
 
@@ -77,10 +90,14 @@ const Store = {
             if (!this._pendingLocalPersist) return;
             this._pendingLocalPersist = false;
             try {
+                if (this._hasLoadedServerOnce && this._data && typeof this._data === 'object') {
+                    this._data._localSnapshotComplete = true;
+                }
                 localStorage.setItem(STORE_KEY, JSON.stringify(this._data));
                 this._loadedFromLocalStorage = true;
+                this._localPersistSucceeded = true;
             } catch (e) {
-                console.warn('[Store] Deferred localStorage write failed:', e.message);
+                this._handleLocalStorageQuotaFailure('deferred _scheduleLocalPersist', e);
             }
         };
         if (typeof requestIdleCallback === 'function') {
@@ -103,13 +120,18 @@ const Store = {
         const owner = this._getCurrentOwnerInfo();
         if (!owner || !owner.ownerKey) return;
         this._etagOwnerKey = owner.ownerKey;
+        if (this._localPersistSucceeded === false) {
+            try { localStorage.removeItem(ETAG_KEY); } catch (_) {}
+            return;
+        }
         try {
             localStorage.setItem(ETAG_KEY, JSON.stringify({
                 ownerKey: owner.ownerKey,
                 etag: this._lastEtag || null,
                 scopeSig: this._syncScopeSig || null,
                 contentHash: this._lastContentHash || null,
-                revisions: this._serverRevisions ? { ...this._serverRevisions } : null
+                revisions: this._serverRevisions ? { ...this._serverRevisions } : null,
+                surgeriesCount: Array.isArray(this._data?.surgeries) ? this._data.surgeries.length : 0
             }));
         } catch (_) {}
     },
@@ -119,13 +141,18 @@ const Store = {
         const owner = this._getCurrentOwnerInfo();
         if (!owner || !owner.ownerKey) return;
         this._etagOwnerKey = owner.ownerKey;
+        if (this._localPersistSucceeded === false) {
+            try { localStorage.removeItem(ETAG_KEY); } catch (_) {}
+            return;
+        }
         try {
             localStorage.setItem(ETAG_KEY, JSON.stringify({
                 ownerKey: owner.ownerKey,
                 etag: null,
                 scopeSig: this._syncScopeSig || null,
                 contentHash: this._lastContentHash || null,
-                revisions: this._serverRevisions ? { ...this._serverRevisions } : null
+                revisions: this._serverRevisions ? { ...this._serverRevisions } : null,
+                surgeriesCount: Array.isArray(this._data?.surgeries) ? this._data.surgeries.length : 0
             }));
         } catch (_) {}
     },
@@ -162,6 +189,21 @@ const Store = {
             }
             const parsed = JSON.parse(raw);
             if (parsed && parsed.ownerKey === owner.ownerKey) {
+                const localSurgsCount = Array.isArray(this._data?.surgeries) ? this._data.surgeries.length : 0;
+                const snapshotComplete = Boolean(this._data && this._data._localSnapshotComplete === true);
+                const hashMismatch = Boolean(
+                    parsed.contentHash && this._data?._contentHash &&
+                    String(parsed.contentHash) !== String(this._data._contentHash)
+                );
+                const countMismatch = (parsed.surgeriesCount != null && Number(parsed.surgeriesCount) !== localSurgsCount);
+                const emptyWithHighRev = (Number(parsed.revisions?.surgeries || 0) > 1 && localSurgsCount === 0);
+                if (!snapshotComplete || hashMismatch || countMismatch || emptyWithHighRev) {
+                    console.warn('[Store] Split-brain localStorage/ETag detected — forcing full snapshot sync.');
+                    this.clearEtag();
+                    this._loadedFromLocalStorage = false;
+                    try { localStorage.removeItem(STORE_KEY); } catch (_) {}
+                    return null;
+                }
                 this._etagOwnerKey = owner.ownerKey;
                 this._lastEtag = parsed.etag ? String(parsed.etag) : null;
                 this._syncScopeSig = parsed.scopeSig ? String(parsed.scopeSig) : (this._data?._syncScopeSig || null);
@@ -184,10 +226,13 @@ const Store = {
     },
 
     _buildDeltaHeaders() {
-        if (!this._loadedFromLocalStorage || this._pendingSaveAfterSync) return {};
+        if ((!this._loadedFromLocalStorage && !this._hasLoadedServerOnce) || this._pendingSaveAfterSync) return {};
         const owner = this._getCurrentOwnerInfo();
         if (!owner || !owner.ownerKey || this._etagOwnerKey !== owner.ownerKey) return {};
         if (!this._syncScopeSig || !this._serverRevisions || Object.keys(this._serverRevisions).length === 0) return {};
+        if (Number(this._serverRevisions?.surgeries || 0) > 1 && (!Array.isArray(this._data?.surgeries) || this._data.surgeries.length === 0)) {
+            return {};
+        }
         const headers = {
             'X-Delta-Revisions': JSON.stringify(this._serverRevisions),
             'X-Sync-Scope': this._syncScopeSig
@@ -1221,6 +1266,7 @@ const Store = {
         }
         if (changed) {
             nextData._version = DATA_VERSION;
+            nextData._localSnapshotComplete = true;
             this._data = nextData;
             this._loadedFromLocalStorage = true;
             this._scheduleLocalPersist();
@@ -1252,6 +1298,11 @@ const Store = {
         }
         const sd = deltaData.surgeriesDelta;
         if (sd && sd.mode === 'patch' && !Array.isArray(this._serverSyncedData.surgeries)) {
+            return false;
+        }
+        const serverSurgRev = Number(deltaData._revisions?.surgeries || 0);
+        const localSurgLen = Array.isArray(this._serverSyncedData.surgeries) ? this._serverSyncedData.surgeries.length : 0;
+        if (serverSurgRev > 1 && localSurgLen === 0 && (!sd || sd.mode !== 'full')) {
             return false;
         }
 
@@ -1333,6 +1384,7 @@ const Store = {
         }
 
         this._data._version = DATA_VERSION;
+        this._data._localSnapshotComplete = true;
         this._serverAvailable = true;
         this._hasLoadedServerOnce = true;
         this._loadedFromLocalStorage = true;

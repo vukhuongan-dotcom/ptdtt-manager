@@ -414,6 +414,77 @@ class TestFeat401ColumnVerificationTab(unittest.TestCase):
 
             browser.close()
 
+    def test_03_bug405_quota_exceeded_and_stale_etag_self_heal(self) -> None:
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            ctx = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True)
+            delta_headers_seen: list[str | None] = []
+
+            def _on_req(req):
+                if "/api/data" in req.url and "/version" not in req.url and "/surgeries" not in req.url:
+                    delta_headers_seen.append(req.headers.get("x-delta-revisions"))
+
+            ctx.add_init_script(
+                f"""(() => {{
+                    localStorage.setItem('ptdtt_jwt', {json.dumps(self.admin_token)});
+                    localStorage.setItem('ptdtt_theme', 'dark');
+                    localStorage.setItem('ptdtt_disable_tutorials', '1');
+                    localStorage.setItem('ptdtt_onboarding_done', 'true');
+                    localStorage.setItem('ptdtt_icon_guide_v261121_dismissed', '1');
+                    localStorage.setItem('ptdtt_surgery_tutorial_v261204_dismissed', '1');
+                    localStorage.setItem('ptdtt_robot_tutorial_v3_dismissed', '1');
+                    localStorage.setItem('ptdtt_schedule_tutorial_v2_dismissed', '1');
+                    // Simulate iOS Safari split-brain: empty ptdtt_manager + orphaned high-rev ETag
+                    localStorage.setItem('ptdtt_manager', JSON.stringify({{ surgeries: [] }}));
+                    localStorage.setItem('ptdtt_data_etag_v1', JSON.stringify({{
+                        ownerKey: 'vkan:2',
+                        etag: '"dead-splitbrain"',
+                        scopeSig: 'fake-scope',
+                        contentHash: 'fake-hash',
+                        revisions: {{ surgeries: 9999 }}
+                    }}));
+                    // Simulate Safari 5 MiB QuotaExceededError when persisting STORE_KEY
+                    const origSetItem = Storage.prototype.setItem;
+                    Storage.prototype.setItem = function(key, val) {{
+                        if (key === 'ptdtt_manager') {{
+                            const err = new DOMException('QuotaExceededError', 'QuotaExceededError');
+                            throw err;
+                        }}
+                        return origSetItem.call(this, key, val);
+                    }};
+                }})();"""
+            )
+            page = ctx.new_page()
+            page.on("request", _on_req)
+            page_errors: list[str] = []
+            page.on("pageerror", lambda e: page_errors.append(str(e)))
+            page.goto(self.base_url, wait_until="networkidle")
+            page.wait_for_selector("#main-content", timeout=15000)
+            page.wait_for_function("() => Boolean(typeof Store !== 'undefined' && Store._hasLoadedServerOnce === true)", timeout=15000)
+
+            page.evaluate("() => App.navigate('surgery-stats')")
+            page.wait_for_selector("#sstats-tab-column-verify", timeout=15000)
+            page.click("#sstats-tab-column-verify")
+            page.wait_for_selector("#sstats-column-verify-root", timeout=15000)
+            page.wait_for_timeout(400)
+
+            state = page.evaluate("""() => ({
+                totalSurgs: (Store._data.surgeries || []).length,
+                pendingText: document.getElementById('sstats-cv-pending-total')?.innerText || '',
+                pctText: document.querySelector('.sstats-cv-pct-pill')?.innerText || '',
+                etagInStorage: localStorage.getItem('ptdtt_data_etag_v1'),
+                storeInStorage: localStorage.getItem('ptdtt_manager'),
+            })""")
+            self.assertEqual(delta_headers_seen[0] if delta_headers_seen else None, None, f"Should not send stale X-Delta-Revisions: {delta_headers_seen}")
+            self.assertGreater(state["totalSurgs"], 0)
+            self.assertNotEqual(state["pendingText"].strip(), "0")
+            self.assertNotEqual(state["pctText"].strip(), "100.0%")
+            self.assertIsNone(state["etagInStorage"], "Orphaned ETag must be removed when ptdtt_manager fails quota")
+            self.assertIsNone(state["storeInStorage"], "Stale partial ptdtt_manager must be removed on QuotaExceededError")
+            self.assertEqual(page_errors, [])
+            ctx.close()
+            browser.close()
+
 
 if __name__ == "__main__":
     unittest.main()
