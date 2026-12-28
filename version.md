@@ -102,7 +102,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
-- Khắc phục lỗi split-brain localStorage/ETag trên iOS Safari khi db.json vượt 5 MiB khiến Tab Xác minh hiển thị 0/0 (100%) (`[BUG-405]`, build `v2612290200`).
+- Khắc phục lỗi split-brain localStorage/ETag trên iOS Safari khi db.json vượt 5 MiB khiến Tab Xác minh hiển thị 0/0 (100%) (`[BUG-405]`, commit `39899e0`, build `v2612290200`).
 - Khắc phục lỗi chồng hình khi cuộn dọc trên Lịch phân công tuần và Lịch mổ tuần (`[BUG-400]`, commit `c12107e`, build `v2612281541`).
 - Bỏ dòng chú thích PNG và sửa vỡ bố cục bảng Tổng kết tuần & Chú giải trên Mobile (`[BUG-396]`, commit `f9a0cde`, build `v2612261724`).
 - Ảnh chân dung Tổ trưởng bị lệch phải so với trục dọc ảnh các tổ viên trên ảnh xuất 2K PNG và thẻ tổ (`[BUG-390]`, build `v2612251503`).
