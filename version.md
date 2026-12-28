@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612290020` (`FEAT-402`, 2026-12-29): Bổ sung nút **Ngoài danh mục** cho **Hàng đợi 1 (Duyệt theo cụm rõ ràng)** trong Tab **Xác minh cột** (`js/sstats-column-verify.js`, `css/sstats-column-verify.css`): thêm nút `Ngoài danh mục` trên từng thẻ cụm (`.sstats-cv-cluster-outside-btn`) và nút `Ngoài danh mục (N ca)` trên thanh duyệt hàng loạt (`#sstats-cv-outside-selected-btn`); tái cấu trúc hộp thoại lý do dùng chung (`_openCvOutsideModalBase`, `submitCvOutsideModal` theo ngữ cảnh `case` / `cluster` / `selected`), giữ tương thích phím tắt `O` ở Hàng đợi 2, sao lưu tự động khi lô `>= 20` ca hoặc duyệt hàng loạt cụm đã chọn và hỗ trợ Hoàn tác cả lô tại Hàng đợi 3.
 - `v2612281805` (`FEAT-401`, 2026-12-28): Bổ sung tab thứ 5 **Xác minh cột** (chỉ Admin, cờ `SurgeryStatsPage.COLUMN_VERIFY_ENABLED = true`) trong **Thống kê phẫu thuật** (`js/sstats-column-verify.js`, `css/sstats-column-verify.css`, `js/surgery-stats.js`, `js/sstats-summary.js`, `css/sstats-summary.css`, `js/surgery.js`, `server_flask.py`): tách `8` ca `OUTSIDE_CATALOG` thành dòng **`Ngoài danh mục`** riêng trên Bảng tổng hợp & Xếp cột (7 mức bậc cột), gắn CTA `Xác minh ngay →` tại dòng `Chưa xếp loại`; 2 API nguyên tử có kiểm soát quyền Admin, sao lưu `0644` và nhật ký hoàn tác (`POST /api/surgeries/column-verify/batch`, `POST /api/surgeries/column-verify/undo`); 3 hàng đợi (`Duyệt lô`, `Xác minh từng ca` cách ly ca đa thủ thuật/rò/thoát vị, `Đã xác minh`), phím tắt `1–5`/`O`/`→`, đồng bộ ngay `Store._data.surgeries` + revision sau mỗi thao tác và giữ 5 tab nằm gọn 1 hàng trên mobile `360px`/`390px`. Nâng cấp đối sánh từ viết tắt trong `js/surgery.js` (`_expandClinicalAbbreviations`, `_suggestTopStandardDvktScored`).
 - `v2612281541` (`BUG-400`, 2026-12-28): Khắc phục lỗi chồng hình khi cuộn dọc trên **Lịch phân công tuần** (`css/schedule.css`) và **Lịch mổ tuần** (`css/surgery.css`): chuyển nền `.schedule-day-header.today`, `.schedule-pos-label`, `.surgery-day.weekend`, `.surgery-day-header` và `.surgery-day.today .surgery-day-header` sang nền đặc 100% (layered `linear-gradient` trên `var(--ds-bg-surface)` / `var(--ds-bg-subtle)`) cho cả Light và Dark `#0C1022`; căn `top: -28px` khớp `padding-top: 28px` của `.main-content` cho `.sched-toolbar` (kèm mask `box-shadow`) và `.surgery-sticky-header` (`margin: -28px -32px 0; padding: 28px 32px 4px`) để triệt tiêu khe hở đỉnh khi cuộn.
 - `v2612281510` (`FEAT-399`, 2026-12-28): Tái thiết kế giao diện xuất ảnh **Hồ sơ phẫu thuật bác sĩ** (`js/sstats-doctor.js`, `js/surgery-stats.js`) thành 2 sản phẩm độc lập: **(1) Ảnh tóm tắt (Zalo)** dọc `4:5` `1080×1350` (xuất 2x = `2160×2700`, chỉ BS cá nhân, gồm ảnh chân dung + học vị, số lớn Mổ chính / Phụ mổ kèm fallback `D1` tự chuyển trọng tâm sang Phụ mổ khi 0 ca mổ chính, thanh MIS, cơ cấu loại mổ và Top 3 nhóm phẫu thuật); **(2) Phụ lục chi tiết (in A4)** dọc `1240×1754` (xuất 2x = `2480×3508`, 1 trang theo vai trò đang chọn, dải KPI 1 hàng, Radar, bảng 6 trục × nhóm con, ghi chú phương pháp và khối ký `XÁC NHẬN CỦA TRƯỞNG KHOA`). Dùng bảng màu hex cố định chống rò Dark Mode và `css/fonts.css` nội bộ.
@@ -46,7 +47,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612281805`
+> 📌 **Current Build Stamp:** `2612290020`
 
 ---
 
@@ -143,6 +144,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Bổ sung nút Ngoài danh mục khi duyệt theo cụm trong Tab Xác minh cột (`[FEAT-402]`, build `v2612290020`).
 - Xây dựng tab Xác minh cột trong Thống kê PT và tách dòng Ngoài danh mục (`[FEAT-401]`, commit `09ebcd5`, build `v2612281805`).
 - Tái thiết kế ảnh xuất hồ sơ phẫu thuật bác sĩ: Ảnh tóm tắt Zalo 4:5 + Phụ lục A4 (`[FEAT-399]`, build `v2612281510`).
 - Bỏ nhãn (n_valid) và dòng Độ phủ trên thẻ KPI Cơ cấu Giới tính (`[FEAT-398]`, build `v2612270940`).

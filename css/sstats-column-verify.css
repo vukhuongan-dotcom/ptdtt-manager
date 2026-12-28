@@ -171,6 +171,12 @@
   gap: 10px;
   flex-wrap: wrap;
 }
+.sstats-cv-bulkbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
 .sstats-cv-bulk-hint {
   font-size: 0.84rem;
   color: var(--ds-text-secondary);
@@ -413,6 +419,15 @@
   flex-direction: column;
   gap: 12px;
 }
+.sstats-cv-modal-context {
+  padding: 10px 12px;
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-bg-subtle);
+  border: 1px solid var(--ds-border-hairline);
+  font-size: 0.85rem;
+  color: var(--ds-text-primary);
+  line-height: 1.45;
+}
 .sstats-cv-reason-chips {
   display: flex;
   flex-wrap: wrap;
@@ -500,6 +515,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .sstats-cv-actions .btn,
+  .sstats-cv-bulkbar-actions .btn,
   .sstats-cv-subchip,
   .sstats-cv-pager .btn {
     min-height: 44px;

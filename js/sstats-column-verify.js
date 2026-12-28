@@ -20,6 +20,7 @@ Object.assign(SurgeryStatsPage, {
     _cvCache: null,
     _cvKeyHandler: null,
     _cvBusy: false,
+    _cvOutsideCtx: null,
 
     _cvNorm(str) {
         if (typeof SurgeryPage !== 'undefined' && typeof SurgeryPage._normSearch === 'function') {
@@ -351,7 +352,10 @@ Object.assign(SurgeryStatsPage, {
                 <button type="button" class="btn btn-secondary btn-sm" onclick="SurgeryStatsPage.toggleSelectAllCvClusters()">${selClustersCnt === pageItems.length && pageItems.length > 0 ? 'Bỏ chọn trang này' : 'Chọn cả trang'}</button>
                 <span class="sstats-cv-bulk-hint">Đang chọn <strong>${selClustersCnt}</strong> cụm (<strong>${selCount}</strong> ca)</span>
             </div>
-            <button type="button" id="sstats-cv-approve-selected-btn" class="btn btn-primary btn-sm" ${selCount === 0 ? 'disabled' : ''} onclick="SurgeryStatsPage.confirmApproveSelectedClusters()">Duyệt các nhóm đã chọn (${selCount} ca)</button>
+            <div class="sstats-cv-bulkbar-actions">
+                <button type="button" id="sstats-cv-outside-selected-btn" class="btn btn-secondary btn-sm" ${selCount === 0 ? 'disabled' : ''} onclick="SurgeryStatsPage.openCvOutsideSelectedClustersModal()">Ngoài danh mục (${selCount} ca)</button>
+                <button type="button" id="sstats-cv-approve-selected-btn" class="btn btn-primary btn-sm" ${selCount === 0 ? 'disabled' : ''} onclick="SurgeryStatsPage.confirmApproveSelectedClusters()">Duyệt các nhóm đã chọn (${selCount} ca)</button>
+            </div>
         </div>
         <div class="sstats-cv-list">
             ${pageItems.map(c => {
@@ -384,6 +388,7 @@ Object.assign(SurgeryStatsPage, {
                     <div class="sstats-cv-actions">
                         <button type="button" class="btn btn-secondary btn-sm" onclick="SurgeryStatsPage.openCvDvktPicker('cluster','${rkArg}','${esc(c.app)}')">Đổi mã DVKT</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="SurgeryStatsPage.pushCvClusterToSingle('${rkArg}')">Đẩy xem từng ca</button>
+                        <button type="button" class="btn btn-secondary btn-sm sstats-cv-cluster-outside-btn" onclick="SurgeryStatsPage.openCvOutsideClusterModal('${rkArg}')">Ngoài danh mục</button>
                         <button type="button" class="btn btn-primary btn-sm sstats-cv-approve-one" onclick="SurgeryStatsPage.approveCvSingleCluster('${rkArg}')">Duyệt nhóm (${c.cases.length} ca)</button>
                     </div>
                 </article>`;
@@ -727,14 +732,15 @@ Object.assign(SurgeryStatsPage, {
         }
     },
 
-    openCvOutsideModal(caseId) {
+    _openCvOutsideModalBase({ title, contextHtml = '', saveLabel = 'Lưu Ngoài danh mục' }) {
         const quickReasons = [
             'Thủ thuật ngoài danh mục 321 DVKT BVBD',
             'Ca mổ phối hợp đa chuyên khoa chưa có mã gộp',
             'Kỹ thuật mới chưa cập nhật vào danh mục',
         ];
-        Modal.open('Gắn nhãn Ngoài danh mục BVBD', `
+        Modal.open(title, `
             <div class="sstats-cv-modal-body">
+                ${contextHtml}
                 <p>Nhập lý do kỹ thuật ngắn gọn (tối thiểu 5 ký tự, <strong>không ghi tên bệnh nhân</strong>):</p>
                 <div class="sstats-cv-reason-chips">
                     ${quickReasons.map(r => `<button type="button" class="sstats-cv-subchip" onclick="document.getElementById('sstats-cv-outside-reason').value='${this._safeJsArg(r)}'">${r}</button>`).join('')}
@@ -742,26 +748,124 @@ Object.assign(SurgeryStatsPage, {
                 <textarea id="sstats-cv-outside-reason" class="form-input sstats-cv-textarea" rows="3" placeholder="Lý do kỹ thuật..."></textarea>
                 <div class="sstats-cv-modal-footer">
                     <button type="button" class="btn btn-secondary" onclick="Modal.close()">Hủy</button>
-                    <button type="button" id="sstats-cv-outside-save-btn" class="btn btn-primary" onclick="SurgeryStatsPage.submitCvOutsideCase(${Number(caseId)})">Lưu Ngoài danh mục</button>
+                    <button type="button" id="sstats-cv-outside-save-btn" class="btn btn-primary" onclick="SurgeryStatsPage.submitCvOutsideModal()">${saveLabel}</button>
                 </div>
             </div>
         `);
     },
 
-    async submitCvOutsideCase(caseId) {
+    openCvOutsideModal(caseId) {
+        this._cvOutsideCtx = { mode: 'case', caseId: Number(caseId) };
+        this._openCvOutsideModalBase({
+            title: 'Gắn nhãn Ngoài danh mục BVBD',
+            contextHtml: '',
+            saveLabel: 'Lưu Ngoài danh mục',
+        });
+    },
+
+    openCvOutsideClusterModal(ruleKey) {
+        const data = this._getColumnVerifyData();
+        const cl = data.clusters.find(c => c.ruleKey === ruleKey);
+        if (!cl) return;
+        const esc = (v) => (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(v) : String(v == null ? '' : v);
+        const appLbl = cl.app === 'noisoi' ? 'Nội soi' : 'Mổ mở';
+        this._cvOutsideCtx = { mode: 'cluster', ruleKey };
+        this._openCvOutsideModalBase({
+            title: 'Gắn nhãn Ngoài danh mục cho cụm',
+            contextHtml: `<div class="sstats-cv-modal-context">
+                <div><strong>${esc(cl.methodSample)}</strong></div>
+                <div>${esc(appLbl)} · <strong>${cl.cases.length} ca</strong> — lưu dấu vết để có thể Hoàn tác cả lô tại Hàng đợi 3.</div>
+            </div>`,
+            saveLabel: `Lưu Ngoài danh mục (${cl.cases.length} ca)`,
+        });
+    },
+
+    openCvOutsideSelectedClustersModal() {
+        const data = this._getColumnVerifyData();
+        const selected = data.clusters.filter(c => this._cvSelectedClusters.has(c.ruleKey));
+        if (!selected.length) return;
+        const totalCases = selected.reduce((acc, c) => acc + c.cases.length, 0);
+        this._cvOutsideCtx = { mode: 'selected' };
+        this._openCvOutsideModalBase({
+            title: 'Gắn nhãn Ngoài danh mục hàng loạt',
+            contextHtml: `<div class="sstats-cv-modal-context">
+                <div>Bạn sắp gắn nhãn <strong>Ngoài danh mục</strong> cho <strong>${selected.length} cụm</strong> (tổng <strong>${totalCases} ca</strong>).</div>
+                <div>Hệ thống tự động sao lưu trước khi ghi và lưu dấu vết để Hoàn tác cả lô tại Hàng đợi 3.</div>
+            </div>`,
+            saveLabel: `Lưu Ngoài danh mục (${totalCases} ca)`,
+        });
+    },
+
+    async submitCvOutsideModal() {
         const reason = String(document.getElementById('sstats-cv-outside-reason')?.value || '').trim();
         if (reason.length < 5) {
             if (typeof Toast !== 'undefined') Toast.error('Vui lòng nhập lý do kỹ thuật từ 5 ký tự trở lên.');
             return;
         }
+        const ctx = this._cvOutsideCtx || {};
+        this._cvOutsideCtx = null;
         Modal.close();
+
+        if (ctx.mode === 'cluster') {
+            const data = this._getColumnVerifyData();
+            const cl = data.clusters.find(c => c.ruleKey === ctx.ruleKey);
+            if (!cl) return;
+            const updates = cl.cases.map(s => ({
+                id: s.id,
+                dvktEntryId: 'OUTSIDE_CATALOG',
+                dvktOutsideReason: reason,
+                source: 'outside_catalog',
+                ruleKey: cl.ruleKey,
+            }));
+            const res = await this._postCvApi('/api/surgeries/column-verify/batch', { updates, createBackup: updates.length >= 20 });
+            if (res && res.ok) {
+                this._cvSelectedClusters.delete(ctx.ruleKey);
+                if (typeof Toast !== 'undefined') Toast.success(`Đã gắn nhãn Ngoài danh mục cho ${res.updatedCount} ca.`);
+                App.renderCurrentPage();
+            }
+            return;
+        }
+
+        if (ctx.mode === 'selected') {
+            const data = this._getColumnVerifyData();
+            const selected = data.clusters.filter(c => this._cvSelectedClusters.has(c.ruleKey));
+            if (!selected.length) return;
+            const updates = [];
+            selected.forEach(cl => {
+                cl.cases.forEach(s => {
+                    updates.push({
+                        id: s.id,
+                        dvktEntryId: 'OUTSIDE_CATALOG',
+                        dvktOutsideReason: reason,
+                        source: 'outside_catalog',
+                        ruleKey: cl.ruleKey,
+                    });
+                });
+            });
+            const res = await this._postCvApi('/api/surgeries/column-verify/batch', { updates, createBackup: true });
+            if (res && res.ok) {
+                this._cvSelectedClusters.clear();
+                if (typeof Toast !== 'undefined') Toast.success(`Đã gắn nhãn Ngoài danh mục lô ${res.batchId}: ${res.updatedCount} ca.`);
+                App.renderCurrentPage();
+            }
+            return;
+        }
+
+        const caseId = Number(ctx.caseId);
+        if (!caseId) return;
         const res = await this._postCvApi('/api/surgeries/column-verify/batch', {
-            updates: [{ id: Number(caseId), dvktEntryId: 'OUTSIDE_CATALOG', dvktOutsideReason: reason, source: 'outside_catalog' }],
+            updates: [{ id: caseId, dvktEntryId: 'OUTSIDE_CATALOG', dvktOutsideReason: reason, source: 'outside_catalog' }],
         });
         if (res && res.ok) {
+            this._cvSkippedSingleIds.delete(caseId);
             if (typeof Toast !== 'undefined') Toast.success('Đã gắn nhãn Ngoài danh mục (đã xác minh).');
             App.renderCurrentPage();
         }
+    },
+
+    async submitCvOutsideCase(caseId) {
+        this._cvOutsideCtx = { mode: 'case', caseId: Number(caseId) };
+        await this.submitCvOutsideModal();
     },
 
     openCvDvktPicker(mode, targetKey, approach) {
