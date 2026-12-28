@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612281541` (`BUG-400`, 2026-12-28): Khắc phục lỗi chồng hình khi cuộn dọc trên **Lịch phân công tuần** (`css/schedule.css`) và **Lịch mổ tuần** (`css/surgery.css`): chuyển nền `.schedule-day-header.today`, `.schedule-pos-label`, `.surgery-day.weekend`, `.surgery-day-header` và `.surgery-day.today .surgery-day-header` sang nền đặc 100% (layered `linear-gradient` trên `var(--ds-bg-surface)` / `var(--ds-bg-subtle)`) cho cả Light và Dark `#0C1022`; căn `top: -28px` khớp `padding-top: 28px` của `.main-content` cho `.sched-toolbar` (kèm mask `box-shadow`) và `.surgery-sticky-header` (`margin: -28px -32px 0; padding: 28px 32px 4px`) để triệt tiêu khe hở đỉnh khi cuộn.
 - `v2612281510` (`FEAT-399`, 2026-12-28): Tái thiết kế giao diện xuất ảnh **Hồ sơ phẫu thuật bác sĩ** (`js/sstats-doctor.js`, `js/surgery-stats.js`) thành 2 sản phẩm độc lập: **(1) Ảnh tóm tắt (Zalo)** dọc `4:5` `1080×1350` (xuất 2x = `2160×2700`, chỉ BS cá nhân, gồm ảnh chân dung + học vị, số lớn Mổ chính / Phụ mổ kèm fallback `D1` tự chuyển trọng tâm sang Phụ mổ khi 0 ca mổ chính, thanh MIS, cơ cấu loại mổ và Top 3 nhóm phẫu thuật); **(2) Phụ lục chi tiết (in A4)** dọc `1240×1754` (xuất 2x = `2480×3508`, 1 trang theo vai trò đang chọn, dải KPI 1 hàng, Radar, bảng 6 trục × nhóm con, ghi chú phương pháp và khối ký `XÁC NHẬN CỦA TRƯỞNG KHOA`). Dùng bảng màu hex cố định chống rò Dark Mode và `css/fonts.css` nội bộ.
 - `v2612270940` (`FEAT-398`, 2026-12-27): Gỡ nhãn `(n_valid)` và thông tin `Độ phủ` trên thẻ KPI thứ 5 **Cơ cấu Giới tính** (`#sstats-dm-kpi-gender`) cùng chú giải `(% trên n_valid)` của biểu đồ Giới tính × Tính chất bệnh (`js/sstats-disease.js`); giữ nguyên ghi chú học thuật mẫu số trong file Excel xuất ra tại `js/disease-model.js`.
 - `v2612270935` (`FEAT-397`, 2026-12-27): Chuyển bố cục xuất ảnh 2K PNG **Các tổ đặc trách** (`StaffPage.exportTeamImage()` tại `js/staff.js`) sang lưới **`4×2` cân đối** (`data-export-grid-cols="4"`, rộng `1360px`, `EXPORT_SCALE = 2` → `2720px`) khi có `8` tổ (hoặc `>= 7` chia hết cho `4`), giữ nguyên lưới `3` cột / `1100px` cho `6` tổ, bảo toàn ảnh Tổ trưởng thẳng hàng dọc và tiêu đề khoa 1 dòng.
@@ -44,7 +45,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612281510`
+> 📌 **Current Build Stamp:** `2612281541`
 
 ---
 
@@ -96,6 +97,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 ## [Unreleased]
 
 ### Fixed
+- Khắc phục lỗi chồng hình khi cuộn dọc trên Lịch phân công tuần và Lịch mổ tuần (`[BUG-400]`, build `v2612281541`).
 - Bỏ dòng chú thích PNG và sửa vỡ bố cục bảng Tổng kết tuần & Chú giải trên Mobile (`[BUG-396]`, commit `f9a0cde`, build `v2612261724`).
 - Ảnh chân dung Tổ trưởng bị lệch phải so với trục dọc ảnh các tổ viên trên ảnh xuất 2K PNG và thẻ tổ (`[BUG-390]`, build `v2612251503`).
 - Ảnh xuất 2K PNG Các tổ đặc trách không hiển thị ảnh chân dung nhân sự (chỉ hiện chữ viết tắt) (`[BUG-389]`, build `v2612251458`).
