@@ -364,6 +364,22 @@ class TestFeat401ColumnVerificationTab(unittest.TestCase):
             }""")
             self.assertEqual(cond_top1, ["MO-154", "MO-154", "MO-154", "MO-154"])
 
+            # FEAT-404: Ileostomy closure variants must suggest MO-074 (PT-I); colon HMNT stays MO-SUP-01
+            ileo_top1 = page.evaluate("""() => {
+                const cases = [
+                    ['Mổ mở đóng hậu môn nhân tạo hồi tràng', 'Hậu môn nhân tạo hồi tràng/ K trực tràng đã mổ'],
+                    ['Mổ mở đóng HMNT hồi tràng', 'Hồi tràng ra da/ K trực tràng đã mổ'],
+                    ['Mổ mở đóng hậu môn nhân tạo', 'Hồi tràng ra da / K trực tràng đã mổ'],
+                    ['Đóng mở thông ruột non', 'hậu môn nhân tạo hồi tràng/ K trực tràng đã mổ'],
+                    ['Mổ mở đóng hậu môn nhân tạo', 'Hậu môn nhân tạo đại tràng sigma'],
+                ];
+                return cases.map(([m, d]) => {
+                    const top = SurgeryPage._suggestTopStandardDvktScored(m, d, 'mo', 1);
+                    return top && top[0] && top[0].entry ? top[0].entry.catalogEntryId : null;
+                });
+            }""")
+            self.assertEqual(ileo_top1, ["MO-074", "MO-074", "MO-074", "MO-074", "MO-SUP-01"])
+
             # Toggle COLUMN_VERIFY_ENABLED = false hides tab & falls back cleanly
             page.evaluate("() => { SurgeryStatsPage.COLUMN_VERIFY_ENABLED = false; App.renderCurrentPage(); }")
             page.wait_for_timeout(200)

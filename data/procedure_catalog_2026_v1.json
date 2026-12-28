@@ -5685,6 +5685,9 @@
       "dvktEntryId": "MO-074",
       "diagKeywords": [
         "hoi trang ra da",
+        "hau mon nhan tao hoi trang",
+        "hmnt hoi trang",
+        "lo mo hoi trang",
         "ileostomy",
         "lo mo thong hoi trang",
         "mo thong ruot non"
@@ -5692,8 +5695,23 @@
       "methodKeywords": [
         "dong hoi trang",
         "hoi trang ra da",
+        "dong hau mon nhan tao hoi trang",
+        "dong hmnt hoi trang",
+        "dong lo mo hoi trang",
         "dong mo thong hoi trang",
+        "dong mo thong ruot non",
         "dong ileostomy"
+      ],
+      "deprioritizeIds": [
+        "MO-080",
+        "MO-SUP-01",
+        "MO-111",
+        "MO-112"
+      ],
+      "excludeKeywords": [
+        "mo hoi trang",
+        "lam hoi trang",
+        "dua hoi trang"
       ]
     },
     {
@@ -5730,6 +5748,16 @@
         "dong dai trang ra da",
         "dong hau mon nhan tao",
         "dong hmnt"
+      ],
+      "excludeKeywords": [
+        "hoi trang ra da",
+        "hau mon nhan tao hoi trang",
+        "hmnt hoi trang",
+        "dong hoi trang",
+        "dong hmnt hoi trang",
+        "dong lo mo hoi trang",
+        "dong mo thong ruot non",
+        "ileostomy"
       ]
     },
     {
@@ -5747,6 +5775,16 @@
         "hartmann reversal",
         "kieu hartmann",
         "dong hau mon nhan tao"
+      ],
+      "excludeKeywords": [
+        "hoi trang ra da",
+        "hau mon nhan tao hoi trang",
+        "hmnt hoi trang",
+        "dong hoi trang",
+        "dong hmnt hoi trang",
+        "dong lo mo hoi trang",
+        "dong mo thong ruot non",
+        "ileostomy"
       ]
     },
     {
@@ -5769,6 +5807,15 @@
         "mo hau mon nhan tao",
         "lam hmnt",
         "mo hmnt"
+      ],
+      "excludeKeywords": [
+        "dong hau mon nhan tao",
+        "dong hmnt",
+        "dong hoi trang",
+        "dong lo mo hoi trang",
+        "dong mo thong",
+        "dong dai trang",
+        "hartmann reversal"
       ]
     },
     {

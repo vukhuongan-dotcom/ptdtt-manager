@@ -2061,37 +2061,61 @@ const SurgeryPage = {
         const dTokens = tokenize(normD);
 
         const templateBonus = new Map();
+        const deprioritizedIds = new Set();
         const tpls = this.getClinicalProcedureTemplates(grp);
         const isMal = this._isMalignantClinicalContext(methodText, diagText);
         const mQuery = normM || normD;
+        const combinedNorm = `${normM} ${normD}`.trim();
         for (let i = 0; i < tpls.length; i++) {
             const tpl = tpls[i];
+            if (Array.isArray(tpl?.excludeKeywords) && tpl.excludeKeywords.length) {
+                let excluded = false;
+                for (let e = 0; e < tpl.excludeKeywords.length; e++) {
+                    const exKw = this._normSearch(tpl.excludeKeywords[e]);
+                    if (exKw && combinedNorm.includes(exKw)) {
+                        excluded = true;
+                        break;
+                    }
+                }
+                if (excluded) continue;
+            }
             const mKws = Array.isArray(tpl?.methodKeywords) ? tpl.methodKeywords : [];
             const dKws = Array.isArray(tpl?.diagKeywords) ? tpl.diagKeywords : [];
+            const primaryDiag = normD.includes('/') ? normD.split('/')[0].trim() : normD;
             let bestKwLen = 0;
+            let matchedMethod = false;
+            let matchedPrimaryDiag = false;
             for (let j = 0; j < mKws.length; j++) {
                 const kw = this._normSearch(mKws[j]);
-                if (kw && mQuery.includes(kw) && kw.length > bestKwLen) {
-                    bestKwLen = kw.length;
+                if (kw && mQuery.includes(kw)) {
+                    matchedMethod = true;
+                    if (kw.length > bestKwLen) bestKwLen = kw.length;
                 }
             }
             if (normD) {
                 for (let j = 0; j < dKws.length; j++) {
                     const kw = this._normSearch(dKws[j]);
-                    if (kw && normD.includes(kw) && kw.length > bestKwLen) {
-                        bestKwLen = kw.length;
+                    if (kw && normD.includes(kw)) {
+                        if (primaryDiag && primaryDiag.includes(kw)) matchedPrimaryDiag = true;
+                        if (kw.length > bestKwLen) bestKwLen = kw.length;
                     }
                 }
             }
             if (!bestKwLen) continue;
             const lenBoost = Math.min(20, bestKwLen);
+            const primaryBase = (!normM || matchedMethod) ? 140 : (matchedPrimaryDiag ? 105 : 75);
             const priId = isMal && tpl.malignancyDvktEntryId ? tpl.malignancyDvktEntryId : tpl.dvktEntryId;
             const secId = isMal && tpl.malignancyDvktEntryId ? tpl.dvktEntryId : tpl.malignancyDvktEntryId;
             if (priId) {
-                templateBonus.set(priId, Math.max(templateBonus.get(priId) || 0, 140 + lenBoost));
+                templateBonus.set(priId, Math.max(templateBonus.get(priId) || 0, primaryBase + lenBoost));
             }
             if (secId && secId !== priId) {
-                templateBonus.set(secId, Math.max(templateBonus.get(secId) || 0, 115 + lenBoost));
+                templateBonus.set(secId, Math.max(templateBonus.get(secId) || 0, (primaryBase - 25) + lenBoost));
+            }
+            if (Array.isArray(tpl?.deprioritizeIds)) {
+                for (let d = 0; d < tpl.deprioritizeIds.length; d++) {
+                    deprioritizedIds.add(String(tpl.deprioritizeIds[d] || '').trim());
+                }
             }
         }
 
@@ -2109,7 +2133,7 @@ const SurgeryPage = {
 
             let score = 0;
             // Tầng 1: khớp chính xác tên chuẩn / alias
-            if (normM && (pn === normM || aliasNorms.includes(normM))) {
+            if (normM && !deprioritizedIds.has(eid) && (pn === normM || aliasNorms.includes(normM))) {
                 score += 200;
             }
             // Tầng 2: khớp mẫu lâm sàng theo ngữ cảnh lành/ác
@@ -2150,6 +2174,10 @@ const SurgeryPage = {
                         score += (dHits / dTokens.length) * 45 + (dHits / Math.max(1, pTokens.length)) * 12;
                     }
                 }
+            }
+
+            if (deprioritizedIds.has(eid)) {
+                score = Math.min(score, 80);
             }
 
             if (score > 0) {
