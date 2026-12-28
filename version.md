@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2612281510` (`FEAT-399`, 2026-12-28): Tái thiết kế giao diện xuất ảnh **Hồ sơ phẫu thuật bác sĩ** (`js/sstats-doctor.js`, `js/surgery-stats.js`) thành 2 sản phẩm độc lập: **(1) Ảnh tóm tắt (Zalo)** dọc `4:5` `1080×1350` (xuất 2x = `2160×2700`, chỉ BS cá nhân, gồm ảnh chân dung + học vị, số lớn Mổ chính / Phụ mổ kèm fallback `D1` tự chuyển trọng tâm sang Phụ mổ khi 0 ca mổ chính, thanh MIS, cơ cấu loại mổ và Top 3 nhóm phẫu thuật); **(2) Phụ lục chi tiết (in A4)** dọc `1240×1754` (xuất 2x = `2480×3508`, 1 trang theo vai trò đang chọn, dải KPI 1 hàng, Radar, bảng 6 trục × nhóm con, ghi chú phương pháp và khối ký `XÁC NHẬN CỦA TRƯỞNG KHOA`). Dùng bảng màu hex cố định chống rò Dark Mode và `css/fonts.css` nội bộ.
 - `v2612270940` (`FEAT-398`, 2026-12-27): Gỡ nhãn `(n_valid)` và thông tin `Độ phủ` trên thẻ KPI thứ 5 **Cơ cấu Giới tính** (`#sstats-dm-kpi-gender`) cùng chú giải `(% trên n_valid)` của biểu đồ Giới tính × Tính chất bệnh (`js/sstats-disease.js`); giữ nguyên ghi chú học thuật mẫu số trong file Excel xuất ra tại `js/disease-model.js`.
 - `v2612270935` (`FEAT-397`, 2026-12-27): Chuyển bố cục xuất ảnh 2K PNG **Các tổ đặc trách** (`StaffPage.exportTeamImage()` tại `js/staff.js`) sang lưới **`4×2` cân đối** (`data-export-grid-cols="4"`, rộng `1360px`, `EXPORT_SCALE = 2` → `2720px`) khi có `8` tổ (hoặc `>= 7` chia hết cho `4`), giữ nguyên lưới `3` cột / `1100px` cho `6` tổ, bảo toàn ảnh Tổ trưởng thẳng hàng dọc và tiêu đề khoa 1 dòng.
 - `v2612270925` (`FEAT-396`, 2026-12-27): Tắt giao diện **bổ sung giới tính hàng loạt** sau khi hoàn tất phủ `100%` ca thực (`3.208 / 3.208`) bằng cờ `SurgeryStatsPage.GENDER_BACKFILL_ENABLED = false` (`js/surgery-stats.js`, `js/sstats-disease.js`): ẩn cả 3 nút mở modal (`#sstats-gender-backfill-btn`, `#sstats-dm-gender-backfill-btn`, mục trong Mobile tools sheet) và chặn trong `openGenderBackfillModal()`; giữ nguyên 100% thống kê/bộ lọc/biểu đồ giới tính và nhập giới tính từng ca mới.
@@ -43,7 +44,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2612270940`
+> 📌 **Current Build Stamp:** `2612281510`
 
 ---
 
@@ -139,6 +140,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
+- Tái thiết kế ảnh xuất hồ sơ phẫu thuật bác sĩ: Ảnh tóm tắt Zalo 4:5 + Phụ lục A4 (`[FEAT-399]`, build `v2612281510`).
 - Bỏ nhãn (n_valid) và dòng Độ phủ trên thẻ KPI Cơ cấu Giới tính (`[FEAT-398]`, build `v2612270940`).
 - Đổi lưới xuất ảnh 2K PNG Các tổ đặc trách sang 4x2 cân đối cho 8 tổ (`[FEAT-397]`, build `v2612270935`).
 - Tắt giao diện bổ sung giới tính hàng loạt sau khi phủ 100% ca thực (`[FEAT-396]`, build `v2612270925`).

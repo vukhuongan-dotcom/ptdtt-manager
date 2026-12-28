@@ -182,8 +182,14 @@
     _afterRenderTab_radar() {},
 
     _exportItems_radar() {
-        return `<button id="sstats-export-profile-btn" type="button" class="sstats-export-menu-item" role="menuitem" onclick="SurgeryStatsPage.closeExportMenu();SurgeryStatsPage.exportProfileImage()" title="Xuất hình ảnh hồ sơ năng lực phẫu thuật viên (2K/Retina)">
-            ${this._ico('camera', 15)}<span>Xuất hồ sơ bác sĩ</span>
+        const isIndividual = this.primaryDoctorId !== 'dept_total' && this.primaryDoctorId !== 'dept_avg';
+        const summaryBtn = isIndividual
+            ? `<button id="sstats-export-profile-summary-btn" type="button" class="sstats-export-menu-item" role="menuitem" onclick="SurgeryStatsPage.closeExportMenu();SurgeryStatsPage.exportProfileSummaryImage()" title="Xuất ảnh tóm tắt hồ sơ bác sĩ dọc 4:5 (2160×2700) gửi Zalo">
+            ${this._ico('camera', 15)}<span>Ảnh tóm tắt (Zalo)</span>
+        </button>`
+            : '';
+        return `${summaryBtn}<button id="sstats-export-profile-btn" type="button" class="sstats-export-menu-item" role="menuitem" onclick="SurgeryStatsPage.closeExportMenu();SurgeryStatsPage.exportProfileImage('appendix')" title="Xuất phụ lục chi tiết hồ sơ phẫu thuật viên khổ A4 (2480×3508)">
+            ${this._ico('printer', 15)}<span>Phụ lục chi tiết (in A4)</span>
         </button>`;
     },
 
@@ -1291,14 +1297,801 @@
         App.renderCurrentPage();
     },
 
+    _exportFixedColors() {
+        return {
+            axes: {
+                colon: '#3492D3',
+                rectal: '#333C83',
+                proctology: '#41822E',
+                stoma: '#EC3E6D',
+                hernia_wall: '#D97706',
+                upper_gi_combined: '#1878B4'
+            },
+            types: {
+                chuongtrinh: '#1878B4',
+                yeucau: '#FFC107',
+                bankhan: '#AC011A',
+                robot: '#333C83'
+            },
+            approach: {
+                noisoi: '#0284c7',
+                robot: '#7c3aed',
+                open: '#d97706',
+                nsth: '#059669'
+            }
+        };
+    },
+
+    async _loadProfileAvatarDataUrl(staffId, size = 400) {
+        const sid = Number(staffId);
+        if (!Number.isFinite(sid) || sid <= 0) return null;
+        if (typeof STAFF_PHOTO_IDS === 'undefined' || !STAFF_PHOTO_IDS.has(sid)) return null;
+        const photoVer = (typeof window !== 'undefined' && window.REQUIRED_VER) ? `?v=${encodeURIComponent(window.REQUIRED_VER)}` : '';
+        const url = `img/staff/${sid}.webp${photoVer}`;
+        return new Promise((resolve) => {
+            let settled = false;
+            const finish = (val) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                resolve(val);
+            };
+            const timer = setTimeout(() => finish(null), 5000);
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                try {
+                    const nw = img.naturalWidth || img.width;
+                    const nh = img.naturalHeight || img.height;
+                    if (!nw || !nh) return finish(null);
+                    const side = Math.min(nw, nh);
+                    const sx = Math.round((nw - side) / 2);
+                    const sy = nw === nh ? 0 : Math.round((nh - side) * 0.18);
+                    const canvas = document.createElement('canvas');
+                    canvas.width = size;
+                    canvas.height = size;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) return finish(null);
+                    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+                    finish(canvas.toDataURL('image/png'));
+                } catch (_err) {
+                    finish(null);
+                }
+            };
+            img.onerror = () => finish(null);
+            img.src = url;
+        });
+    },
+
+    _wrapExportDocument(bodyHtml, css, width, title = 'Hồ sơ phẫu thuật') {
+        const esc = (v) => this._esc(v);
+        const origin = (typeof window !== 'undefined' && window.location && window.location.origin) ? window.location.origin : '';
+        const ver = (typeof window !== 'undefined' && window.REQUIRED_VER) ? `?v=${encodeURIComponent(window.REQUIRED_VER)}` : '';
+        const fontsLink = origin ? `<link rel="stylesheet" href="${origin}/css/fonts.css${ver}">` : '';
+        return `<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <title>${esc(title)}</title>
+    ${fontsLink}
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Be Vietnam Pro', 'Noto Sans', Arial, sans-serif;
+            background: #ffffff;
+            color: #0f172a;
+            margin: 0;
+            padding: 0;
+            width: ${width}px;
+            -webkit-font-smoothing: antialiased;
+            font-variant-numeric: tabular-nums;
+        }
+        #capture {
+            background: #ffffff;
+            width: ${width}px;
+            overflow: hidden;
+        }
+        ${css}
+    </style>
+</head>
+<body>
+    <div id="capture">${bodyHtml}</div>
+</body>
+</html>`;
+    },
+
+    _exportSlugify(str) {
+        return String(str || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/[đĐ]/g, 'd')
+            .replace(/[^a-zA-Z0-9_\-]/g, '_')
+            .replace(/_+/g, '_')
+            .replace(/^_|_$/g, '');
+    },
+
+    async _buildProfileSummaryHtml(surgeries) {
+        const isIndividual = this.primaryDoctorId !== 'dept_total' && this.primaryDoctorId !== 'dept_avg';
+        if (!isIndividual) return null;
+
+        const mainProfile = this.computeSurgeonProfile(this.primaryDoctorId, surgeries, 'main');
+        const assistProfile = this.computeSurgeonProfile(this.primaryDoctorId, surgeries, 'assist');
+        if (!mainProfile || !assistProfile) return null;
+
+        const doc = mainProfile.doctor || {};
+        const mainCount = Number(mainProfile.mainCount != null ? mainProfile.mainCount : mainProfile.total) || 0;
+        const assistCount = Number(assistProfile.total) || 0;
+
+        // D1 fallback: doctor with 0 main cases and >0 assist cases promotes assist as focus
+        const focusScope = (mainCount === 0 && assistCount > 0) ? 'assist' : 'main';
+        const focusProfile = focusScope === 'assist' ? assistProfile : mainProfile;
+        const secondaryLabel = focusScope === 'assist' ? 'MỔ CHÍNH' : 'PHỤ MỔ';
+        const secondaryCount = focusScope === 'assist' ? mainCount : assistCount;
+        const secondaryProfile = focusScope === 'assist' ? mainProfile : assistProfile;
+        const focusLabel = focusScope === 'assist' ? 'PHỤ MỔ' : 'MỔ CHÍNH';
+
+        const esc = (v) => this._esc(v);
+        const colors = this._exportFixedColors();
+        const periodLabel = this.getPeriodLabel();
+        const session = (typeof Auth !== 'undefined' && Auth.getSession && Auth.getSession()) ? Auth.getSession() : null;
+        const user = (session && (session.name || session.username)) ? (session.name || session.username) : 'BS. Quản trị';
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        const dateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+
+        const rawName = doc.name || `Bác sĩ #${doc.id}`;
+        const degreeRaw = this._normalizeDegreeText(doc.degree || '');
+        const normName = this._normalizeDegreeText(rawName);
+        const displayTitle = (degreeRaw && !normName.toUpperCase().includes(degreeRaw.toUpperCase()))
+            ? `${degreeRaw}. ${normName}`
+            : normName;
+        const initials = (typeof Utils !== 'undefined' && Utils.getInitials)
+            ? Utils.getInitials(rawName)
+            : rawName.split(/\s+/).filter(Boolean).slice(-2).map(w => w[0]).join('').toUpperCase();
+        const avatarBg = (typeof Utils !== 'undefined' && Utils.safeAvatarColor)
+            ? Utils.safeAvatarColor(doc.color || '#1D2357')
+            : '#1D2357';
+        const canLoadPhoto = !doc.isDeparted && !doc.isExternal;
+        const avatarDataUrl = canLoadPhoto ? await this._loadProfileAvatarDataUrl(doc.id, 400) : null;
+        const avatarHtml = avatarDataUrl
+            ? `<img src="${avatarDataUrl}" alt="${esc(displayTitle)}" class="sum-avatar-img">`
+            : `<div class="sum-avatar-fb" style="background:${esc(avatarBg)};">${esc(initials)}</div>`;
+
+        const colLabel = (typeof this._getSurgeonColumnShortLabel === 'function')
+            ? String(this._getSurgeonColumnShortLabel(doc.id) || '').trim()
+            : '';
+        const cleanColLabel = (colLabel && colLabel !== '—') ? colLabel : '';
+        const robotInfo = this._getSurgeonRobotInfo(doc, focusProfile);
+        const hasRobotCol = cleanColLabel.toLowerCase().includes('robot');
+        const showRobotPill = robotInfo.certified || hasRobotCol || robotInfo.robotCases > 0 || robotInfo.typeRobot > 0;
+        const robotPillText = (robotInfo.certified || hasRobotCol)
+            ? `Chứng nhận Robot${robotInfo.robotCases > 0 ? ` (${robotInfo.robotCases} ca)` : ''}`
+            : `Robot: ${robotInfo.robotCases || robotInfo.typeRobot} ca`;
+        const roleText = doc.role || (doc.isExternal ? 'Bác sĩ ngoài khoa' : 'Phẫu thuật viên');
+
+        const axisKeys = Object.keys(this.CLINICAL_AXES);
+        const stripPrefix = (lbl) => String(lbl || '').replace(/^\d+\.\s*/, '');
+
+        // Secondary card meta: MIS% + top axis name
+        const secTopEntry = axisKeys
+            .map(k => ({ k, c: secondaryProfile.axisCounts[k] || 0 }))
+            .filter(x => x.c > 0)
+            .sort((a, b) => b.c - a.c)[0];
+        const secTopName = secTopEntry
+            ? stripPrefix(this.CLINICAL_AXES[secTopEntry.k].label)
+            : '';
+        const secMetaHtml = secondaryCount > 0
+            ? `MIS ${(secondaryProfile.misPct || 0).toFixed(0)}%${secTopName ? ` · ${esc(secTopName)}` : ''}`
+            : (focusScope === 'assist' ? 'Chưa có ca mổ chính' : 'Chưa có ca phụ mổ');
+
+        // Approach / MIS breakdown
+        const totalFocusRaw = Math.max(0, Number(focusProfile.total) || 0);
+        const denom = Math.max(1, Number(focusProfile.totalRaw || focusProfile.total || 0));
+        const noisoiCases = focusProfile.noisoiCases || 0;
+        const robotCases = focusProfile.robotCases || 0;
+        const openCases = focusProfile.openCases || 0;
+        const nsthCases = focusProfile.nsthCases || 0;
+        const noisoiW = totalFocusRaw > 0 ? (noisoiCases / denom) * 100 : 0;
+        const robotW = totalFocusRaw > 0 ? (robotCases / denom) * 100 : 0;
+        const openW = totalFocusRaw > 0 ? (openCases / denom) * 100 : 0;
+        const nsthW = totalFocusRaw > 0 ? (nsthCases / denom) * 100 : 0;
+        const misPct = Number(focusProfile.misPct || 0);
+
+        // Surgery types 4 tiles
+        const typeTiles = [
+            { label: 'Chương trình', count: focusProfile.electiveRoutine || 0, pct: Number(focusProfile.chuongtrinhPct || 0), color: colors.types.chuongtrinh },
+            { label: 'Yêu cầu', count: focusProfile.electiveReq || 0, pct: Number(focusProfile.yeucauPct || 0), color: colors.types.yeucau },
+            { label: 'Bán khẩn', count: focusProfile.urgent || 0, pct: Number(focusProfile.bankhanPct || 0), color: colors.types.bankhan },
+            { label: 'Robot', count: focusProfile.typeRobot || 0, pct: Number(focusProfile.typeRobotPct || 0), color: colors.types.robot }
+        ];
+        const typeTilesHtml = typeTiles.map(t => `
+            <div class="sum-type-tile" style="border-left-color:${t.color};">
+                <div class="sum-type-label">${esc(t.label)}</div>
+                <div class="sum-type-num-row">
+                    <span class="sum-type-num">${t.count}</span>
+                    <span class="sum-type-pct">${t.pct.toFixed(0)}%</span>
+                </div>
+            </div>`).join('');
+
+        // Top 3 clinical axes
+        const topAxes = axisKeys
+            .map(k => ({
+                key: k,
+                label: stripPrefix(this.CLINICAL_AXES[k].label),
+                sublabel: this.CLINICAL_AXES[k].sublabel || '',
+                count: focusProfile.axisCounts[k] || 0,
+                pct: Number(focusProfile.axisPct[k] || 0),
+                color: colors.axes[k] || '#1D2357'
+            }))
+            .filter(x => x.count > 0)
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 3);
+        const maxTopPct = topAxes.length > 0 ? Math.max(...topAxes.map(x => x.pct), 1) : 1;
+
+        const topAxesHtml = topAxes.length > 0
+            ? topAxes.map((ax, idx) => `
+                <div class="sum-top-row">
+                    <div class="sum-top-rank" style="background:${ax.color};">${idx + 1}</div>
+                    <div class="sum-top-info">
+                        <div class="sum-top-head">
+                            <div class="sum-top-titles">
+                                <div class="sum-top-name">${esc(ax.label)}</div>
+                                <div class="sum-top-sub">${esc(ax.sublabel)}</div>
+                            </div>
+                            <div class="sum-top-stat">
+                                <div class="sum-top-count">${ax.count} <span class="sum-top-unit">ca</span></div>
+                                <div class="sum-top-pct" style="color:${ax.color};">${ax.pct.toFixed(1)}%</div>
+                            </div>
+                        </div>
+                        <div class="sum-top-track">
+                            <div class="sum-top-fill" style="width:${Math.max(4, (ax.pct / maxTopPct) * 100)}%;background:${ax.color};"></div>
+                        </div>
+                    </div>
+                </div>`).join('')
+            : `<div class="sum-empty">Chưa có ca trong kỳ</div>`;
+
+        const d1Note = focusScope === 'assist'
+            ? `<div class="sum-d1-note">Số liệu theo vai trò Phụ mổ</div>`
+            : '';
+
+        const bodyHtml = `
+            <div class="sum-page">
+                <div class="sum-header">
+                    <div class="sum-hdr-left">
+                        <div data-export-dept-title class="sum-dept-title" style="white-space:nowrap;">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                        <div class="sum-dept-sub">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
+                    </div>
+                    <div class="sum-hdr-right">
+                        <div class="sum-doc-kicker">HỒ SƠ PHẪU THUẬT</div>
+                        <div class="sum-period-pill">${esc(periodLabel)}</div>
+                    </div>
+                </div>
+
+                <div class="sum-body">
+                    <div class="sum-identity">
+                        <div class="sum-avatar-ring">${avatarHtml}</div>
+                        <div class="sum-id-text">
+                            <div class="sum-name">${esc(displayTitle)}</div>
+                            <div class="sum-role">${esc(roleText)}</div>
+                            <div class="sum-pills">
+                                ${cleanColLabel ? `<span class="sum-pill is-rank">${esc(cleanColLabel)}</span>` : ''}
+                                ${showRobotPill ? `<span class="sum-pill is-robot">${esc(robotPillText)}</span>` : ''}
+                                ${doc.isExternal ? `<span class="sum-pill is-warn">BS ngoài khoa</span>` : ''}
+                                ${doc.isDeparted ? `<span class="sum-pill is-muted">Đã chuyển / nghỉ</span>` : ''}
+                            </div>
+                            ${d1Note}
+                        </div>
+                    </div>
+
+                    <div class="sum-hero-nums">
+                        <div class="sum-num-primary">
+                            <div class="sum-num-label">${focusLabel}</div>
+                            <div class="sum-num-val-row">
+                                <span class="sum-num-big">${Number(focusProfile.total) || 0}</span>
+                                <span class="sum-num-big-unit">ca</span>
+                            </div>
+                        </div>
+                        <div class="sum-num-secondary">
+                            <div class="sum-num-label is-sec">${secondaryLabel}</div>
+                            <div class="sum-num-val-row">
+                                <span class="sum-num-med">${secondaryCount}</span>
+                                <span class="sum-num-med-unit">ca</span>
+                            </div>
+                            <div class="sum-num-meta">${secMetaHtml}</div>
+                        </div>
+                    </div>
+
+                    <div class="sum-card">
+                        <div class="sum-mis-head">
+                            <div>
+                                <div class="sum-section-title">Xâm lấn tối thiểu (Nội soi + Robot)</div>
+                                <div class="sum-mis-sub">${noisoiCases + robotCases} / ${totalFocusRaw} ca ${focusScope === 'assist' ? 'phụ mổ' : 'mổ chính'}</div>
+                            </div>
+                            <div class="sum-mis-pct">${misPct.toFixed(1)}%</div>
+                        </div>
+                        <div class="sum-stack-bar">
+                            <span style="width:${noisoiW}%;background:${colors.approach.noisoi};"></span>
+                            <span style="width:${robotW}%;background:${colors.approach.robot};"></span>
+                            <span style="width:${openW}%;background:${colors.approach.open};"></span>
+                            <span style="width:${nsthW}%;background:${colors.approach.nsth};"></span>
+                        </div>
+                        <div class="sum-legend-row">
+                            <span class="sum-leg-item"><i style="background:${colors.approach.noisoi};"></i>Nội soi <b>${noisoiCases}</b></span>
+                            <span class="sum-leg-item"><i style="background:${colors.approach.robot};"></i>Robot <b>${robotCases}</b></span>
+                            <span class="sum-leg-item"><i style="background:${colors.approach.open};"></i>Mổ mở <b>${openCases}</b></span>
+                            <span class="sum-leg-item"><i style="background:${colors.approach.nsth};"></i>NSTH <b>${nsthCases}</b></span>
+                        </div>
+                    </div>
+
+                    <div class="sum-type-grid">
+                        ${typeTilesHtml}
+                    </div>
+
+                    <div class="sum-card sum-top-card">
+                        <div class="sum-section-title sum-top-section-title">Top ${Math.max(1, topAxes.length)} nhóm phẫu thuật nổi bật</div>
+                        <div class="sum-top-list">
+                            ${topAxesHtml}
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sum-footer">
+                    <span>Xuất bởi: <strong>${esc(user)}</strong> · ${timeStr} ${dateStr}</span>
+                    <span>Hệ thống quản trị Khoa PTĐTT</span>
+                </div>
+            </div>`;
+
+        const css = `
+            .sum-page {
+                width: 1080px;
+                height: 1350px;
+                display: flex;
+                flex-direction: column;
+                background: #f4f6fa;
+                overflow: hidden;
+            }
+            .sum-header {
+                background: linear-gradient(135deg, #0C1022 0%, #1D2357 100%);
+                padding: 26px 44px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 24px;
+                flex: 0 0 auto;
+            }
+            .sum-hdr-left { flex: 0 0 auto; }
+            .sum-dept-title {
+                font-size: 26px;
+                font-weight: 800;
+                color: #ffffff;
+                white-space: nowrap;
+                line-height: 1.25;
+                letter-spacing: 0.01em;
+            }
+            .sum-dept-sub {
+                font-size: 16px;
+                color: #cbd5e1;
+                margin-top: 4px;
+                font-weight: 500;
+            }
+            .sum-hdr-right {
+                text-align: right;
+                min-width: 0;
+            }
+            .sum-doc-kicker {
+                font-size: 20px;
+                font-weight: 800;
+                color: #ffffff;
+                letter-spacing: 0.04em;
+                white-space: nowrap;
+            }
+            .sum-period-pill {
+                display: inline-block;
+                margin-top: 6px;
+                padding: 4px 14px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.14);
+                border: 1px solid rgba(255, 255, 255, 0.24);
+                font-size: 16px;
+                font-weight: 600;
+                color: #e2e8f0;
+                white-space: nowrap;
+            }
+            .sum-body {
+                flex: 1 1 auto;
+                padding: 28px 44px 20px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 18px;
+                min-height: 0;
+            }
+            .sum-identity {
+                display: flex;
+                align-items: center;
+                gap: 28px;
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 20px;
+                padding: 22px 28px;
+                box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+            }
+            .sum-avatar-ring {
+                width: 176px;
+                height: 176px;
+                flex: 0 0 176px;
+                border-radius: 50%;
+                border: 6px solid #ffffff;
+                box-shadow: 0 8px 24px rgba(29, 35, 87, 0.18);
+                overflow: hidden;
+                background: #e2e8f0;
+            }
+            .sum-avatar-img {
+                width: 100%;
+                height: 100%;
+                display: block;
+                object-fit: cover;
+            }
+            .sum-avatar-fb {
+                width: 100%;
+                height: 100%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 56px;
+                font-weight: 800;
+                color: #ffffff;
+            }
+            .sum-id-text {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .sum-name {
+                font-size: 38px;
+                font-weight: 800;
+                color: #0f172a;
+                line-height: 1.18;
+            }
+            .sum-role {
+                font-size: 20px;
+                font-weight: 500;
+                color: #475569;
+                margin-top: 6px;
+            }
+            .sum-pills {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 12px;
+            }
+            .sum-pill {
+                display: inline-block;
+                padding: 5px 14px;
+                border-radius: 999px;
+                font-size: 15px;
+                font-weight: 700;
+                background: #f1f5f9;
+                color: #334155;
+                border: 1px solid #cbd5e1;
+            }
+            .sum-pill.is-rank {
+                background: #eef2ff;
+                color: #1D2357;
+                border-color: #c7d2fe;
+            }
+            .sum-pill.is-robot {
+                background: #ecfeff;
+                color: #0e7490;
+                border-color: #a5f3fc;
+            }
+            .sum-pill.is-warn {
+                background: #fffbeb;
+                color: #b45309;
+                border-color: #fde68a;
+            }
+            .sum-pill.is-muted {
+                background: #f1f5f9;
+                color: #64748b;
+                border-color: #cbd5e1;
+            }
+            .sum-d1-note {
+                margin-top: 8px;
+                font-size: 15px;
+                font-weight: 600;
+                color: #b45309;
+            }
+            .sum-hero-nums {
+                display: grid;
+                grid-template-columns: 3fr 2fr;
+                gap: 20px;
+                align-items: stretch;
+            }
+            .sum-num-primary {
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-top: 6px solid #1D2357;
+                border-radius: 18px;
+                padding: 20px 30px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+            }
+            .sum-num-secondary {
+                background: #f8fafc;
+                border: 1px solid #cbd5e1;
+                border-radius: 18px;
+                padding: 20px 26px;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+            .sum-num-label {
+                font-size: 17px;
+                font-weight: 800;
+                color: #1D2357;
+                letter-spacing: 0.08em;
+            }
+            .sum-num-label.is-sec {
+                color: #475569;
+            }
+            .sum-num-val-row {
+                display: flex;
+                align-items: baseline;
+                gap: 12px;
+                margin-top: 4px;
+            }
+            .sum-num-big {
+                font-size: 108px;
+                font-weight: 800;
+                color: #1D2357;
+                line-height: 0.96;
+            }
+            .sum-num-big-unit {
+                font-size: 28px;
+                font-weight: 700;
+                color: #64748b;
+            }
+            .sum-num-med {
+                font-size: 62px;
+                font-weight: 700;
+                color: #334155;
+                line-height: 1.02;
+            }
+            .sum-num-med-unit {
+                font-size: 22px;
+                font-weight: 600;
+                color: #64748b;
+            }
+            .sum-num-meta {
+                font-size: 16px;
+                font-weight: 600;
+                color: #475569;
+                margin-top: 10px;
+                line-height: 1.3;
+            }
+            .sum-card {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-radius: 18px;
+                padding: 20px 28px;
+                box-shadow: 0 3px 12px rgba(15, 23, 42, 0.03);
+            }
+            .sum-mis-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-end;
+                gap: 16px;
+                margin-bottom: 14px;
+            }
+            .sum-section-title {
+                font-size: 20px;
+                font-weight: 800;
+                color: #0f172a;
+            }
+            .sum-mis-sub {
+                font-size: 16px;
+                color: #475569;
+                font-weight: 500;
+                margin-top: 3px;
+            }
+            .sum-mis-pct {
+                font-size: 56px;
+                font-weight: 800;
+                color: #1D2357;
+                line-height: 0.95;
+            }
+            .sum-stack-bar {
+                display: flex;
+                width: 100%;
+                height: 22px;
+                border-radius: 999px;
+                overflow: hidden;
+                background: #e2e8f0;
+                margin-bottom: 14px;
+            }
+            .sum-stack-bar span { display: block; height: 100%; }
+            .sum-legend-row {
+                display: flex;
+                justify-content: space-between;
+                flex-wrap: wrap;
+                gap: 12px 24px;
+                font-size: 18px;
+                color: #334155;
+            }
+            .sum-leg-item {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+            }
+            .sum-leg-item i {
+                display: inline-block;
+                width: 13px;
+                height: 13px;
+                border-radius: 4px;
+            }
+            .sum-leg-item b { color: #0f172a; font-weight: 800; }
+            .sum-type-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 14px;
+            }
+            .sum-type-tile {
+                background: #ffffff;
+                border: 1px solid #e2e8f0;
+                border-left: 6px solid #1D2357;
+                border-radius: 14px;
+                padding: 16px 18px;
+                box-shadow: 0 3px 10px rgba(15, 23, 42, 0.03);
+            }
+            .sum-type-label {
+                font-size: 16px;
+                font-weight: 700;
+                color: #475569;
+                white-space: nowrap;
+            }
+            .sum-type-num-row {
+                display: flex;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 8px;
+                margin-top: 8px;
+            }
+            .sum-type-num {
+                font-size: 40px;
+                font-weight: 800;
+                color: #0f172a;
+                line-height: 1;
+            }
+            .sum-type-pct {
+                font-size: 16px;
+                font-weight: 700;
+                color: #64748b;
+            }
+            .sum-top-card {
+                padding: 20px 28px;
+            }
+            .sum-top-section-title {
+                margin-bottom: 14px;
+            }
+            .sum-top-list {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+            }
+            .sum-top-row {
+                display: flex;
+                align-items: center;
+                gap: 18px;
+            }
+            .sum-top-rank {
+                width: 44px;
+                height: 44px;
+                flex: 0 0 44px;
+                border-radius: 50%;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 20px;
+                font-weight: 800;
+                color: #ffffff;
+            }
+            .sum-top-info {
+                flex: 1 1 auto;
+                min-width: 0;
+            }
+            .sum-top-head {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 16px;
+                margin-bottom: 6px;
+            }
+            .sum-top-titles { min-width: 0; }
+            .sum-top-name {
+                font-size: 22px;
+                font-weight: 700;
+                color: #0f172a;
+                line-height: 1.2;
+            }
+            .sum-top-sub {
+                font-size: 15px;
+                color: #64748b;
+                margin-top: 2px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .sum-top-stat {
+                text-align: right;
+                flex: 0 0 auto;
+                white-space: nowrap;
+            }
+            .sum-top-count {
+                font-size: 26px;
+                font-weight: 800;
+                color: #0f172a;
+                line-height: 1.1;
+            }
+            .sum-top-unit {
+                font-size: 16px;
+                font-weight: 600;
+                color: #64748b;
+            }
+            .sum-top-pct {
+                font-size: 16px;
+                font-weight: 700;
+                margin-top: 1px;
+            }
+            .sum-top-track {
+                width: 100%;
+                height: 10px;
+                border-radius: 999px;
+                background: #e2e8f0;
+                overflow: hidden;
+            }
+            .sum-top-fill {
+                height: 100%;
+                border-radius: 999px;
+            }
+            .sum-empty {
+                font-size: 20px;
+                font-weight: 600;
+                color: #64748b;
+                text-align: center;
+                padding: 40px 16px;
+                background: #f8fafc;
+                border-radius: 12px;
+                border: 1px dashed #cbd5e1;
+            }
+            .sum-footer {
+                padding: 16px 44px 20px;
+                border-top: 1px solid #cbd5e1;
+                background: #ffffff;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-size: 15px;
+                color: #475569;
+                flex: 0 0 auto;
+            }
+            .sum-footer strong { color: #0f172a; }
+        `;
+
+        const fullHtml = this._wrapExportDocument(bodyHtml, css, 1080, 'Hồ Sơ Phẫu Thuật — Tóm Tắt');
+        return { fullHtml, doctor: doc, periodLabel, now, focusScope };
+    },
+
     _buildProfileExportHtml(surgeries) {
-        const isIndividualDoctor = this.primaryDoctorId !== 'dept_total' && this.primaryDoctorId !== 'dept_avg';
-        const scopesToRender = isIndividualDoctor ? ['main', 'assist'] : [this.roleScope || 'main'];
-        const isTwoPage = scopesToRender.length === 2;
+        const scope = this.roleScope || 'main';
+        const p1 = this.computeSurgeonProfile(this.primaryDoctorId, surgeries, scope);
+        if (!p1) return null;
+        const p2 = this.compareDoctorId !== 'none' ? this.computeSurgeonProfile(this.compareDoctorId, surgeries, scope) : null;
+        const hasCompare = !!p2;
 
-        const p1Main = this.computeSurgeonProfile(this.primaryDoctorId, surgeries, scopesToRender[0]);
-        if (!p1Main) return null;
-
+        const esc = (v) => this._esc(v);
+        const colors = this._exportFixedColors();
         const periodLabel = this.getPeriodLabel();
         const session = (typeof Auth !== 'undefined' && Auth.getSession && Auth.getSession()) ? Auth.getSession() : null;
         const user = (session && (session.name || session.username)) ? (session.name || session.username) : 'BS. Quản trị';
@@ -1308,735 +2101,804 @@
         const dateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
         const axisKeys = Object.keys(this.CLINICAL_AXES);
 
-        const pagesHtml = scopesToRender.map((scope, pageIdx) => {
-            const p1 = this.computeSurgeonProfile(this.primaryDoctorId, surgeries, scope);
-            const p2 = this.compareDoctorId !== 'none' ? this.computeSurgeonProfile(this.compareDoctorId, surgeries, scope) : null;
-            const hasCompare = !!p2;
+        const isDeptAvg = p1.doctor.id === 'dept_avg';
+        const isDeptTotal = p1.doctor.id === 'dept_total';
+        const name1 = (p1.doctor && p1.doctor.name) || 'Bác sĩ';
+        const name2 = (p2 && p2.doctor && p2.doctor.name) || 'Bác sĩ so sánh';
+        const scopeLabel = isDeptAvg
+            ? 'Đối chuẩn TB khoa'
+            : (isDeptTotal ? 'Toàn khoa (mổ chính)' : (scope === 'assist' ? 'Phụ mổ' : (scope === 'all' ? 'Tất cả tham gia' : 'Mổ chính')));
+        const kpi1Title = isDeptAvg
+            ? 'Trung bình ca / BS cơ hữu'
+            : (isDeptTotal ? 'Tổng ca toàn khoa' : `Tổng ca ${scopeLabel.toLowerCase()}`);
+        const fmtTotal = (prof) => (prof.doctor && prof.doctor.id === 'dept_avg') ? Number(prof.total || 0).toFixed(1) : String(prof.total || 0);
+        const fmtNum = (n, prof) => (prof && prof.doctor && prof.doctor.id === 'dept_avg') ? Number(n || 0).toFixed(1) : String(n || 0);
 
-            const name1 = (p1.doctor && p1.doctor.name) || 'Bác sĩ';
-            const name2 = (p2 && p2.doctor && p2.doctor.name) || 'Bác sĩ so sánh';
-            const shortName1 = name1.split(' ').pop();
-            const shortName2 = name2.split(' ').pop();
+        const radarSVGString = this._renderRadarSVG(p1, p2, { mode: this.radarScaleMode, exportMode: true });
 
-            const totalDiff = hasCompare ? (p1.total - p2.total) : 0;
-            const totalPctDiff = (hasCompare && p2.total > 0) ? Math.round(((totalDiff / p2.total) * 100) * 10) / 10 : 0;
+        const totalDenom = Math.max(1, Number(p1.totalRaw || p1.total || 1));
+        const noisoiPct = ((p1.noisoiCases || 0) / totalDenom) * 100;
+        const robotPct = ((p1.robotCases || 0) / totalDenom) * 100;
+        const openPct = ((p1.openCases || 0) / totalDenom) * 100;
+        const nsthPct = ((p1.nsthCases || 0) / totalDenom) * 100;
 
-            const scopeRoleLabel = scope === 'assist' ? 'Phẫu thuật viên Phụ mổ' : (scope === 'all' ? 'Tất cả ca tham gia' : 'Phẫu thuật viên Mổ chính');
-            const scopeShortBadge = scope === 'assist' ? 'Vai trò: Phụ mổ' : (scope === 'all' ? 'Vai trò: Tham gia' : 'Vai trò: Mổ chính');
-            const kpi1Title = p1.doctor.id === 'dept_avg'
-                ? 'Trung bình ca / BS cơ hữu'
-                : (p1.doctor.id === 'dept_total'
-                    ? 'Tổng ca mổ toàn khoa'
-                    : (scope === 'assist' ? 'Tổng ca phụ mổ' : (scope === 'all' ? 'Tổng ca tham gia' : 'Tổng ca mổ chính')));
+        // Build 6-axis x sub-axis table rows
+        const denom1 = Number(p1.total || 0);
+        const denom2 = p2 ? Number(p2.total || 0) : 0;
+        let tableRowsHtml = '';
 
-            const radarSVGString = this._renderRadarSVG(p1, p2, { mode: this.radarScaleMode, exportMode: true });
+        axisKeys.forEach(k => {
+            const ax = this.CLINICAL_AXES[k];
+            const axColor = colors.axes[k] || '#1D2357';
+            const c1 = p1.axisCounts[k] || 0;
+            const pct1 = Number(p1.axisPct[k] || 0);
+            const c2 = p2 ? (p2.axisCounts[k] || 0) : 0;
+            const pct2 = p2 ? Number(p2.axisPct[k] || 0) : 0;
+            const delta = Math.round((pct1 - pct2) * 10) / 10;
+            const deltaText = delta > 0 ? `+${delta.toFixed(1)}%` : `${delta.toFixed(1)}%`;
+            const deltaCls = delta > 0 ? 'is-pos' : (delta < 0 ? 'is-neg' : 'is-flat');
 
-            // Left Radar Summary Grid (6 axes compact 3x2 cards)
-            const radarSummaryGridHtml = axisKeys.map(k => {
-                const ax = this.CLINICAL_AXES[k];
-                const c1 = p1.axisCounts[k] || 0;
-                const pct1 = p1.axisPct[k] || 0;
-                const shortTitle = ax.label.replace(/^\d+\.\s*/, '').replace(/^Phẫu thuật\s+/i, '');
-                return `
-                <div class="radar-sum-item">
-                    <div class="radar-sum-top">
-                        <span class="radar-sum-name">${ax.icon} ${shortTitle}</span>
-                        <span class="radar-sum-pct" style="color:${ax.color || '#1D2357'};">${pct1.toFixed(1)}%</span>
+            tableRowsHtml += `
+                <tr class="apx-row-axis">
+                    <td style="border-left:5px solid ${axColor};"><strong>${esc(ax.label)}</strong></td>
+                    <td class="apx-num"><strong>${fmtNum(c1, p1)}</strong></td>
+                    <td class="apx-num"><span class="apx-pct-badge" style="color:${axColor};border-color:${axColor}55;background:${axColor}12;">${pct1.toFixed(1)}%</span></td>
+                    ${hasCompare ? `
+                        <td class="apx-num">${fmtNum(c2, p2)}</td>
+                        <td class="apx-num">${pct2.toFixed(1)}%</td>
+                        <td class="apx-num"><span class="apx-delta ${deltaCls}">${deltaText}</span></td>
+                    ` : ''}
+                </tr>`;
+
+            const subEntries = Object.entries(this.SUB_AXIS_MAP[k] || {});
+            subEntries.forEach(([subKey, subLabel]) => {
+                const sc1 = p1.subAxisCounts[subKey] || 0;
+                const spct1 = denom1 > 0 ? (sc1 / denom1) * 100 : 0;
+                const sc2 = p2 ? (p2.subAxisCounts[subKey] || 0) : 0;
+                const spct2 = (p2 && denom2 > 0) ? (sc2 / denom2) * 100 : 0;
+                const sdelta = Math.round((spct1 - spct2) * 10) / 10;
+                const sdeltaText = sdelta > 0 ? `+${sdelta.toFixed(1)}%` : `${sdelta.toFixed(1)}%`;
+                const sdeltaCls = sdelta > 0 ? 'is-pos' : (sdelta < 0 ? 'is-neg' : 'is-flat');
+
+                tableRowsHtml += `
+                <tr class="apx-row-sub${sc1 === 0 && (!p2 || sc2 === 0) ? ' is-zero' : ''}">
+                    <td class="apx-sub-label" style="border-left:5px solid ${axColor}33;">${esc(subLabel)}</td>
+                    <td class="apx-num">${fmtNum(sc1, p1)}</td>
+                    <td class="apx-num">${spct1.toFixed(1)}%</td>
+                    ${hasCompare ? `
+                        <td class="apx-num">${fmtNum(sc2, p2)}</td>
+                        <td class="apx-num">${spct2.toFixed(1)}%</td>
+                        <td class="apx-num"><span class="apx-delta is-sub ${sdeltaCls}">${sdeltaText}</span></td>
+                    ` : ''}
+                </tr>`;
+            });
+        });
+
+        if ((p1.unclassifiedCount || 0) > 0 || (p2 && (p2.unclassifiedCount || 0) > 0)) {
+            const u1 = p1.unclassifiedCount || 0;
+            const upct1 = Number(p1.unclassifiedPct || 0);
+            const u2 = p2 ? (p2.unclassifiedCount || 0) : 0;
+            const upct2 = p2 ? Number(p2.unclassifiedPct || 0) : 0;
+            const udelta = Math.round((upct1 - upct2) * 10) / 10;
+            tableRowsHtml += `
+                <tr class="apx-row-axis is-unclass">
+                    <td style="border-left:5px solid #d97706;"><strong>Chưa phân loại / Ngoại khoa khác</strong></td>
+                    <td class="apx-num"><strong>${fmtNum(u1, p1)}</strong></td>
+                    <td class="apx-num"><strong>${upct1.toFixed(1)}%</strong></td>
+                    ${hasCompare ? `
+                        <td class="apx-num">${fmtNum(u2, p2)}</td>
+                        <td class="apx-num">${upct2.toFixed(1)}%</td>
+                        <td class="apx-num"><span class="apx-delta ${udelta > 0 ? 'is-pos' : udelta < 0 ? 'is-neg' : 'is-flat'}">${udelta > 0 ? '+' : ''}${udelta.toFixed(1)}%</span></td>
+                    ` : ''}
+                </tr>`;
+        }
+
+        const totalDelta = hasCompare ? (Number(p1.total || 0) - Number(p2.total || 0)) : 0;
+        const totalDeltaText = totalDelta > 0 ? `+${isDeptAvg ? totalDelta.toFixed(1) : totalDelta}` : `${isDeptAvg ? totalDelta.toFixed(1) : totalDelta}`;
+        tableRowsHtml += `
+            <tr class="apx-row-total">
+                <td>TỔNG CỘNG (${esc(scopeLabel.toUpperCase())})</td>
+                <td class="apx-num">${fmtTotal(p1)}</td>
+                <td class="apx-num">100.0%</td>
+                ${hasCompare ? `
+                    <td class="apx-num">${fmtTotal(p2)}</td>
+                    <td class="apx-num">100.0%</td>
+                    <td class="apx-num">${totalDeltaText} ca</td>
+                ` : ''}
+            </tr>`;
+
+        const bodyHtml = `
+            <div class="apx-page">
+                <div class="apx-header">
+                    <div class="apx-hdr-left">
+                        <div data-export-dept-title class="apx-dept-title" style="white-space:nowrap;">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
+                        <div class="apx-dept-sub">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
                     </div>
-                    <div class="radar-sum-val">${c1} ca</div>
-                </div>`;
-            }).join('');
-
-            // Right Full-Width Axis Blocks
-            let axisBlocksHtml = axisKeys.map(k => {
-                const ax = this.CLINICAL_AXES[k];
-                const c1 = p1.axisCounts[k] || 0;
-                const pct1 = p1.axisPct[k] || 0;
-                const c2 = p2 ? (p2.axisCounts[k] || 0) : 0;
-                const pct2 = p2 ? (p2.axisPct[k] || 0) : 0;
-                const delta = Math.round((pct1 - pct2) * 10) / 10;
-                const subBreakdown = this.SUB_AXIS_MAP[k] || {};
-                const subEntries = Object.entries(subBreakdown);
-
-                const subChipsHtml = subEntries.map(([subKey, subLabel]) => {
-                    const sc1 = p1.subAxisCounts[subKey] || 0;
-                    const sc2 = p2 ? (p2.subAxisCounts[subKey] || 0) : 0;
-                    return `
-                    <div class="sub-chip ${sc1 > 0 ? 'has-val' : 'is-zero'}">
-                        <span class="sub-chip-label">${subLabel}</span>
-                        <span class="sub-chip-val">${sc1}${hasCompare ? ` <small style="color:#64748b;font-weight:600;">vs ${sc2}</small>` : ''}</span>
-                    </div>`;
-                }).join('');
-
-                return `
-                <div class="axis-block">
-                    <div class="axis-block-top">
-                        <div class="axis-title-wrap">
-                            <span class="axis-icon">${ax.icon}</span>
-                            <span class="axis-title">${ax.label}</span>
-                        </div>
-                        <div class="axis-metrics">
-                            ${hasCompare ? `
-                                <span class="axis-count-p1">${c1} ca (${pct1.toFixed(1)}%)</span>
-                                <span class="axis-vs">vs</span>
-                                <span class="axis-count-p2">${c2} ca (${pct2.toFixed(1)}%)</span>
-                                <span class="axis-delta-pill" style="background:${delta > 0 ? '#ecfdf5' : delta < 0 ? '#fff1f2' : '#f1f5f9'};color:${delta > 0 ? '#059669' : delta < 0 ? '#CB242D' : '#64748b'};">
-                                    ${delta > 0 ? `+${delta.toFixed(1)}%` : `${delta.toFixed(1)}%`}
-                                </span>
-                            ` : `
-                                <span class="axis-count-single">${c1} <small>ca</small></span>
-                                <span class="axis-pct-badge" style="color:${ax.color || '#1D2357'};border-color:${ax.color || '#1D2357'}33;background:${ax.color || '#1D2357'}12;">${pct1.toFixed(1)}%</span>
-                            `}
-                        </div>
-                    </div>
-                    <div class="axis-bar-track">
-                        <div class="axis-bar-fill" style="width:${Math.min(100, pct1)}%;background:${ax.color || '#1D2357'};"></div>
-                    </div>
-                    <div class="sub-grid">
-                        ${subChipsHtml}
-                    </div>
-                </div>`;
-            }).join('');
-
-            if (p1.unclassifiedCount > 0 || (p2 && p2.unclassifiedCount > 0)) {
-                const u1 = p1.unclassifiedCount || 0;
-                const upct1 = p1.unclassifiedPct || 0;
-                axisBlocksHtml += `
-                <div class="axis-block" style="background:#fffbeb;border-color:#fde68a;">
-                    <div class="axis-block-top">
-                        <div class="axis-title-wrap">
-                            <span class="axis-icon">⚠️</span>
-                            <span class="axis-title" style="color:#b45309;">Chưa phân loại / Ngoại khoa khác</span>
-                        </div>
-                        <div class="axis-metrics">
-                            <span class="axis-count-single" style="color:#b45309;">${u1} <small>ca</small></span>
-                            <span class="axis-pct-badge" style="color:#b45309;border-color:#fde68a;background:#fef3c7;">${upct1.toFixed(1)}%</span>
-                        </div>
-                    </div>
-                </div>`;
-            }
-
-            const totalCases = Math.max(1, p1.totalRaw || p1.total || 1);
-            const noisoiPct = ((p1.noisoiCases || 0) / totalCases) * 100;
-            const robotPct = ((p1.robotCases || 0) / totalCases) * 100;
-            const openPct = ((p1.openCases || 0) / totalCases) * 100;
-            const nsthPct = ((p1.nsthCases || 0) / totalCases) * 100;
-
-            return `
-            <div class="profile-export-page" data-page="${pageIdx + 1}" data-scope="${scope}">
-                <!-- HEADER WITH DARK NAVY GRADIENT -->
-                <div style="background:linear-gradient(135deg,#0f172a 0%,#1e3a5f 100%);padding:20px 30px;display:flex;justify-content:space-between;align-items:center;gap:24px;">
-                    <div style="flex:0 0 auto;">
-                        <div data-export-dept-title style="font-size:19px;font-weight:800;color:#ffffff;letter-spacing:normal;white-space:nowrap;line-height:1.25;">KHOA PHẪU THUẬT ĐẠI TRỰC TRÀNG</div>
-                        <div style="font-size:12.5px;color:#cbd5e1;margin-top:3px;">Bệnh viện Bình Dân · TP. Hồ Chí Minh</div>
-                    </div>
-                    <div style="text-align:right;min-width:0;">
-                        <div style="font-size:19px;font-weight:800;color:#ffffff;letter-spacing:normal;">HỒ SƠ NĂNG LỰC PHẪU THUẬT</div>
-                        <div style="font-size:12.5px;color:#67e8f9;font-weight:700;margin-top:3px;">
-                            ${isTwoPage ? `TRANG ${pageIdx + 1}/2 · ${scopeRoleLabel.toUpperCase()}` : `Cơ cấu &amp; Đối chuẩn 6 Trục Lâm sàng (${scopeRoleLabel})`}
-                        </div>
+                    <div class="apx-hdr-right">
+                        <div class="apx-doc-title">PHỤ LỤC HỒ SƠ PHẪU THUẬT</div>
+                        <div class="apx-role-badge">Vai trò: ${esc(scopeLabel)}</div>
                     </div>
                 </div>
 
-                <!-- SUB-HEADER / METADATA INFO BAR -->
-                <div style="padding:11px 30px;background:#f0f9ff;border-bottom:2px solid #bae6fd;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-                    <div style="font-size:13.5px;color:#0f172a;">
-                        Phẫu thuật viên: <strong style="color:#1D2357;font-size:15px;">${name1}</strong> <span style="font-size:12px;color:#64748b;">(${p1.doctor.role})</span>
-                        <span style="display:inline-block;margin-left:8px;padding:2px 9px;border-radius:12px;font-size:11.5px;font-weight:700;background:${scope === 'assist' ? '#eff6ff' : '#ecfdf5'};color:${scope === 'assist' ? '#1d4ed8' : '#047857'};border:1px solid ${scope === 'assist' ? '#bfdbfe' : '#a7f3d0'};">${scopeShortBadge}</span>
-                        ${hasCompare ? ` <span style="margin:0 6px;padding:2px 7px;background:#e2e8f0;border-radius:10px;font-size:11px;font-weight:700;color:#475569;">VS</span> Đối chuẩn: <strong style="color:#CB242D;font-size:15px;">${name2}</strong> <span style="font-size:12px;color:#64748b;">(${p2.doctor.role})</span>` : ''}
+                <div class="apx-meta-bar">
+                    <div class="apx-meta-left">
+                        Đối tượng: <strong class="apx-meta-name">${esc(name1)}</strong>
+                        ${p1.doctor.role ? `<span class="apx-meta-role">(${esc(p1.doctor.role)})</span>` : ''}
+                        ${hasCompare ? `<span class="apx-vs-pill">VS</span><strong class="apx-meta-name is-p2">${esc(name2)}</strong>${p2.doctor.role ? `<span class="apx-meta-role">(${esc(p2.doctor.role)})</span>` : ''}` : ''}
                     </div>
-                    <div style="font-size:13px;color:#334155;font-weight:600;">
-                        📅 Kỳ thống kê: <span style="color:#1D2357;">${periodLabel}</span> · Tổng (${scope === 'assist' ? 'Phụ mổ' : 'Mổ chính'}): <strong style="color:#0f172a;font-size:14px;">${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca` : `${p1.total} ca`}</strong>
+                    <div class="apx-meta-right">
+                        Kỳ thống kê: <strong>${esc(periodLabel)}</strong>
                     </div>
                 </div>
 
-                <div style="padding: 20px 26px;">
-                    <!-- 4 KPI CARDS -->
-                    <div class="kpi-grid">
-                        <!-- KPI 1: Only shows big total number + footer tag for individual doctors -->
-                        <div class="kpi-card">
-                            <div class="kpi-card-header">🎯 ${kpi1Title}</div>
-                            <div class="kpi-val" style="font-size:28px;margin:4px 0 2px;">${p1.doctor.id === 'dept_avg' ? p1.total.toFixed(1) : p1.total}</div>
-                            ${hasCompare
-                                ? `<div class="kpi-sub">${shortName1}: ${p1.total} vs ${shortName2}: ${p2.total}</div>`
-                                : (p1.doctor.id === 'dept_avg'
-                                    ? `<div class="kpi-sub">Trung bình ${p1.benchmarkDocCount || 0} BS cơ hữu mổ chính</div>`
-                                    : (p1.doctor.id === 'dept_total'
-                                        ? `<div class="kpi-sub">Toàn Khoa (${p1.total} ca)</div>`
-                                        : ''))}
-                            <div class="kpi-tag">${p1.doctor.id === 'dept_avg' ? 'Chuẩn đối sánh nội bộ khoa' : (p1.doctor.id === 'dept_total' ? 'Tổng khối lượng mổ toàn khoa' : 'Khối lượng phẫu thuật hoàn thành')}</div>
+                <div class="apx-body">
+                    <div class="apx-kpi-grid">
+                        <div class="apx-kpi-card">
+                            <div class="apx-kpi-label">${esc(kpi1Title)}</div>
+                            <div class="apx-kpi-val">${fmtTotal(p1)}</div>
+                            <div class="apx-kpi-sub">${hasCompare ? `So sánh: vs ${fmtTotal(p2)} ca` : (isDeptAvg ? `Trên ${p1.benchmarkDocCount || 0} BS cơ hữu` : `Vai trò: ${esc(scopeLabel)}`)}</div>
                         </div>
-
-                        <!-- KPI 2 -->
-                        <div class="kpi-card">
-                            <div class="kpi-card-header">🔬 Tỷ lệ Xâm lấn tối thiểu (MIS)</div>
-                            <div class="kpi-val">${p1.misPct.toFixed(1)}%</div>
-                            <div class="kpi-sub">${p1.misCases} ca (Nội soi: ${p1.noisoiCases} · Robot: ${p1.robotCases})</div>
-                            <div class="kpi-tag">Mổ mở: ${p1.openCases} ca (${p1.openPct.toFixed(1)}%) · NSTH: ${p1.nsthCases} ca</div>
+                        <div class="apx-kpi-card">
+                            <div class="apx-kpi-label">Tỷ lệ xâm lấn tối thiểu (MIS)</div>
+                            <div class="apx-kpi-val">${Number(p1.misPct || 0).toFixed(1)}%</div>
+                            <div class="apx-kpi-sub">NS ${p1.noisoiCases || 0} · RB ${p1.robotCases || 0} · Mở ${p1.openCases || 0} · NSTH ${p1.nsthCases || 0}</div>
                         </div>
-
-                        <!-- KPI 3 -->
-                        <div class="kpi-card">
-                            <div class="kpi-card-header">⏱️ Thời lượng phẫu thuật ghi nhận</div>
-                            <div class="kpi-val">${p1.validDurCount > 0 ? `${p1.medianDur || p1.meanDur}p` : '—'}</div>
-                            <div class="kpi-sub">${p1.validDurCount > 0 ? `Trung vị [IQR: ${p1.iqrDur.q1}–${p1.iqrDur.q3}p] · Mẫu: ${p1.validDurCount}/${p1.totalRaw} (${p1.validDurCoveragePct}%)` : `Mẫu: 0/${p1.totalRaw} (0%)`}</div>
-                            <div class="kpi-tag">ĐT-TT: ${p1.colorectalMeanDur > 0 ? `${p1.colorectalMeanDur}p` : '—'} · HM-Sàn chậu: ${p1.proctoMeanDur > 0 ? `${p1.proctoMeanDur}p` : '—'}</div>
+                        <div class="apx-kpi-card">
+                            <div class="apx-kpi-label">Thời lượng trung vị</div>
+                            <div class="apx-kpi-val">${p1.validDurCount > 0 ? `${p1.medianDur || p1.meanDur}p` : '—'}</div>
+                            <div class="apx-kpi-sub">${p1.validDurCount > 0 ? `IQR ${p1.iqrDur.q1}–${p1.iqrDur.q3}p · Mẫu ${p1.validDurCount}/${p1.totalRaw}` : `Mẫu 0/${p1.totalRaw}`}</div>
                         </div>
-
-                        <!-- KPI 4 -->
-                        <div class="kpi-card">
-                            <div class="kpi-card-header">📋 Cơ cấu Phân loại &amp; Robot</div>
-                            <div class="kpi-val">${p1.yeucauPct.toFixed(0)}%</div>
-                            <div class="kpi-sub">Yêu cầu: ${p1.electiveReq} ca · Chương trình: ${p1.electiveRoutine} ca</div>
-                            <div class="kpi-tag">Loại Robot: ${p1.typeRobot || 0} ca · Bán khẩn: ${p1.urgent} ca · K ĐT-TT: ${p1.oncologyResections || 0} ca</div>
+                        <div class="apx-kpi-card">
+                            <div class="apx-kpi-label">Cơ cấu loại mổ</div>
+                            <div class="apx-kpi-val">${Number(p1.yeucauPct || 0).toFixed(0)}% <span class="apx-kpi-val-sub">YC</span></div>
+                            <div class="apx-kpi-sub">CT ${p1.electiveRoutine || 0} · YC ${p1.electiveReq || 0} · BK ${p1.urgent || 0} · RB ${p1.typeRobot || 0}</div>
                         </div>
                     </div>
 
-                    <!-- 2 COLUMNS: RADAR (LEFT) + FULL-WIDTH AXIS MATRIX (RIGHT) -->
-                    <div class="main-split">
-                        <!-- LEFT: RADAR + BREAKDOWN PANEL -->
-                        <div class="sub-card">
-                            <div>
-                                <div class="sub-card-title">
-                                    <span>🎯 Biểu Đồ Radar 6 Trục (${scope === 'assist' ? 'Phụ mổ' : 'Mổ chính'})</span>
-                                </div>
-                                <div class="sub-card-desc">Hồ sơ phân bố cơ cấu chuyên môn phẫu thuật viên</div>
-                                <div class="legend-pill">
-                                    <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#1D2357;vertical-align:middle;margin-right:5px;"></span><span style="vertical-align:middle;">${name1} (${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca/BS` : `${p1.total} ca`})</span>${hasCompare ? ` · <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:#CB242D;vertical-align:middle;margin:0 5px;"></span><span style="vertical-align:middle;">${name2} (${p2.doctor.id === 'dept_avg' ? `${p2.total.toFixed(1)} ca/BS` : `${p2.total} ca`})</span>` : ''}
-                                </div>
+                    <div class="apx-radar-row">
+                        <div class="apx-radar-panel">
+                            <div class="apx-panel-title">Biểu đồ Radar 6 trục năng lực (${esc(scopeLabel)})</div>
+                            <div class="apx-radar-legend">
+                                <span class="apx-leg-dot"><i style="background:#1D2357;"></i>${esc(name1)} (${fmtTotal(p1)} ca)</span>
+                                ${hasCompare ? `<span class="apx-leg-dot"><i style="background:#CB242D;"></i>${esc(name2)} (${fmtTotal(p2)} ca)</span>` : ''}
                             </div>
-
-                            <div class="radar-box">
-                                ${radarSVGString}
-                            </div>
-
-                            <!-- 6-Axis Summary Grid & Method Breakdown -->
-                            <div class="radar-breakdown-panel">
-                                <div class="radar-summary-grid">
-                                    ${radarSummaryGridHtml}
-                                </div>
-                                <div class="radar-method-box">
-                                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:700;color:#1e293b;margin-bottom:5px;">
-                                        <span>🔬 Cơ cấu phương pháp tiếp cận</span>
-                                        <span style="color:#1D2357;">MIS: ${(noisoiPct + robotPct).toFixed(1)}%</span>
-                                    </div>
-                                    <div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:#e2e8f0;margin-bottom:6px;">
-                                        <span style="width:${noisoiPct}%;background:#0284c7;"></span>
-                                        <span style="width:${robotPct}%;background:#7c3aed;"></span>
-                                        <span style="width:${openPct}%;background:#d97706;"></span>
-                                        <span style="width:${nsthPct}%;background:#059669;"></span>
-                                    </div>
-                                    <div style="display:flex;flex-wrap:wrap;gap:6px 12px;font-size:11px;color:#334155;margin-bottom:6px;">
-                                        <span><b style="color:#0284c7;">●</b> Nội soi: <strong>${p1.noisoiCases || 0}</strong></span>
-                                        <span><b style="color:#7c3aed;">●</b> Robot: <strong>${p1.robotCases || 0}</strong></span>
-                                        <span><b style="color:#d97706;">●</b> Mổ mở: <strong>${p1.openCases || 0}</strong></span>
-                                        <span><b style="color:#059669;">●</b> NSTH: <strong>${p1.nsthCases || 0}</strong></span>
-                                    </div>
-                                    <div style="display:flex;flex-wrap:wrap;gap:5px;padding-top:6px;border-top:1px dashed #cbd5e1;font-size:11px;color:#334155;">
-                                        <span style="background:#ffffff;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;">Yêu cầu: <strong>${p1.electiveReq || 0}</strong></span>
-                                        <span style="background:#ffffff;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;">Chương trình: <strong>${p1.electiveRoutine || 0}</strong></span>
-                                        <span style="background:#ffffff;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;">Bán khẩn: <strong>${p1.urgent || 0}</strong></span>
-                                        <span style="background:#ffffff;border:1px solid #cbd5e1;border-radius:5px;padding:2px 7px;">Khẩn cấp: <strong>${p1.emergency || 0}</strong></span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div class="disclaimer-box">
-                                ⚠️ <em>Chỉ số số lượng ca mổ và thời gian phẫu thuật phụ thuộc vào phân công lịch mổ, cơ cấu ca khó/phức tạp và tính chất cấp cứu; dùng phục vụ tự đánh giá chuyên môn và quản lý chất lượng.</em>
-                            </div>
+                            <div class="apx-radar-svg-wrap">${radarSVGString}</div>
                         </div>
 
-                        <!-- RIGHT: FULL-WIDTH AXIS MATRIX -->
-                        <div class="sub-card">
+                        <div class="apx-breakdown-panel">
                             <div>
-                                <div class="sub-card-title">
-                                    <span>📊 Bảng Phân Tích Cơ Cấu 6 Trục</span>
-                                    <span style="font-size:11px;font-weight:600;color:#64748b;">Khoa PTĐTT — BV Bình Dân</span>
+                                <div class="apx-panel-title">Cơ cấu đường mổ</div>
+                                <div class="apx-stack-bar">
+                                    <span style="width:${noisoiPct}%;background:${colors.approach.noisoi};"></span>
+                                    <span style="width:${robotPct}%;background:${colors.approach.robot};"></span>
+                                    <span style="width:${openPct}%;background:${colors.approach.open};"></span>
+                                    <span style="width:${nsthPct}%;background:${colors.approach.nsth};"></span>
                                 </div>
-                                <div class="sub-card-desc">Chi tiết số lượng &amp; Tỷ trọng từng nhóm phẫu thuật (${scope === 'assist' ? 'Vai trò Phụ mổ' : 'Vai trò Mổ chính'})</div>
-                                <div class="axis-list">
-                                    ${axisBlocksHtml}
+                                <div class="apx-approach-list">
+                                    <div class="apx-bar-row">
+                                        <span class="apx-bar-name"><i style="background:${colors.approach.noisoi};"></i>Nội soi</span>
+                                        <div class="apx-mini-track"><div style="width:${Math.min(100, noisoiPct)}%;background:${colors.approach.noisoi};"></div></div>
+                                        <span class="apx-bar-val">${p1.noisoiCases || 0} ca (${noisoiPct.toFixed(1)}%)</span>
+                                    </div>
+                                    <div class="apx-bar-row">
+                                        <span class="apx-bar-name"><i style="background:${colors.approach.robot};"></i>Robot</span>
+                                        <div class="apx-mini-track"><div style="width:${Math.min(100, robotPct)}%;background:${colors.approach.robot};"></div></div>
+                                        <span class="apx-bar-val">${p1.robotCases || 0} ca (${robotPct.toFixed(1)}%)</span>
+                                    </div>
+                                    <div class="apx-bar-row">
+                                        <span class="apx-bar-name"><i style="background:${colors.approach.open};"></i>Mổ mở</span>
+                                        <div class="apx-mini-track"><div style="width:${Math.min(100, openPct)}%;background:${colors.approach.open};"></div></div>
+                                        <span class="apx-bar-val">${p1.openCases || 0} ca (${openPct.toFixed(1)}%)</span>
+                                    </div>
+                                    <div class="apx-bar-row">
+                                        <span class="apx-bar-name"><i style="background:${colors.approach.nsth};"></i>NSTH</span>
+                                        <div class="apx-mini-track"><div style="width:${Math.min(100, nsthPct)}%;background:${colors.approach.nsth};"></div></div>
+                                        <span class="apx-bar-val">${p1.nsthCases || 0} ca (${nsthPct.toFixed(1)}%)</span>
+                                    </div>
                                 </div>
                             </div>
 
-                            <div>
-                                <div class="matrix-total-banner">
-                                    <span>TỔNG CỘNG (${scope === 'assist' ? 'PHỤ MỔ' : 'MỔ CHÍNH'})</span>
-                                    <span>${p1.doctor.id === 'dept_avg' ? `${p1.total.toFixed(1)} ca` : `${p1.total} ca`} (100%)</span>
-                                </div>
-                                <div style="font-size: 10.5px; color: #64748b; margin-top: 8px; text-align: right;">
-                                    Phân loại năng lực lâm sàng chuyên sâu Khoa Phẫu thuật Đại trực tràng (Chuẩn Cleveland Clinic DDSI / ASCRS)
+                            <div class="apx-class-block">
+                                <div class="apx-panel-title">Cơ cấu phân loại ca mổ</div>
+                                <div class="apx-class-grid">
+                                    <div class="apx-class-item" style="border-left-color:${colors.types.chuongtrinh};">
+                                        <span>Chương trình</span>
+                                        <strong>${p1.electiveRoutine || 0} <small>(${Number(p1.chuongtrinhPct || 0).toFixed(1)}%)</small></strong>
+                                    </div>
+                                    <div class="apx-class-item" style="border-left-color:${colors.types.yeucau};">
+                                        <span>Yêu cầu</span>
+                                        <strong>${p1.electiveReq || 0} <small>(${Number(p1.yeucauPct || 0).toFixed(1)}%)</small></strong>
+                                    </div>
+                                    <div class="apx-class-item" style="border-left-color:${colors.types.bankhan};">
+                                        <span>Bán khẩn</span>
+                                        <strong>${p1.urgent || 0} <small>(${Number(p1.bankhanPct || 0).toFixed(1)}%)</small></strong>
+                                    </div>
+                                    <div class="apx-class-item" style="border-left-color:${colors.types.robot};">
+                                        <span>Loại Robot</span>
+                                        <strong>${p1.typeRobot || 0} <small>(${Number(p1.typeRobotPct || 0).toFixed(1)}%)</small></strong>
+                                    </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- FOOTER -->
-                    <div class="export-footer">
-                        <span>Hệ thống Quản trị Lâm sàng Khoa Phẫu Thuật Đại Trực Tràng — Bệnh viện Bình Dân${isTwoPage ? ` · Trang ${pageIdx + 1}/2 (${scope === 'assist' ? 'Hồ sơ Phụ mổ' : 'Hồ sơ Mổ chính'})` : ''}</span>
-                        <span>Xuất bởi: <strong>${user}</strong> · Lúc ${timeStr} — ${dateStr}</span>
+                    <div class="apx-table-card">
+                        <div class="apx-panel-title" style="margin-bottom:8px;">Bảng phân tích chi tiết 6 trục lâm sàng &amp; nhóm phẫu thuật con</div>
+                        <table class="apx-table">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:left;">Trục / Nhóm phẫu thuật</th>
+                                    <th class="apx-num" style="width:${hasCompare ? '100px' : '115px'};">Số ca</th>
+                                    <th class="apx-num" style="width:${hasCompare ? '100px' : '125px'};">Tỷ trọng</th>
+                                    ${hasCompare ? `
+                                        <th class="apx-num" style="width:120px;">Số ca BS so sánh</th>
+                                        <th class="apx-num" style="width:100px;">Tỷ trọng</th>
+                                        <th class="apx-num" style="width:110px;">Chênh lệch</th>
+                                    ` : ''}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${tableRowsHtml}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="apx-disclaimer">
+                        Chỉ số số lượng ca mổ và thời gian phẫu thuật phụ thuộc vào phân công lịch mổ, cơ cấu ca khó/phức tạp và tính chất cấp cứu; dùng phục vụ tự đánh giá chuyên môn và quản lý chất lượng. Phân loại theo chuẩn Cleveland Clinic DDSI / ASCRS.
+                    </div>
+
+                    <div class="apx-sign-row">
+                        <div class="apx-sign-left">
+                            <div class="apx-sign-meta">Người xuất: <strong>${esc(user)}</strong> — ${timeStr} ${dateStr}</div>
+                            <div class="apx-sign-sys">Hệ thống Quản trị Lâm sàng Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân</div>
+                        </div>
+                        <div class="apx-sign-right">
+                            <div class="apx-sign-title">XÁC NHẬN CỦA TRƯỞNG KHOA</div>
+                            <div class="apx-sign-space"></div>
+                            <div class="apx-sign-line"></div>
+                        </div>
                     </div>
                 </div>
             </div>`;
-        }).join('<div class="page-break-divider"><span>✂️ TRANG 2/2 — HỒ SƠ NĂNG LỰC PHẪU THUẬT VIÊN PHỤ MỔ</span></div>');
 
-        const fullHtml = `<!DOCTYPE html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8">
-    <title>Hồ Sơ Năng Lực & Cơ Cấu Phẫu Thuật 6 Trục</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root { --primary: #1D2357; --state-danger: #CB242D; }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: 'Be Vietnam Pro', 'Noto Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-            background: #f1f5f9;
-            color: #0f172a;
-            padding: 0;
-            margin: 0;
-            width: 1140px;
-            -webkit-font-smoothing: antialiased;
-        }
-        .capture-card {
-            background: #f1f5f9;
-            width: 1140px;
-            margin: 0 auto;
-        }
-        .profile-export-page {
-            background: #ffffff;
-            width: 1140px;
-            border: 1px solid #cbd5e1;
-            overflow: hidden;
-        }
-        .page-break-divider {
-            height: 34px;
-            background: #e2e8f0;
-            border-top: 2px dashed #94a3b8;
-            border-bottom: 2px dashed #94a3b8;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 11px;
-            font-weight: 800;
-            color: #475569;
-            letter-spacing: 0.06em;
-        }
-        .kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 12px;
-            margin-bottom: 18px;
-        }
-        .kpi-card {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 13px 15px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-        .kpi-card-header {
-            font-size: 11.5px;
-            font-weight: 800;
-            color: #334155;
-            text-transform: uppercase;
-            margin-bottom: 4px;
-        }
-        .kpi-val {
-            font-size: 25px;
-            font-weight: 800;
-            color: #1D2357;
-            line-height: 1.1;
-        }
-        .kpi-sub {
-            font-size: 11.5px;
-            font-weight: 600;
-            color: #334155;
-            margin-top: 3px;
-        }
-        .kpi-tag {
-            display: inline-block;
-            margin-top: 6px;
-            padding: 3px 8px;
-            border-radius: 6px;
-            font-size: 10.5px;
-            font-weight: 700;
-            background: #ecfeff;
-            color: #1D2357;
-            border: 1px solid #a5f3fc;
-        }
-        .main-split {
-            display: grid;
-            grid-template-columns: 49% 51%;
-            gap: 16px;
-            align-items: stretch;
-        }
-        .sub-card {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 12px;
-            padding: 15px 16px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-        .sub-card-title {
-            font-size: 14px;
-            font-weight: 800;
-            color: #0f172a;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 2px;
-        }
-        .sub-card-desc {
-            font-size: 11.5px;
-            color: #64748b;
-            margin-bottom: 8px;
-        }
-        .legend-pill {
-            display: inline-block;
-            padding: 4px 12px;
-            background: #ecfeff;
-            border: 1px solid #a5f3fc;
-            border-radius: 16px;
-            font-size: 11.5px;
-            font-weight: 700;
-            color: #1D2357;
-            margin-bottom: 6px;
-        }
-        .radar-box {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin: 2px 0;
-        }
-        .radar-box svg {
-            width: 100%;
-            max-width: 510px;
-            height: auto;
-        }
-        .radar-breakdown-panel {
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            margin-top: 6px;
-            padding-top: 8px;
-            border-top: 1px dashed #cbd5e1;
-        }
-        .radar-summary-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 6px;
-        }
-        .radar-sum-item {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 7px;
-            padding: 5px 9px;
-            min-width: 0;
-        }
-        .radar-sum-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 6px;
-            font-size: 11px;
-            font-weight: 700;
-            color: #334155;
-        }
-        .radar-sum-name {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            min-width: 0;
-        }
-        .radar-sum-pct {
-            font-weight: 800;
-            font-size: 11.5px;
-            flex-shrink: 0;
-        }
-        .radar-sum-val {
-            font-size: 12px;
-            font-weight: 800;
-            color: #0f172a;
-            margin-top: 1px;
-        }
-        .radar-method-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 8px;
-            padding: 8px 10px;
-        }
-        .disclaimer-box {
-            background: #fffbeb;
-            border: 1px solid #fde68a;
-            border-radius: 8px;
-            padding: 6px 10px;
-            font-size: 10px;
-            color: #b45309;
-            line-height: 1.35;
-            margin-top: 8px;
-        }
-        .axis-list {
-            display: flex;
-            flex-direction: column;
-            gap: 7px;
-        }
-        .axis-block {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 9px;
-            padding: 7px 10px;
-        }
-        .axis-block-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-        }
-        .axis-title-wrap {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .axis-icon {
-            font-size: 15px;
-        }
-        .axis-title {
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-        .axis-metrics {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-        .axis-count-single {
-            font-size: 14px;
-            font-weight: 800;
-            color: #1D2357;
-        }
-        .axis-count-single small {
-            font-size: 11px;
-            font-weight: 600;
-            color: #64748b;
-        }
-        .axis-pct-badge {
-            display: inline-block;
-            padding: 1px 7px;
-            border-radius: 10px;
-            font-size: 11.5px;
-            font-weight: 800;
-            border: 1px solid #cbd5e1;
-        }
-        .axis-count-p1 { font-size: 12px; font-weight: 800; color: #1D2357; }
-        .axis-vs { font-size: 10.5px; color: #64748b; }
-        .axis-count-p2 { font-size: 12px; font-weight: 800; color: #CB242D; }
-        .axis-delta-pill {
-            display: inline-block;
-            padding: 1px 6px;
-            border-radius: 8px;
-            font-size: 10.5px;
-            font-weight: 800;
-        }
-        .axis-bar-track {
-            width: 100%;
-            height: 4px;
-            background: #e2e8f0;
-            border-radius: 999px;
-            overflow: hidden;
-            margin: 4px 0 5px;
-        }
-        .axis-bar-fill {
-            height: 100%;
-            border-radius: 999px;
-        }
-        .sub-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 4px 6px;
-        }
-        .sub-chip {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 5px;
-            padding: 3px 7px;
-            font-size: 11px;
-            color: #334155;
-        }
-        .sub-chip.has-val {
-            border-color: #cbd5e1;
-            font-weight: 600;
-            color: #0f172a;
-        }
-        .sub-chip.is-zero {
-            opacity: 0.68;
-        }
-        .sub-chip-val {
-            font-size: 12px;
-            font-weight: 800;
-            color: #1D2357;
-            margin-left: 6px;
-        }
-        .sub-chip.is-zero .sub-chip-val {
-            color: #64748b;
-            font-weight: 600;
-        }
-        .matrix-total-banner {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 8px;
-            padding: 8px 12px;
-            border-radius: 8px;
-            background: #f8fafc;
-            border-top: 2px solid #1D2357;
-            font-size: 12.5px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-        .export-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-top: 14px;
-            padding-top: 8px;
-            border-top: 1px solid #e2e8f0;
-            font-size: 10.5px;
-            color: #64748b;
-        }
-    </style>
-</head>
-<body>
-    <div id="capture" class="capture-card">
-        ${pagesHtml}
-    </div>
-</body>
-</html>`;
+        const css = `
+            .apx-page {
+                width: 1240px;
+                min-height: 1754px;
+                display: flex;
+                flex-direction: column;
+                background: #ffffff;
+            }
+            .apx-header {
+                background: linear-gradient(135deg, #0C1022 0%, #1D2357 100%);
+                padding: 24px 36px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 24px;
+            }
+            .apx-hdr-left { flex: 0 0 auto; }
+            .apx-dept-title {
+                font-size: 24px;
+                font-weight: 800;
+                color: #ffffff;
+                white-space: nowrap;
+                line-height: 1.25;
+            }
+            .apx-dept-sub {
+                font-size: 14px;
+                color: #cbd5e1;
+                margin-top: 3px;
+            }
+            .apx-hdr-right {
+                text-align: right;
+                min-width: 0;
+            }
+            .apx-doc-title {
+                font-size: 21px;
+                font-weight: 800;
+                color: #ffffff;
+                letter-spacing: 0.03em;
+                white-space: nowrap;
+            }
+            .apx-role-badge {
+                display: inline-block;
+                margin-top: 5px;
+                padding: 3px 12px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.14);
+                border: 1px solid rgba(255, 255, 255, 0.25);
+                font-size: 13.5px;
+                font-weight: 700;
+                color: #67e8f9;
+            }
+            .apx-meta-bar {
+                padding: 12px 36px;
+                background: #f0f9ff;
+                border-bottom: 2px solid #bae6fd;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                flex-wrap: wrap;
+                gap: 10px;
+                font-size: 14px;
+                color: #0f172a;
+            }
+            .apx-meta-name { color: #1D2357; font-size: 15.5px; }
+            .apx-meta-name.is-p2 { color: #CB242D; }
+            .apx-meta-role { color: #64748b; font-size: 13px; margin-left: 4px; }
+            .apx-vs-pill {
+                display: inline-block;
+                margin: 0 8px;
+                padding: 2px 8px;
+                border-radius: 8px;
+                background: #e2e8f0;
+                color: #475569;
+                font-size: 11.5px;
+                font-weight: 800;
+            }
+            .apx-meta-right strong { color: #1D2357; }
+            .apx-body {
+                flex: 1 1 auto;
+                padding: 22px 36px 26px;
+                display: flex;
+                flex-direction: column;
+                gap: 18px;
+            }
+            .apx-kpi-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 14px;
+            }
+            .apx-kpi-card {
+                background: #f8fafc;
+                border: 1px solid #cbd5e1;
+                border-top: 4px solid #1D2357;
+                border-radius: 10px;
+                padding: 14px 16px;
+            }
+            .apx-kpi-label {
+                font-size: 12px;
+                font-weight: 800;
+                color: #475569;
+                text-transform: uppercase;
+                letter-spacing: 0.03em;
+            }
+            .apx-kpi-val {
+                font-size: 30px;
+                font-weight: 800;
+                color: #1D2357;
+                line-height: 1.15;
+                margin-top: 6px;
+            }
+            .apx-kpi-val-sub {
+                font-size: 14px;
+                font-weight: 700;
+                color: #64748b;
+            }
+            .apx-kpi-sub {
+                font-size: 12.5px;
+                font-weight: 600;
+                color: #334155;
+                margin-top: 5px;
+            }
+            .apx-radar-row {
+                display: grid;
+                grid-template-columns: 520px 1fr;
+                gap: 20px;
+                align-items: stretch;
+            }
+            .apx-radar-panel, .apx-breakdown-panel {
+                border: 1px solid #cbd5e1;
+                border-radius: 12px;
+                padding: 16px 18px;
+                background: #ffffff;
+            }
+            .apx-breakdown-panel {
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+                gap: 16px;
+            }
+            .apx-panel-title {
+                font-size: 15px;
+                font-weight: 800;
+                color: #0f172a;
+            }
+            .apx-radar-legend {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 14px;
+                margin: 8px 0 6px;
+                font-size: 12.5px;
+                font-weight: 700;
+                color: #334155;
+            }
+            .apx-leg-dot {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+            }
+            .apx-leg-dot i {
+                display: inline-block;
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+            }
+            .apx-radar-svg-wrap {
+                display: flex;
+                justify-content: center;
+                align-items: center;
+            }
+            .apx-radar-svg-wrap svg {
+                width: 100%;
+                max-width: 470px;
+                height: auto;
+            }
+            .apx-stack-bar {
+                display: flex;
+                width: 100%;
+                height: 16px;
+                border-radius: 999px;
+                overflow: hidden;
+                background: #e2e8f0;
+                margin: 12px 0 16px;
+            }
+            .apx-stack-bar span { display: block; height: 100%; }
+            .apx-approach-list {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+            }
+            .apx-bar-row {
+                display: grid;
+                grid-template-columns: 108px 1fr 125px;
+                gap: 12px;
+                align-items: center;
+                font-size: 13.5px;
+            }
+            .apx-bar-name {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                font-weight: 700;
+                color: #1e293b;
+            }
+            .apx-bar-name i {
+                display: inline-block;
+                width: 10px;
+                height: 10px;
+                border-radius: 3px;
+            }
+            .apx-mini-track {
+                height: 10px;
+                border-radius: 999px;
+                background: #e2e8f0;
+                overflow: hidden;
+            }
+            .apx-mini-track div { height: 100%; border-radius: 999px; }
+            .apx-bar-val {
+                text-align: right;
+                font-weight: 700;
+                color: #0f172a;
+                white-space: nowrap;
+            }
+            .apx-class-block {
+                padding-top: 14px;
+                border-top: 1px dashed #cbd5e1;
+            }
+            .apx-class-grid {
+                display: grid;
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+                margin-top: 10px;
+            }
+            .apx-class-item {
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-left: 4px solid #1D2357;
+                border-radius: 8px;
+                padding: 10px 12px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-size: 13px;
+                color: #334155;
+            }
+            .apx-class-item strong { font-size: 15px; color: #0f172a; }
+            .apx-class-item small { font-size: 12px; color: #64748b; font-weight: 600; }
+            .apx-table-card {
+                border: 1px solid #cbd5e1;
+                border-radius: 12px;
+                padding: 14px 16px 12px;
+                background: #ffffff;
+            }
+            .apx-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 13px;
+            }
+            .apx-table thead th {
+                background: #f1f5f9;
+                color: #1e293b;
+                font-weight: 800;
+                padding: 9px 10px;
+                border-top: 2px solid #1D2357;
+                border-bottom: 1.5px solid #94a3b8;
+                font-size: 12.5px;
+            }
+            .apx-table tbody td {
+                padding: 6px 10px;
+                border-bottom: 1px solid #e2e8f0;
+                color: #1e293b;
+                line-height: 1.3;
+            }
+            .apx-row-axis td {
+                background: #f8fafc;
+                padding-top: 8px;
+                padding-bottom: 8px;
+                font-size: 13.5px;
+                color: #0f172a;
+                border-top: 1px solid #cbd5e1;
+            }
+            .apx-row-axis.is-unclass td {
+                background: #fffbeb;
+                color: #92400e;
+            }
+            .apx-sub-label {
+                padding-left: 28px !important;
+                color: #334155;
+                font-size: 12.5px;
+            }
+            .apx-row-sub.is-zero td { color: #94a3b8; }
+            .apx-num {
+                text-align: right;
+                white-space: nowrap;
+            }
+            .apx-pct-badge {
+                display: inline-block;
+                padding: 1px 8px;
+                border-radius: 999px;
+                font-size: 12px;
+                font-weight: 800;
+                border: 1px solid #cbd5e1;
+            }
+            .apx-delta {
+                display: inline-block;
+                padding: 1px 7px;
+                border-radius: 6px;
+                font-size: 12px;
+                font-weight: 800;
+            }
+            .apx-delta.is-sub { font-size: 11.5px; font-weight: 700; }
+            .apx-delta.is-pos { background: #ecfdf5; color: #047857; }
+            .apx-delta.is-neg { background: #fff1f2; color: #be123c; }
+            .apx-delta.is-flat { background: #f1f5f9; color: #64748b; }
+            .apx-row-total td {
+                background: #eef2ff;
+                border-top: 2px solid #1D2357;
+                border-bottom: 2px solid #1D2357;
+                font-weight: 800;
+                font-size: 13.5px;
+                color: #1D2357;
+                padding: 9px 10px;
+            }
+            .apx-disclaimer {
+                background: #f8fafc;
+                border: 1px solid #cbd5e1;
+                border-left: 4px solid #64748b;
+                border-radius: 6px;
+                padding: 10px 14px;
+                font-size: 12px;
+                color: #475569;
+                line-height: 1.4;
+            }
+            .apx-sign-row {
+                margin-top: auto;
+                padding-top: 16px;
+                border-top: 1px solid #cbd5e1;
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-end;
+                gap: 32px;
+            }
+            .apx-sign-left {
+                font-size: 13px;
+                color: #475569;
+                line-height: 1.6;
+            }
+            .apx-sign-meta strong { color: #0f172a; }
+            .apx-sign-sys { font-size: 12px; color: #64748b; }
+            .apx-sign-right {
+                width: 300px;
+                text-align: center;
+                flex: 0 0 300px;
+            }
+            .apx-sign-title {
+                font-size: 13.5px;
+                font-weight: 800;
+                color: #0f172a;
+                letter-spacing: 0.04em;
+            }
+            .apx-sign-space { height: 90px; }
+            .apx-sign-line {
+                border-top: 1px solid #94a3b8;
+                margin: 0 24px;
+            }
+        `;
 
-        return { fullHtml, p1Main, isTwoPage, periodLabel, now };
+        const fullHtml = this._wrapExportDocument(bodyHtml, css, 1240, 'Phụ Lục Hồ Sơ Phẫu Thuật');
+        return { fullHtml, p1Main: p1, periodLabel, now, scope };
     },
 
-    async exportProfileImage() {
-        const btns = document.querySelectorAll('.btn-export-profile');
-        btns.forEach(b => { b.disabled = true; b.innerHTML = '⏳ Đang tạo ảnh...'; });
+    async _captureExportFrame(fullHtml, { width, minHeight, scale = 2 }) {
+        const iframe = document.createElement('iframe');
+        iframe.style.cssText = `position:fixed;top:-9999px;left:-9999px;width:${width + 60}px;height:${minHeight + 400}px;border:none;opacity:0;pointer-events:none`;
+        document.body.appendChild(iframe);
+        let freezeApplied = false;
+        try {
+            await new Promise((resolve) => {
+                let done = false;
+                const finish = () => { if (!done) { done = true; resolve(); } };
+                iframe.onload = finish;
+                setTimeout(finish, 4000);
+                iframe.srcdoc = fullHtml;
+            });
+
+            const doc = iframe.contentDocument;
+            if (doc && doc.fonts && doc.fonts.ready) {
+                await Promise.race([
+                    doc.fonts.ready.catch(() => {}),
+                    new Promise(r => setTimeout(r, 3000))
+                ]);
+            }
+            if (doc) {
+                const imgs = Array.from(doc.images || []);
+                await Promise.all(imgs.map(img => {
+                    if (typeof img.decode === 'function') {
+                        return Promise.race([
+                            img.decode().catch(() => {}),
+                            new Promise(r => setTimeout(r, 3000))
+                        ]);
+                    }
+                    return Promise.resolve();
+                }));
+            }
+            await new Promise(r => setTimeout(r, 120));
+
+            const captureEl = doc && doc.getElementById('capture');
+            if (!captureEl) throw new Error('Không tìm thấy vùng chụp ảnh #capture.');
+
+            await Utils.loadScript('html2canvas');
+            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(true);
+                freezeApplied = true;
+            }
+            const canvas = await html2canvas(captureEl, {
+                scale,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                letterRendering: true,
+                allowTaint: false,
+                imageTimeout: 15000,
+                windowWidth: width + 20,
+                windowHeight: Math.max(minHeight, captureEl.scrollHeight) + 40
+            });
+            return canvas;
+        } finally {
+            if (freezeApplied && typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
+                MotionPrimitives.freezeForExport(false);
+            }
+            if (iframe.parentNode) {
+                iframe.parentNode.removeChild(iframe);
+            }
+        }
+    },
+
+    async _downloadExportCanvas(canvas, filename, successMsg) {
+        this._addProfileWatermark(canvas);
+        const dataUrl = canvas.toDataURL('image/png');
+        const dlHeaders = { 'Content-Type': 'application/json' };
+        const dlToken = (typeof Auth !== 'undefined') ? Auth.getToken() : null;
+        if (dlToken) dlHeaders['Authorization'] = 'Bearer ' + dlToken;
 
         try {
-            Toast.info('🖼️ Đang tạo hình ảnh hồ sơ bác sĩ (2 trang: Mổ chính & Phụ mổ)...');
+            const resp = await fetch('/api/download-image', {
+                method: 'POST',
+                headers: dlHeaders,
+                body: JSON.stringify({ image: dataUrl, filename })
+            });
+            if (resp.ok) {
+                const blob = await resp.blob();
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                await new Promise(r => setTimeout(r, 500));
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                Toast.success(successMsg);
+                return;
+            }
+        } catch (e) {
+            console.warn('Fallback to direct download:', e);
+        }
 
+        const a = document.createElement('a');
+        a.href = dataUrl;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => document.body.removeChild(a), 500);
+        Toast.success(successMsg);
+    },
+
+    async exportProfileSummaryImage() {
+        const isIndividual = this.primaryDoctorId !== 'dept_total' && this.primaryDoctorId !== 'dept_avg';
+        if (!isIndividual) {
+            Toast.info('Ảnh tóm tắt chỉ áp dụng cho bác sĩ cá nhân');
+            return;
+        }
+        try {
+            Toast.info('Đang tạo ảnh tóm tắt hồ sơ bác sĩ (2160×2700)...');
             this._ensureCatalogAndRerender();
+            const surgeries = this.getSurgeriesInRange();
+            const built = await this._buildProfileSummaryHtml(surgeries);
+            if (!built || !built.doctor) {
+                Toast.error('Không tìm thấy dữ liệu hồ sơ bác sĩ.');
+                return;
+            }
+            const canvas = await this._captureExportFrame(built.fullHtml, { width: 1080, minHeight: 1350, scale: 2 });
+            const pad = n => String(n).padStart(2, '0');
+            const safeName = this._exportSlugify(built.doctor.name || 'HoSoBacSi');
+            const safePeriod = this._exportSlugify(built.periodLabel);
+            const d = built.now;
+            const filename = `HoSo_BS_TomTat_${safeName}_${safePeriod}_${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}.png`;
+            await this._downloadExportCanvas(canvas, filename, 'Đã xuất ảnh tóm tắt hồ sơ bác sĩ (Zalo 2160×2700) thành công.');
+        } catch (err) {
+            console.error('Export profile summary image error:', err);
+            Toast.error('Lỗi khi xuất ảnh tóm tắt: ' + (err.message || err));
+        }
+    },
 
-        const surgeries = this.getSurgeriesInRange();
+    async exportProfileImage(mode = 'appendix') {
+        if (mode === 'summary') {
+            return this.exportProfileSummaryImage();
+        }
+        const btns = document.querySelectorAll('.btn-export-profile');
+        btns.forEach(b => { b.disabled = true; b.innerHTML = 'Đang tạo ảnh...'; });
+
+        try {
+            Toast.info('Đang tạo phụ lục chi tiết hồ sơ bác sĩ (khổ A4)...');
+            this._ensureCatalogAndRerender();
+            const surgeries = this.getSurgeriesInRange();
             const built = this._buildProfileExportHtml(surgeries);
 
             if (!built || !built.p1Main) {
                 Toast.error('Không tìm thấy dữ liệu hồ sơ bác sĩ.');
-                btns.forEach(b => { b.disabled = false; b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> Xuất hồ sơ bác sĩ'; });
                 return;
             }
 
-            const { fullHtml, p1Main, isTwoPage, periodLabel, now } = built;
+            const canvas = await this._captureExportFrame(built.fullHtml, { width: 1240, minHeight: 1754, scale: 2 });
             const pad = n => String(n).padStart(2, '0');
-
-            // Create off-screen iframe tall enough for 2 stacked pages
-            const iframe = document.createElement('iframe');
-            iframe.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1200px;height:4800px;border:none;opacity:0;pointer-events:none';
-            document.body.appendChild(iframe);
-
-            await new Promise(resolve => { iframe.onload = resolve; iframe.srcdoc = fullHtml; });
-            await new Promise(r => setTimeout(r, 650));
-
-            const captureEl = iframe.contentDocument.getElementById('capture');
-            await Utils.loadScript('html2canvas');
-            const EXPORT_SCALE = isTwoPage ? 2 : 2.5;
-            if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
-                MotionPrimitives.freezeForExport(true);
-            }
-            let canvas;
-            try {
-                canvas = await html2canvas(captureEl, {
-                    scale: EXPORT_SCALE,
-                    useCORS: true,
-                    backgroundColor: '#ffffff',
-                    logging: false,
-                    letterRendering: true,
-                    allowTaint: false,
-                    imageTimeout: 15000,
-                    windowWidth: 1160,
-                    windowHeight: captureEl.scrollHeight + 100
-                });
-            } finally {
-                if (typeof MotionPrimitives !== 'undefined' && typeof MotionPrimitives.freezeForExport === 'function') {
-                    MotionPrimitives.freezeForExport(false);
-                }
-            }
-
-            document.body.removeChild(iframe);
-
-            // Standard Watermark across entire canvas
-            this._addProfileWatermark(canvas);
-
-            const safeName = (p1Main.doctor.name || 'HoSoBacSi').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').replace(/[^a-zA-Z0-9_\-]/g, '_');
-            const safePeriod = periodLabel.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').replace(/[^a-zA-Z0-9_\-]/g, '_');
-            const filename = `HoSo_BS_${safeName}_${safePeriod}_${pad(now.getDate())}-${pad(now.getMonth() + 1)}-${now.getFullYear()}.png`;
-
-            // Download via server or direct fallback
-            const dataUrl = canvas.toDataURL('image/png');
-            const dlHeaders = { 'Content-Type': 'application/json' };
-            const dlToken = (typeof Auth !== 'undefined') ? Auth.getToken() : null;
-            if (dlToken) dlHeaders['Authorization'] = 'Bearer ' + dlToken;
-
-            try {
-                const resp = await fetch('/api/download-image', {
-                    method: 'POST',
-                    headers: dlHeaders,
-                    body: JSON.stringify({ image: dataUrl, filename: filename })
-                });
-
-                if (resp.ok) {
-                    const blob = await resp.blob();
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = filename;
-                    a.style.display = 'none';
-                    document.body.appendChild(a);
-                    a.click();
-                    await new Promise(r => setTimeout(r, 500));
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-                    Toast.success('✅ Đã xuất hồ sơ bác sĩ (2 trang: Mổ chính & Phụ mổ) thành công!');
-                    return;
-                }
-            } catch (e) {
-                console.warn('Fallback to direct download:', e);
-            }
-
-            // Direct download fallback
-            const a = document.createElement('a');
-            a.href = dataUrl;
-            a.download = filename;
-            a.style.display = 'none';
-            document.body.appendChild(a);
-            a.click();
-            setTimeout(() => document.body.removeChild(a), 500);
-            Toast.success('✅ Đã xuất hồ sơ bác sĩ (2 trang: Mổ chính & Phụ mổ) thành công!');
+            const safeName = this._exportSlugify(built.p1Main.doctor.name || 'HoSoBacSi');
+            const safePeriod = this._exportSlugify(built.periodLabel);
+            const scopeSlug = built.scope === 'assist' ? 'PhuMo' : (built.scope === 'all' ? 'ThamGia' : 'MoChinh');
+            const d = built.now;
+            const filename = `HoSo_BS_PhuLuc_${safeName}_${scopeSlug}_${safePeriod}_${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}.png`;
+            await this._downloadExportCanvas(canvas, filename, 'Đã xuất phụ lục chi tiết hồ sơ bác sĩ (A4 PNG) thành công.');
         } catch (err) {
             console.error('Export profile image error:', err);
-            Toast.error('Lỗi khi xuất ảnh hồ sơ: ' + (err.message || err));
+            Toast.error('Lỗi khi xuất phụ lục hồ sơ: ' + (err.message || err));
         } finally {
-            btns.forEach(b => { 
-                b.disabled = false; 
-                b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg> Xuất hồ sơ bác sĩ'; 
+            btns.forEach(b => {
+                b.disabled = false;
+                b.innerHTML = 'Phụ lục chi tiết (in A4)';
             });
         }
     },

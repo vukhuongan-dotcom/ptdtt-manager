@@ -1277,8 +1277,14 @@ const SurgeryStatsPage = {
                 <span>${this._ico('printer', 15)} In / PDF</span><span>In</span>
             </button>`);
         } else if (activeTab === 'radar') {
-            exportActions.push(`<button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportProfileImage()">
-                <span>${this._ico('camera', 15)} Xuất hồ sơ bác sĩ (2K PNG)</span><span>Tải về</span>
+            const isIndividual = this.primaryDoctorId !== 'dept_total' && this.primaryDoctorId !== 'dept_avg';
+            if (isIndividual) {
+                exportActions.push(`<button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportProfileSummaryImage()">
+                    <span>${this._ico('camera', 15)} Ảnh tóm tắt (Zalo · 2160×2700)</span><span>Tải về</span>
+                </button>`);
+            }
+            exportActions.push(`<button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportProfileImage('appendix')">
+                <span>${this._ico('printer', 15)} Phụ lục chi tiết (A4 PNG)</span><span>Tải về</span>
             </button>`);
         } else if (activeTab === 'summary' && isAdmin) {
             exportActions.push(`<button type="button" class="sstats-sheet-btn" onclick="Modal.close();SurgeryStatsPage.exportAttendingSummaryImage()">

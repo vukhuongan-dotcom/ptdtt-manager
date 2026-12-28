@@ -8,14 +8,14 @@
 
 ## 📊 TỔNG QUAN THỐNG KÊ LỖI & TÍNH NĂNG ĐÃ KHẮC PHỤC (SCHEMA V3.1)
 
-- **Tổng số sự cố & tính năng ghi nhận:** **403 mục** (257 BUG, 146 FEAT).
+- **Tổng số sự cố & tính năng ghi nhận:** **404 mục** (257 BUG, 147 FEAT).
 - **Lịch sử kế thừa chưa thẩm tra (`UNVERIFIED_HISTORICAL`):** **153 mục** (Kế thừa bảng cũ, chưa có sign-off riêng).
 - **Đã sửa, chờ kiểm chứng độc lập (`FIXED_PENDING_VERIFY`):** **11 mục** (BUG-154 đến FEAT-164).
-- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **238 mục** (BUG-163 đến FEAT-398 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
+- **Đã xác minh hoàn tất (`VERIFIED_CLOSED`):** **239 mục** (BUG-163 đến FEAT-399 — đã qua toàn bộ Gate 1..4 `T01`–`T11` và Automated Test Suite + Playwright).
 - **Đang xử lý (`OPEN`):** 0
 - **Đã phong tỏa an toàn (`CONTAINED`):** 0
 - **Mở lại sau đóng (`REOPENED`):** 0
-- **Thời gian ghi nhận:** Từ **26/03/2026** đến **27/12/2026** (toàn bộ lịch sử mã nguồn).
+- **Thời gian ghi nhận:** Từ **26/03/2026** đến **28/12/2026** (toàn bộ lịch sử mã nguồn).
 - **Tỷ lệ phân bổ theo phân hệ:**
   1. **Nghiệp vụ Phẫu thuật & Thống kê lâm sàng:** ~35% (Lọc số liệu, gom nhóm ca mổ, kíp trực, phân loại mổ).
   2. **Giao diện UI/UX, Dark Mode & Trải nghiệm Di động:** ~24% (WCAG contrast, touch targets 44px, responsive, font).
@@ -131,7 +131,7 @@
 
 ---
 
-## 📋 PHẦN II: MA TRẬN TOÀN BỘ 403 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
+## 📋 PHẦN II: MA TRẬN TOÀN BỘ 404 SỰ CỐ & TÍNH NĂNG MỚI (SCHEMA V3.1 — 14 TRƯỜNG BẮT BUỘC)
 
 | STT | Mã định danh | Ngày ghi nhận | Commit Link | Phân hệ ảnh hưởng | Tiêu đề tóm tắt | Hiện tượng / Bối cảnh | Mức độ | Trạng thái RCA | Giải pháp & Build | Trạng thái kỹ thuật | Biên lai xác minh | Rủi ro tồn dư | Ngày đóng & Người duyệt |
 |:---:|:---:|:---:|:---:|:---:|---|---|:---:|:---:|---|:---:|---|---|:---:|
@@ -538,6 +538,7 @@
 | 401 | `FEAT-396` | 2026-12-27 | `COMMITTED` | **PTDTT Manager / SurgeryStats Gender Backfill Feature Flag** | Tắt giao diện bổ sung giới tính hàng loạt sau khi phủ 100% ca thực | Toàn bộ 3.208/3.208 ca thực đã có giới tính (100%); người dùng yêu cầu tắt chức năng bổ sung giới tính hàng loạt nhưng vẫn giữ nguyên thống kê/bộ lọc/biểu đồ giới tính và nhập giới tính từng ca mới. | P3 - Low | N/A | Thêm cờ cấu hình SurgeryStatsPage.GENDER_BACKFILL_ENABLED = false để ẩn cả 3 nút mở modal bổ sung giới tính (header desktop, mobile tools sheet, KPI thứ 5 Mô hình bệnh tật) và chặn trong openGenderBackfillModal(), dễ bật lại chỉ bằng 1 dòng nếu cần. Build v2612270925. | VERIFIED_CLOSED | `RCPT-20261227T022311Z-FEAT-396-cd5cd079` (exit=0, src=`e965ade1`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat396_disable_gender_backfill.py tests/test_feat353_disease_model_gender.py`) — node --check JS PASS + pytest 3 suites (test_feat396, test_feat353, test_feat_sstats_redesign) exit_code=0 (50161ms) | Không | 2026-12-27 — BSCKII. Vũ Khương An |
 | 402 | `FEAT-397` | 2026-12-27 | `COMMITTED` | **PTDTT Manager / StaffPage Special Teams 2K PNG Export** | Đổi lưới xuất ảnh 2K PNG Các tổ đặc trách sang 4x2 cân đối cho 8 tổ | Sau khi nâng Các tổ đặc trách lên 8 tổ (tách CLB HMNT & thêm tổ 5S), ảnh xuất 2K PNG cố định lưới 3 cột khiến bố cục lệch thành 3+3+2. | P3 - Low | N/A | Tính động số cột gridCols = 4 và exportWidth = 1360px khi có 8 tổ (hoặc >=7 chia hết cho 4), giữ 3 cột / 1100px cho 6 tổ, EXPORT_SCALE = Math.max(Math.ceil(2560 / exportWidth), 2) (>= 2720px); bảo toàn căn thẳng hàng dọc ảnh Tổ trưởng, tiền nạp avatar và tiêu đề khoa 1 dòng. Build v2612270935. | VERIFIED_CLOSED | `RCPT-20261227T023045Z-FEAT-397-9821e706` (exit=0, src=`367d56ae`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat397_special_teams_8teams_4x2_export.py tests/test_feat388_special_teams_leader_and_6teams.py`) — node --check JS PASS + pytest 2 suites (test_feat397, test_feat388) exit_code=0 (12459ms) | Không | 2026-12-27 — BSCKII. Vũ Khương An |
 | 403 | `FEAT-398` | 2026-12-27 | `COMMITTED` | **PTDTT Manager / Disease Model Gender KPI Card** | Bỏ nhãn (n_valid) và dòng Độ phủ trên thẻ KPI Cơ cấu Giới tính | Thẻ KPI thứ 5 Cơ cấu Giới tính và chú giải biểu đồ Giới tính × Tính chất bệnh vẫn hiện chữ (n_valid) và Độ phủ dù đã phủ đủ 100% ca thực. | P3 - Low | N/A | Gỡ (n_valid) và phần Độ phủ trên thẻ KPI thứ 5 (#sstats-dm-kpi-gender) và chú giải (% trên n_valid) tại js/sstats-disease.js; giữ nguyên ghi chú học thuật trong file Excel xuất ra tại js/disease-model.js. Build v2612270940. | VERIFIED_CLOSED | `RCPT-20261227T023537Z-FEAT-398-6acc9f5c` (exit=0, src=`a78ed5a2`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat353_disease_model_gender.py tests/test_feat396_disable_gender_backfill.py`) — node --check JS PASS + pytest 2 suites (test_feat353, test_feat396) exit_code=0 (20182ms) | Không | 2026-12-27 — BSCKII. Vũ Khương An |
+| 404 | `FEAT-399` | 2026-12-28 | `COMMITTED` | **PTDTT Manager / SurgeryStats Doctor Profile Export** | Tái thiết kế ảnh xuất hồ sơ phẫu thuật bác sĩ: Ảnh tóm tắt Zalo 4:5 + Phụ lục A4 | Ảnh xuất hồ sơ bác sĩ hiện tại (1140px, 2 trang Mổ chính + Phụ mổ) chứa quá nhiều chỉ số phụ, chip phân nhóm và cỡ chữ nhỏ, khó đọc nhanh khi gửi Zalo trên điện thoại. | P2 - Medium | N/A | Tách thành 2 sản phẩm độc lập: Ảnh tóm tắt (Zalo) dọc 4:5 1080x1350 (xuất 2x = 2160x2700, chỉ BS cá nhân, ảnh chân dung + học vị, số lớn Mổ chính/Phụ mổ kèm fallback D1, thanh MIS, cơ cấu loại mổ, Top 3 trục) và Phụ lục chi tiết (in A4) dọc 1240x1754 (2x = 2480x3508, 1 trang theo vai trò đang chọn: KPI 1 hàng, Radar, bảng 6 trục × nhóm con, ghi chú phương pháp + khối ký D2). Build v2612281510. | VERIFIED_CLOSED | `RCPT-20261228T081515Z-FEAT-399-408f377e` (exit=0, src=`e366dcf0`, cmd: `/Users/khuonganvu/.ag-venv/bin/pytest -q tests/test_feat399_doctor_profile_export_redesign.py tests/test_bug364_export_dept_title_single_line.py`) — node --check js/*.js PASS + receipt RCPT-20261228T081515Z-FEAT-399-408f377e (test_feat399, test_bug364, test_ds_v2_contract exit=0, 9846ms) + earlier 5-suite receipt RCPT-20261228T081420Z-FEAT-399-6898a679 (exit=0, 47319ms) + visual check 2 sample PNGs PASS. Full suite: 31 failed, 321 passed, 28 skipped, 1508 warnings, 274 subtests passed in 752.00s (0:12:32); cả 31 ca lỗi (gồm test_feat239:692 từ FEAT-386) đều đã xác minh lỗi sẵn tại commit gốc 297a9ac, 0 hồi quy mới. | Không | 2026-12-28 — 2026-12-28 — BSCKII. Vũ Khương An |
 
 ---
 
