@@ -145,7 +145,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Chuẩn hóa quy tắc gợi ý và đồng bộ các cụm condyloma sang MO-154 (Cắt u lành tính ống hậu môn) (`[FEAT-403]`, build `v2612290135`).
+- Chuẩn hóa quy tắc gợi ý và đồng bộ các cụm condyloma sang MO-154 (Cắt u lành tính ống hậu môn) (`[FEAT-403]`, commit `c6da683`, build `v2612290135`).
 - Bổ sung nút Ngoài danh mục khi duyệt theo cụm trong Tab Xác minh cột (`[FEAT-402]`, commit `2d5442d`, build `v2612290020`).
 - Xây dựng tab Xác minh cột trong Thống kê PT và tách dòng Ngoài danh mục (`[FEAT-401]`, commit `09ebcd5`, build `v2612281805`).
 - Tái thiết kế ảnh xuất hồ sơ phẫu thuật bác sĩ: Ảnh tóm tắt Zalo 4:5 + Phụ lục A4 (`[FEAT-399]`, build `v2612281510`).
