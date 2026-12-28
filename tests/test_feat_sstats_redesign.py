@@ -290,14 +290,15 @@ class TestFeatSstatsRedesign(unittest.TestCase):
                                 hasGenderBtn,
                                 missCnt,
                                 hasMenuBtn: Boolean(menuBtn),
+                                colVerifyEnabled: Boolean(SurgeryStatsPage.COLUMN_VERIFY_ENABLED),
                                 overflow1440: document.documentElement.scrollWidth > window.innerWidth,
                             };
                         }""")
 
                         self.assertEqual(state["activeTab"], "overview")
                         self.assertEqual(state["period"], "year")
-                        self.assertEqual(state["tabCount"], 4)
-                        self.assertTrue(state["sameRow"], "4 tabs must sit on 1 row")
+                        self.assertEqual(state["tabCount"], 5 if state["colVerifyEnabled"] else 4)
+                        self.assertTrue(state["sameRow"], "Tabs must sit on 1 row")
                         self.assertGreaterEqual(state["minTabH"], 44.0)
                         self.assertEqual(state["kpiCount"], 6)
                         self.assertGreaterEqual(state["axisCount"], 6)

@@ -73,6 +73,7 @@ const App = {
                 'js/sstats-doctor.js',
                 'js/sstats-summary.js',
                 'js/sstats-disease.js',
+                'js/sstats-column-verify.js',
             ],
             get: () => (typeof SurgeryStatsPage !== 'undefined' ? SurgeryStatsPage : null),
             isPage: true,

@@ -42,6 +42,7 @@ cat \
   css/sstats-doctor.css \
   css/sstats-summary.css \
   css/sstats-disease.css \
+  css/sstats-column-verify.css \
   css/rooms.css \
   css/research.css \
   css/conferences.css \

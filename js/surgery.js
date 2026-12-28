@@ -2022,14 +2022,30 @@ const SurgeryPage = {
         };
     },
 
-    _suggestTopStandardDvkt(methodText = '', diagText = '', approachGroup = '', limit = 5) {
+    _expandClinicalAbbreviations(normStr = '') {
+        let s = String(normStr || '').trim();
+        if (!s) return '';
+        s = s
+            .replace(/\bptns\b/g, 'phau thuat noi soi')
+            .replace(/\bpt\b/g, 'phau thuat')
+            .replace(/\bhmnt\b/g, 'hau mon nhan tao')
+            .replace(/\bdts\b/g, 'dai trang sigma')
+            .replace(/\blar\b/g, 'cat truoc thap')
+            .replace(/\btvb\b/g, 'thoat vi ben')
+            .replace(/\bdtdt\b/g, 'dai truc trang')
+            .replace(/\s+/g, ' ')
+            .trim();
+        return s;
+    },
+
+    _suggestTopStandardDvktScored(methodText = '', diagText = '', approachGroup = '', limit = 5) {
         const grp = this._mapApproachToCatalogGroup(approachGroup) || String(approachGroup || '').trim().toLowerCase();
         if (grp !== 'mo' && grp !== 'noisoi') return [];
         const pool = this.getStandardDvktEntries(grp);
         if (!pool.length) return [];
 
-        const normM = this._normSearch(methodText);
-        const normD = this._normSearch(diagText);
+        const normM = this._expandClinicalAbbreviations(this._normSearch(methodText));
+        const normD = this._expandClinicalAbbreviations(this._normSearch(diagText));
         if (!normM && !normD) return [];
 
         const cap = Math.max(1, Number(limit) || 5);
@@ -2142,12 +2158,16 @@ const SurgeryPage = {
 
         if (scored.length) {
             scored.sort((a, b) => (b.score - a.score) || ((a.p.rowIndex || 999) - (b.p.rowIndex || 999)));
-            return scored.slice(0, cap).map(x => x.p);
+            return scored.slice(0, cap).map(x => ({ entry: x.p, score: x.score }));
         }
 
         const fallback = this._findSimilarDvktProcedures(methodText || diagText, grp, cap, false)
             .filter(p => p && p.approachGroup === grp);
-        return fallback.slice(0, cap);
+        return fallback.slice(0, cap).map(p => ({ entry: p, score: 10 }));
+    },
+
+    _suggestTopStandardDvkt(methodText = '', diagText = '', approachGroup = '', limit = 5) {
+        return this._suggestTopStandardDvktScored(methodText, diagText, approachGroup, limit).map(x => x.entry);
     },
 
     _filterStandardDvktEntries(query = '', approachGroup = '', limit = 12) {

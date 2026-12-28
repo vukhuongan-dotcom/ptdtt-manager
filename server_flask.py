@@ -2397,6 +2397,281 @@ def apply_gender_backfill_batch():
     })
 
 
+def _load_procedure_catalog_by_id():
+    """Load BVBD procedure catalog indexed by catalogEntryId (FEAT-401)."""
+    candidates = [
+        os.path.join(DATA_DIR, 'procedure_catalog_2026_v1.json'),
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), 'data', 'procedure_catalog_2026_v1.json'),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            with open(path, 'r', encoding='utf-8') as f:
+                cat = json.load(f)
+            return {
+                str(p.get('catalogEntryId') or '').strip(): p
+                for p in (cat.get('procedures') or [])
+                if isinstance(p, dict) and str(p.get('catalogEntryId') or '').strip()
+            }
+    return {}
+
+
+@app.route('/api/surgeries/column-verify/batch', methods=['POST'])
+@require_admin
+def apply_column_verify_batch():
+    """FEAT-401: Atomically verify/assign DVKT & procedureClass for surgeries with backup & undo snapshot."""
+    body = request.get_json(force=True, silent=True) or {}
+    updates = body.get('updates')
+    create_backup = bool(body.get('createBackup', False))
+    if not isinstance(updates, list) or not updates:
+        return jsonify({'error': 'Danh sách updates không hợp lệ.'}), 400
+    if len(updates) > 5000:
+        return jsonify({'error': 'Tối đa 5.000 bản ghi mỗi lần duyệt.'}), 400
+
+    cat_by_id = _load_procedure_catalog_by_id()
+    if not cat_by_id:
+        return jsonify({'error': 'Không tải được danh mục DVKT BVBD.'}), 500
+
+    valid_classes = {'PT-ĐB', 'PT-I', 'PT-II', 'PT-III'}
+    allowed_sources = {'batch_cluster', 'single_review', 'outside_catalog', 'manual_edit'}
+    user_obj = getattr(request, '_user', {}) or {}
+    username = str(user_obj.get('sub') or 'admin')
+    actor_name = str(user_obj.get('name') or username)
+    now_vn_iso = _now_vn().isoformat()
+    raw_batch_id = str(body.get('batchId') or '').strip()
+    batch_id = re.sub(r'[^A-Za-z0-9._-]', '', raw_batch_id)[:64] if raw_batch_id else f"cv-{_now_vn().strftime('%Y%m%d%H%M%S')}-{uuid.uuid4().hex[:6]}"
+
+    clean_updates = {}
+    for idx, item in enumerate(updates):
+        if not isinstance(item, dict):
+            return jsonify({'error': f'Phần tử #{idx + 1} không hợp lệ.'}), 422
+        try:
+            sid = int(item.get('id'))
+        except (TypeError, ValueError):
+            return jsonify({'error': f'ID ca mổ tại #{idx + 1} không hợp lệ.'}), 422
+        if sid <= 0:
+            return jsonify({'error': f'ID ca mổ tại #{idx + 1} phải > 0.'}), 422
+
+        eid = str(item.get('dvktEntryId') or '').strip()
+        src = str(item.get('source') or 'single_review').strip()
+        if src not in allowed_sources:
+            src = 'single_review'
+        rule_key = str(item.get('ruleKey') or '').strip()[:240]
+
+        if eid.upper() == 'OUTSIDE_CATALOG':
+            reason = re.sub(r'\s+', ' ', str(item.get('dvktOutsideReason') or '').strip())[:300]
+            if len(reason) < 5:
+                return jsonify({'error': 'Lý do Ngoài danh mục phải từ 5 ký tự trở lên.'}), 422
+            clean_updates[sid] = {
+                'dvktEntryId': 'OUTSIDE_CATALOG',
+                'dvktCode': '',
+                'dvktOfficialName': '',
+                'procedureClass': '',
+                'dvktOutsideReason': reason,
+                'source': 'outside_catalog' if src == 'single_review' else src,
+                'ruleKey': rule_key,
+            }
+        else:
+            entry = cat_by_id.get(eid)
+            if not entry:
+                return jsonify({'error': f'Mã danh mục DVKT không tồn tại: {eid}.'}), 422
+            pcls = str(entry.get('procedureClass') or '').strip()
+            if pcls not in valid_classes:
+                return jsonify({'error': f'Mã DVKT {eid} chưa có hạng phẫu thuật hợp lệ.'}), 422
+            codes = entry.get('dvktCodes') or []
+            clean_updates[sid] = {
+                'dvktEntryId': eid,
+                'dvktCode': str(codes[0]).strip() if codes else '',
+                'dvktOfficialName': str(entry.get('officialName') or '').strip(),
+                'procedureClass': pcls,
+                'dvktOutsideReason': '',
+                'source': src,
+                'ruleKey': rule_key,
+            }
+
+    if not clean_updates:
+        return jsonify({'error': 'Không có bản ghi hợp lệ để cập nhật.'}), 422
+
+    cv_fields = ('dvktEntryId', 'dvktCode', 'dvktOfficialName', 'procedureClass', 'dvktOutsideReason', 'columnVerification')
+    _ensure_data_dir()
+    updated_ids = []
+    skipped_count = 0
+    source_summary = {}
+    with _data_lock:
+        with open(DATA_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        surgs = data.get('surgeries') or []
+
+        to_modify = 0
+        for s in surgs:
+            if not isinstance(s, dict):
+                continue
+            sid = s.get('id')
+            if sid in clean_updates:
+                to_modify += 1
+
+        if to_modify > 0 and (create_backup or to_modify >= 20):
+            bdir = os.path.join(DATA_DIR, 'backups')
+            os.makedirs(bdir, exist_ok=True)
+            ts = datetime.now().strftime('%Y%m%d_%H%M%S')
+            bpath = os.path.join(bdir, f'db_before_column_verify_{ts}.json')
+            tmp_b = bpath + '.tmp'
+            with open(tmp_b, 'w', encoding='utf-8') as bf:
+                json.dump(data, bf, ensure_ascii=False, separators=(',', ':'))
+                bf.flush()
+                os.fsync(bf.fileno())
+            os.chmod(tmp_b, 0o644)
+            os.replace(tmp_b, bpath)
+
+        matched_ids = set()
+        for s in surgs:
+            if not isinstance(s, dict):
+                continue
+            sid = s.get('id')
+            if sid not in clean_updates:
+                continue
+            matched_ids.add(sid)
+            upd = clean_updates[sid]
+            prev_snap = {k: copy.deepcopy(s.get(k)) for k in cv_fields}
+            # Avoid nesting snapshot chains unboundedly
+            if isinstance(prev_snap.get('columnVerification'), dict):
+                prev_cv = dict(prev_snap['columnVerification'])
+                prev_cv.pop('previousSnapshot', None)
+                prev_snap['columnVerification'] = prev_cv
+            s['dvktEntryId'] = upd['dvktEntryId']
+            s['dvktCode'] = upd['dvktCode']
+            s['dvktOfficialName'] = upd['dvktOfficialName']
+            s['procedureClass'] = upd['procedureClass']
+            s['dvktOutsideReason'] = upd['dvktOutsideReason']
+            s['columnVerification'] = {
+                'verified': True,
+                'verifiedAt': now_vn_iso,
+                'verifiedBy': username,
+                'verifiedByName': actor_name,
+                'source': upd['source'],
+                'batchId': batch_id,
+                'ruleKey': upd['ruleKey'],
+                'previousSnapshot': prev_snap,
+            }
+            updated_ids.append(sid)
+            source_summary[upd['source']] = source_summary.get(upd['source'], 0) + 1
+
+        skipped_count = len(clean_updates) - len(matched_ids)
+        revs = data.setdefault('_revisions', {})
+        new_rev = int(revs.get('surgeries', 1) or 1)
+        if updated_ids:
+            new_rev += 1
+            revs['surgeries'] = new_rev
+            dlog = data.setdefault('_surgeryDeltaLog', [])
+            if isinstance(dlog, list):
+                dlog.append({'rev': new_rev, 'u': updated_ids, 'd': []})
+                if len(dlog) > 200:
+                    del dlog[:-200]
+            data['_lastModified'] = datetime.now().isoformat()
+            tmp = DATA_FILE + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as wf:
+                json.dump(data, wf, ensure_ascii=False, separators=(',', ':'))
+                wf.flush()
+                os.fsync(wf.fileno())
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, DATA_FILE)
+
+    audit_log(username, 'surgeries.column_verify.batch', {
+        'batchId': batch_id,
+        'updatedCount': len(updated_ids),
+        'skippedCount': skipped_count,
+        'sourceSummary': source_summary,
+    })
+    return jsonify({
+        'ok': True,
+        'batchId': batch_id,
+        'updatedCount': len(updated_ids),
+        'skippedCount': skipped_count,
+        'surgeriesRevision': new_rev,
+    })
+
+
+@app.route('/api/surgeries/column-verify/undo', methods=['POST'])
+@require_admin
+def undo_column_verify():
+    """FEAT-401: Atomically restore previousSnapshot for a batchId or list of surgeryIds."""
+    body = request.get_json(force=True, silent=True) or {}
+    batch_id = str(body.get('batchId') or '').strip()
+    raw_ids = body.get('surgeryIds') or []
+    target_ids = set()
+    if isinstance(raw_ids, list):
+        for item in raw_ids:
+            try:
+                sid = int(item)
+                if sid > 0:
+                    target_ids.add(sid)
+            except (TypeError, ValueError):
+                continue
+    if not batch_id and not target_ids:
+        return jsonify({'error': 'Cần cung cấp batchId hoặc danh sách surgeryIds.'}), 400
+
+    user_obj = getattr(request, '_user', {}) or {}
+    username = str(user_obj.get('sub') or 'admin')
+    cv_fields = ('dvktEntryId', 'dvktCode', 'dvktOfficialName', 'procedureClass', 'dvktOutsideReason', 'columnVerification')
+
+    _ensure_data_dir()
+    restored_ids = []
+    with _data_lock:
+        with open(DATA_FILE, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        surgs = data.get('surgeries') or []
+
+        for s in surgs:
+            if not isinstance(s, dict):
+                continue
+            sid = s.get('id')
+            cv = s.get('columnVerification')
+            if not isinstance(cv, dict) or 'previousSnapshot' not in cv:
+                continue
+            match_batch = bool(batch_id and str(cv.get('batchId') or '') == batch_id)
+            match_id = sid in target_ids
+            if not (match_batch or match_id):
+                continue
+            prev_snap = cv.get('previousSnapshot')
+            if not isinstance(prev_snap, dict):
+                continue
+            for k in cv_fields:
+                val = prev_snap.get(k)
+                if val is None:
+                    s.pop(k, None)
+                else:
+                    s[k] = copy.deepcopy(val)
+            restored_ids.append(sid)
+
+        revs = data.setdefault('_revisions', {})
+        new_rev = int(revs.get('surgeries', 1) or 1)
+        if restored_ids:
+            new_rev += 1
+            revs['surgeries'] = new_rev
+            dlog = data.setdefault('_surgeryDeltaLog', [])
+            if isinstance(dlog, list):
+                dlog.append({'rev': new_rev, 'u': restored_ids, 'd': []})
+                if len(dlog) > 200:
+                    del dlog[:-200]
+            data['_lastModified'] = datetime.now().isoformat()
+            tmp = DATA_FILE + '.tmp'
+            with open(tmp, 'w', encoding='utf-8') as wf:
+                json.dump(data, wf, ensure_ascii=False, separators=(',', ':'))
+                wf.flush()
+                os.fsync(wf.fileno())
+            os.chmod(tmp, 0o644)
+            os.replace(tmp, DATA_FILE)
+
+    audit_log(username, 'surgeries.column_verify.undo', {
+        'batchId': batch_id,
+        'restoredCount': len(restored_ids),
+    })
+    return jsonify({
+        'ok': True,
+        'restoredCount': len(restored_ids),
+        'surgeriesRevision': new_rev,
+    })
+
+
 @app.route('/api/data/delta', methods=['GET'])
 @require_auth
 def get_data_delta():

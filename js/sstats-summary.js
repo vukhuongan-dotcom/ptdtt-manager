@@ -443,6 +443,7 @@
         if (rankBucket === 'PT-II') return 'ii';
         if (rankBucket === 'PT-III') return 'iii';
         if (rankBucket === 'NSTH') return 'nsth';
+        if (rankBucket === 'Ngoài danh mục') return 'outside';
         return 'unclassified';
     },
 
@@ -453,6 +454,7 @@
         if (s === 'PT-II' || s === 'II') return 'PT-II';
         if (s === 'PT-III' || s === 'III') return 'PT-III';
         if (s === 'NSTH') return 'NSTH';
+        if (s === 'NGOÀI DANH MỤC' || s === 'OUTSIDE_CATALOG') return 'Ngoài danh mục';
         return 'Chưa xếp loại';
     },
 
@@ -490,9 +492,9 @@
         let dvktEntryId = String(s.dvktEntryId || s.clinicalClassification?.procedureClass?.confirmedCatalogEntryId || '').trim();
         if (dvktEntryId.toUpperCase() === 'OUTSIDE_CATALOG') {
             return {
-                rankBucket: 'Chưa xếp loại',
+                rankBucket: 'Ngoài danh mục',
                 dvktCode: '',
-                dvktOfficialName: '',
+                dvktOfficialName: String(s.dvktOutsideReason || 'Ngoài danh mục BVBD').trim(),
                 dvktEntryId: 'OUTSIDE_CATALOG'
             };
         }
@@ -689,8 +691,10 @@
                             ${allCol.deptRows.map(r => {
                                 const slug = this._rankSlug(r.rank);
                                 const pctClamped = Math.max(0, Math.min(100, Number(r.pct) || 0));
+                                const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+                                const showVerifyCta = (r.rank === 'Chưa xếp loại' && r.total > 0 && sess && sess.isAdmin && this.COLUMN_VERIFY_ENABLED);
                                 return `<tr>
-                                    <td><span class="sstats-rank-pill is-${esc(slug)}">${esc(r.rank)}</span></td>
+                                    <td><span class="sstats-rank-pill is-${esc(slug)}">${esc(r.rank)}</span>${showVerifyCta ? ` <button type="button" id="sstats-colrank-verify-cta" class="sstats-colrank-verify-btn" onclick="SurgeryStatsPage.setActiveTab('column_verify')">Xác minh ngay →</button>` : ''}</td>
                                     <td class="sstats-td-num">${r.total > 0 ? `<button type="button" class="sstats-colrank-num-btn" onclick="SurgeryStatsPage.openColumnRankDrilldown('${jsArg(r.rank)}','all')">${r.total}</button>` : '0'}</td>
                                     <td class="sstats-td-num">
                                         <div class="sstats-pct-bar-cell">
@@ -908,7 +912,7 @@
 
         const buckets = Array.isArray(this.COLUMN_RANK_BUCKETS)
             ? [...this.COLUMN_RANK_BUCKETS]
-            : ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'NSTH', 'Chưa xếp loại'];
+            : ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'NSTH', 'Ngoài danh mục', 'Chưa xếp loại'];
         const typeKeys = ['chuongtrinh', 'yeucau', 'bankhan', 'robot'];
         const approachKeys = ['mo', 'noisoi', 'robot', 'nsth'];
 

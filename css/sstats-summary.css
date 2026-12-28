@@ -746,3 +746,39 @@
     max-height: none;
   }
 }
+/* FEAT-401: Ngoài danh mục pill/bar & quick CTA */
+.sstats-rank-pill.is-outside {
+  background: var(--ds-info-bg);
+  color: var(--ds-info-text);
+  border: 1px solid var(--ds-info-border);
+}
+.sstats-rank-fill.is-outside {
+  background: var(--ds-info-border);
+}
+.sstats-colrank-verify-btn {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--ds-radius-pill);
+  border: 1px solid var(--ds-accent-primary);
+  background: var(--ds-accent-primary-soft);
+  color: var(--ds-text-heading);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sstats-colrank-verify-btn:hover {
+  background: var(--ds-accent-primary);
+  color: var(--ds-text-inverse);
+}
+@media (max-width: 768px) {
+  .sstats-colrank-verify-btn {
+    min-height: 36px;
+    margin-top: 4px;
+    margin-left: 0;
+  }
+}

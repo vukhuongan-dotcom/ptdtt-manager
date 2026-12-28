@@ -1,5 +1,5 @@
 // ===== SERVICE WORKER — PTDTT Manager PWA (Smart SW v1) =====
-const CACHE_VERSION = '2612281541';
+const CACHE_VERSION = '2612281805';
 const CACHE_NAME = 'ptdtt-v' + CACHE_VERSION;
 const SW_PROTOCOL = 'ptdtt-smart-sw-v1';
 
@@ -49,6 +49,7 @@ const VERSIONED_LAZY_PATHS = new Set([
     '/js/sstats-doctor.js',
     '/js/sstats-summary.js',
     '/js/sstats-disease.js',
+    '/js/sstats-column-verify.js',
     '/js/rooms.js',
     '/js/reports.js',
     '/js/research.js',
