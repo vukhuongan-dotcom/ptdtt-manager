@@ -5611,17 +5611,27 @@
       "id": "STD-MO-09",
       "label": "Cắt đốt sùi mào gà ống hậu môn",
       "approachGroup": "mo",
-      "dvktEntryId": "MO-153",
+      "dvktEntryId": "MO-154",
       "diagKeywords": [
         "condyloma",
         "condylome",
+        "comdyloma",
+        "condylom",
         "sui mao ga",
+        "u sui hau mon",
+        "sui hau mon",
         "u nhu ong hau mon"
       ],
       "methodKeywords": [
         "condyloma",
         "condylome",
+        "comdyloma",
+        "condylom",
         "sui mao ga",
+        "u sui",
+        "dot sui",
+        "khoi sui",
+        "sui hau mon",
         "u nhu ong hau mon",
         "cat dot"
       ]

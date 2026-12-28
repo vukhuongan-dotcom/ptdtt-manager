@@ -2033,6 +2033,7 @@ const SurgeryPage = {
             .replace(/\blar\b/g, 'cat truoc thap')
             .replace(/\btvb\b/g, 'thoat vi ben')
             .replace(/\bdtdt\b/g, 'dai truc trang')
+            .replace(/\b(comdyloma|condiloma|condylom|condylome)\b/g, 'condyloma')
             .replace(/\s+/g, ' ')
             .trim();
         return s;

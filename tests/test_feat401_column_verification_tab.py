@@ -349,6 +349,21 @@ class TestFeat401ColumnVerificationTab(unittest.TestCase):
             page.click("#sstats-cv-q-batch")
             page.wait_for_selector(".sstats-cv-approve-one", timeout=10000)
 
+            # FEAT-403: Condyloma / u sui variants must all suggest MO-154 (PT-II, CA0888) as top #1
+            cond_top1 = page.evaluate("""() => {
+                const cases = [
+                    ['Phẫu thuật cắt đốt condyloma hậu môn', 'Condyloma hậu môn'],
+                    ['Phẫu thuật cắt u nhú ống hậu môn (condylome)', 'Condyloma hậu môn'],
+                    ['Cắt đốt Comdyloma', 'Comdyloma hậu môn'],
+                    ['Phẫu thuật đốt sùi hậu môn', 'Condyloma hậu môn'],
+                ];
+                return cases.map(([m, d]) => {
+                    const top = SurgeryPage._suggestTopStandardDvktScored(m, d, 'mo', 1);
+                    return top && top[0] && top[0].entry ? top[0].entry.catalogEntryId : null;
+                });
+            }""")
+            self.assertEqual(cond_top1, ["MO-154", "MO-154", "MO-154", "MO-154"])
+
             # Toggle COLUMN_VERIFY_ENABLED = false hides tab & falls back cleanly
             page.evaluate("() => { SurgeryStatsPage.COLUMN_VERIFY_ENABLED = false; App.renderCurrentPage(); }")
             page.wait_for_timeout(200)
