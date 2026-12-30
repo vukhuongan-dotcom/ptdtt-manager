@@ -150,7 +150,7 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Cập nhật lịch cố định Phòng khám K001 Thứ 2 nguyên ngày (Sáng + Chiều) cho BS. Trịnh Hoàng Minh Đức từ tuần 04/01/2027 (`[FEAT-407]`, build `v2612301000`).
+- Cập nhật lịch cố định Phòng khám K001 Thứ 2 nguyên ngày (Sáng + Chiều) cho BS. Trịnh Hoàng Minh Đức từ tuần 04/01/2027 (`[FEAT-407]`, commit `23bc3c2`, build `v2612301000`).
 - Đồng bộ bộ lọc nhanh Ca của tôi / Robot / Yêu cầu lên số đếm từng ngày T2–CN, tổng tuần và nút Ca của tôi Desktop trên Lịch mổ tuần (`[FEAT-406]`, commit `0be9a45`, build `v2612300805`).
 - Chuẩn hóa quy tắc gợi ý và đồng bộ các cụm đóng hồi tràng sang MO-074 (Cắt đoạn ruột non, lập lại lưu thông) (`[FEAT-404]`, commit `7b83e49`, build `v2612290145`).
 - Chuẩn hóa quy tắc gợi ý và đồng bộ các cụm condyloma sang MO-154 (Cắt u lành tính ống hậu môn) (`[FEAT-403]`, commit `c6da683`, build `v2612290135`).
