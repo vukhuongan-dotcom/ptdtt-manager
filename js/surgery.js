@@ -311,7 +311,24 @@ const SurgeryPage = {
         return all.filter(s => s && !s.isTestSandboxCase && weekDates.includes(s.date));
     },
 
-    getFilteredSurgeries(dateStr = null) {
+    _matchesQuickFilter(s, quickFilter = this._mobileQuickFilter, sessionStaffId = null) {
+        const q = quickFilter || 'all';
+        if (q === 'all') return true;
+        if (q === 'mine') {
+            const sid = Number(sessionStaffId != null ? sessionStaffId : (typeof Auth !== 'undefined' && Auth.getSession ? Auth.getSession()?.staffId : 0)) || 0;
+            if (!sid) return false;
+            return [s.mainSurgeon, s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4].some(id => Number(id) === sid);
+        }
+        if (q === 'robot') {
+            return s.surgeryType === 'robot' || s.approachType === 'robot' || Boolean(s.robotCaseId);
+        }
+        if (q === 'yeucau') {
+            return s.surgeryType === 'yeucau';
+        }
+        return true;
+    },
+
+    getFilteredSurgeries(dateStr = null, opts = {}) {
         let list = this.getSurgeries();
         if (dateStr) {
             list = list.filter(s => s.date === dateStr);
@@ -322,6 +339,10 @@ const SurgeryPage = {
         }
         if (this._filterType && this._filterType !== 'all') {
             list = list.filter(s => s.surgeryType === this._filterType);
+        }
+        if (!(opts && opts.ignoreQuickFilter) && this._mobileQuickFilter && this._mobileQuickFilter !== 'all') {
+            const sessionStaffId = Number((typeof Auth !== 'undefined' && Auth.getSession ? Auth.getSession()?.staffId : 0) || 0);
+            list = list.filter(s => this._matchesQuickFilter(s, this._mobileQuickFilter, sessionStaffId));
         }
         return list;
     },
@@ -347,12 +368,18 @@ const SurgeryPage = {
 
     setDoctorFilter(docId) {
         this._filterDoctor = docId;
+        if (docId && docId !== 'all' && this._mobileQuickFilter === 'mine') {
+            this._mobileQuickFilter = 'all';
+        }
         if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         App.renderCurrentPage();
     },
 
     setTypeFilter(typeKey) {
         this._filterType = typeKey;
+        if (typeKey && typeKey !== 'all' && (this._mobileQuickFilter === 'robot' || this._mobileQuickFilter === 'yeucau')) {
+            this._mobileQuickFilter = 'all';
+        }
         if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         App.renderCurrentPage();
     },
@@ -368,9 +395,19 @@ const SurgeryPage = {
     },
 
     setMobileQuickFilter(q) {
-        this._mobileQuickFilter = q || 'all';
+        const nextQ = q || 'all';
+        this._mobileQuickFilter = nextQ;
+        if (nextQ === 'mine') {
+            this._filterDoctor = 'all';
+        } else if (nextQ === 'robot' || nextQ === 'yeucau') {
+            this._filterType = 'all';
+        }
         if (typeof Telemetry !== 'undefined') Telemetry.track('filter_use', 'filter_surgery');
         App.renderCurrentPage();
+    },
+
+    toggleMyCasesFilter() {
+        this.setMobileQuickFilter(this._mobileQuickFilter === 'mine' ? 'all' : 'mine');
     },
 
     getActiveMobileFilterCount() {
@@ -405,6 +442,7 @@ const SurgeryPage = {
         // Stats (using filtered collection)
         const totalCases = filteredSurgeries.length;
         const totalUnfiltered = surgeries.length;
+        const isFiltered = this._filterDoctor !== 'all' || this._filterType !== 'all' || this._mobileQuickFilter !== 'all';
         const todayCases = filteredSurgeries.filter(s => s.date === todayStr).length;
         const overColCount = filteredSurgeries.filter(s => this.evaluateCaseColumnStatus(s).isOverColumn).length;
 
@@ -463,6 +501,7 @@ const SurgeryPage = {
                 </button>
             </div>
             <div class="surgery-filters-bar">
+                <button type="button" id="surg-desktop-mine-btn" class="btn btn-secondary btn-sm surg-mine-toggle-btn ${this._mobileQuickFilter === 'mine' ? 'active' : ''}" aria-pressed="${this._mobileQuickFilter === 'mine' ? 'true' : 'false'}" onclick="SurgeryPage.toggleMyCasesFilter()" aria-label="Lọc nhanh các ca mổ của tôi (mổ chính và phụ mổ)">${this._ico('user', 14)} Ca của tôi</button>
                 <div class="surgery-filter-group">
                     <label class="surgery-filter-label" for="surg-filter-doc">${this._ico('search', 14)} BS mổ chính:</label>
                     <select id="surg-filter-doc" class="form-select form-select-sm surgery-filter-select" onchange="SurgeryPage.setDoctorFilter(this.value)" aria-label="Lọc theo bác sĩ mổ chính">
@@ -516,7 +555,7 @@ const SurgeryPage = {
                     { key: 'yeucau', label: `${this._ico('sparkles', 14)} Yêu cầu` }
                 ].map(q => `<button type="button" class="surg-qfilter-pill ${this._mobileQuickFilter === q.key ? 'active' : ''}" data-surg-qfilter="${q.key}" onclick="SurgeryPage.setMobileQuickFilter('${q.key}')">${q.label}</button>`).join('')}
                 <button type="button" id="surg-mobile-summary-toggle" class="surg-qfilter-pill surg-summary-pill-btn" onclick="SurgeryPage.openMobileSummarySheet()" aria-label="Xem thống kê tổng tuần và chú giải vượt cột">
-                    ${this._ico('bar-chart', 14)} Tuần: ${totalCases} ca
+                    ${this._ico('bar-chart', 14)} Tuần: ${totalCases}${isFiltered ? `/${totalUnfiltered}` : ''} ca
                 </button>
                 ${overColCount > 0 ? `<button type="button" id="surg-mobile-overcol-pill" class="surg-qfilter-pill surg-overcol-count-pill" onclick="SurgeryPage.openMobileSummarySheet()" aria-label="${overColCount} ca vượt cột — mở tổng kết và chú giải">
                     <span class="surg-overcol-badge is-legend" aria-hidden="true">!</span> ${overColCount} ca vượt cột
@@ -551,8 +590,8 @@ const SurgeryPage = {
                 }).join('')}
                 <span class="surg-sum-divider" aria-hidden="true"></span>
                 <div class="surgery-summary-chip surgery-summary-total">
-                    <span class="surgery-summary-label"><strong>${this._filterDoctor !== 'all' || this._filterType !== 'all' ? 'Tổng đã lọc' : 'Tổng tuần'}</strong></span>
-                    <span class="surgery-summary-count"><strong>${totalCases}</strong>${(this._filterDoctor !== 'all' || this._filterType !== 'all') ? `<span style="font-size:0.7rem;font-weight:400;opacity:0.75;margin-left:3px;">/${totalUnfiltered}</span>` : ''}</span>
+                    <span class="surgery-summary-label"><strong>${isFiltered ? 'Tổng đã lọc' : 'Tổng tuần'}</strong></span>
+                    <span class="surgery-summary-count"><strong>${totalCases}</strong>${isFiltered ? `<span style="font-size:0.7rem;font-weight:400;opacity:0.75;margin-left:3px;">/${totalUnfiltered}</span>` : ''}</span>
                 </div>
             </div>
             <div class="surg-legend-bar">
@@ -571,21 +610,8 @@ const SurgeryPage = {
         <div class="surgery-mobile-day-view ${this._mobileViewMode === 'day' ? 'active' : ''}">
             ${(() => {
                 const selDateObj = weekDates.find(d => this.dateStr(d) === selectedDayStr) || weekDates[0];
-                const sessionStaffId = Number(Auth.getSession()?.staffId || 0);
-                const rawDaySurgeries = sortSurgeries(this.getFilteredSurgeries(selectedDayStr), selDateObj);
-                const daySurgeries = rawDaySurgeries.filter(s => {
-                    if (this._mobileQuickFilter === 'mine') {
-                        if (!sessionStaffId) return false;
-                        return [s.mainSurgeon, s.assistSurgeon1, s.assistSurgeon2, s.assistSurgeon3, s.assistSurgeon4].some(id => Number(id) === sessionStaffId);
-                    }
-                    if (this._mobileQuickFilter === 'robot') {
-                        return s.surgeryType === 'robot' || s.approachType === 'robot' || Boolean(s.robotCaseId);
-                    }
-                    if (this._mobileQuickFilter === 'yeucau') {
-                        return s.surgeryType === 'yeucau';
-                    }
-                    return true;
-                });
+                const rawDaySurgeries = this.getFilteredSurgeries(selectedDayStr, { ignoreQuickFilter: true });
+                const daySurgeries = sortSurgeries(this.getFilteredSurgeries(selectedDayStr), selDateObj);
                 const dayNameLong = ['Chủ nhật', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'][selDateObj.getDay()];
                 return `
                 <div class="surg-day-focus-card card">
@@ -6876,7 +6902,7 @@ const SurgeryPage = {
         const filteredSurgeries = this.getFilteredSurgeries();
         const totalCases = filteredSurgeries.length;
         const totalUnfiltered = surgeries.length;
-        const isFiltered = this._filterDoctor !== 'all' || this._filterType !== 'all';
+        const isFiltered = this._filterDoctor !== 'all' || this._filterType !== 'all' || this._mobileQuickFilter !== 'all';
         const approachChips = [
             { key: 'mo', label: 'Mổ mở', color: Utils.cssVar('--surgery-mo') || '#A90042' },
             { key: 'noisoi', label: 'Nội soi', color: Utils.cssVar('--surgery-noisoi') || '#34A357' },

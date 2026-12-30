@@ -303,3 +303,20 @@
   min-width: 44px;
   max-width: 44px;
 }
+
+.surg-mine-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.surg-mine-toggle-btn.active {
+  background: var(--ds-accent-primary);
+  border-color: var(--ds-accent-primary);
+  color: var(--ds-text-inverse);
+}
+.surg-mine-toggle-btn.active:hover {
+  background: var(--ds-accent-primary-hover);
+  border-color: var(--ds-accent-primary-hover);
+  color: var(--ds-text-inverse);
+}
