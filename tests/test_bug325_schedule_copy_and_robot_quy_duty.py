@@ -377,6 +377,10 @@ class Bug325ScheduleCopyAndRobotQuyDutyTest(unittest.TestCase):
                     wk1_sa_T6: SchedulePage.getDefaultCellVal('sieuAm', 'T6_0', wk1),
                     wk1_b020_T2: SchedulePage.getDefaultCellVal('pkB020', 'T2_0', wk1),
                     wk1_k001_T6: SchedulePage.getDefaultCellVal('pkK001', 'T6_0', wk1),
+                    pre_2027_k001_T2_0: SchedulePage.getDefaultCellVal('pkK001', 'T2_0', '2026-12-28'),
+                    k001_2027_T2_0: SchedulePage.getDefaultCellVal('pkK001', 'T2_0', '2027-01-04'),
+                    k001_2027_T2_1: SchedulePage.getDefaultCellVal('pkK001', 'T2_1', '2027-01-04'),
+                    k001_2027_T6_0: SchedulePage.getDefaultCellVal('pkK001', 'T6_0', '2027-01-04'),
                     pre_T5: SchedulePage.getDefaultCellVal('trucKhoa', 'T5_0', '2026-10-19'),
                     pre_T6: SchedulePage.getDefaultCellVal('trucKhoa', 'T6_0', '2026-10-19'),
                     pre_b020_T2: SchedulePage.getDefaultCellVal('pkB020', 'T2_0', '2026-10-19'),
@@ -394,6 +398,10 @@ class Bug325ScheduleCopyAndRobotQuyDutyTest(unittest.TestCase):
             self.assertEqual(res["wk1_sa_T6"], 8)
             self.assertEqual(res["wk1_b020_T2"], 8)
             self.assertEqual(res["wk1_k001_T6"], 7)
+            self.assertEqual(res["pre_2027_k001_T2_0"], 2)   # Legacy before 04/01/2027 preserved
+            self.assertEqual(res["k001_2027_T2_0"], 9)       # FEAT-407: BS Minh Đức K001 T2 morning
+            self.assertEqual(res["k001_2027_T2_1"], 9)       # FEAT-407: BS Minh Đức K001 T2 afternoon
+            self.assertEqual(res["k001_2027_T6_0"], 7)       # Friday stays BS Vĩnh Phú
             self.assertEqual(res["pre_T5"], 8)   # Legacy before 26/10 preserved
             self.assertEqual(res["pre_T6"], 7)
             self.assertEqual(res["pre_b020_T2"], 7)

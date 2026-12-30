@@ -409,6 +409,7 @@ const SchedulePage = {
         const tkT6 = isPostOct26 ? 8 : 7;     // >= 2026-10-26: BS Quy (8) trực T6; trước đó: BS Vĩnh Phú (7)
         const pkB020T2 = isPostOct26 ? 8 : 7; // >= 2026-10-26: BS Quy (8) khám B020 T2
         const pkK001T6 = isPostOct26 ? 7 : 8; // >= 2026-10-26: BS Vĩnh Phú (7) khám K001 T6
+        const pkK001T2Morning = (wk && wk >= '2027-01-04') ? 9 : 2; // >= 2027-01-04: BS Minh Đức (9) khám K001 T2 nguyên ngày
 
         const fixed = {
             trucKhoa: { T5_0: tkT5, T6_0: tkT6 },
@@ -421,7 +422,7 @@ const SchedulePage = {
                 T6_0: 6, T6_1: 6
             },
             pkB020: { T2_0: pkB020T2, T2_1: pkB020T2, T3_0: 2 },
-            pkK001: { T2_0: 2, T2_1: 9, T6_0: pkK001T6, T6_1: pkK001T6 },
+            pkK001: { T2_0: pkK001T2Morning, T2_1: 9, T6_0: pkK001T6, T6_1: pkK001T6 },
         };
 
         if (wk >= '2026-08-03') {
