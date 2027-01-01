@@ -1,0 +1,318 @@
+{
+  "schema_version": "1.0.0",
+  "effective_date": "2027-01-01",
+  "department": "Khoa Phẫu thuật Đại trực tràng — Bệnh viện Bình Dân",
+  "total_rooms": 11,
+  "total_beds": 75,
+  "max_concurrent_rows_per_bed": 2,
+  "zero_phi_statement": "Danh mục cấu hình tĩnh và chỉ số tổng hợp, tuyệt đối không chứa thông tin định danh người bệnh.",
+  "clusters": [
+    {
+      "id": "C1",
+      "name": "Cụm 1 (706–710)",
+      "service_group": "Phòng thường BHYT",
+      "service_price_vnd": [273800, 286700, 320700, 364400, 400400],
+      "capacity": 45,
+      "rooms": ["706", "707", "708", "709", "710"],
+      "over_capacity_cluster_days_baseline": 83,
+      "residual_vnd_baseline": 115468985
+    },
+    {
+      "id": "C2",
+      "name": "Cụm 2 (705 + 718)",
+      "service_group": "Phòng dịch vụ 580k–650k",
+      "service_price_vnd": [580000, 650000],
+      "capacity": 15,
+      "rooms": ["705", "718"],
+      "over_capacity_cluster_days_baseline": 19,
+      "residual_vnd_baseline": 6958710
+    },
+    {
+      "id": "C3",
+      "name": "Cụm 3 (711)",
+      "service_group": "Phòng dịch vụ 800k–820k",
+      "service_price_vnd": [800000, 820000],
+      "capacity": 4,
+      "rooms": ["711"],
+      "over_capacity_cluster_days_baseline": 6,
+      "residual_vnd_baseline": 812780
+    },
+    {
+      "id": "C4",
+      "name": "Cụm 4 (712)",
+      "service_group": "Phòng dịch vụ 700k–720k",
+      "service_price_vnd": [700000, 720000],
+      "capacity": 5,
+      "rooms": ["712"],
+      "over_capacity_cluster_days_baseline": 38,
+      "residual_vnd_baseline": 8566060
+    },
+    {
+      "id": "C5",
+      "name": "Cụm 5 (712A + 719)",
+      "service_group": "Phòng dịch vụ 950k",
+      "service_price_vnd": [950000],
+      "capacity": 6,
+      "rooms": ["712A", "719"],
+      "over_capacity_cluster_days_baseline": 9,
+      "residual_vnd_baseline": 1069835
+    }
+  ],
+  "rooms": [
+    {
+      "room": "718",
+      "pod": 1,
+      "cluster_id": "C2",
+      "bed_prefix": "B.7.18",
+      "bed_count": 8,
+      "valid_beds": [
+        "B.7.18.1",
+        "B.7.18.2",
+        "B.7.18.3",
+        "B.7.18.4",
+        "B.7.18.5",
+        "B.7.18.6",
+        "B.7.18.7",
+        "B.7.18.8"
+      ]
+    },
+    {
+      "room": "707",
+      "pod": 1,
+      "cluster_id": "C1",
+      "bed_prefix": "B.7.07",
+      "bed_count": 9,
+      "valid_beds": [
+        "B.7.07.1",
+        "B.7.07.2",
+        "B.7.07.3",
+        "B.7.07.4",
+        "B.7.07.5",
+        "B.7.07.6",
+        "B.7.07.7",
+        "B.7.07.8",
+        "B.7.07.9"
+      ]
+    },
+    {
+      "room": "705",
+      "pod": 2,
+      "cluster_id": "C2",
+      "bed_prefix": "B.7.05",
+      "bed_count": 7,
+      "valid_beds": [
+        "B.7.05.1",
+        "B.7.05.2",
+        "B.7.05.3",
+        "B.7.05.4",
+        "B.7.05.5",
+        "B.7.05.6",
+        "B.7.05.7"
+      ]
+    },
+    {
+      "room": "706",
+      "pod": 2,
+      "cluster_id": "C1",
+      "bed_prefix": "B.7.06",
+      "bed_count": 9,
+      "valid_beds": [
+        "B.7.06.1",
+        "B.7.06.2",
+        "B.7.06.3",
+        "B.7.06.4",
+        "B.7.06.5",
+        "B.7.06.6",
+        "B.7.06.7",
+        "B.7.06.8",
+        "B.7.06.9"
+      ]
+    },
+    {
+      "room": "711",
+      "pod": 2,
+      "cluster_id": "C3",
+      "bed_prefix": "B.7.11",
+      "bed_count": 4,
+      "valid_beds": [
+        "B.7.11.1",
+        "B.7.11.2",
+        "B.7.11.3",
+        "B.7.11.4"
+      ]
+    },
+    {
+      "room": "712",
+      "pod": 2,
+      "cluster_id": "C4",
+      "bed_prefix": "B.7.12",
+      "bed_count": 5,
+      "valid_beds": [
+        "B.7.12.1",
+        "B.7.12.2",
+        "B.7.12.3",
+        "B.7.12.4",
+        "B.7.12.5"
+      ]
+    },
+    {
+      "room": "712A",
+      "pod": 2,
+      "cluster_id": "C5",
+      "bed_prefix": "B.7.12A",
+      "bed_count": 3,
+      "valid_beds": [
+        "B.7.12A.1",
+        "B.7.12A.2",
+        "B.7.12A.3"
+      ]
+    },
+    {
+      "room": "719",
+      "pod": 2,
+      "cluster_id": "C5",
+      "bed_prefix": "B.7.19",
+      "bed_count": 3,
+      "valid_beds": [
+        "B.7.19.1",
+        "B.7.19.2",
+        "B.7.19.3"
+      ]
+    },
+    {
+      "room": "708",
+      "pod": 3,
+      "cluster_id": "C1",
+      "bed_prefix": "B.7.08",
+      "bed_count": 9,
+      "valid_beds": [
+        "B.7.08.1",
+        "B.7.08.2",
+        "B.7.08.3",
+        "B.7.08.4",
+        "B.7.08.5",
+        "B.7.08.6",
+        "B.7.08.7",
+        "B.7.08.8",
+        "B.7.08.9"
+      ]
+    },
+    {
+      "room": "709",
+      "pod": 3,
+      "cluster_id": "C1",
+      "bed_prefix": "B.7.09",
+      "bed_count": 9,
+      "valid_beds": [
+        "B.7.09.1",
+        "B.7.09.2",
+        "B.7.09.3",
+        "B.7.09.4",
+        "B.7.09.5",
+        "B.7.09.6",
+        "B.7.09.7",
+        "B.7.09.8",
+        "B.7.09.9"
+      ]
+    },
+    {
+      "room": "710",
+      "pod": 3,
+      "cluster_id": "C1",
+      "bed_prefix": "B.7.10",
+      "bed_count": 9,
+      "valid_beds": [
+        "B.7.10.1",
+        "B.7.10.2",
+        "B.7.10.3",
+        "B.7.10.4",
+        "B.7.10.5",
+        "B.7.10.6",
+        "B.7.10.7",
+        "B.7.10.8",
+        "B.7.10.9"
+      ]
+    }
+  ],
+  "forbidden_bed_examples": [
+    "B.7.05.8",
+    "B.7.05.9",
+    "B.7.07.10",
+    "B.7.11.5",
+    "B.7.18.9",
+    "B.705.1",
+    "B.706.4",
+    "B.709.3",
+    "B.709.7",
+    "B.710.7",
+    "B.712.3"
+  ],
+  "bhyt_tariffs": [
+    {"ma_anh_xa": "K22.NG1", "unit_price_vnd": 400400, "solo_priority_rank": 1, "penalty_w2_80pct": 160160, "penalty_w2_100pct": 200200},
+    {"ma_anh_xa": "K22.NG2", "unit_price_vnd": 364400, "solo_priority_rank": 2, "penalty_w2_80pct": 145760, "penalty_w2_100pct": 182200},
+    {"ma_anh_xa": "K22.NG3", "unit_price_vnd": 320700, "solo_priority_rank": 3, "penalty_w2_80pct": 128280, "penalty_w2_100pct": 160350},
+    {"ma_anh_xa": "K22.NG4", "unit_price_vnd": 286700, "solo_priority_rank": 4, "penalty_w2_80pct": 114680, "penalty_w2_100pct": 143350},
+    {"ma_anh_xa": "K22.NO2", "unit_price_vnd": 273800, "solo_priority_rank": 5, "penalty_w2_80pct": 109520, "penalty_w2_100pct": 136900}
+  ],
+  "benefit_levels": [
+    {"ma_quyen_loi": "1,2,5", "rate": 1.0, "label": "Hưởng 100%"},
+    {"ma_quyen_loi": "3", "rate": 0.95, "label": "Hưởng 95%"},
+    {"ma_quyen_loi": "4", "rate": 0.8, "label": "Hưởng 80%"}
+  ],
+  "deduction_rules": {
+    "count_key": "COUNTIFS(AC, O, C) — cùng mã giường (AC), cùng ngày viện phí (O), cùng khoa phòng (C)",
+    "short_stay_exemption": "R <= 1 ngày (4 giờ đến dưới 24 giờ): bảo hiểm không trừ (nhưng vẫn cộng vào W của giường đó nếu ghép chung ca R > 1)",
+    "cases": [
+      {"w": 1, "condition": "Độc lập (AE = 1 hoặc 0.5)", "deduction_formula": "0", "note": "KHÔNG TRÙNG"},
+      {"w": 2, "condition": "AE = 0.5 (cặp 0.5 + 0.5)", "deduction_formula": "0", "note": "KHÔNG TRÙNG"},
+      {"w": 2, "condition": "R > 1 và AE = 1", "deduction_formula": "0.5 * AG * AL", "note": "Trừ 50% ca cả ngày"},
+      {"w": 3, "condition": "R > 1 (kể cả AE = 0.5)", "deduction_formula": "(AE * AG * AL) - (0.33 * AE * AG * AL)", "note": "Trừ 67% tất cả"},
+      {"w": 4, "condition": "W >= 4 và R > 1", "deduction_formula": "(AE * AG * AL) - ((1 / W) * AE * AG * AL)", "note": "Trừ từ 75% đến 93.3%"}
+    ]
+  },
+  "baseline_metrics_2025_12_to_2026_09": {
+    "date_range": "15/12/2025 – 29/09/2026",
+    "total_rows": 20265,
+    "total_cluster_days": 1372,
+    "raw_his_trung_rows": 10566,
+    "raw_his_trung_vnd": 1650063573,
+    "bed_dot_1_trung_rows": 5822,
+    "bed_dot_1_vnd": 946570356,
+    "bed_dot_1_share_pct": 57.4,
+    "raw_w_ge_5_trung_rows": 3331,
+    "raw_w_ge_5_vnd": 588809661,
+    "raw_w2_full_plus_half_beds": 834,
+    "raw_w2_full_plus_full_beds": 1237,
+    "invalid_manual_syntax_rows": 34,
+    "pre_opt_manual_trung_rows": 7719,
+    "pre_opt_manual_vnd": 1200007191,
+    "post_opt_changed_rows": 7755,
+    "post_opt_trung_rows": 1171,
+    "post_opt_vnd": 132876370,
+    "reduction_vs_manual_vnd": 1067130821,
+    "reduction_vs_manual_pct": 88.9,
+    "reduction_vs_raw_his_pct": 91.9,
+    "post_opt_max_w": 2,
+    "feasible_cluster_days": 1217,
+    "over_capacity_cluster_days": 155,
+    "over_capacity_calendar_days": 109,
+    "total_shortage_bed_days": 628,
+    "peak_months": ["05", "06", "07", "08"],
+    "peak_months_over_capacity_days": 104,
+    "peak_months_residual_vnd": 101973370,
+    "peak_day": "30/06/2026",
+    "peak_day_cluster": "C1",
+    "peak_day_shortage_beds": 19
+  },
+  "clinical_workflow_5_steps": [
+    "Bước 1 — Chọn đúng cụm phòng theo dịch vụ đăng ký và kiểm tra đúng định dạng trong 75 mã giường vật lý chuẩn.",
+    "Bước 2 — Rải đều từ cuối dãy (.9, .8, .7 ngược lên), ưu tiên chọn giường hoàn toàn trống (W = 0), tránh bấm mặc định giường .1.",
+    "Bước 3 — Ghép chuẩn cặp 2 ca nửa ngày (0,5 + 0,5) trong cùng cụm để đạt 0 đồng xuất toán; không ghép ca 0,5 vào ca cả ngày (1) khi còn giường trống.",
+    "Bước 4 — Khi cụm quá tải thật: khóa cứng W <= 2 (cấm W >= 3); giữ độc lập W = 1 cho ca đơn giá cao (K22.NG1, K22.NG2, K22.NG3) và mức hưởng 100%; chỉ ghép ở K22.NO2 (ưu tiên thẻ 80%, ghép 1 + 0,5); báo Ban Chủ nhiệm Khoa.",
+    "Bước 5 — Rà soát tại 3 thời điểm chốt: cuối ngày nhận bệnh, trước 11 giờ ngày xuất viện và cuối tuần/cuối tháng trước khi chốt bảng kê chuyển Phòng Tài chính Kế toán."
+  ],
+  "drive_folders_zero_phi": {
+    "reports_analysis": "https://drive.google.com/drive/folders/1dIGXCWmF36XEypmCMeqB4kWmyZQ7NEaC",
+    "guidelines_cheatsheet": "https://drive.google.com/drive/folders/1FGrrd2EIKn83WWdMpOCBUXioB7BnUH7w"
+  }
+}

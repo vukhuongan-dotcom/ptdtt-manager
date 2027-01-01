@@ -25,6 +25,7 @@ venv/
 data/*
 !data/procedure_catalog_2026_v1.json
 !data/disease_taxonomy_2026.json
+!data/bed_clusters_bhyt_2026.json
 data_backups/
 data/snapshots/
 *.sqlite
