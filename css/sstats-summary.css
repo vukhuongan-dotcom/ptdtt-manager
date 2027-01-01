@@ -755,6 +755,23 @@
 .sstats-rank-fill.is-outside {
   background: var(--ds-info-border);
 }
+/* FEAT-408: TT-ĐB (Thủ thuật đặc biệt, vd PHA806 trĩ/rò laser) */
+.sstats-rank-pill.is-ttdb {
+  background: rgba(13, 148, 136, 0.12);
+  color: #0F766E;
+  border: 1px solid rgba(13, 148, 136, 0.34);
+}
+.sstats-rank-fill.is-ttdb {
+  background: #0D9488;
+}
+[data-theme="dark"] .sstats-rank-pill.is-ttdb {
+  background: rgba(45, 212, 191, 0.16);
+  color: #2DD4BF;
+  border-color: rgba(45, 212, 191, 0.38);
+}
+[data-theme="dark"] .sstats-rank-fill.is-ttdb {
+  background: #2DD4BF;
+}
 .sstats-colrank-verify-btn {
   display: inline-flex;
   align-items: center;

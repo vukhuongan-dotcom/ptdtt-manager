@@ -4010,6 +4010,10 @@ def evaluate_column_compliance(
         return res
 
     if is_custom_procedure and not verified_class:
+        if proposed_class == "TT-ĐB":
+            res["columnStepDelta"] = 0
+            res["systemCheck"] = "within_column"
+            return res
         if proposed_class in ("PT-ĐB", "PT-I", "PT-II", "PT-III"):
             s_rank_prop = COLUMN_RANK.get(base_col, 0)
             p_rank_prop = COLUMN_RANK.get(proposed_class, 99)
@@ -4028,6 +4032,12 @@ def evaluate_column_compliance(
 
     if effective_class == "unclassified":
         res["systemCheck"] = "unclassified_manual_verify"
+        return res
+
+    # TT-ĐB (Thủ thuật đặc biệt, vd PHA806 trĩ/rò laser): miễn áp trần vượt cột đối với BS điều trị trong khoa
+    if effective_class == "TT-ĐB":
+        res["columnStepDelta"] = 0
+        res["systemCheck"] = "within_column"
         return res
 
     s_rank = COLUMN_RANK.get(base_col, 0)
@@ -7177,7 +7187,7 @@ def validate_routine_submit_gate(
                 "Khi chọn lý do 'Khác', vui lòng nhập thuyết minh ngắn gọn (tối thiểu 5 ký tự).",
             )
         eff_proposed = proposed_class or conf_class
-        if eff_proposed not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "unclassified"):
+        if eff_proposed not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB", "unclassified"):
             raise ApprovalEngineError(
                 422,
                 "CUSTOM_PROPOSED_CLASS_REQUIRED",
@@ -7543,11 +7553,11 @@ def validate_bcn_approve_gate(surgery: dict, actor: dict, body: dict, catalog: d
     if payload.get("verifiedClass") is not None:
         v_cls = payload.get("verifiedClass")
         v_basis = payload.get("verifiedBasisCode") or pc_obj.get("verifiedBasisCode") or "equivalent_dm309_complexity"
-        if v_cls not in ("PT-ĐB", "PT-I", "PT-II", "PT-III"):
+        if v_cls not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB"):
             raise ApprovalEngineError(
                 422,
                 "CUSTOM_PROCEDURE_VERIFICATION_REQUIRED",
-                "Ban Chủ nhiệm bắt buộc chọn hạng phẫu thuật xác minh cụ thể (PT-ĐB, PT-I, PT-II hoặc PT-III) trước khi phê duyệt.",
+                "Ban Chủ nhiệm bắt buộc chọn hạng phẫu thuật xác minh cụ thể (PT-ĐB, PT-I, PT-II, PT-III hoặc TT-ĐB) trước khi phê duyệt.",
             )
         if v_basis not in VALID_VERIFIED_BASIS_CODES:
             raise ApprovalEngineError(422, "INVALID_VERIFIED_BASIS", "Căn cứ xác minh hạng kỹ thuật không hợp lệ.")
@@ -7571,13 +7581,13 @@ def validate_bcn_approve_gate(surgery: dict, actor: dict, body: dict, catalog: d
     conf_cls = pc_obj.get("confirmedClass")
 
     if is_custom:
-        if eff_verified not in ("PT-ĐB", "PT-I", "PT-II", "PT-III"):
+        if eff_verified not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB"):
             raise ApprovalEngineError(
                 422,
                 "CUSTOM_PROCEDURE_VERIFICATION_REQUIRED",
                 "Kỹ thuật ngoài Danh mục 309 chưa được Ban Chủ nhiệm xác minh hạng thực tế. Vui lòng chọn hạng xác minh và căn cứ xếp hạng.",
             )
-    elif conf_cls in (None, "unknown_ambiguous", "unclassified") and eff_verified not in ("PT-ĐB", "PT-I", "PT-II", "PT-III"):
+    elif conf_cls in (None, "unknown_ambiguous", "unclassified") and eff_verified not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB"):
         raise ApprovalEngineError(
             422,
             "CUSTOM_PROCEDURE_VERIFICATION_REQUIRED",
@@ -7970,7 +7980,7 @@ def apply_draft_updates(surgery: dict, actor: dict, payload: dict, catalog: dict
                     pc_cur["customReasonNote"] = str(pc_in.get("customReasonNote") or "").strip()[:240]
                 prop_cls = pc_in.get("proposedClass") or pc_in.get("confirmedClass") or pc_cur.get("proposedClass")
                 if prop_cls is not None:
-                    if prop_cls not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "unclassified"):
+                    if prop_cls not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB", "unclassified"):
                         raise ApprovalEngineError(422, "INVALID_PROPOSED_CLASS", f"Hạng đề xuất '{prop_cls}' không hợp lệ.")
                     pc_cur["proposedClass"] = prop_cls
                     pc_cur["confirmedClass"] = prop_cls
@@ -7991,10 +8001,10 @@ def apply_draft_updates(surgery: dict, actor: dict, payload: dict, catalog: dict
                         pc_cur["confirmedByStaffId"] = actor_id
                     elif entry_id:
                         pc_cur["confirmedCatalogEntryId"] = entry_id
-                        if pc_in.get("confirmedClass") in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "unclassified"):
+                        if pc_in.get("confirmedClass") in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB", "unclassified"):
                             pc_cur["confirmedClass"] = pc_in["confirmedClass"]
                             pc_cur["confirmedByStaffId"] = actor_id
-                elif pc_in.get("confirmedClass") in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "unclassified"):
+                elif pc_in.get("confirmedClass") in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB", "unclassified"):
                     pc_cur["confirmedClass"] = pc_in["confirmedClass"]
                     pc_cur["confirmedByStaffId"] = actor_id
                 if "customReasonChip" in pc_in:

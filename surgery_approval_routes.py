@@ -1218,11 +1218,11 @@ def register_surgery_approval_routes(app, sf_mod):
 
             v_cls = body.get("verifiedClass")
             v_basis = body.get("verifiedBasisCode") or "equivalent_dm309_complexity"
-            if v_cls not in ("PT-ĐB", "PT-I", "PT-II", "PT-III"):
+            if v_cls not in ("PT-ĐB", "PT-I", "PT-II", "PT-III", "TT-ĐB"):
                 raise ApprovalEngineError(
                     422,
                     "CUSTOM_PROCEDURE_VERIFICATION_REQUIRED",
-                    "Vui lòng chọn hạng kỹ thuật xác minh cụ thể (PT-ĐB, PT-I, PT-II hoặc PT-III).",
+                    "Vui lòng chọn hạng kỹ thuật xác minh cụ thể (PT-ĐB, PT-I, PT-II, PT-III hoặc TT-ĐB).",
                 )
             if v_basis not in VALID_VERIFIED_BASIS_CODES:
                 raise ApprovalEngineError(422, "INVALID_VERIFIED_BASIS", "Căn cứ xác minh hạng kỹ thuật không hợp lệ.")

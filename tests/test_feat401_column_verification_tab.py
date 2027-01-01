@@ -74,18 +74,20 @@ class TestFeat401ColumnVerificationTab(unittest.TestCase):
                 shutil.copy2(src, cls.data_dir / rel)
 
         src_db = json.loads((REPO_ROOT / "data" / "db.json").read_text(encoding="utf-8"))
-        today_year = datetime.date.today().year
+        base_day = datetime.date.today() - datetime.timedelta(days=10)
+        def _d(offset: int) -> str:
+            return (base_day - datetime.timedelta(days=offset)).isoformat()
         synth_surgeries = [
             # Non-sensitive clear clusters (should go to Queue 1)
-            {"id": 401001, "date": f"{today_year}-05-10", "patientName": "BN MAU A1", "birthYear": 1975, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Trĩ nội độ III", "method": "Phẫu thuật cắt trĩ bằng dao siêu âm", "mainSurgeon": 2, "assistSurgeon1": 9},
-            {"id": 401002, "date": f"{today_year}-05-11", "patientName": "BN MAU A2", "birthYear": 1980, "gender": "Nữ", "surgeryType": "yeucau", "approachType": "mo", "diagnosis": "Trĩ hỗn hợp", "method": "PT cắt trĩ bằng dao siêu âm", "mainSurgeon": 2, "assistSurgeon1": 9},
-            {"id": 401003, "date": f"{today_year}-05-12", "patientName": "BN MAU A3", "birthYear": 1970, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "noisoi", "diagnosis": "Sỏi túi mật", "method": "PTNS cắt túi mật", "mainSurgeon": 6, "assistSurgeon1": 10},
+            {"id": 401001, "date": _d(0), "patientName": "BN MAU A1", "birthYear": 1975, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Trĩ nội độ III", "method": "Phẫu thuật cắt trĩ bằng dao siêu âm", "mainSurgeon": 2, "assistSurgeon1": 9},
+            {"id": 401002, "date": _d(1), "patientName": "BN MAU A2", "birthYear": 1980, "gender": "Nữ", "surgeryType": "yeucau", "approachType": "mo", "diagnosis": "Trĩ hỗn hợp", "method": "PT cắt trĩ bằng dao siêu âm", "mainSurgeon": 2, "assistSurgeon1": 9},
+            {"id": 401003, "date": _d(2), "patientName": "BN MAU A3", "birthYear": 1970, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "noisoi", "diagnosis": "Sỏi túi mật", "method": "PTNS cắt túi mật", "mainSurgeon": 6, "assistSurgeon1": 10},
             # Sensitive cases (must NEVER appear in Queue 1 — MUST go to Queue 2)
-            {"id": 401010, "date": f"{today_year}-05-14", "patientName": "BN RO 1", "birthYear": 1988, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Rò hậu môn phức tạp", "method": "Phẫu thuật cắt mô xơ đường rò", "mainSurgeon": 4, "assistSurgeon1": 10},
-            {"id": 401011, "date": f"{today_year}-05-15", "patientName": "BN TV 1", "birthYear": 1962, "gender": "Nam", "surgeryType": "yeucau", "approachType": "mo", "diagnosis": "Thoát vị bẹn trái nghẹt", "method": "Phẫu thuật Lichtenstein", "mainSurgeon": 6, "assistSurgeon1": 11},
-            {"id": 401012, "date": f"{today_year}-05-16", "patientName": "BN PH 1", "birthYear": 1968, "gender": "Nữ", "surgeryType": "chuongtrinh", "approachType": "noisoi", "diagnosis": "K trực tràng giữa", "method": "PTNS cắt trước thấp + mở hồi tràng ra da", "mainSurgeon": 1, "assistSurgeon1": 7},
+            {"id": 401010, "date": _d(3), "patientName": "BN RO 1", "birthYear": 1988, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Rò hậu môn phức tạp", "method": "Phẫu thuật cắt mô xơ đường rò", "mainSurgeon": 4, "assistSurgeon1": 10},
+            {"id": 401011, "date": _d(4), "patientName": "BN TV 1", "birthYear": 1962, "gender": "Nam", "surgeryType": "yeucau", "approachType": "mo", "diagnosis": "Thoát vị bẹn trái nghẹt", "method": "Phẫu thuật Lichtenstein", "mainSurgeon": 6, "assistSurgeon1": 11},
+            {"id": 401012, "date": _d(5), "patientName": "BN PH 1", "birthYear": 1968, "gender": "Nữ", "surgeryType": "chuongtrinh", "approachType": "noisoi", "diagnosis": "K trực tràng giữa", "method": "PTNS cắt trước thấp + mở hồi tràng ra da", "mainSurgeon": 1, "assistSurgeon1": 7},
             # Existing OUTSIDE_CATALOG case (must appear in 'Ngoài danh mục' row, NOT 'Chưa xếp loại')
-            {"id": 401020, "date": f"{today_year}-05-18", "patientName": "BN OUT 1", "birthYear": 1965, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Thủ thuật đặc thù", "method": "Kỹ thuật đặc biệt ngoài danh mục", "mainSurgeon": 2, "assistSurgeon1": 9, "dvktEntryId": "OUTSIDE_CATALOG", "dvktOutsideReason": "Ngoài 321 DVKT BVBD"},
+            {"id": 401020, "date": _d(6), "patientName": "BN OUT 1", "birthYear": 1965, "gender": "Nam", "surgeryType": "chuongtrinh", "approachType": "mo", "diagnosis": "Thủ thuật đặc thù", "method": "Kỹ thuật đặc biệt ngoài danh mục", "mainSurgeon": 2, "assistSurgeon1": 9, "dvktEntryId": "OUTSIDE_CATALOG", "dvktOutsideReason": "Ngoài 322 DVKT BVBD"},
         ]
 
         synth_db = {
@@ -141,7 +143,7 @@ class TestFeat401ColumnVerificationTab(unittest.TestCase):
             algorithm="HS256",
         )
         cls.staff_token = pyjwt.encode(
-            {"sub": "lvhoan", "name": "BSCKI. Lê Văn Hoan", "role": "Bác sĩ chính", "isAdmin": False, "isSuperAdmin": False, "staffId": 11, "sessionEpoch": 1, "exp": now + datetime.timedelta(hours=2), "iat": now},
+            {"sub": "tnduc", "name": "BSCKI. Trần Như Đức", "role": "Bác sĩ chính", "isAdmin": False, "isSuperAdmin": False, "staffId": 10, "sessionEpoch": 1, "exp": now + datetime.timedelta(hours=2), "iat": now},
             cls.jwt_secret,
             algorithm="HS256",
         )
@@ -266,7 +268,7 @@ class TestFeat401ColumnVerificationTab(unittest.TestCase):
             page.wait_for_timeout(400)
 
             # Summary tab: 'Ngoài danh mục' row separate from 'Chưa xếp loại' + CTA visible
-            page.evaluate("() => SurgeryStatsPage.setActiveTab('summary')")
+            page.evaluate("() => { SurgeryStatsPage.setPeriod('all'); SurgeryStatsPage.setActiveTab('summary'); }")
             page.wait_for_selector("#sstats-column-rank-section", timeout=15000)
             page.wait_for_timeout(300)
             dept_txt = page.locator(".sstats-colrank-dept-table").inner_text()

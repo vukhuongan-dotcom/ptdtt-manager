@@ -305,7 +305,7 @@ const App = {
                 return 'dashboard';
             }
             if (!this.pages[ctx.page]) return 'dashboard';
-            if (this._adminOnlyPages.includes(ctx.page) && !this.isAdmin()) return 'dashboard';
+            if (this._adminOnlyPages.includes(ctx.page) && !this._canAccessAdminOrScopedPage(ctx.page)) return 'dashboard';
             if (ctx.page === 'surgery-approval' && (typeof SurgeryApprovalPage === 'undefined' || !SurgeryApprovalPage.isFeatureVisibleForCurrentUser())) {
                 return 'dashboard';
             }
@@ -675,11 +675,21 @@ const App = {
     updateNavVisibility() {
         const isAdmin = this.isAdmin();
         const isSuperAdmin = this.isSuperAdmin();
-        // Admin-only pages
+        // Admin-only pages (surgery-stats allows scoped column verifiers like BS. Hoan)
         this._adminOnlyPages.forEach(page => {
             const navItem = document.getElementById(`nav-${page}`);
-            if (navItem) navItem.style.display = isAdmin ? '' : 'none';
-            if (!isAdmin && this.currentPage === page) {
+            const allowed = this._canAccessAdminOrScopedPage(page);
+            if (navItem) {
+                navItem.style.display = allowed ? '' : 'none';
+                if (page === 'surgery-stats') {
+                    const label = (!isAdmin && allowed) ? 'Xác minh cột' : 'Thống kê PT';
+                    const span = navItem.querySelector('span');
+                    if (span) span.textContent = label;
+                    navItem.setAttribute('aria-label', label);
+                    navItem.setAttribute('title', label);
+                }
+            }
+            if (!allowed && this.currentPage === page) {
                 this.navigate('dashboard');
             }
         });
@@ -1336,8 +1346,8 @@ const App = {
         if (page === 'patients' || page === 'tasks') {
             return Promise.resolve(null);
         }
-        // Guard: admin-only pages
-        if (this._adminOnlyPages.includes(page) && !this.isAdmin()) {
+        // Guard: admin-only pages (surgery-stats allows scoped column verifiers)
+        if (this._adminOnlyPages.includes(page) && !this._canAccessAdminOrScopedPage(page)) {
             Toast.show('⛔ Chức năng này chỉ dành cho quản trị viên.', 'error');
             return Promise.resolve(null);
         }
@@ -1555,6 +1565,15 @@ const App = {
     },
 
     // Helper: check if current user is admin (BCN Khoa, Admin, SuperAdmin)
+    canAccessSurgeryStats() {
+        return this.isAdmin() || (typeof Auth !== 'undefined' && typeof Auth.canVerifyColumns === 'function' && Auth.canVerifyColumns());
+    },
+
+    _canAccessAdminOrScopedPage(page) {
+        if (page === 'surgery-stats') return this.canAccessSurgeryStats();
+        return this.isAdmin();
+    },
+
     isAdmin() {
         const session = Auth.getSession();
         if (!session) return false;

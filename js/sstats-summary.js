@@ -442,6 +442,7 @@
         if (rankBucket === 'PT-I') return 'i';
         if (rankBucket === 'PT-II') return 'ii';
         if (rankBucket === 'PT-III') return 'iii';
+        if (rankBucket === 'TT-ĐB') return 'ttdb';
         if (rankBucket === 'NSTH') return 'nsth';
         if (rankBucket === 'Ngoài danh mục') return 'outside';
         return 'unclassified';
@@ -453,6 +454,7 @@
         if (s === 'PT-I' || s === 'I') return 'PT-I';
         if (s === 'PT-II' || s === 'II') return 'PT-II';
         if (s === 'PT-III' || s === 'III') return 'PT-III';
+        if (s === 'TT-ĐB' || s === 'TT-DB') return 'TT-ĐB';
         if (s === 'NSTH') return 'NSTH';
         if (s === 'NGOÀI DANH MỤC' || s === 'OUTSIDE_CATALOG') return 'Ngoài danh mục';
         return 'Chưa xếp loại';
@@ -912,7 +914,7 @@
 
         const buckets = Array.isArray(this.COLUMN_RANK_BUCKETS)
             ? [...this.COLUMN_RANK_BUCKETS]
-            : ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'NSTH', 'Ngoài danh mục', 'Chưa xếp loại'];
+            : ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'TT-ĐB', 'NSTH', 'Ngoài danh mục', 'Chưa xếp loại'];
         const typeKeys = ['chuongtrinh', 'yeucau', 'bankhan', 'robot'];
         const approachKeys = ['mo', 'noisoi', 'robot', 'nsth'];
 
@@ -1509,12 +1511,10 @@ ${baseHref ? `<base href="${esc(baseHref)}">` : ''}
                         <th class="c-doc-compact" style="text-align:left;padding-left:10px;">Bác sĩ mổ chính</th>
                         <th class="c-colcode" style="text-align:left;padding-left:8px;">Cột BS</th>
                         <th style="width:68px;">Tổng MC</th>
-                        <th style="width:66px;">PT-ĐB</th>
-                        <th style="width:60px;">PT-I</th>
-                        <th style="width:64px;">PT-II</th>
-                        <th style="width:66px;">PT-III</th>
-                        <th style="width:62px;">NSTH</th>
-                        <th style="width:74px;">Chưa XL</th>
+                        ${(d.buckets || []).map(b => {
+                            const lbl = b === 'Ngoài danh mục' ? 'Ngoài DM' : (b === 'Chưa xếp loại' ? 'Chưa XL' : b);
+                            return `<th style="width:${b === 'Chưa xếp loại' || b === 'Ngoài danh mục' ? 68 : 60}px;">${esc(lbl)}</th>`;
+                        }).join('')}
                         <th style="width:74px;">% ĐB+I</th>
                     </tr>
                 </thead>

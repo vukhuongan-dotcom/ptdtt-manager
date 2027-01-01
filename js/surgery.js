@@ -1423,6 +1423,7 @@ const SurgeryPage = {
         if (up === 'PT-I' || up === 'I') return 'Loại I (PT-I)';
         if (up === 'PT-II' || up === 'II') return 'Loại II (PT-II)';
         if (up === 'PT-III' || up === 'III') return 'Loại III (PT-III)';
+        if (up === 'TT-ĐB' || up === 'TT-DB') return 'Thủ thuật đặc biệt (TT-ĐB)';
         return c;
     },
 
@@ -2885,8 +2886,10 @@ const SurgeryPage = {
         res.procClass = procClass;
         if (procClass) {
             const procDisplay = this._formatProcClassDisplay(procClass);
+            const upCls = String(procClass).toUpperCase().trim();
+            const isTtDb = (upCls === 'TT-ĐB' || upCls === 'TT-DB');
             const score = this._colRankScore(procClass);
-            const clsTag = score === 4 ? 'db' : score === 3 ? 'i' : score === 2 ? 'ii' : 'iii';
+            const clsTag = isTtDb ? 'ttdb' : (score === 4 ? 'db' : score === 3 ? 'i' : score === 2 ? 'ii' : 'iii');
             res.procClassHtml = `<span class="surg-proc-class-badge surg-proc-class-badge--${clsTag}">${Utils.escapeHtml(procDisplay)}</span>`;
         }
 
@@ -4159,7 +4162,7 @@ const SurgeryPage = {
             <div class="surg-dvkt-dialog surg-outside-guard-dialog">
                 <div class="surg-dvkt-head">
                     <h4 id="surg-outside-guard-title" class="surg-dvkt-title">${this._ico('alert-triangle', 16)} Xác nhận ca Ngoài danh mục DVKT BVBD</h4>
-                    <p class="surg-dvkt-desc">Chỉ chọn <strong>Ngoài danh mục</strong> khi thật sự không có mã phù hợp trong 321 DVKT BVBD để tránh sót phân cột Ban Chủ nhiệm.</p>
+                    <p class="surg-dvkt-desc">Chỉ chọn <strong>Ngoài danh mục</strong> khi thật sự không có mã phù hợp trong ${(this._procedureCatalogCache?.procedures?.length || 322)} DVKT BVBD để tránh sót phân cột Ban Chủ nhiệm.</p>
                 </div>
                 ${top3.length > 0 ? `
                 <div class="surg-outside-top3-box">
@@ -5038,6 +5041,13 @@ const SurgeryPage = {
         }
 
         if (matchedClass) {
+            const upMatched = String(matchedClass).toUpperCase().trim();
+            if (upMatched === 'TT-ĐB' || upMatched === 'TT-DB') {
+                box.style.display = '';
+                box.className = 'surg-col-hint is-ok';
+                box.innerHTML = `✅ <span>Thủ thuật đặc biệt (<strong>TT-ĐB</strong>) — không áp trần vượt cột đối với BS điều trị trong khoa.</span>`;
+                return;
+            }
             const procScore = this._colRankScore(matchedClass);
             const openScore = this._colRankScore(col.open);
             const lapScore = this._colRankScore(col.lap);

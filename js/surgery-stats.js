@@ -1063,8 +1063,21 @@ const SurgeryStatsPage = {
         return html;
     },
 
+    _canVerifyColumnsForSession(sess) {
+        const s = sess || ((typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null);
+        if (!s) return false;
+        if (s.isAdmin || s.isSuperAdmin) return true;
+        if (typeof Auth !== 'undefined' && typeof Auth.canVerifyColumns === 'function') {
+            return Boolean(Auth.canVerifyColumns());
+        }
+        return Boolean(s.canVerifyColumns || Number(s.staffId) === 11 || String(s.username || '').toLowerCase() === 'lvhoan');
+    },
+
     render() {
-        if (typeof App !== 'undefined' && typeof App.isAdmin === 'function' && !App.isAdmin()) {
+        const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
+        const isAdmin = Boolean((typeof App !== 'undefined' && typeof App.isAdmin === 'function' && App.isAdmin()) || (sess && sess.isAdmin));
+        const canVerifyCol = Boolean(this.COLUMN_VERIFY_ENABLED && this._canVerifyColumnsForSession(sess));
+        if (!isAdmin && !canVerifyCol) {
             return `
             <div class="card sstats-empty-state-card" style="padding: 60px 20px; text-align: center;">
                 <div class="sstats-empty-icon" style="font-size: 2.5rem; margin-bottom: 12px;">🔒</div>
@@ -1080,27 +1093,29 @@ const SurgeryStatsPage = {
         const allDocs = this.getEligibleDoctors();
         const isAllPeriod = this.period === 'all';
         const isCustomPeriod = this.period === 'custom';
-        const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
-        const isAdmin = Boolean(sess && sess.isAdmin);
-        const canVerifyCol = Boolean(this.COLUMN_VERIFY_ENABLED && isAdmin);
-        if (!canVerifyCol && this.activeTab === 'column_verify') {
+        const isVerifierOnly = !isAdmin && canVerifyCol;
+        if (isVerifierOnly) {
+            this.activeTab = 'column_verify';
+        } else if (!canVerifyCol && this.activeTab === 'column_verify') {
             this.activeTab = 'overview';
         }
         const missCnt = isAdmin ? this._getMissingGenderSurgeries().length : 0;
         const cvPendingCnt = (canVerifyCol && typeof this._cvGetPendingCountFast === 'function') ? this._cvGetPendingCountFast() : null;
         const esc = (v) => (typeof Utils !== 'undefined' && Utils.escapeHtml) ? Utils.escapeHtml(v) : String(v == null ? '' : v);
         const exportFnName = '_exportItems_' + this.activeTab;
-        const exportItemsHtml = (typeof this[exportFnName] === 'function') ? (this[exportFnName]() || '') : '';
+        const exportItemsHtml = (!isVerifierOnly && typeof this[exportFnName] === 'function') ? (this[exportFnName]() || '') : '';
         const tabFnName = '_renderTab_' + this.activeTab;
         const tabContentHtml = (typeof this[tabFnName] === 'function') ? this[tabFnName](surgeries, allDocs) : '';
 
-        const tabDefs = [
-            { key: 'overview', id: '', icon: 'bar-chart', desktop: 'Tổng quan khoa', mobile: 'Tổng quan' },
-            { key: 'radar', id: '', icon: 'target', desktop: 'Hồ sơ & So sánh Bác sĩ', mobile: 'Bác sĩ' },
-            { key: 'summary', id: '', icon: 'clipboard', desktop: 'Bảng tổng hợp & Xếp cột', mobile: 'Tổng hợp' },
-            { key: 'disease_model', id: 'sstats-tab-disease-model', icon: 'activity', desktop: 'Mô hình bệnh tật', mobile: 'Bệnh tật' }
-        ];
-        if (canVerifyCol) {
+        const tabDefs = isVerifierOnly
+            ? [{ key: 'column_verify', id: 'sstats-tab-column-verify', icon: 'check-circle', desktop: 'Xác minh cột', mobile: 'Xác minh', badge: cvPendingCnt }]
+            : [
+                { key: 'overview', id: '', icon: 'bar-chart', desktop: 'Tổng quan khoa', mobile: 'Tổng quan' },
+                { key: 'radar', id: '', icon: 'target', desktop: 'Hồ sơ & So sánh Bác sĩ', mobile: 'Bác sĩ' },
+                { key: 'summary', id: '', icon: 'clipboard', desktop: 'Bảng tổng hợp & Xếp cột', mobile: 'Tổng hợp' },
+                { key: 'disease_model', id: 'sstats-tab-disease-model', icon: 'activity', desktop: 'Mô hình bệnh tật', mobile: 'Bệnh tật' }
+            ];
+        if (!isVerifierOnly && canVerifyCol) {
             tabDefs.push({ key: 'column_verify', id: 'sstats-tab-column-verify', icon: 'check-circle', desktop: 'Xác minh cột', mobile: 'Xác minh', badge: cvPendingCnt });
         }
 
@@ -1112,8 +1127,8 @@ const SurgeryStatsPage = {
         <div id="surgery-stats-page" class="sstats-page">
         <div class="page-header sstats-header">
             <div>
-                <h1 class="page-title">Thống Kê Phẫu Thuật & Hồ Sơ Bác Sĩ</h1>
-                <p class="page-subtitle">Phân tích năng lực lâm sàng & Cơ cấu phẫu thuật 6 trục — ${esc(this.getPeriodLabel())}</p>
+                <h1 class="page-title">${isVerifierOnly ? 'Xác Minh Phân Loại Cột Phẫu Thuật' : 'Thống Kê Phẫu Thuật & Hồ Sơ Bác Sĩ'}</h1>
+                <p class="page-subtitle">${isVerifierOnly ? 'Chuẩn hóa mã DVKT BVBD cho các ca Mổ mở & Nội soi trong khoa' : `Phân tích năng lực lâm sàng & Cơ cấu phẫu thuật 6 trục — ${esc(this.getPeriodLabel())}`}</p>
             </div>
             <div class="sstats-header-actions">
                 ${(this.GENDER_BACKFILL_ENABLED && missCnt > 0) ? `<button id="sstats-gender-backfill-btn" type="button" class="export-btn sstats-gender-btn" onclick="SurgeryStatsPage.openGenderBackfillModal()" title="Bổ sung giới tính cho các ca mổ cũ (2025–2026)">👤 Bổ sung giới tính (còn ${missCnt} ca)</button>` : ''}
@@ -1182,11 +1197,14 @@ const SurgeryStatsPage = {
 
     setActiveTab(tab) {
         const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
-        const canVerifyCol = Boolean(this.COLUMN_VERIFY_ENABLED && sess && sess.isAdmin);
-        const valid = canVerifyCol
-            ? ['overview', 'radar', 'summary', 'disease_model', 'column_verify']
-            : ['overview', 'radar', 'summary', 'disease_model'];
-        const nextTab = valid.includes(tab) ? tab : 'overview';
+        const isAdmin = Boolean((typeof App !== 'undefined' && typeof App.isAdmin === 'function' && App.isAdmin()) || (sess && sess.isAdmin));
+        const canVerifyCol = Boolean(this.COLUMN_VERIFY_ENABLED && this._canVerifyColumnsForSession(sess));
+        const valid = (!isAdmin && canVerifyCol)
+            ? ['column_verify']
+            : (canVerifyCol
+                ? ['overview', 'radar', 'summary', 'disease_model', 'column_verify']
+                : ['overview', 'radar', 'summary', 'disease_model']);
+        const nextTab = valid.includes(tab) ? tab : valid[0];
         this._destroyOverviewCharts();
         this.closeExportMenu();
         if (nextTab !== 'column_verify' && typeof this._unbindCvKeyHandler === 'function') {
@@ -1269,20 +1287,23 @@ const SurgeryStatsPage = {
         }
     },
 
-    COLUMN_RANK_BUCKETS: ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'NSTH', 'Ngoài danh mục', 'Chưa xếp loại'],
+    COLUMN_RANK_BUCKETS: ['PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'TT-ĐB', 'NSTH', 'Ngoài danh mục', 'Chưa xếp loại'],
 
     openMobileToolsSheet() {
         const s = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
         const isAdmin = Boolean(s && s.isAdmin);
+        const canVerifyCol = Boolean(this.COLUMN_VERIFY_ENABLED && this._canVerifyColumnsForSession(s));
         const missCnt = isAdmin ? this._getMissingGenderSurgeries().length : 0;
-        const activeTab = this.activeTab;
-        const tabLinks = [
-            { key: 'overview', icon: 'bar-chart', label: 'Tổng quan khoa' },
-            { key: 'radar', icon: 'target', label: 'Hồ sơ & So sánh Bác sĩ' },
-            { key: 'summary', icon: 'clipboard', label: 'Bảng tổng hợp & Xếp cột' },
-            { key: 'disease_model', icon: 'activity', label: 'Mô hình bệnh tật' }
-        ];
-        if (this.COLUMN_VERIFY_ENABLED && isAdmin) {
+        const activeTab = (!isAdmin && canVerifyCol) ? 'column_verify' : this.activeTab;
+        const tabLinks = (!isAdmin && canVerifyCol)
+            ? [{ key: 'column_verify', icon: 'check-circle', label: 'Xác minh cột' }]
+            : [
+                { key: 'overview', icon: 'bar-chart', label: 'Tổng quan khoa' },
+                { key: 'radar', icon: 'target', label: 'Hồ sơ & So sánh Bác sĩ' },
+                { key: 'summary', icon: 'clipboard', label: 'Bảng tổng hợp & Xếp cột' },
+                { key: 'disease_model', icon: 'activity', label: 'Mô hình bệnh tật' }
+            ];
+        if (isAdmin && canVerifyCol) {
             tabLinks.push({ key: 'column_verify', icon: 'check-circle', label: 'Xác minh cột' });
         }
         const exportActions = [];

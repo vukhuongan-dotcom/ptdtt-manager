@@ -233,6 +233,7 @@ const Auth = {
                 isRobotCoordinator: Boolean(result.user.isRobotCoordinator),
                 canEditRobotSchedule: Boolean(result.user.canEditRobotSchedule),
                 canManageShcm: Boolean(result.user.canManageShcm),
+                canVerifyColumns: Boolean(result.user.canVerifyColumns),
                 notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword || result.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
@@ -279,6 +280,7 @@ const Auth = {
                 isRobotCoordinator: Boolean(user.isRobotCoordinator),
                 canEditRobotSchedule: Boolean(user.canEditRobotSchedule),
                 canManageShcm: Boolean(user.canManageShcm),
+                canVerifyColumns: Boolean(user.canVerifyColumns),
                 notifPilot: Boolean(user.notifPilot),
                 mustChangePassword: Boolean(user.mustChangePassword),
                 sessionEpoch: Number(user.sessionEpoch || 1),
@@ -326,6 +328,7 @@ const Auth = {
                 isAdmin: result.user.isAdmin,
                 isSuperAdmin: result.user.isSuperAdmin || false,
                 canManageShcm: Boolean(result.user.canManageShcm !== undefined ? result.user.canManageShcm : true),
+                canVerifyColumns: Boolean(result.user.canVerifyColumns),
                 notifPilot: Boolean(result.user.notifPilot),
                 mustChangePassword: Boolean(result.user.mustChangePassword),
                 sessionEpoch: Number(result.user.sessionEpoch || 1),
@@ -410,6 +413,7 @@ const Auth = {
             isRobotCoordinator: Boolean(matched && matched.isRobotCoordinator),
             canEditRobotSchedule: Boolean(matched && matched.canEditRobotSchedule),
             canManageShcm: Boolean(matched && matched.canManageShcm),
+            canVerifyColumns: Boolean(matched && matched.canVerifyColumns),
             notifPilot: Boolean(matched && matched.notifPilot),
             mustChangePassword: Boolean(payload.mustChangePassword || (matched && matched.mustChangePassword)),
             sessionEpoch: Number(payload.sessionEpoch || (matched && matched.sessionEpoch) || 1),
@@ -466,6 +470,17 @@ const Auth = {
         if ([1, 2, 9].includes(Number(s.staffId))) return true;
         if (Number(s.staffId) === 3) return false;
         if (s.isAdmin && !String(s.role || '').toLowerCase().includes('điều dưỡng')) return true;
+        return false;
+    },
+
+    // Check if current session can access the column verification tab (Tab 5 of surgery-stats)
+    // Admin/SuperAdmin + BS. Lê Văn Hoan (staffId 11, lvhoan) without granting full Admin access
+    canVerifyColumns() {
+        const s = this.getSession();
+        if (!s) return false;
+        const uname = String(s.username || '').toLowerCase();
+        if (s.isSuperAdmin || s.isAdmin || s.canVerifyColumns) return true;
+        if (Number(s.staffId) === 11 || uname === 'lvhoan') return true;
         return false;
     },
 

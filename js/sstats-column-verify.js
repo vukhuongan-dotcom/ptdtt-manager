@@ -228,17 +228,28 @@ Object.assign(SurgeryStatsPage, {
         return this._cvNorm(text).includes(q);
     },
 
+    _cvCatalogCount() {
+        const procs = (typeof SurgeryPage !== 'undefined' && Array.isArray(SurgeryPage._procedureCatalogCache?.procedures))
+            ? SurgeryPage._procedureCatalogCache.procedures
+            : null;
+        return procs ? procs.length : 322;
+    },
+
     _renderTab_column_verify() {
         const sess = (typeof Auth !== 'undefined' && Auth.getSession) ? Auth.getSession() : null;
-        if (!this.COLUMN_VERIFY_ENABLED || !sess || !sess.isAdmin) {
+        const canVerify = (typeof this._canVerifyColumnsForSession === 'function')
+            ? this._canVerifyColumnsForSession(sess)
+            : Boolean(sess && sess.isAdmin);
+        if (!this.COLUMN_VERIFY_ENABLED || !canVerify) {
             return `<div class="card sstats-cv-guard">
-                <h3>Chức năng chỉ dành cho Ban Chủ nhiệm Khoa / Admin</h3>
-                <p>Tab Xác minh cột hiện đang tắt hoặc tài khoản của bạn không có quyền quản trị.</p>
+                <h3>Chức năng chỉ dành cho Ban Chủ nhiệm Khoa / Người được phân quyền</h3>
+                <p>Tab Xác minh cột hiện đang tắt hoặc tài khoản của bạn chưa được cấp quyền xác minh.</p>
             </div>`;
         }
+        const catCount = this._cvCatalogCount();
         if (typeof SurgeryPage !== 'undefined' && !SurgeryPage._procedureCatalogCache) {
             this._ensureCatalogAndRerender();
-            return `<div class="card sstats-cv-guard"><p>Đang tải danh mục 321 DVKT BVBD…</p></div>`;
+            return `<div class="card sstats-cv-guard"><p>Đang tải danh mục ${catCount} DVKT BVBD…</p></div>`;
         }
 
         const allSurgsRaw = (typeof Store !== 'undefined' && Store._data && Array.isArray(Store._data.surgeries)) ? Store._data.surgeries : [];
@@ -482,9 +493,9 @@ Object.assign(SurgeryStatsPage, {
                         <div><span class="sstats-cv-sample-lbl">Chẩn đoán:</span> <strong>${esc(s.diagnosis || '—')}</strong></div>
                         <div><span class="sstats-cv-sample-lbl">Phương pháp:</span> ${esc(s.method || '—')}</div>
                     </div>
-                    <div class="sstats-cv-sugg-grid">${suggBtns || '<span class="sstats-cv-muted">Không có gợi ý tự động — vui lòng bấm Tìm trong 321 DVKT hoặc Ngoài danh mục.</span>'}</div>
+                    <div class="sstats-cv-sugg-grid">${suggBtns || `<span class="sstats-cv-muted">Không có gợi ý tự động — vui lòng bấm Tìm trong ${this._cvCatalogCount()} DVKT hoặc Ngoài danh mục.</span>`}</div>
                     <div class="sstats-cv-actions">
-                        <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation();SurgeryStatsPage.openCvDvktPicker('case','${Number(s.id)}','${esc(item.app)}')">Tìm trong 321 DVKT</button>
+                        <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation();SurgeryStatsPage.openCvDvktPicker('case','${Number(s.id)}','${esc(item.app)}')">Tìm trong ${this._cvCatalogCount()} DVKT</button>
                         <button type="button" class="btn btn-secondary btn-sm sstats-cv-outside-btn" onclick="event.stopPropagation();SurgeryStatsPage.openCvOutsideModal(${Number(s.id)})">Ngoài danh mục (O)</button>
                         <button type="button" class="btn btn-secondary btn-sm" onclick="event.stopPropagation();SurgeryStatsPage.skipCvSingleCase(${Number(s.id)})">Bỏ qua tạm (→)</button>
                     </div>
@@ -751,7 +762,7 @@ Object.assign(SurgeryStatsPage, {
 
     _openCvOutsideModalBase({ title, contextHtml = '', saveLabel = 'Lưu Ngoài danh mục' }) {
         const quickReasons = [
-            'Thủ thuật ngoài danh mục 321 DVKT BVBD',
+            `Thủ thuật ngoài danh mục ${this._cvCatalogCount()} DVKT BVBD`,
             'Ca mổ phối hợp đa chuyên khoa chưa có mã gộp',
             'Kỹ thuật mới chưa cập nhật vào danh mục',
         ];

@@ -718,6 +718,26 @@ def require_superadmin(f):
         return f(*args, **kwargs)
     return decorated
 
+def require_column_verifier(f):
+    """Decorator: require admin OR explicit column-verify permission (Fail-Closed)."""
+    @wraps(f)
+    def decorated(*args, **kwargs):
+        payload = _get_current_user()
+        if getattr(request, '_auth_store_error', False):
+            return _auth_store_503_response()
+        if getattr(request, '_session_revoked', False):
+            return _session_revoked_401_response()
+        if not payload:
+            return jsonify({'error': 'Authentication required'}), 401
+        if not _can_verify_columns(payload):
+            return jsonify({'error': 'Column verification access required'}), 403
+        pw_guard = _must_change_password_guard(payload)
+        if pw_guard is not None:
+            return pw_guard
+        request._user = payload
+        return f(*args, **kwargs)
+    return decorated
+
 # ────────────────────────────── Role & Date Helpers ──────────────────────────────
 VN_TZ = timezone(timedelta(hours=7))  # Asia/Ho_Chi_Minh (UTC+7)
 _ISO_DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}$')
@@ -786,6 +806,23 @@ def _is_shcm_manager(user):
     if _is_admin(user) and ('Trưởng khoa' in role or 'Phó trưởng khoa' in role or 'Bác sĩ' in role):
         return True
     return False
+
+COLUMN_VERIFIER_STAFF_IDS = {11}
+COLUMN_VERIFIER_USERNAMES = {'lvhoan'}
+
+def _can_verify_columns(user):
+    if not user:
+        return False
+    if _is_superadmin(user) or _is_admin(user) or user.get('canVerifyColumns'):
+        return True
+    try:
+        sid = int(user.get('staffId') or 0)
+    except (TypeError, ValueError):
+        sid = 0
+    if sid in COLUMN_VERIFIER_STAFF_IDS:
+        return True
+    uname = str(user.get('username') or user.get('sub') or '').strip().lower()
+    return uname in COLUMN_VERIFIER_USERNAMES
 
 def _is_schedule_editor(user):
     if _is_admin(user):
@@ -2416,7 +2453,7 @@ def _load_procedure_catalog_by_id():
 
 
 @app.route('/api/surgeries/column-verify/batch', methods=['POST'])
-@require_admin
+@require_column_verifier
 def apply_column_verify_batch():
     """FEAT-401: Atomically verify/assign DVKT & procedureClass for surgeries with backup & undo snapshot."""
     body = request.get_json(force=True, silent=True) or {}
@@ -2431,7 +2468,7 @@ def apply_column_verify_batch():
     if not cat_by_id:
         return jsonify({'error': 'Không tải được danh mục DVKT BVBD.'}), 500
 
-    valid_classes = {'PT-ĐB', 'PT-I', 'PT-II', 'PT-III'}
+    valid_classes = {'PT-ĐB', 'PT-I', 'PT-II', 'PT-III', 'TT-ĐB'}
     allowed_sources = {'batch_cluster', 'single_review', 'outside_catalog', 'manual_edit'}
     user_obj = getattr(request, '_user', {}) or {}
     username = str(user_obj.get('sub') or 'admin')
@@ -2591,7 +2628,7 @@ def apply_column_verify_batch():
 
 
 @app.route('/api/surgeries/column-verify/undo', methods=['POST'])
-@require_admin
+@require_column_verifier
 def undo_column_verify():
     """FEAT-401: Atomically restore previousSnapshot for a batchId or list of surgeryIds."""
     body = request.get_json(force=True, silent=True) or {}
@@ -3809,6 +3846,7 @@ def auth_login():
             'isRobotCoordinator': bool(robot_perms.get('canManageRobot')),
             'canEditRobotSchedule': bool(robot_perms.get('canEditSchedule')),
             'canManageShcm': _is_shcm_manager(user),
+            'canVerifyColumns': _can_verify_columns(user),
             'notifPilot': is_notif_pilot_staff(user['staffId']),
             'color': user.get('color', '#6366f1'),
             'mustChangePassword': must_change,
@@ -3846,6 +3884,7 @@ def auth_me():
         'isRobotCoordinator': bool(robot_perms.get('canManageRobot')),
         'canEditRobotSchedule': bool(robot_perms.get('canEditSchedule')),
         'canManageShcm': _is_shcm_manager(payload),
+        'canVerifyColumns': _can_verify_columns(payload),
         'notifPilot': is_notif_pilot_staff(payload.get('staffId', 0)),
         'staffId': payload.get('staffId', 0),
         'color': payload.get('color', '#6366f1'),
@@ -3884,6 +3923,7 @@ def auth_local_session():
             'isAdmin': user.get('isAdmin', True),
             'isSuperAdmin': user.get('isSuperAdmin', True),
             'canManageShcm': _is_shcm_manager(user),
+            'canVerifyColumns': _can_verify_columns(user),
             'notifPilot': is_notif_pilot_staff(user.get('staffId', 2)),
             'color': user.get('color', '#8b5cf6'),
             'mustChangePassword': bool(user.get('mustChangePassword', False)),

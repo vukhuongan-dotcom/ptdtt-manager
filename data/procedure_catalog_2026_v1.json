@@ -4860,6 +4860,36 @@
       "approachGroup": "mo",
       "procedureClass": "PT-I",
       "dvktCodes": []
+    },
+    {
+      "catalogEntryId": "MO-SUP-02",
+      "aliases": [
+        "MO-SUP-02",
+        "PHA806",
+        "Phẫu thuật trĩ bằng laser",
+        "Trĩ laser",
+        "Tạo hình mô trĩ bằng laser",
+        "Tạo hình búi trĩ bằng laser",
+        "Cắt trĩ bằng laser",
+        "LHP",
+        "Rò hậu môn laser",
+        "Rò laser",
+        "Đóng đường rò bằng laser",
+        "Điều trị rò hậu môn bằng laser",
+        "FiLaC"
+      ],
+      "rowIndex": 193,
+      "sheetCode": "SUP-02",
+      "officialName": "Phẫu thuật trĩ bằng laser",
+      "normalizedName": "phẫu thuật trĩ bằng laser",
+      "approachGroup": "mo",
+      "procedureClass": "TT-ĐB",
+      "dvktCodes": [
+        "PHA806"
+      ],
+      "priceBHYT": 0,
+      "priceDV": 10706000,
+      "clinicalNote": "Dùng chung cho trĩ laser (LHP) và rò hậu môn laser (FiLaC) — Thủ thuật loại Đặc biệt (TT-ĐB)"
     }
   ],
   "robotClinicalTemplates": [
@@ -5317,7 +5347,7 @@
       "id": "STD-MO-01C",
       "label": "Tạo hình mô trĩ bằng Laser (LHP)",
       "approachGroup": "mo",
-      "dvktEntryId": "MO-137",
+      "dvktEntryId": "MO-SUP-02",
       "diagKeywords": [
         "tri",
         "tri noi",
@@ -5333,6 +5363,14 @@
         "tri laser",
         "tao hinh mo tri laser",
         "tao hinh mo tri bang laser",
+        "tao hinh bui tri bang laser",
+        "cat tri laser",
+        "cat tri bang laser",
+        "laser dieu tri tri",
+        "laser tao hinh tri",
+        "dot tri laser",
+        "tri bang lazer",
+        "lazer",
         "lhp"
       ]
     },
@@ -5537,7 +5575,7 @@
       "id": "STD-MO-07B",
       "label": "Đóng đường rò bằng Laser (FiLaC)",
       "approachGroup": "mo",
-      "dvktEntryId": "MO-145",
+      "dvktEntryId": "MO-SUP-02",
       "diagKeywords": [
         "ro hau mon",
         "ro phuc tap",
@@ -5549,7 +5587,14 @@
         "filac",
         "dong ro laser",
         "laser filac",
-        "ro phuc tap"
+        "ro laser",
+        "ro hau mon bang laser",
+        "laser dieu tri ro",
+        "cat duong ro bang laser",
+        "dot laser duong ro",
+        "laser duong ro",
+        "cat dot duong ro bang laser",
+        "lazer"
       ]
     },
     {
