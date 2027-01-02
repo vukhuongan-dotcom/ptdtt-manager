@@ -59,7 +59,7 @@
     // Note: in db.json: 10 = BSCKI Trần Như Đức, 11 = BSCKI Lê Văn Hoan, 12 = BSCKI Phạm Thị Tuyết Minh, 46 = BSNT Nguyễn Ngọc Minh Khôi
     var ROBOT_ASSIST_SLOT_POOLS = {
         1: [7, 8, 6, 9, 2, 12, 10, 11],   // Phụ 1: Phú, Quy, Nguyện, Minh Đức, An, Tuyết Minh, Như Đức, Hoan (FEAT-352)
-        2: [11, 12, 10, 46],              // Phụ 2: Hoan, Tuyết Minh, Như Đức, Minh Khôi
+        2: [11, 12, 10, 7, 8, 6, 9, 46], // Phụ 2: Hoan, Tuyết Minh, Như Đức, Phú, Quy, Nguyện, Minh Đức (giống Phụ 1 trừ BS An #2), BSNT Minh Khôi (FEAT-410)
         3: [43, 44, 45, 46, 47, 48],      // Phụ 3: 6 BSNT năm 2+ (FEAT-362)
         4: [53, 54, 55, 56]               // Phụ 4: 4 BSNT năm 1 (FEAT-362, tùy chọn)
     };

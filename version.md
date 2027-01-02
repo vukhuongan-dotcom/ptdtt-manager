@@ -1,5 +1,6 @@
 # Changelog — PTDTT Manager
 
+- `v2701021920` (`FEAT-410`, 2027-01-02): Bổ sung thêm các bác sĩ vị trí **Phụ 1 Robot** (trừ **BS. Vũ Khương An `#2`**) vào vị trí **Phụ 2 Robot** (`js/unified-surgery-form.js`, `js/robot-schedule.js` fallback): **`ROBOT_ASSIST_SLOT_POOLS[2]`** = `[11, 12, 10, 7, 8, 6, 9, 46]` (gồm Hoan, Tuyết Minh, Như Đức, Phú, Quy, Nguyện, Minh Đức và BSNT Minh Khôi); giữ nguyên Phụ 1 (`[7, 8, 6, 9, 2, 12, 10, 11]`), Phụ 3, Phụ 4 và lọc chống trùng chéo `P1↔P2↔P3↔P4`. Đồng bộ `js/onboarding.js`, `huong_dan_bao_cao.html` và `tests/test_unified_surgery_form_lane2.py`.
 - `docs-2027-01-02` (`FEAT-409`, 2027-01-02): Chuyển giao toàn bộ tri thức SSoT cân bằng `75` giường bệnh / `5` cụm phòng và quy tắc giám định xuất toán BHYT (`Zero-PHI`, không thay đổi mã nguồn web/VPS): tạo `docs/QUY_TAC_CAN_BANG_GIUONG_VA_GIAM_DINH_BHYT_75_GIUONG.md`, `data/bed_clusters_bhyt_2026.json` (mở ngoại lệ `.gitignore`, khớp `11/11` phòng & `POD` với `js/rooms.js`), bài kiểm chứng `tests/test_feat409_bed_clusters_bhyt_ssot.py`, bổ sung tóm tắt `.agents/AGENTS.md` và đồng bộ skill `ptdtt-manager` (`references/ptdtt_can_bang_giuong_bhyt.md`).
 - `v2701010830` (`FEAT-408`, 2027-01-01): Cấp quyền chuyên biệt **`canVerifyColumns`** mở riêng tab thứ 5 **`Xác minh cột`** (và 2 API `/api/surgeries/column-verify/batch`, `/undo` qua decorator `@require_column_verifier`, vẫn chặn `403` toàn bộ API quản trị khác và ẩn 4 tab quản trị) cho **BSCKI. Lê Văn Hoan (`lvhoan`, `staffId=11`)** (`server_flask.py`, `js/auth.js`, `js/app.js`, `js/surgery-stats.js`, `js/sstats-column-verify.js`); bổ sung mã DVKT **`MO-SUP-02` (`PHA806`, *Phẫu thuật trĩ bằng laser*, hạng `TT-ĐB`, giá BHYT `0`, giá DV `10.706.000đ`)** dùng chung cho trĩ laser (`LHP`) và rò hậu môn laser (`FiLaC`) trong `data/procedure_catalog_2026_v1.json` (tổng **`322` DVKT**; chuyển `STD-MO-01C` & `STD-MO-07B` sang `MO-SUP-02`), tách hàng/cột riêng **`TT-ĐB`** trong `COLUMN_RANK_BUCKETS` & bảng tổng hợp PNG/Excel (`js/sstats-summary.js`, `css/sstats-summary.css`, `css/surgery.css`), miễn cảnh báo vượt cột đối với BS điều trị trong khoa (vẫn chặn BSNT/HV đứng mổ chính tại `surgery_approval_engine.py`, `surgery_approval_routes.py`, `js/surgery.js`), đồng bộ lô **`109` ca laser lịch sử** (`63` trĩ + `46` rò, lô `cv-laser-pha806-20270101`) kèm backup & `Hoàn tác`.
 - `v2612301000` (`FEAT-407`, 2026-12-30): Cập nhật mẫu lịch cố định **Phòng khám K001** từ tuần **`04/01/2027`** trở đi (`js/schedule.js`, `_buildFixedPositionsForWeek`): chuyển **`pkK001.T2_0`** sang **`9`** để **BS. Trịnh Hoàng Minh Đức (`#9`)** phụ trách **K001 nguyên ngày Thứ 2 (Sáng + Chiều, thay BS. An buổi sáng)**; giữ nguyên lịch cũ `< 2027-01-04` và giữ nguyên Thứ 6 của BS. Phạm Vĩnh Phú (`#7`). Đồng thời cập nhật trực tiếp lịch tuần `2027-01-04` (`id=42`) trên VPS qua `PUT /api/data/schedules`.
@@ -54,7 +55,7 @@ Mọi thay đổi đáng chú ý về tính năng, giao diện, quy trình nghi�
 
 Định dạng tuân thủ tiêu chuẩn [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) và quy tắc đánh số phiên bản [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html). Truy vết kỹ thuật chi tiết (RCA, mã commit Git, biên lai kiểm thử) được lưu trữ song hành tại `docs/BUG_FIX_REGISTRY.md` và `PROJECT_CONTEXT/BANG_TONG_HOP_LOI_VA_KHAC_PHUC.md`.
 
-> 📌 **Current Build Stamp:** `2701010830`
+> 📌 **Current Build Stamp:** `2701021920`
 
 ---
 
@@ -152,7 +153,8 @@ sed -i '' "s/const CACHE_NAME = 'ptdtt-v[0-9]*'/const CACHE_NAME = 'ptdtt-v$NEW_
 - **BUG-280 (`v2612061627`):** Khắc phục lỗi BS Minh (`pttminh`) không thấy đủ ca và không sửa được Lịch mổ Robot trên Tab Phân công tuần (`schedule`): bỏ lọc nhầm `1` ngày (`isDayView`) để hiển thị đủ **100% ca Robot cả tuần** trên Desktop & Mobile, thêm `overflow-x: auto` + sticky phải cột `Thao tác` (`✏️ Phụ 1–3`) và cho phép bấm trực tiếp ô `Phụ 1–3`, gia cố quyền `staffId=12`/`pttminh` (chặn cứng ĐD Trưởng `3`) & tự sync khi gặp `409 CASE_REVISION_MISMATCH`.
 
 ### Added
-- Chuyển giao tri thức SSoT 75 giường, 5 cụm phòng và quy tắc giám định BHYT (docs + data catalog JSON + skill) (`[FEAT-409]`, commit `dc747b0`).
+- Bo sung cac bac si Phu 1 (tru BS An #2) vao vi tri Phu 2 Robot (`[FEAT-410]`, build `v2701021920`).
+- Bo sung cac bac si Phu 1 (tru BS An #2) vao vi tri Phu 2 Robot (`[FEAT-409]`, commit `dc747b0`, build `v2701021920`).
 - Mo quyen rieng tab Xac minh cot cho BS Le Van Hoan (#11), bo sung ma DVKT Tri/Ro Laser PHA806 (MO-SUP-02, TT-DB) va dong bo 109 ca lich su (`[FEAT-408]`, commit `30c5395`, build `v2701010830`).
 - Cập nhật lịch cố định Phòng khám K001 Thứ 2 nguyên ngày (Sáng + Chiều) cho BS. Trịnh Hoàng Minh Đức từ tuần 04/01/2027 (`[FEAT-407]`, commit `23bc3c2`, build `v2612301000`).
 - Đồng bộ bộ lọc nhanh Ca của tôi / Robot / Yêu cầu lên số đếm từng ngày T2–CN, tổng tuần và nút Ca của tôi Desktop trên Lịch mổ tuần (`[FEAT-406]`, commit `0be9a45`, build `v2612300805`).

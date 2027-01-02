@@ -323,14 +323,15 @@ class TestUnifiedSurgeryFormLane2(unittest.TestCase):
                 self.assertEqual(robot_main_ids, [1])
                 pools = page.evaluate("() => ({ p1: UnifiedSurgeryForm._getRobotAssistPool(1).map(x=>x.id), p2: UnifiedSurgeryForm._getRobotAssistPool(2).map(x=>x.id), p3: UnifiedSurgeryForm._getRobotAssistPool(3).map(x=>x.id), p4: UnifiedSurgeryForm._getRobotAssistPool(4).map(x=>x.id) })")
                 self.assertEqual(pools["p1"], [7, 8, 6, 9, 2, 12, 10, 11])
-                self.assertEqual(pools["p2"], [11, 12, 10, 46])
+                self.assertEqual(pools["p2"], [11, 12, 10, 7, 8, 6, 9, 46])
+                self.assertNotIn(2, pools["p2"])  # FEAT-410: exclude BS. An (#2) from Slot 2
                 # FEAT-362: Slot 3 = 6 BSNT năm 2+, Slot 4 = 4 BSNT năm 1, #50 excluded from all pools
                 self.assertEqual(pools["p3"], [43, 44, 45, 46, 47, 48])
                 self.assertEqual(pools["p4"], [53, 54, 55, 56])
                 for pname in ("p1", "p2", "p3", "p4"):
                     self.assertNotIn(50, pools[pname], f"ID 50 leaked into {pname}")
-                # FEAT-352: BS. Tuyết Minh (#12), BS. Như Đức (#10), BS. Hoan (#11) allowed in BOTH Slot 1 & Slot 2 with cross-slot de-dup
-                for dual_id in (12, 10, 11):
+                # FEAT-352 / FEAT-410: all Slot 1 doctors except BS. An (#2) allowed in BOTH Slot 1 & Slot 2 with cross-slot de-dup
+                for dual_id in (7, 8, 6, 9, 12, 10, 11):
                     page.evaluate(f"() => {{ UnifiedSurgeryForm.state.assist1 = {dual_id}; }}")
                     p2_after = page.evaluate("() => UnifiedSurgeryForm._getRobotAssistPool(2).map(x=>x.id)")
                     self.assertNotIn(dual_id, p2_after)
